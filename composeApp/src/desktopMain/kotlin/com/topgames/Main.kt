@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultScreen
 import com.topgames.core.VaultTab
@@ -28,7 +29,7 @@ fun main() = application {
 
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Top Offline Games — 50 Ad-Free Games & Thinking Bot",
+        title = "Top Offline Games — ${GameId.entries.size} Ad-Free Games & Thinking Bot",
         icon = painterResource(Res.drawable.app_icon_vault),
         state = rememberWindowState(
             width = 1240.dp,
@@ -39,6 +40,7 @@ fun main() = application {
             if (ev.type != KeyEventType.KeyDown) return@Window false
             val st = store.state.value
             val mod = ev.isMetaPressed || ev.isCtrlPressed
+            val locked = st.config.kidsSafeModeEnabled
             when {
                 ev.key == Key.Escape -> {
                     if (st.currentScreen == VaultScreen.GAME ||
@@ -49,15 +51,17 @@ fun main() = application {
                         true
                     } else false
                 }
-                mod && ev.key == Key.One -> { store.selectTab(VaultTab.HOME); true }
-                mod && ev.key == Key.Two -> { store.selectTab(VaultTab.DAILY); true }
-                mod && ev.key == Key.Three -> { store.selectTab(VaultTab.BOARD); true }
-                mod && ev.key == Key.Four -> { store.selectTab(VaultTab.LOGIC); true }
-                mod && ev.key == Key.Five -> { store.selectTab(VaultTab.WORDS); true }
-                mod && ev.key == Key.Six -> { store.selectTab(VaultTab.ARCADE); true }
-                mod && ev.key == Key.M -> { store.toggleSound(); true }
+                !locked && mod && ev.key == Key.One -> { store.selectTab(VaultTab.HOME); true }
+                !locked && mod && ev.key == Key.Two -> { store.selectTab(VaultTab.DAILY); true }
+                !locked && mod && ev.key == Key.Three -> { store.selectTab(VaultTab.BOARD); true }
+                !locked && mod && ev.key == Key.Four -> { store.selectTab(VaultTab.LOGIC); true }
+                !locked && mod && ev.key == Key.Five -> { store.selectTab(VaultTab.WORDS); true }
+                !locked && mod && ev.key == Key.Six -> { store.selectTab(VaultTab.ARCADE); true }
+                !locked && mod && ev.key == Key.Seven -> { store.selectTab(VaultTab.PARTY); true }
+                !locked && mod && ev.key == Key.Eight -> { store.selectTab(VaultTab.ZEN); true }
+                mod && ev.key == Key.M -> { store.toggleMusic(); true }
                 mod && ev.key == Key.T -> { store.cycleThemeMode(); true }
-                mod && ev.key == Key.Comma -> { store.openSettings(); true }
+                !locked && mod && ev.key == Key.Comma -> { store.openSettings(); true }
                 else -> false
             }
         }

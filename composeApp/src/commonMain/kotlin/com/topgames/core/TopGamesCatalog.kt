@@ -8,7 +8,9 @@ enum class VaultTab(val id: String, val label: String, val title: String) {
     BOARD("board", "Board & Bot", "Classic Tabletop vs Thinking Bot"),
     LOGIC("logic", "Logic Grids", "Deep Logic & Grid Puzzles"),
     WORDS("words", "Words", "Word, Crossword & Cipher Vault"),
-    ARCADE("arcade", "Cards & Arcade", "Solitaire, Dice & One-Thumb Arcade");
+    ARCADE("arcade", "Cards & Arcade", "Solitaire, Dice & One-Thumb Arcade"),
+    PARTY("party", "2P & Physics", "2-Player Party, Pool, Hockey & Action"),
+    ZEN("zen", "Antistress", "Zero-Ad ASMR, Fidget & Zen Relaxation");
 
     companion object {
         fun fromId(id: String): VaultTab = entries.firstOrNull { it.id == id } ?: HOME
@@ -20,7 +22,19 @@ enum class GameCategory(val tab: VaultTab, val label: String, val accentHex: Lon
     BOARD_BOT(VaultTab.BOARD, "Board & Bot", 0xFFD97706),
     LOGIC_GRID(VaultTab.LOGIC, "Logic Grids", 0xFF0EA5E9),
     WORD_CIPHER(VaultTab.WORDS, "Word & Cipher", 0xFF10B981),
-    CARDS_ARCADE(VaultTab.ARCADE, "Cards & Arcade", 0xFFEC4899)
+    CARDS_ARCADE(VaultTab.ARCADE, "Cards & Arcade", 0xFFEC4899),
+    PARTY_PHYSICS(VaultTab.PARTY, "2P & Physics", 0xFFF97316),
+    ANTISTRESS_ZEN(VaultTab.ZEN, "Antistress Zen", 0xFF14B8A6)
+}
+
+enum class QuickDiscoveryFilter(val label: String) {
+    ALL("All 70"),
+    QUICK_2MIN("Quick 2-Min"),
+    TWO_PLAYER("2P Pass & Play"),
+    ANTISTRESS("Antistress Zen"),
+    KIDS_SAFE("Kids Safe"),
+    BRAINTEASERS("Brainteasers"),
+    FAVORITES("★ Favorites")
 }
 
 enum class VaultThemeMode(val id: String, val label: String, val subtitle: String) {
@@ -316,7 +330,139 @@ enum class GameId(
         "stack_tower", 50, "Stack Tower",
         "One-tap timing precision — stack moving slabs to the stratosphere",
         GameCategory.CARDS_ARCADE, 0xFF0EA5E9, "REFLEX"
+    ),
+
+    // ==================== TAB 6: 2-PLAYER PARTY, SPORTS & REAL PHYSICS (51–62) ====================
+    AIR_HOCKEY_2P(
+        "air_hockey_2p", 51, "Air Hockey 2P",
+        "Fast 60fps neon table hockey vs AI Bot or same-screen 2-Player split",
+        GameCategory.PARTY_PHYSICS, 0xFF0EA5E9, "2P / BOT", supportsThinkingBot = true
+    ),
+    POOL_8_BALL(
+        "pool_8_ball", 52, "8-Ball Pocket Pool",
+        "Pull back cue stick with dotted aim guide & sink all balls on felt",
+        GameCategory.PARTY_PHYSICS, 0xFF15803D, "PHYSICS"
+    ),
+    PRO_DARTS(
+        "pro_darts", 53, "Pro Darts 301",
+        "Lock oscillating crosshairs for Bullseyes & Triple-20s vs Bot or 2P",
+        GameCategory.PARTY_PHYSICS, 0xFFDC2626, "2P / BOT", supportsThinkingBot = true
+    ),
+    BASKETBALL_SWIPE(
+        "basketball_swipe", 54, "Basketball Hoop Swipe",
+        "Flick upward for clean swishes, backboard bounces & hot-hand streaks",
+        GameCategory.PARTY_PHYSICS, 0xFFF97316, "ARCADE"
+    ),
+    FRUIT_SLICE(
+        "fruit_slice", 55, "Fruit Blade Slice",
+        "Swipe glowing katana trails through airborne fruit & dodge bombs",
+        GameCategory.PARTY_PHYSICS, 0xFFEC4899, "ACTION"
+    ),
+    TANK_BATTLE_2P(
+        "tank_battle_2p", 56, "Tank Battle 2P",
+        "Same-screen armored tank arena with bouncing ricochet shells vs Bot/2P",
+        GameCategory.PARTY_PHYSICS, 0xFF22C55E, "2P / BOT", supportsThinkingBot = true
+    ),
+    SUMO_RING_2P(
+        "sumo_ring_2p", 57, "Sumo Ring Duel",
+        "Fast 2-Player & vs Bot bumper clash — blast your rival out of the ring",
+        GameCategory.PARTY_PHYSICS, 0xFFEAB308, "2P / BOT", supportsThinkingBot = true
+    ),
+    PENALTY_KICK(
+        "penalty_kick", 58, "Penalty Kick Striker",
+        "Swipe to bend shots past the diving goalkeeper in 5-kick shootouts",
+        GameCategory.PARTY_PHYSICS, 0xFF10B981, "SPORTS"
+    ),
+    CARROM_FLICK(
+        "carrom_flick", 59, "Carrom Board Flick",
+        "Slide the striker, pull back & pocket coins and the Red Queen",
+        GameCategory.PARTY_PHYSICS, 0xFFD97706, "PHYSICS"
+    ),
+    FLAPPY_GLIDE(
+        "flappy_glide", 60, "Flappy Glide",
+        "One-tap 60fps arcade flight threading glowing emerald pillars",
+        GameCategory.PARTY_PHYSICS, 0xFF06B6D4, "REFLEX"
+    ),
+    LINK_2248(
+        "link_2248", 61, "2248 Number Link",
+        "Drag smoothly across matching adjacent tiles (2→2→4→8) to fuse big chains",
+        GameCategory.PARTY_PHYSICS, 0xFF8B5CF6, "VIRAL"
+    ),
+    MINI_GOLF_9(
+        "mini_golf_9", 62, "Mini Golf 9-Hole",
+        "Pull-back putt physics across 9 handcrafted courses with bank walls",
+        GameCategory.PARTY_PHYSICS, 0xFF16A34A, "SPORTS"
+    ),
+
+    // ==================== TAB 7: ANTISTRESS ZEN & ASMR TOYS (63–70) ====================
+    BUBBLE_WRAP_ZEN(
+        "bubble_wrap_zen", 63, "Infinite Bubble Wrap",
+        "Drag across endless glossy air bubbles for crisp zero-ad ASMR pops",
+        GameCategory.ANTISTRESS_ZEN, 0xFF06B6D4, "ASMR", supportsDailySeed = false
+    ),
+    BAMBOO_CHIMES_ZEN(
+        "bamboo_chimes_zen", 64, "Bamboo Wind Chimes",
+        "Strum hanging golden bamboo tubes for soothing pentatonic harmonies",
+        GameCategory.ANTISTRESS_ZEN, 0xFF22C55E, "ZEN", supportsDailySeed = false
+    ),
+    NEWTON_CRADLE_ZEN(
+        "newton_cradle_zen", 65, "Newton's Cradle",
+        "Pull & release steel spheres for hypnotic momentum transfers & clacks",
+        GameCategory.ANTISTRESS_ZEN, 0xFF64748B, "PHYSICS", supportsDailySeed = false
+    ),
+    ZEN_SAND_GARDEN(
+        "zen_sand_garden", 66, "Zen Sand Garden",
+        "Drag your finger to rake calming sand grooves & place smooth stones",
+        GameCategory.ANTISTRESS_ZEN, 0xFFD97706, "CALM", supportsDailySeed = false
+    ),
+    FIDGET_SWITCHES_ZEN(
+        "fidget_switches_zen", 67, "Fidget Switch Board",
+        "Clicky mechanical toggles, rotary detent dial & squishy stress buttons",
+        GameCategory.ANTISTRESS_ZEN, 0xFF6366F1, "FIDGET", supportsDailySeed = false
+    ),
+    WOODEN_DOMINOES_ZEN(
+        "wooden_dominoes_zen", 68, "Domino Cascade",
+        "Tap to trigger rhythmic cascading falls across curved wooden domino runs",
+        GameCategory.ANTISTRESS_ZEN, 0xFFB45309, "ASMR", supportsDailySeed = false
+    ),
+    GLOW_MANDALA_ZEN(
+        "glow_mandala_zen", 69, "Glow Mandala Studio",
+        "Paint hypnotic 8-way radial neon kaleidoscopes with zero timers",
+        GameCategory.ANTISTRESS_ZEN, 0xFFEC4899, "ART", supportsDailySeed = false
+    ),
+    PEBBLE_RIPPLE_ZEN(
+        "pebble_ripple_zen", 70, "Pond Ripple & Breath",
+        "Tap tranquil water for glowing ripples paired with 4-7-8 calm breathing",
+        GameCategory.ANTISTRESS_ZEN, 0xFF0EA5E9, "BREATH", supportsDailySeed = false
     );
+
+    val isTwoPlayer: Boolean
+        get() = this in setOf(
+            CHESS_BOT, CHECKERS_BOT, REVERSI_BOT, FOUR_IN_ROW_BOT, DOTS_AND_BOXES,
+            ULTIMATE_TTT, LUDO_RACE, SNAKES_LADDERS, IMPOSTOR_PARTY,
+            AIR_HOCKEY_2P, PRO_DARTS, TANK_BATTLE_2P, SUMO_RING_2P
+        )
+
+    val isQuick2Min: Boolean
+        get() = category == GameCategory.DAILY_VIRAL || this in setOf(
+            ULTIMATE_TTT, FOUR_IN_ROW_BOT, SLIDE_15, LIGHTS_OUT, WORD_SEARCH,
+            STACK_TOWER, CLASSIC_SNAKE, AIR_HOCKEY_2P, BASKETBALL_SWIPE, FRUIT_SLICE,
+            PENALTY_KICK, FLAPPY_GLIDE, LINK_2248, SUMO_RING_2P
+        )
+
+    val isKidsSafe: Boolean
+        get() = category == GameCategory.ANTISTRESS_ZEN || this in setOf(
+            BLOCK_CLEAR, GEM_CRUSH, LIQUID_SORT, TILE_2048, SNAKES_LADDERS, LUDO_RACE,
+            FOUR_IN_ROW_BOT, DOTS_AND_BOXES, COLOR_FLOW, TANGRAM_FIT, SLIDE_15,
+            WORD_SEARCH, CLASSIC_SNAKE, STACK_TOWER, AIR_HOCKEY_2P, BASKETBALL_SWIPE,
+            FRUIT_SLICE, PENALTY_KICK, FLAPPY_GLIDE, LINK_2248, MINI_GOLF_9
+        )
+
+    val isBrainteaser: Boolean
+        get() = category == GameCategory.LOGIC_GRID || category == GameCategory.WORD_CIPHER || this in setOf(
+            CHESS_BOT, CHECKERS_BOT, REVERSI_BOT, CROWN_QUEENS, SUN_MOON_BINARY,
+            PATH_ZIP, MINI_SUDOKU_6X6, FIVE_LETTER_GUESS, WORD_LINKS_4X4, LINK_2248
+        )
 
     fun howToPlaySteps(): List<String> = when (this) {
         BLOCK_CLEAR -> listOf(
@@ -536,6 +682,86 @@ enum class GameId(
             "Tap anywhere on the tower right when the moving slab lines up with the stack below.",
             "Overhanging edges trim off — hit perfect alignments for streaks and climb to 15+ floors!"
         )
+        AIR_HOCKEY_2P -> listOf(
+            "Drag your glowing paddle smoothly around your half of the neon rink to strike the puck.",
+            "Switch between vs Thinking Bot and 2P Split-Screen on one device. First to 7 goals wins!"
+        )
+        POOL_8_BALL -> listOf(
+            "Press on the white cue ball, pull backward to aim with the dotted guide line, and release to shoot!",
+            "Sink all colored balls into the 6 pockets, then sink the black 8-ball to clear the table."
+        )
+        PRO_DARTS -> listOf(
+            "Tap Lock X, then Lock Y (or tap Throw!) when the moving crosshair passes over the Bullseye or Triple-20.",
+            "Play solo vs Bot or 2P Pass & Play to count down from 301 or chase a 9-dart high score!"
+        )
+        BASKETBALL_SWIPE -> listOf(
+            "Swipe upward from the basketball toward the hoop — swipe angle & speed control your arc.",
+            "Swish consecutive shots for Hot-Hand combo multipliers!"
+        )
+        FRUIT_SLICE -> listOf(
+            "Swipe your finger across airborne fruit to slice them cleanly in half for combo bonuses.",
+            "Never slice a dark ticking bomb — 3 missed fruits or 1 bomb ends the run!"
+        )
+        TANK_BATTLE_2P -> listOf(
+            "Use the tank controls to steer & fire bouncing ricochet shells around the arena walls.",
+            "Play vs AI Bot or 2P Split-Screen — first to 5 tank hits wins the round!"
+        )
+        SUMO_RING_2P -> listOf(
+            "Tap rapidly or hold Burst to charge forward and push your rival out of the circular Dohyo ring!",
+            "Play solo vs AI Sumo or 2P Split-Screen on one phone or tablet."
+        )
+        PENALTY_KICK -> listOf(
+            "Swipe upward from the soccer ball toward either corner of the net to bend your shot past the keeper.",
+            "Score as many goals as you can in the 5-kick shootout!"
+        )
+        CARROM_FLICK -> listOf(
+            "Slide the striker along your baseline, then pull backward from the striker and release to flick!",
+            "Pocket all Carrom coins and the Red Queen in the fewest shots."
+        )
+        FLAPPY_GLIDE -> listOf(
+            "Tap anywhere on screen to flap upward and glide cleanly through the glowing emerald gaps.",
+            "Pass 10+ pillars for Victory or chase your endless personal best!"
+        )
+        LINK_2248 -> listOf(
+            "Press any number tile and drag continuously through neighboring matching numbers (including diagonals!).",
+            "Chain 2 → 2 → 4 → 8 to fuse them into a big power-of-2 tile at your fingertip."
+        )
+        MINI_GOLF_9 -> listOf(
+            "Press the white golf ball, pull back to aim using the dotted guideline, and release to putt.",
+            "Bank shots off wooden bumpers and sink the ball in the flag cup under Par across 9 holes!"
+        )
+        BUBBLE_WRAP_ZEN -> listOf(
+            "Tap or drag your finger across the bubble wrap sheet to pop glossy bubbles with crisp ASMR sound.",
+            "Zero timers, zero ads — tap Fresh Sheet anytime for unlimited popping!"
+        )
+        BAMBOO_CHIMES_ZEN -> listOf(
+            "Swipe gently back and forth across the hanging bamboo tubes to strum peaceful pentatonic chords.",
+            "Watch each bamboo chime sway with calm pendulum physics."
+        )
+        NEWTON_CRADLE_ZEN -> listOf(
+            "Drag 1, 2, or 3 outer steel spheres outward and release to watch pure momentum transfer.",
+            "Zero timers — tap Stop or change ball count for soothing desk rhythm."
+        )
+        ZEN_SAND_GARDEN -> listOf(
+            "Drag anywhere across the warm sunlit sand to rake serene parallel Zen grooves.",
+            "Tap Place Stone to arrange river pebbles or Smooth Sand to begin a fresh pattern."
+        )
+        FIDGET_SWITCHES_ZEN -> listOf(
+            "Flip chunky mechanical toggle switches, spin the detent click-wheel, and press tactile spring pads.",
+            "Designed for quiet, zero-ad sensory focus on flights and commutes."
+        )
+        WOODEN_DOMINOES_ZEN -> listOf(
+            "Tap the first domino (or Topple All) to launch a rhythmic wooden cascade along the spiral track.",
+            "Switch track patterns or reset with one tap for endless ASMR clacks."
+        )
+        GLOW_MANDALA_ZEN -> listOf(
+            "Drag anywhere on the obsidian canvas to paint luminous 8-way radial symmetry mandalas.",
+            "Switch neon palettes and symmetry folds (4× / 8× / 12×) freely."
+        )
+        PEBBLE_RIPPLE_ZEN -> listOf(
+            "Tap or drag across the tranquil pond to launch glowing concentric water ripples.",
+            "Follow the optional 4-7-8 breathing orb (Inhale 4s • Hold 7s • Exhale 8s) to unwind."
+        )
     }
 
     companion object {
@@ -561,21 +787,22 @@ data class TopGamesConfig(
     val musicEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val proLifetimeUnlocked: Boolean = true,
+    val kidsSafeModeEnabled: Boolean = false,
     val dailyStreak: Int = 1,
     val lastPlayedEpochDay: Long = 0L,
     val totalScorePoints: Int = 0,
     val completedDailyKeys: List<String> = emptyList(),
     val favoriteGameIds: List<String> = listOf(
         GameId.CHESS_BOT.id,
-        GameId.BLOCK_CLEAR.id,
-        GameId.CROWN_QUEENS.id,
-        GameId.SUDOKU_CLASSIC.id
+        GameId.AIR_HOCKEY_2P.id,
+        GameId.POOL_8_BALL.id,
+        GameId.BUBBLE_WRAP_ZEN.id
     ),
     val recentGameIds: List<String> = listOf(
         GameId.CHESS_BOT.id,
-        GameId.BLOCK_CLEAR.id,
-        GameId.LIQUID_SORT.id,
-        GameId.FIVE_LETTER_GUESS.id
+        GameId.LUDO_RACE.id,
+        GameId.AIR_HOCKEY_2P.id,
+        GameId.KLONDIKE_SOLITAIRE.id
     ),
     val statsByGame: Map<String, GameStats> = emptyMap()
 )

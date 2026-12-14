@@ -178,7 +178,7 @@ private fun VaultSplashScreen(autoAdvance: Boolean, onFinished: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Top Offline Games", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color.White, letterSpacing = (-0.5).sp)
-                Text("50 Ad-Free Classics • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
+                Text("${GameId.entries.size} Ad-Free Classics • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
             }
             Surface(
                 shape = CircleShape,
@@ -208,13 +208,14 @@ private data class VaultOnboardSlide(
 
 @Composable
 private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
-    val slides = remember {
+    val totalCount = GameId.entries.size
+    val slides = remember(totalCount) {
         listOf(
             VaultOnboardSlide(
-                "50 OFFLINE GAMES • 1 APP",
-                "Every Top Puzzle &\nClassic Game, Ad-Free",
-                "Play Block Clear, Gem Crush, Liquid Sort, Sudoku, Solitaire, Wordle-style daily puzzles & more with zero 30-second video ads.",
-                listOf("50 Games", "Zero Ads", "Zero Wi-Fi"),
+                "$totalCount OFFLINE GAMES • 1 APP",
+                "Every Top Puzzle, Party &\nAntistress Game, Ad-Free",
+                "Play Air Hockey, 8-Ball Pool, Block Clear, Liquid Sort, Sudoku, Solitaire, Word puzzles & ASMR Zen toys with zero video ads.",
+                listOf("$totalCount Games", "Zero Ads", "Zero Wi-Fi"),
                 VaultPalette.Indigo
             ),
             VaultOnboardSlide(
@@ -322,7 +323,7 @@ private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = slide.accent, contentColor = Color.White)
                             ) {
-                                Text(if (page < slides.lastIndex) "Continue" else "Enter the 50-Game Vault", fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                Text(if (page < slides.lastIndex) "Continue" else "Enter the $totalCount-Game Vault", fontSize = 15.sp, fontWeight = FontWeight.Black)
                                 Spacer(Modifier.width(6.dp))
                                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(18.dp))
                             }
@@ -397,39 +398,67 @@ private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
     }
 }
 
-// ==================== ADAPTIVE HOME HUB (DESKTOP SIDEBAR + MOBILE 5-TAB BAR) ====================
+// ==================== ADAPTIVE HOME HUB (DESKTOP SIDEBAR + MOBILE 5-TAB BAR + KIDS CHILD-LOCK) ====================
 @Composable
 private fun VaultHomeHubScreen(
     state: TopGamesUiState,
     store: TopGamesStore,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
+    val totalGames = GameId.entries.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
+    val isKidsLocked = state.config.kidsSafeModeEnabled
     var searchQuery by remember { mutableStateOf("") }
+    var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.ALL) }
     var mobileCategoryFilter by remember { mutableStateOf<GameCategory?>(null) }
+    var showParentExitDialog by remember { mutableStateOf(false) }
 
     val dailyGames = remember(state.config.lastPlayedEpochDay) { store.todaysDailyLineup() }
-    val filteredGames = remember(state.activeTab, searchQuery, mobileCategoryFilter) {
-        val q = searchQuery.trim()
-        if (q.isNotEmpty()) {
-            GameId.entries.filter {
-                it.title.contains(q, ignoreCase = true) ||
-                    it.subtitle.contains(q, ignoreCase = true) ||
-                    it.category.label.contains(q, ignoreCase = true) ||
-                    it.badge.contains(q, ignoreCase = true)
-            }
+    val filteredGames = remember(
+        state.activeTab,
+        searchQuery,
+        discoveryFilter,
+        mobileCategoryFilter,
+        isKidsLocked,
+        state.config.favoriteGameIds
+    ) {
+        if (isKidsLocked) {
+            GameId.entries.filter { it.isKidsSafe }
         } else {
-            when (state.activeTab) {
-                VaultTab.HOME -> {
-                    if (mobileCategoryFilter != null) GameId.byCategory(mobileCategoryFilter!!)
-                    else GameId.entries.toList()
+            val q = searchQuery.trim()
+            if (q.isNotEmpty()) {
+                GameId.entries.filter {
+                    it.title.contains(q, ignoreCase = true) ||
+                        it.subtitle.contains(q, ignoreCase = true) ||
+                        it.category.label.contains(q, ignoreCase = true) ||
+                        it.badge.contains(q, ignoreCase = true)
                 }
-                VaultTab.DAILY -> GameId.byCategory(GameCategory.DAILY_VIRAL)
-                VaultTab.BOARD -> GameId.byCategory(GameCategory.BOARD_BOT)
-                VaultTab.LOGIC -> GameId.byCategory(GameCategory.LOGIC_GRID)
-                VaultTab.WORDS -> GameId.byCategory(GameCategory.WORD_CIPHER)
-                VaultTab.ARCADE -> GameId.byCategory(GameCategory.CARDS_ARCADE)
+            } else {
+                when (state.activeTab) {
+                    VaultTab.HOME -> {
+                        if (mobileCategoryFilter != null) {
+                            GameId.byCategory(mobileCategoryFilter!!)
+                        } else {
+                            when (discoveryFilter) {
+                                QuickDiscoveryFilter.ALL -> GameId.entries.toList()
+                                QuickDiscoveryFilter.QUICK_2MIN -> GameId.entries.filter { it.isQuick2Min }
+                                QuickDiscoveryFilter.TWO_PLAYER -> GameId.entries.filter { it.isTwoPlayer }
+                                QuickDiscoveryFilter.ANTISTRESS -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN)
+                                QuickDiscoveryFilter.KIDS_SAFE -> GameId.entries.filter { it.isKidsSafe }
+                                QuickDiscoveryFilter.BRAINTEASERS -> GameId.entries.filter { it.isBrainteaser }
+                                QuickDiscoveryFilter.FAVORITES -> GameId.entries.filter { it.id in state.config.favoriteGameIds }
+                            }
+                        }
+                    }
+                    VaultTab.DAILY -> GameId.byCategory(GameCategory.DAILY_VIRAL)
+                    VaultTab.BOARD -> GameId.byCategory(GameCategory.BOARD_BOT)
+                    VaultTab.LOGIC -> GameId.byCategory(GameCategory.LOGIC_GRID)
+                    VaultTab.WORDS -> GameId.byCategory(GameCategory.WORD_CIPHER)
+                    VaultTab.ARCADE -> GameId.byCategory(GameCategory.CARDS_ARCADE)
+                    VaultTab.PARTY -> GameId.byCategory(GameCategory.PARTY_PHYSICS)
+                    VaultTab.ZEN -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN)
+                }
             }
         }
     }
@@ -451,10 +480,17 @@ private fun VaultHomeHubScreen(
                     botSkill = botSkill,
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
-                    onSelectTab = { searchQuery = ""; store.selectTab(it) },
+                    onSelectTab = {
+                        searchQuery = ""
+                        discoveryFilter = QuickDiscoveryFilter.ALL
+                        mobileCategoryFilter = null
+                        store.selectTab(it)
+                    },
                     onToggleSound = { store.toggleMusic() },
                     onCycleTheme = { store.cycleThemeMode() },
-                    onOpenSettings = { store.openSettings() }
+                    onOpenSettings = { store.openSettings() },
+                    onEnterKidsLock = { store.setKidsSafeMode(true) },
+                    onRequestParentExit = { showParentExitDialog = true }
                 )
             }
 
@@ -472,37 +508,66 @@ private fun VaultHomeHubScreen(
                             }
                             Column {
                                 Text(
-                                    if (state.activeTab == VaultTab.HOME) "Top Offline Games" else state.activeTab.label,
-                                    fontSize = 17.sp,
+                                    when {
+                                        isKidsLocked -> "Kids Safe Mode"
+                                        state.activeTab == VaultTab.HOME -> "Top Offline"
+                                        else -> state.activeTab.label
+                                    },
+                                    fontSize = 16.5.sp,
                                     fontWeight = FontWeight.Black,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "50 Games • Streak ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts",
+                                    if (isKidsLocked) "${filteredGames.size} Safe Games • 0 Ads"
+                                    else "$totalGames Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts",
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SmallCircleIconBtn(
-                                icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                                desc = "Toggle ambient music",
-                                onClick = { store.toggleMusic() }
-                            )
-                            SmallCircleIconBtn(
-                                icon = Icons.Rounded.Palette,
-                                desc = "Switch theme",
-                                onClick = { store.cycleThemeMode() }
-                            )
-                            SmallCircleIconBtn(
-                                icon = Icons.Rounded.Tune,
-                                desc = "Settings & Bot",
-                                onClick = { store.openSettings() }
-                            )
+                        if (isKidsLocked) {
+                            Surface(
+                                onClick = { showParentExitDialog = true },
+                                shape = CircleShape,
+                                color = VaultPalette.Emerald.copy(alpha = 0.16f),
+                                border = BorderStroke(1.2.dp, VaultPalette.Emerald.copy(alpha = 0.55f)),
+                                modifier = Modifier.height(36.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, contentDescription = "Parent Exit", tint = VaultPalette.Emerald, modifier = Modifier.size(15.dp))
+                                    Text("Parent Exit", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SmallCircleIconBtn(
+                                    icon = Icons.Rounded.ChildCare,
+                                    desc = "Enable Kids Safe Mode",
+                                    onClick = { store.setKidsSafeMode(true) }
+                                )
+                                SmallCircleIconBtn(
+                                    icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                    desc = "Toggle ambient music",
+                                    onClick = { store.toggleMusic() }
+                                )
+                                SmallCircleIconBtn(
+                                    icon = Icons.Rounded.Palette,
+                                    desc = "Switch theme",
+                                    onClick = { store.cycleThemeMode() }
+                                )
+                                SmallCircleIconBtn(
+                                    icon = Icons.Rounded.Tune,
+                                    desc = "Settings & Bot",
+                                    onClick = { store.openSettings() }
+                                )
+                            }
                         }
                     }
                 } else {
@@ -513,45 +578,81 @@ private fun VaultHomeHubScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                if (searchQuery.isNotBlank()) "Search: \"$searchQuery\" (${filteredGames.size})" else state.activeTab.title,
+                                when {
+                                    isKidsLocked -> "Kids Safe Airplane Mode (${filteredGames.size} Games)"
+                                    searchQuery.isNotBlank() -> "Search: \"$searchQuery\" (${filteredGames.size})"
+                                    else -> state.activeTab.title
+                                },
                                 fontSize = 23.sp,
                                 fontWeight = FontWeight.Black
                             )
                             Text(
-                                "50 Ad-Free Offline Games • Thinking AI Bot (${botSkill.label} ${botSkill.eloTag}) • ${state.config.dailyStreak}-Day Streak",
+                                if (isKidsLocked) "Calm, ad-free & toddler-safe activities • Adult settings locked behind Parent Math Gate"
+                                else "$totalGames Ad-Free Offline Games • Thinking AI Bot (${botSkill.label} ${botSkill.eloTag}) • ${state.config.dailyStreak}-Day Streak",
                                 fontSize = 12.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (isKidsLocked) {
                             Surface(
-                                onClick = { store.openGame(GameId.CHESS_BOT) },
+                                onClick = { showParentExitDialog = true },
                                 shape = CircleShape,
-                                color = VaultPalette.Gold.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
-                                modifier = Modifier.height(36.dp)
+                                color = VaultPalette.Emerald.copy(alpha = 0.16f),
+                                border = BorderStroke(1.2.dp, VaultPalette.Emerald.copy(alpha = 0.55f)),
+                                modifier = Modifier.height(38.dp)
                             ) {
-                                Row(Modifier.fillMaxHeight().padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
-                                    Text("Play Chess vs Bot", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                Row(
+                                    Modifier.fillMaxHeight().padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Lock, null, tint = VaultPalette.Emerald, modifier = Modifier.size(16.dp))
+                                    Text("Kids Mode • Parent Exit", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
                                 }
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier.height(36.dp)
-                            ) {
-                                Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Icon(Icons.Rounded.LocalFireDepartment, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
-                                    Text("${state.config.totalScorePoints} pts", fontSize = 12.sp, fontWeight = FontWeight.Black)
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    onClick = { store.setKidsSafeMode(true) },
+                                    shape = CircleShape,
+                                    color = VaultPalette.Emerald.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.45f)),
+                                    modifier = Modifier.height(36.dp)
+                                ) {
+                                    Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(Icons.Rounded.ChildCare, null, tint = VaultPalette.Emerald, modifier = Modifier.size(16.dp))
+                                        Text("Kids Lock", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                                    }
+                                }
+                                Surface(
+                                    onClick = { store.openGame(GameId.CHESS_BOT) },
+                                    shape = CircleShape,
+                                    color = VaultPalette.Gold.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                                    modifier = Modifier.height(36.dp)
+                                ) {
+                                    Row(Modifier.fillMaxHeight().padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
+                                        Text("Play Chess vs Bot", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.height(36.dp)
+                                ) {
+                                    Row(Modifier.fillMaxHeight().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Icon(Icons.Rounded.LocalFireDepartment, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
+                                        Text("${state.config.totalScorePoints} pts", fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Main Scrollable 50-Game Grid
+                // Main Scrollable 70-Game Grid
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(columns),
@@ -565,68 +666,270 @@ private fun VaultHomeHubScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Mobile Search Bar
-                    if (!isDesktop && state.activeTab == VaultTab.HOME) {
+                    if (isKidsLocked) {
                         item(span = { GridItemSpan(columns) }) {
-                            CompactSearchInput(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = "Search all 50 offline games (Chess, Sudoku, Block…)"
-                            )
-                        }
-                    }
-
-                    // Daily Offline Challenge Banner on Home Tab
-                    if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
-                        item(span = { GridItemSpan(columns) }) {
-                            DailyChallengeHeroStrip(
-                                dailyGames = dailyGames,
-                                store = store,
-                                streak = state.config.dailyStreak,
-                                botSkill = botSkill
-                            )
-                        }
-
-                        // Quick Category Filter Pills on Home
-                        item(span = { GridItemSpan(columns) }) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = VaultPalette.Emerald.copy(alpha = 0.12f),
+                                border = BorderStroke(1.2.dp, VaultPalette.Emerald.copy(alpha = 0.40f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                FilterChipPill("All 50", mobileCategoryFilter == null) { mobileCategoryFilter = null }
-                                GameCategory.entries.forEach { cat ->
-                                    val count = GameId.byCategory(cat).size
-                                    FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
-                                        mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Surface(shape = CircleShape, color = VaultPalette.Emerald.copy(alpha = 0.22f), modifier = Modifier.size(40.dp)) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.VerifiedUser, null, tint = VaultPalette.Emerald, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text("Child-Lock Active • Flight Safe", fontSize = 14.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                                        Text(
+                                            "Showing ${filteredGames.size} calm, kid-safe games & tactile Zen toys. Settings, links & adult menus are locked.",
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Mobile Search Bar
+                        if (!isDesktop && state.activeTab == VaultTab.HOME) {
+                            item(span = { GridItemSpan(columns) }) {
+                                CompactSearchInput(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = "Search all $totalGames offline games (Pool, Chess, Zen…)"
+                                )
+                            }
+                        }
+
+                        // Level Mastery Hero & Smart Filter Pills on Home Tab
+                        if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
+                            item(span = { GridItemSpan(columns) }) {
+                                DailyChallengeHeroStrip(
+                                    dailyGames = dailyGames,
+                                    store = store,
+                                    streak = state.config.dailyStreak,
+                                    botSkill = botSkill
+                                )
+                            }
+
+                            // Smart Discovery Filter Pills + Category Pills
+                            item(span = { GridItemSpan(columns) }) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    QuickDiscoveryFilter.entries.forEach { pill ->
+                                        val isSel = mobileCategoryFilter == null && discoveryFilter == pill
+                                        val pillLabel = if (pill == QuickDiscoveryFilter.ALL) "All $totalGames" else pill.label
+                                        FilterChipPill(pillLabel, isSel) {
+                                            mobileCategoryFilter = null
+                                            discoveryFilter = pill
+                                        }
+                                    }
+                                    GameCategory.entries.forEach { cat ->
+                                        val count = GameId.byCategory(cat).size
+                                        FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
+                                            mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
+                                            if (mobileCategoryFilter != null) discoveryFilter = QuickDiscoveryFilter.ALL
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // 50 Crisp Game Cards
-                    items(filteredGames, key = { it.id }) { game ->
-                        GameVaultPosterCard(
-                            game = game,
-                            stats = store.statsFor(game),
-                            isFavorite = game.id in state.config.favoriteGameIds,
-                            onToggleFav = { store.toggleFavorite(game) },
-                            onClick = { store.openGame(game) }
-                        )
+                    if (filteredGames.isEmpty()) {
+                        item(span = { GridItemSpan(columns) }) {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.StarBorder, null, tint = VaultPalette.Gold, modifier = Modifier.size(30.dp))
+                                    Text(
+                                        if (discoveryFilter == QuickDiscoveryFilter.FAVORITES) "No Favorites Pinned Yet" else "No Matching Games",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                    Text(
+                                        if (discoveryFilter == QuickDiscoveryFilter.FAVORITES) "Tap the ★ star on any game card to pin your go-to flight favorites here."
+                                        else "Try clearing your search or choosing All $totalGames games.",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Button(
+                                        onClick = {
+                                            searchQuery = ""
+                                            discoveryFilter = QuickDiscoveryFilter.ALL
+                                            mobileCategoryFilter = null
+                                        },
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("Show All $totalGames Games", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Crisp Game Poster Cards
+                        items(filteredGames, key = { it.id }) { game ->
+                            GameVaultPosterCard(
+                                game = game,
+                                stats = store.statsFor(game),
+                                isFavorite = game.id in state.config.favoriteGameIds,
+                                onToggleFav = { store.toggleFavorite(game) },
+                                onClick = { store.openGame(game) }
+                            )
+                        }
                     }
                 }
 
-                // Mobile Bottom 5-Tab Navigation Dock
-                if (!isDesktop) {
+                // Mobile Bottom 5-Tab Navigation Dock (Hidden in Kids Safe Child-Lock Mode)
+                if (!isDesktop && !isKidsLocked) {
                     MobileVaultBottomBar(
                         activeTab = state.activeTab,
-                        onSelect = { searchQuery = ""; mobileCategoryFilter = null; store.selectTab(it) }
+                        onSelect = {
+                            searchQuery = ""
+                            discoveryFilter = QuickDiscoveryFilter.ALL
+                            mobileCategoryFilter = null
+                            store.selectTab(it)
+                        }
                     )
                 }
             }
         }
+
+        if (showParentExitDialog) {
+            ParentMathGateDialog(
+                onDismiss = { showParentExitDialog = false },
+                onUnlocked = {
+                    showParentExitDialog = false
+                    store.setKidsSafeMode(false)
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun ParentMathGateDialog(
+    onDismiss: () -> Unit,
+    onUnlocked: () -> Unit
+) {
+    val pair = remember {
+        listOf(7 to 8, 6 to 9, 8 to 7, 9 to 6, 7 to 9, 8 to 8).random()
+    }
+    val expected = pair.first * pair.second
+    var input by remember { mutableStateOf("") }
+    var wrongAttempt by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.LockOpen, null, tint = VaultPalette.Emerald, modifier = Modifier.size(22.dp))
+                Text("Parent Exit Gate", fontSize = 17.sp, fontWeight = FontWeight.Black)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Solve this quick math check to exit Kids Safe Mode:",
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.5.dp, if (wrongAttempt) VaultPalette.Coral else VaultPalette.Emerald.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "${pair.first} × ${pair.second} = ${input.ifEmpty { "?" }}",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (wrongAttempt) {
+                            Text("Try again — check the answer", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Coral)
+                        }
+                    }
+                }
+                // Touch-friendly 0-9 keypad so parents can unlock effortlessly on phone, tablet, or desktop
+                val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("C", "0", "⌫"))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    rows.forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { key ->
+                                Surface(
+                                    onClick = {
+                                        wrongAttempt = false
+                                        when (key) {
+                                            "C" -> input = ""
+                                            "⌫" -> if (input.isNotEmpty()) input = input.dropLast(1)
+                                            else -> if (input.length < 3) input += key
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.background,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.weight(1f).height(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(key, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Stay Locked", fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (input.toIntOrNull() == expected) {
+                        onUnlocked()
+                    } else {
+                        wrongAttempt = true
+                        input = ""
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Emerald, contentColor = Color.White)
+            ) {
+                Text("Unlock", fontWeight = FontWeight.Black)
+            }
+        }
+    )
 }
 
 @Composable
@@ -639,8 +942,13 @@ private fun DesktopVaultSidebar(
     onSelectTab: (VaultTab) -> Unit,
     onToggleSound: () -> Unit,
     onCycleTheme: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onEnterKidsLock: () -> Unit,
+    onRequestParentExit: () -> Unit
 ) {
+    val totalGames = GameId.entries.size
+    val isKidsLocked = state.config.kidsSafeModeEnabled
+
     Row(modifier = Modifier.width(256.dp).fillMaxHeight()) {
         Column(
             modifier = Modifier
@@ -650,64 +958,98 @@ private fun DesktopVaultSidebar(
                 .padding(horizontal = 14.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Surface(shape = RoundedCornerShape(13.dp), modifier = Modifier.size(40.dp), shadowElevation = 4.dp) {
                         Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                     Column {
-                        Text("Top Offline", fontSize = 16.5.sp, fontWeight = FontWeight.Black)
-                        Text("50 Games • 0 Ads", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (isKidsLocked) "Kids Safe" else "Top Offline", fontSize = 16.5.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            if (isKidsLocked) "Child-Lock • 0 Ads" else "$totalGames Games • 0 Ads",
+                            fontSize = 11.sp,
+                            color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
-                CompactSearchInput(value = searchQuery, onValueChange = onSearchChange, placeholder = "Search 50 games…")
+                if (isKidsLocked) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = VaultPalette.Emerald.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.42f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Lock, null, tint = VaultPalette.Emerald, modifier = Modifier.size(16.dp))
+                                Text("Kids Mode Active", fontSize = 13.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                            }
+                            Text(
+                                "Only calm, kid-safe puzzles and Zen relaxation toys are visible.",
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    CompactSearchInput(value = searchQuery, onValueChange = onSearchChange, placeholder = "Search $totalGames games…")
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    VaultTab.entries.forEachIndexed { idx, tab ->
-                        val selected = state.activeTab == tab && searchQuery.isBlank()
-                        val icon = when (tab) {
-                            VaultTab.HOME -> Icons.Rounded.Home
-                            VaultTab.DAILY -> Icons.Rounded.Bolt
-                            VaultTab.BOARD -> Icons.Rounded.SmartToy
-                            VaultTab.LOGIC -> Icons.Rounded.GridOn
-                            VaultTab.WORDS -> Icons.Rounded.Spellcheck
-                            VaultTab.ARCADE -> Icons.Rounded.Style
-                        }
-                        val count = when (tab) {
-                            VaultTab.HOME -> 50
-                            VaultTab.DAILY -> 10
-                            VaultTab.BOARD -> 12
-                            VaultTab.LOGIC -> 12
-                            VaultTab.WORDS -> 7
-                            VaultTab.ARCADE -> 9
-                        }
-                        Surface(
-                            onClick = { onSelectTab(tab) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            modifier = Modifier.fillMaxWidth().height(40.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        VaultTab.entries.forEachIndexed { idx, tab ->
+                            val selected = state.activeTab == tab && searchQuery.isBlank()
+                            val icon = when (tab) {
+                                VaultTab.HOME -> Icons.Rounded.Home
+                                VaultTab.DAILY -> Icons.Rounded.Bolt
+                                VaultTab.BOARD -> Icons.Rounded.SmartToy
+                                VaultTab.LOGIC -> Icons.Rounded.GridOn
+                                VaultTab.WORDS -> Icons.Rounded.Spellcheck
+                                VaultTab.ARCADE -> Icons.Rounded.Style
+                                VaultTab.PARTY -> Icons.Rounded.SportsEsports
+                                VaultTab.ZEN -> Icons.Rounded.Spa
+                            }
+                            val count = when (tab) {
+                                VaultTab.HOME -> totalGames
+                                VaultTab.DAILY -> GameId.byCategory(GameCategory.DAILY_VIRAL).size
+                                VaultTab.BOARD -> GameId.byCategory(GameCategory.BOARD_BOT).size
+                                VaultTab.LOGIC -> GameId.byCategory(GameCategory.LOGIC_GRID).size
+                                VaultTab.WORDS -> GameId.byCategory(GameCategory.WORD_CIPHER).size
+                                VaultTab.ARCADE -> GameId.byCategory(GameCategory.CARDS_ARCADE).size
+                                VaultTab.PARTY -> GameId.byCategory(GameCategory.PARTY_PHYSICS).size
+                                VaultTab.ZEN -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN).size
+                            }
+                            Surface(
+                                onClick = { onSelectTab(tab) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                modifier = Modifier.fillMaxWidth().height(38.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Icon(icon, null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        Icon(icon, null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+                                        Text(
+                                            tab.label,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Text(
-                                        tab.label,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                        "$count  ⌘${idx + 1}",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (selected) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                                     )
                                 }
-                                Text(
-                                    "$count  ⌘${idx + 1}",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-                                )
                             }
                         }
                     }
@@ -715,55 +1057,80 @@ private fun DesktopVaultSidebar(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = VaultPalette.Gold.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.32f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                if (isKidsLocked) {
+                    Button(
+                        onClick = onRequestParentExit,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Emerald, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(40.dp)
                     ) {
-                        Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(17.dp))
-                        Column {
-                            Text("Thinking Bot: ${botSkill.label}", fontSize = 12.sp, fontWeight = FontWeight.Black)
-                            Text("${botSkill.eloTag} • Offline AI", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Rounded.LockOpen, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Parent Exit", fontSize = 12.5.sp, fontWeight = FontWeight.Black)
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = VaultPalette.Gold.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.32f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(17.dp))
+                            Column {
+                                Text("Thinking Bot: ${botSkill.label}", fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                Text("${botSkill.eloTag} • Offline AI", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = onToggleSound,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1f).height(36.dp)
-                    ) {
-                        Icon(if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (state.config.musicEnabled) "Music" else "Off", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = onToggleSound,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Icon(if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (state.config.musicEnabled) "Music" else "Off", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onCycleTheme,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Icon(Icons.Rounded.Palette, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(themeMode.label.substringBefore(" "), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                    OutlinedButton(
-                        onClick = onCycleTheme,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.weight(1f).height(36.dp)
-                    ) {
-                        Icon(Icons.Rounded.Palette, null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(themeMode.label.substringBefore(" "), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedButton(
+                            onClick = onEnterKidsLock,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChildCare, null, tint = VaultPalette.Emerald, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Kids Lock", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenSettings,
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Settings", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
-                }
-                OutlinedButton(
-                    onClick = onOpenSettings,
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.fillMaxWidth().height(38.dp)
-                ) {
-                    Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Settings & Bot AI", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -1002,7 +1369,7 @@ private fun GameVaultPosterCard(
 
 @Composable
 private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Unit) {
-    val mobileTabs = listOf(VaultTab.HOME, VaultTab.DAILY, VaultTab.BOARD, VaultTab.LOGIC, VaultTab.ARCADE)
+    val mobileTabs = listOf(VaultTab.HOME, VaultTab.PARTY, VaultTab.BOARD, VaultTab.LOGIC, VaultTab.ZEN)
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 4.dp,
@@ -1016,20 +1383,21 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 mobileTabs.forEach { tab ->
-                    val selected = activeTab == tab || (tab == VaultTab.ARCADE && activeTab == VaultTab.WORDS)
+                    val selected = activeTab == tab ||
+                        (tab == VaultTab.HOME && (activeTab == VaultTab.DAILY || activeTab == VaultTab.WORDS || activeTab == VaultTab.ARCADE))
                     val icon = when (tab) {
                         VaultTab.HOME -> Icons.Rounded.Home
-                        VaultTab.DAILY -> Icons.Rounded.Bolt
+                        VaultTab.PARTY -> Icons.Rounded.SportsEsports
                         VaultTab.BOARD -> Icons.Rounded.SmartToy
                         VaultTab.LOGIC -> Icons.Rounded.GridOn
-                        else -> Icons.Rounded.Style
+                        else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
                         VaultTab.HOME -> "Home"
-                        VaultTab.DAILY -> "Daily"
+                        VaultTab.PARTY -> "2P & Fun"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
-                        else -> "More"
+                        else -> "Zen"
                     }
                     Surface(
                         onClick = { onSelect(tab) },
@@ -1479,6 +1847,20 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Text("Kids Safe Child-Lock Mode", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Show only calm kid-safe & Zen games behind a Parent Math Exit Gate", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = state.config.kidsSafeModeEnabled,
+                            onCheckedChange = { enabled ->
+                                store.setKidsSafeMode(enabled)
+                                if (enabled) store.openHome()
+                            }
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
                             Text("Zero Internet Permission Verified", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald)
                             Text("No ads, no trackers, no accounts — ever.", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -1492,6 +1874,7 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
 
 @Composable
 private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
+    val totalGames = GameId.entries.size
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { store.openHome() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
@@ -1505,10 +1888,10 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
             Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.size(88.dp)) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
-            Text("Own All 50 Offline Games Forever", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text("Own All $totalGames Offline Games Forever", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text("One-time ${TopGamesStore.LIFETIME_PRICE} unlock. Replaces 20 ad-bloated puzzle apps. Zero subscriptions, zero Wi-Fi.", fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Button(
-                onClick = { store.openHome(); store.showToast("All 50 Offline Games Active!") },
+                onClick = { store.openHome(); store.showToast("All $totalGames Offline Games Active!") },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {

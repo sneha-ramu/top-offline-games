@@ -23,18 +23,26 @@ class TopGamesAuditAndScreenshotTest {
 
     // ==================== 1. CATALOG, STORE, DAILY LINEUP & AUDIO SYNTH ====================
     @Test
-    fun test01_All50GamesCatalogPersistenceDailyAndSoundSynth() {
+    fun test01_All70GamesCatalogPersistenceDailyAndSoundSynth() {
         val store = freshStore()
-        assertEquals(50, GameId.entries.size, "Must ship all 50 offline games")
-        assertEquals(50, GameId.entries.map { it.id }.distinct().size, "All 50 game IDs must be unique")
-        assertEquals((1..50).toList(), GameId.entries.map { it.number }, "Game numbers must run 1..50")
+        assertEquals(70, GameId.entries.size, "Must ship all 70 offline games")
+        assertEquals(70, GameId.entries.map { it.id }.distinct().size, "All 70 game IDs must be unique")
+        assertEquals((1..70).toList(), GameId.entries.map { it.number }, "Game numbers must run 1..70")
 
-        // Verify all 5 tabs have full game lineups summing to 50
+        // Verify all 7 categories sum cleanly to 70
         assertEquals(10, GameId.byCategory(GameCategory.DAILY_VIRAL).size)
         assertEquals(12, GameId.byCategory(GameCategory.BOARD_BOT).size)
         assertEquals(12, GameId.byCategory(GameCategory.LOGIC_GRID).size)
         assertEquals(7, GameId.byCategory(GameCategory.WORD_CIPHER).size)
         assertEquals(9, GameId.byCategory(GameCategory.CARDS_ARCADE).size)
+        assertEquals(12, GameId.byCategory(GameCategory.PARTY_PHYSICS).size)
+        assertEquals(8, GameId.byCategory(GameCategory.ANTISTRESS_ZEN).size)
+
+        // Verify Smart Discovery filter tags have healthy coverage
+        assertTrue(GameId.entries.count { it.isTwoPlayer } >= 10, "Must have >=10 2P Pass & Play games")
+        assertTrue(GameId.entries.count { it.isQuick2Min } >= 15, "Must have >=15 Quick 2-Min games")
+        assertTrue(GameId.entries.count { it.isKidsSafe } >= 14, "Must have >=14 Kids Safe games")
+        assertTrue(GameId.entries.count { it.isBrainteaser } >= 18, "Must have >=18 Brainteasers")
 
         // Splash -> Onboarding -> Home flow
         assertEquals(VaultScreen.SPLASH, store.state.value.currentScreen)
@@ -43,7 +51,7 @@ class TopGamesAuditAndScreenshotTest {
         store.completeOnboarding()
         assertEquals(VaultScreen.HOME, store.state.value.currentScreen)
 
-        // Open, play, favorite, and record wins across all 50 games
+        // Open, play, favorite, and record wins across all 70 games
         GameId.entries.forEach { game ->
             store.openGame(game)
             store.recordWin(game, score = 120)
@@ -58,13 +66,21 @@ class TopGamesAuditAndScreenshotTest {
         store.recordWin(daily.first(), score = 200)
         assertTrue(store.isDailyCompletedToday(daily.first()))
 
-        // Bot skill & 3 Themes persist cleanly across reload
+        // Kids Safe Child-Lock Mode toggles & persists cleanly
+        assertFalse(store.state.value.config.kidsSafeModeEnabled)
+        store.setKidsSafeMode(true)
+        assertTrue(store.state.value.config.kidsSafeModeEnabled)
+
+        // Bot skill, Kids Safe Mode & 3 Themes persist cleanly across reload
         store.setThemeMode(VaultThemeMode.EMERALD_CLUB)
         store.setBotSkill(BotSkillLevel.GRANDMASTER)
         val reloaded = TopGamesStore()
         assertEquals(VaultThemeMode.EMERALD_CLUB.id, reloaded.state.value.config.themeModeId)
         assertEquals(BotSkillLevel.GRANDMASTER.id, reloaded.state.value.config.botSkillId)
+        assertTrue(reloaded.state.value.config.kidsSafeModeEnabled)
         assertTrue(reloaded.state.value.config.onboardingCompleted)
+        reloaded.setKidsSafeMode(false)
+        assertFalse(reloaded.state.value.config.kidsSafeModeEnabled)
 
         // Shared cross-platform WAV audio synth + 12-second ambient music loop verification
         val pcm = SharedGameSoundSynth.synthesizeMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
@@ -75,7 +91,7 @@ class TopGamesAuditAndScreenshotTest {
         assertEquals(44 + pcm.size * 2, wav.size)
         val musicLoop = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
         assertEquals(SharedGameSoundSynth.SAMPLE_RATE * 12, musicLoop.size)
-        assertTrue(GameId.entries.all { it.howToPlaySteps().size >= 2 }, "All 50 games must include How to Play steps")
+        assertTrue(GameId.entries.all { it.howToPlaySteps().size >= 2 }, "All 70 games must include How to Play steps")
 
         // Verify Win / Loss / Draw outcome banners & game-specific SFX calls
         store.openGame(GameId.ULTIMATE_TTT)
@@ -92,6 +108,7 @@ class TopGamesAuditAndScreenshotTest {
         store.playLadderClimb()
         store.playSnakeSlide()
         store.playBubblePop()
+        store.playChime(523.25)
     }
 
     // ==================== 2. THINKING AI BOT ENGINE (CHESS, FOUR-IN-ROW, REVERSI, TTT) ====================
@@ -155,7 +172,7 @@ class TopGamesAuditAndScreenshotTest {
 
     // ==================== 4. GOOGLE/TESTRUN MULTI-VIEWPORT VISUAL SCREENSHOT SUITE ====================
     @Test
-    fun test04_RenderDesktopAndMobileScreenshotsAcrossAll5Tabs() {
+    fun test04_RenderDesktopAndMobileScreenshotsAcrossAll7Tabs() {
         val outDir = File("build/qa_screenshots")
         outDir.mkdirs()
 
@@ -189,23 +206,22 @@ class TopGamesAuditAndScreenshotTest {
 
         // Desktop flagship screens
         capture(desktop, "01_onboarding") { it.finishSplash() }
-        capture(desktop, "02_home_hub_obsidian") { it.completeOnboarding() }
-        capture(desktop, "03_tab_board_bot_felt") {
+        capture(desktop, "02_home_hub_70_games") { it.completeOnboarding() }
+        capture(desktop, "03_tab_party_physics") {
             it.completeOnboarding()
-            it.setThemeMode(VaultThemeMode.EMERALD_CLUB)
-            it.selectTab(VaultTab.BOARD)
+            it.selectTab(VaultTab.PARTY)
         }
-        capture(desktop, "04_chess_thinking_bot") {
+        capture(desktop, "04_tab_antistress_zen") {
+            it.completeOnboarding()
+            it.selectTab(VaultTab.ZEN)
+        }
+        capture(desktop, "05_chess_thinking_bot") {
             it.completeOnboarding()
             it.openGame(GameId.CHESS_BOT)
         }
-        capture(desktop, "05_block_clear_8x8") {
+        capture(desktop, "06_pool_8_ball") {
             it.completeOnboarding()
-            it.openGame(GameId.BLOCK_CLEAR)
-        }
-        capture(desktop, "06_liquid_sort_glass") {
-            it.completeOnboarding()
-            it.openGame(GameId.LIQUID_SORT)
+            it.openGame(GameId.POOL_8_BALL)
         }
         capture(desktop, "07_ludo_15x15_board") {
             it.completeOnboarding()
@@ -216,44 +232,44 @@ class TopGamesAuditAndScreenshotTest {
             it.openGame(GameId.SNAKES_LADDERS)
         }
 
-        // Mobile portrait flagship screens
+        // Mobile portrait flagship screens (Wave 1 + Wave 2)
         capture(phone, "01_onboarding") { it.finishSplash() }
-        capture(phone, "02_home_hub_levels") { it.completeOnboarding() }
-        capture(phone, "03_ludo_15x15_board") {
+        capture(phone, "02_home_hub_70_games") { it.completeOnboarding() }
+        capture(phone, "03_kids_safe_mode_home") {
+            it.completeOnboarding()
+            it.setKidsSafeMode(true)
+        }
+        capture(phone, "04_air_hockey_2p") {
+            it.completeOnboarding()
+            it.openGame(GameId.AIR_HOCKEY_2P)
+        }
+        capture(phone, "05_pool_8_ball") {
+            it.completeOnboarding()
+            it.openGame(GameId.POOL_8_BALL)
+        }
+        capture(phone, "06_fruit_slice_blade") {
+            it.completeOnboarding()
+            it.openGame(GameId.FRUIT_SLICE)
+        }
+        capture(phone, "07_bubble_wrap_zen") {
+            it.completeOnboarding()
+            it.openGame(GameId.BUBBLE_WRAP_ZEN)
+        }
+        capture(phone, "08_glow_mandala_zen") {
+            it.completeOnboarding()
+            it.openGame(GameId.GLOW_MANDALA_ZEN)
+        }
+        capture(phone, "09_ludo_15x15_board") {
             it.completeOnboarding()
             it.openGame(GameId.LUDO_RACE)
         }
-        capture(phone, "04_snakes_ladders_wood") {
+        capture(phone, "10_snakes_ladders_wood") {
             it.completeOnboarding()
             it.openGame(GameId.SNAKES_LADDERS)
         }
-        capture(phone, "05_color_flow_pipes") {
-            it.completeOnboarding()
-            it.openGame(GameId.COLOR_FLOW)
-        }
-        capture(phone, "06_word_search_capsules") {
-            it.completeOnboarding()
-            it.openGame(GameId.WORD_SEARCH)
-        }
-        capture(phone, "07_spelling_hive_hex") {
-            it.completeOnboarding()
-            it.openGame(GameId.SPELLING_HIVE)
-        }
-        capture(phone, "08_klondike_solitaire_felt") {
+        capture(phone, "11_klondike_solitaire_felt") {
             it.completeOnboarding()
             it.openGame(GameId.KLONDIKE_SOLITAIRE)
-        }
-        capture(phone, "09_classic_snake_arcade") {
-            it.completeOnboarding()
-            it.openGame(GameId.CLASSIC_SNAKE)
-        }
-        capture(phone, "10_slitherlink_loop") {
-            it.completeOnboarding()
-            it.openGame(GameId.SLITHERLINK_LOOP)
-        }
-        capture(phone, "11_polyomino_fit") {
-            it.completeOnboarding()
-            it.openGame(GameId.TANGRAM_FIT)
         }
         capture(phone, "12_ttt_victory_poppers") {
             it.completeOnboarding()
@@ -271,6 +287,6 @@ class TopGamesAuditAndScreenshotTest {
         capture(large150, "home_hub_150") { it.completeOnboarding() }
 
         val rendered = outDir.listFiles { f -> f.extension == "png" }?.size ?: 0
-        assertTrue(rendered >= 22, "Expected >=22 QA screenshots across Desktop, Phone & Accessibility viewports")
+        assertTrue(rendered >= 23, "Expected >=23 QA screenshots across Desktop, Phone & Accessibility viewports")
     }
 }

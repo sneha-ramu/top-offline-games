@@ -250,6 +250,20 @@ class TopGamesStore(
         persist(_state.value.config.copy(hapticsEnabled = next))
     }
 
+    fun setKidsSafeMode(enabled: Boolean) {
+        persist(_state.value.config.copy(kidsSafeModeEnabled = enabled))
+        _state.value = _state.value.copy(
+            currentScreen = VaultScreen.HOME,
+            activeTab = VaultTab.HOME,
+            activeOutcome = null
+        )
+        showToast(if (enabled) "Kids Safe Mode Active (Parent Lock On)" else "Full 70-Game Vault Unlocked")
+    }
+
+    fun playChime(freqHz: Double) {
+        if (_state.value.config.soundEnabled) sound.playTone(freqHz, 165)
+    }
+
     fun playTap() {
         // Soft, quiet tactile cue only when used inside games (never on tabs/navigation)
         if (_state.value.config.soundEnabled) sound.playTone(460.0, 32)

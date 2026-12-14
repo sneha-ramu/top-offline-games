@@ -1,0 +1,1965 @@
+package com.topgames.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.topgames.core.GameId
+import com.topgames.core.TopGamesStore
+import com.topgames.core.TopGamesUiState
+import com.topgames.core.currentEpochMillis
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.random.Random
+
+// ==================== #51 AIR HOCKEY 2P / VS BOT (60FPS NEON RINK) ====================
+@Composable
+fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
+    var vsBot by remember { mutableStateOf(true) }
+    var p1Score by remember { mutableStateOf(0) }
+    var p2Score by remember { mutableStateOf(0) }
+    var done by remember { mutableStateOf(false) }
+
+    // Normalized rink coords: x in 0..1, y in 0..1 (top = P2/Bot, bottom = P1/You)
+    var puckX by remember { mutableStateOf(0.5f) }
+    var puckY by remember { mutableStateOf(0.5f) }
+    var puckVx by remember { mutableStateOf(0.008f) }
+    var puckVy by remember { mutableStateOf(0.011f) }
+    var p1X by remember { mutableStateOf(0.5f) }
+    var p1Y by remember { mutableStateOf(0.84f) }
+    var p2X by remember { mutableStateOf(0.5f) }
+    var p2Y by remember { mutableStateOf(0.16f) }
+    var goalFlash by remember { mutableStateOf(0) }
+
+    fun servePuck(towardBottom: Boolean) {
+        puckX = 0.5f
+        puckY = if (towardBottom) 0.42f else 0.58f
+        val rng = Random(currentEpochMillis().toInt() + p1Score * 17 + p2Score * 31)
+        puckVx = (rng.nextFloat() - 0.5f) * 0.016f
+        puckVy = if (towardBottom) 0.012f else -0.012f
+    }
+
+    fun resetHockey(bot: Boolean = vsBot) {
+        vsBot = bot
+        p1Score = 0
+        p2Score = 0
+        done = false
+        p1X = 0.5f; p1Y = 0.84f
+        p2X = 0.5f; p2Y = 0.16f
+        servePuck(true)
+        store.clearOutcome()
+    }
+
+    LaunchedEffect(done, vsBot) {
+        val puckR = 0.036f
+        val padR = 0.072f
+        val hitDist = puckR + padR
+        while (!done) {
+            delay(16L)
+            if (goalFlash > 0) goalFlash--
+
+            // Smart AI Bot paddle tracking on top half
+            if (vsBot) {
+                val targetX = if (puckY < 0.55f) puckX else 0.5f + (puckX - 0.5f) * 0.45f
+                val targetY = if (puckY < 0.44f && puckY > 0.10f) (puckY - 0.03f).coerceIn(0.09f, 0.43f) else 0.14f
+                val maxSpd = 0.024f
+                p2X = (p2X + (targetX - p2X).coerceIn(-maxSpd, maxSpd)).coerceIn(padR, 1f - padR)
+                p2Y = (p2Y + (targetY - p2Y).coerceIn(-maxSpd * 0.8f, maxSpd * 0.8f)).coerceIn(padR, 0.46f)
+            }
+
+            // Advance puck
+            var nx = puckX + puckVx
+            var ny = puckY + puckVy
+            var nvx = puckVx * 0.996f
+            var nvy = puckVy * 0.996f
+
+            // Side wall bounce
+            if (nx < puckR) { nx = puckR; nvx = abs(nvx); store.playTap() }
+            if (nx > 1f - puckR) { nx = 1f - puckR; nvx = -abs(nvx); store.playTap() }
+
+            // Goal check (middle 34% of top & bottom walls)
+            val inGoalMouth = nx in 0.33f..0.67f
+            if (ny < puckR) {
+                if (inGoalMouth) {
+                    p1Score++
+                    goalFlash = 14
+                    store.playGood()
+                    if (p1Score >= 7) {
+                        done = true
+                        store.recordWin(GameId.AIR_HOCKEY_2P, 260, if (vsBot) "Air Hockey Champion!" else "Blue (P1) Wins!")
+                    } else servePuck(false)
+                    continue
+                } else {
+                    ny = puckR; nvy = abs(nvy); store.playTap()
+                }
+            } else if (ny > 1f - puckR) {
+                if (inGoalMouth) {
+                    p2Score++
+                    goalFlash = 14
+                    store.playError()
+                    if (p2Score >= 7) {
+                        done = true
+                        if (vsBot) store.recordLoss(GameId.AIR_HOCKEY_2P, "AI Bot Wins Air Hockey!")
+                        else store.recordWin(GameId.AIR_HOCKEY_2P, 260, "Red (P2) Wins!")
+                    } else servePuck(true)
+                    continue
+                } else {
+                    ny = 1f - puckR; nvy = -abs(nvy); store.playTap()
+                }
+            }
+
+            // Elastic paddle collisions (P1 & P2)
+            listOf(p1X to p1Y, p2X to p2Y).forEach { (px, py) ->
+                val dx = nx - px
+                val dy = ny - py
+                val dist = hypot(dx, dy)
+                if (dist < hitDist && dist > 0.0001f) {
+                    val ux = dx / dist
+                    val uy = dy / dist
+                    nx = (px + ux * (hitDist + 0.004f)).coerceIn(puckR, 1f - puckR)
+                    ny = (py + uy * (hitDist + 0.004f)).coerceIn(puckR, 1f - puckR)
+                    val speed = max(hypot(nvx, nvy) * 1.08f, 0.023f).coerceAtMost(0.036f)
+                    nvx = ux * speed
+                    nvy = uy * speed
+                    store.playClack()
+                }
+            }
+
+            puckX = nx; puckY = ny; puckVx = nvx; puckVy = nvy
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = { resetHockey(true) }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("vs Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                }
+            }
+            Surface(onClick = { resetHockey(false) }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("2P Split-Screen", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        VaultStatBar(
+            listOf(
+                (if (vsBot) "Blue (You)" else "Blue (P1)") to "$p1Score / 7",
+                (if (vsBot) "Red (Bot)" else "Red (P2)") to "$p2Score / 7",
+                "Mode" to if (vsBot) "AI" else "2P Touch"
+            )
+        )
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val h = maxHeight
+            val w = minOf(maxWidth, h * 0.66f)
+            val latestBot by rememberUpdatedState(vsBot)
+
+            Surface(
+                modifier = Modifier.size(w, h),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF081122),
+                border = BorderStroke(3.dp, if (goalFlash > 0) VaultPalette.Gold else Color(0xFF38BDF8))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            // Supports simultaneous dual-finger touch for 2P Split-Screen!
+                            awaitEachGesture {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    event.changes.forEach { change ->
+                                        if (change.pressed) {
+                                            val nx = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
+                                            val ny = (change.position.y / size.height).coerceIn(0.08f, 0.92f)
+                                            if (ny >= 0.5f) {
+                                                p1X = nx
+                                                p1Y = ny.coerceIn(0.54f, 0.92f)
+                                            } else if (!latestBot) {
+                                                p2X = nx
+                                                p2Y = ny.coerceIn(0.08f, 0.46f)
+                                            }
+                                            change.consume()
+                                        }
+                                    }
+                                    if (event.changes.none { it.pressed }) break
+                                }
+                            }
+                        }
+                ) {
+                    val rw = size.width
+                    val rh = size.height
+                    // Rink center line & faceoff circles
+                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.35f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 3f)
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.25f), radius = rw * 0.22f, center = Offset(rw / 2f, rh / 2f), style = Stroke(3f))
+                    // Top & bottom goal creases
+                    drawArc(Color(0xFFEF4444).copy(alpha = 0.5f), 0f, 180f, false, Offset(rw * 0.30f, -rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                    drawArc(Color(0xFF38BDF8).copy(alpha = 0.5f), 180f, 180f, false, Offset(rw * 0.30f, rh - rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                    // Goal mouths
+                    drawLine(Color(0xFFEF4444), Offset(rw * 0.33f, 2f), Offset(rw * 0.67f, 2f), strokeWidth = 8f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFF38BDF8), Offset(rw * 0.33f, rh - 2f), Offset(rw * 0.67f, rh - 2f), strokeWidth = 8f, cap = StrokeCap.Round)
+
+                    // P2 / Bot Red Mallet
+                    val c2 = Offset(p2X * rw, p2Y * rh)
+                    drawCircle(Color(0xFFEF4444).copy(alpha = 0.35f), radius = rw * 0.11f, center = c2)
+                    drawCircle(Color(0xFFDC2626), radius = rw * 0.082f, center = c2)
+                    drawCircle(Color.White, radius = rw * 0.082f, center = c2, style = Stroke(2.5f))
+                    drawCircle(Color(0xFFFCA5A5), radius = rw * 0.032f, center = c2)
+
+                    // P1 / You Blue Mallet
+                    val c1 = Offset(p1X * rw, p1Y * rh)
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.35f), radius = rw * 0.11f, center = c1)
+                    drawCircle(Color(0xFF0284C7), radius = rw * 0.082f, center = c1)
+                    drawCircle(Color.White, radius = rw * 0.082f, center = c1, style = Stroke(2.5f))
+                    drawCircle(Color(0xFFBAE6FD), radius = rw * 0.032f, center = c1)
+
+                    // Glowing Neon Puck
+                    val pk = Offset(puckX * rw, puckY * rh)
+                    drawCircle(VaultPalette.Gold.copy(alpha = 0.42f), radius = rw * 0.068f, center = pk)
+                    drawCircle(Color.White, radius = rw * 0.044f, center = pk)
+                    drawCircle(VaultPalette.Gold, radius = rw * 0.032f, center = pk)
+                }
+            }
+        }
+
+        Button(onClick = { resetHockey(vsBot) }, modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)) {
+            Text("Restart Match", fontSize = 12.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+// ==================== #52 8-BALL POCKET POOL (PULL-BACK CUE PHYSICS) ====================
+private data class PoolBall(val id: Int, val x: Float, val y: Float, val vx: Float, val vy: Float, val color: Color, val pocketed: Boolean = false)
+
+@Composable
+fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
+    fun initialRack(): List<PoolBall> {
+        val cols = listOf(
+            Color(0xFFFACC15), Color(0xFF2563EB), Color(0xFFEF4444),
+            Color(0xFF7C3AED), Color(0xFFF97316), Color(0xFF22C55E),
+            Color(0xFFEC4899), Color(0xFF111827) // id 8 is 8-ball
+        )
+        val out = mutableListOf(PoolBall(0, 0.5f, 0.78f, 0f, 0f, Color.White))
+        val rows = listOf(
+            listOf(0 to 0.50f),
+            listOf(1 to 0.455f, 2 to 0.545f),
+            listOf(3 to 0.41f, 7 to 0.50f, 4 to 0.59f),
+            listOf(5 to 0.455f, 6 to 0.545f)
+        )
+        rows.forEachIndexed { rIdx, row ->
+            val y = 0.28f - rIdx * 0.046f
+            row.forEach { (cIdx, x) ->
+                out += PoolBall(cIdx + 1, x, y, 0f, 0f, cols[cIdx])
+            }
+        }
+        return out
+    }
+
+    var balls by remember { mutableStateOf(initialRack()) }
+    var shots by remember { mutableStateOf(0) }
+    var won by remember { mutableStateOf(false) }
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragCur by remember { mutableStateOf<Offset?>(null) }
+
+    val pockets = remember {
+        listOf(0.05f to 0.04f, 0.95f to 0.04f, 0.04f to 0.50f, 0.96f to 0.50f, 0.05f to 0.96f, 0.95f to 0.96f)
+    }
+    val anyMoving = remember(balls) { balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0005f } }
+
+    LaunchedEffect(anyMoving, won) {
+        val rad = 0.030f
+        while (balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0005f } && !won) {
+            delay(16L)
+            val list = balls.toMutableList()
+            // Move & rail bounce
+            for (i in list.indices) {
+                val b = list[i]
+                if (b.pocketed) continue
+                var nx = b.x + b.vx
+                var ny = b.y + b.vy
+                var nvx = b.vx * 0.978f
+                var nvy = b.vy * 0.978f
+                if (hypot(nvx, nvy) < 0.00045f) { nvx = 0f; nvy = 0f }
+
+                // Pocket check
+                val sunk = pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.060f }
+                if (sunk) {
+                    if (b.id == 0) {
+                        // Scratch: respawn cue ball
+                        nx = 0.5f; ny = 0.78f; nvx = 0f; nvy = 0f
+                        store.playError()
+                    } else {
+                        list[i] = b.copy(pocketed = true, vx = 0f, vy = 0f)
+                        store.playGood()
+                        continue
+                    }
+                }
+                if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f; store.playTap() }
+                if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f; store.playTap() }
+                if (ny < 0.06f) { ny = 0.06f; nvy = abs(nvy) * 0.86f; store.playTap() }
+                if (ny > 0.94f) { ny = 0.94f; nvy = -abs(nvy) * 0.86f; store.playTap() }
+                list[i] = b.copy(x = nx, y = ny, vx = nvx, vy = nvy)
+            }
+            // Ball-to-ball elastic collisions
+            for (i in 0 until list.size) {
+                for (j in i + 1 until list.size) {
+                    val a = list[i]; val b = list[j]
+                    if (a.pocketed || b.pocketed) continue
+                    val dx = b.x - a.x
+                    val dy = b.y - a.y
+                    val d = hypot(dx, dy)
+                    val minD = rad * 2f
+                    if (d < minD && d > 0.0001f) {
+                        val nx = dx / d; val ny = dy / d
+                        val overlap = (minD - d) * 0.52f
+                        val rvx = b.vx - a.vx; val rvy = b.vy - a.vy
+                        val velAlong = rvx * nx + rvy * ny
+                        var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
+                        if (velAlong < 0f) {
+                            val imp = velAlong * 0.94f
+                            avx += imp * nx; avy += imp * ny
+                            bvx -= imp * nx; bvy -= imp * ny
+                            store.playClack()
+                        }
+                        list[i] = a.copy(x = a.x - nx * overlap, y = a.y - ny * overlap, vx = avx, vy = avy)
+                        list[j] = b.copy(x = b.x + nx * overlap, y = b.y + ny * overlap, vx = bvx, vy = bvy)
+                    }
+                }
+            }
+            balls = list
+            if (list.drop(1).all { it.pocketed } && !won) {
+                won = true
+                store.recordWin(GameId.POOL_8_BALL, (320 - shots * 10).coerceAtLeast(100), "Table Cleared in $shots Shots!")
+            }
+        }
+    }
+
+    val sunkCount = balls.drop(1).count { it.pocketed }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Pocketed" to "$sunkCount / 8", "Shots" to "$shots", "State" to if (anyMoving) "Rolling…" else "Aim Cue"))
+        Text(
+            if (won) "Clean table run in $shots shots!"
+            else "Pull back anywhere on the felt to aim the white cue ball, then release to shoot!",
+            fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+        )
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val h = maxHeight
+            val w = minOf(maxWidth, h * 0.62f)
+            val latestMoving by rememberUpdatedState(anyMoving)
+            val latestWon by rememberUpdatedState(won)
+
+            Surface(
+                modifier = Modifier.size(w, h),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF78350F),
+                border = BorderStroke(5.dp, Color(0xFF451A03))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    if (latestMoving || latestWon) return@detectDragGestures
+                                    dragStart = offset
+                                    dragCur = offset
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    if (dragStart != null) dragCur = change.position
+                                },
+                                onDragEnd = {
+                                    val s = dragStart; val e = dragCur
+                                    dragStart = null; dragCur = null
+                                    if (s != null && e != null && !latestMoving && !latestWon) {
+                                        val dx = (s.x - e.x) / size.width
+                                        val dy = (s.y - e.y) / size.height
+                                        val power = hypot(dx, dy).coerceAtMost(0.42f)
+                                        if (power > 0.02f) {
+                                            val scale = 0.095f
+                                            balls = balls.map { b ->
+                                                if (b.id == 0) b.copy(vx = dx * scale, vy = dy * scale) else b
+                                            }
+                                            shots++
+                                            store.playClack()
+                                        }
+                                    }
+                                },
+                                onDragCancel = { dragStart = null; dragCur = null }
+                            )
+                        }
+                ) {
+                    val tw = size.width; val th = size.height
+                    // Rich emerald billiard baize
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFF15803D), Color(0xFF0B4F27))),
+                        cornerRadius = CornerRadius(14f, 14f)
+                    )
+                    drawLine(Color.White.copy(alpha = 0.25f), Offset(tw * 0.08f, th * 0.78f), Offset(tw * 0.92f, th * 0.78f), strokeWidth = 2f)
+
+                    // 6 Corner & Side Pockets
+                    pockets.forEach { (px, py) ->
+                        drawCircle(Color(0xFF0A0A0A), radius = tw * 0.068f, center = Offset(px * tw, py * th))
+                        drawCircle(Color(0xFFD97706).copy(alpha = 0.6f), radius = tw * 0.068f, center = Offset(px * tw, py * th), style = Stroke(2.5f))
+                    }
+
+                    // Dotted Aim Line + Cue Stick when pulling back
+                    val s = dragStart; val e = dragCur
+                    val cue = balls.first()
+                    if (s != null && e != null && !anyMoving) {
+                        val cuePt = Offset(cue.x * tw, cue.y * th)
+                        val vx = s.x - e.x; val vy = s.y - e.y
+                        val len = hypot(vx, vy)
+                        if (len > 8f) {
+                            val ux = vx / len; val uy = vy / len
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.82f),
+                                start = cuePt,
+                                end = Offset(cuePt.x + ux * tw * 0.72f, cuePt.y + uy * tw * 0.72f),
+                                strokeWidth = 3f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
+                            )
+                            // Wooden Cue Stick behind cue ball
+                            val pull = min(len * 0.55f, tw * 0.35f)
+                            val stickStart = Offset(cuePt.x - ux * (tw * 0.055f + pull), cuePt.y - uy * (tw * 0.055f + pull))
+                            val stickEnd = Offset(stickStart.x - ux * tw * 0.42f, stickStart.y - uy * tw * 0.42f)
+                            drawLine(Color(0xFFD97706), stickStart, stickEnd, strokeWidth = 8f, cap = StrokeCap.Round)
+                            drawLine(Color(0xFFFEF3C7), stickStart, Offset(stickStart.x - ux * 16f, stickStart.y - uy * 16f), strokeWidth = 8f, cap = StrokeCap.Round)
+                        }
+                    }
+
+                    // Draw Glossy Billiard Balls
+                    balls.forEach { b ->
+                        if (b.pocketed) return@forEach
+                        val pt = Offset(b.x * tw, b.y * th)
+                        val r = tw * 0.044f
+                        drawCircle(Color.Black.copy(alpha = 0.35f), radius = r, center = Offset(pt.x + 2f, pt.y + 3f))
+                        drawCircle(b.color, radius = r, center = pt)
+                        if (b.id == 8) {
+                            drawCircle(Color.White, radius = r * 0.42f, center = pt)
+                        }
+                        drawCircle(Color.White.copy(alpha = 0.5f), radius = r * 0.25f, center = Offset(pt.x - r * 0.28f, pt.y - r * 0.28f))
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = { balls = initialRack(); shots = 0; won = false; store.clearOutcome(); store.playTap() },
+            modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)
+        ) { Text("Re-Rack 8-Ball Table", fontSize = 12.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+// ==================== #53 PRO DARTS 301 (OSCILLATING CROSSHAIR + VS BOT / 2P) ====================
+@Composable
+fun ProDartsGame(state: TopGamesUiState, store: TopGamesStore) {
+    var vsBot by remember { mutableStateOf(true) }
+    var p1Score by remember { mutableStateOf(301) }
+    var p2Score by remember { mutableStateOf(301) }
+    var p1Turn by remember { mutableStateOf(true) }
+    var phase by remember { mutableStateOf(0) } // 0 = Sweep X, 1 = Sweep Y
+    var sweepX by remember { mutableStateOf(0.5f) }
+    var sweepY by remember { mutableStateOf(0.5f) }
+    var darts by remember { mutableStateOf<List<Pair<Offset, Color>>>(emptyList()) }
+    var lastHit by remember { mutableStateOf("Tap Lock X when the vertical beam hits center!") }
+    var done by remember { mutableStateOf(false) }
+
+    fun scoreDart(nx: Float, ny: Float): Pair<Int, String> {
+        val dx = nx - 0.5f; val dy = ny - 0.5f
+        val d = hypot(dx, dy)
+        val sectors = listOf(6, 13, 4, 18, 1, 20, 5, 12, 9, 14, 11, 8, 16, 7, 19, 3, 17, 2, 15, 10)
+        val angle = ((atan2(dy.toDouble(), dx.toDouble()) * 180.0 / PI) + 360.0 + 9.0) % 360.0
+        val base = sectors[(angle / 18.0).toInt().coerceIn(0, 19)]
+        return when {
+            d < 0.045f -> 50 to "🎯 BULLSEYE! 50 pts"
+            d < 0.095f -> 25 to "Outer Bull! 25 pts"
+            d in 0.22f..0.28f -> (base * 3) to "TRIPLE $base (${base * 3} pts)!"
+            d in 0.39f..0.45f -> (base * 2) to "DOUBLE $base (${base * 2} pts)!"
+            d <= 0.45f -> base to "Hit $base pts"
+            else -> 0 to "Missed board (0)"
+        }
+    }
+
+    LaunchedEffect(phase, done, p1Turn, vsBot) {
+        var dir = 1f
+        while (!done && (p1Turn || !vsBot)) {
+            delay(16L)
+            if (phase == 0) {
+                sweepX += dir * 0.024f
+                if (sweepX > 0.90f) { sweepX = 0.90f; dir = -1f }
+                if (sweepX < 0.10f) { sweepX = 0.10f; dir = 1f }
+            } else {
+                sweepY += dir * 0.024f
+                if (sweepY > 0.90f) { sweepY = 0.90f; dir = -1f }
+                if (sweepY < 0.10f) { sweepY = 0.10f; dir = 1f }
+            }
+        }
+    }
+
+    LaunchedEffect(p1Turn, vsBot, done) {
+        if (vsBot && !p1Turn && !done) {
+            delay(550L)
+            val rng = Random(currentEpochMillis().toInt() + p2Score * 17)
+            val bx = 0.5f + (rng.nextFloat() - 0.5f) * 0.26f
+            val by = 0.5f + (rng.nextFloat() - 0.5f) * 0.26f
+            val (pts, label) = scoreDart(bx, by)
+            darts = (darts + (Offset(bx, by) to VaultPalette.Coral)).takeLast(6)
+            val next = (p2Score - pts).coerceAtLeast(0)
+            p2Score = next
+            lastHit = "Bot threw: $label"
+            store.playClack()
+            if (next == 0) {
+                done = true
+                store.recordLoss(GameId.PRO_DARTS, "Bot Checked Out 301!")
+            } else {
+                p1Turn = true
+                phase = 0
+            }
+        }
+    }
+
+    fun resetDarts(bot: Boolean = vsBot) {
+        vsBot = bot; p1Score = 301; p2Score = 301; p1Turn = true; phase = 0
+        darts = emptyList(); done = false; lastHit = "Tap Lock X when the vertical beam hits center!"
+        store.clearOutcome()
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = { resetDarts(true) }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            }
+            Surface(onClick = { resetDarts(false) }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Pass & Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            }
+        }
+        VaultStatBar(listOf((if (vsBot) "You" else "P1") to "$p1Score", (if (vsBot) "Bot" else "P2") to "$p2Score", "Turn" to if (p1Turn) "P1" else if (vsBot) "Bot" else "P2"))
+        Text(lastHit, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight, 350.dp)
+            Canvas(
+                modifier = Modifier
+                    .size(side)
+                    .pointerInput(Unit) {
+                        detectTapGestures {
+                            if (done || (vsBot && !p1Turn)) return@detectTapGestures
+                            if (phase == 0) {
+                                phase = 1
+                                lastHit = "Locked X! Now tap Throw Dart on Y!"
+                                store.playTap()
+                            } else {
+                                val (pts, label) = scoreDart(sweepX, sweepY)
+                                val col = if (p1Turn) VaultPalette.Sky else VaultPalette.Gold
+                                darts = (darts + (Offset(sweepX, sweepY) to col)).takeLast(6)
+                                if (p1Turn) {
+                                    p1Score = (p1Score - pts).coerceAtLeast(0)
+                                    lastHit = label
+                                    if (pts >= 25) store.playGood() else store.playClack()
+                                    if (p1Score == 0) {
+                                        done = true
+                                        store.recordWin(GameId.PRO_DARTS, 280, "301 Dart Champion!")
+                                    } else { p1Turn = false; phase = 0 }
+                                } else {
+                                    p2Score = (p2Score - pts).coerceAtLeast(0)
+                                    lastHit = "P2: $label"
+                                    if (pts >= 25) store.playGood() else store.playClack()
+                                    if (p2Score == 0) {
+                                        done = true
+                                        store.recordWin(GameId.PRO_DARTS, 280, "Player 2 Wins Darts!")
+                                    } else { p1Turn = true; phase = 0 }
+                                }
+                            }
+                        }
+                    }
+            ) {
+                val cx = size.width / 2f; val cy = size.height / 2f
+                val maxR = size.minDimension * 0.46f
+                // Outer black frame
+                drawCircle(Color(0xFF0F172A), radius = maxR * 1.07f, center = Offset(cx, cy))
+                // 20 alternating slices
+                for (i in 0 until 20) {
+                    val startA = i * 18f - 9f
+                    val even = i % 2 == 0
+                    drawArc(if (even) Color(0xFF111827) else Color(0xFFFEF3C7), startA, 18f, true, Offset(cx - maxR, cy - maxR), Size(maxR * 2, maxR * 2))
+                    // Double ring
+                    drawArc(if (even) Color(0xFFDC2626) else Color(0xFF16A34A), startA, 18f, false, Offset(cx - maxR * 0.94f, cy - maxR * 0.94f), Size(maxR * 1.88f, maxR * 1.88f), style = Stroke(maxR * 0.12f))
+                    // Triple ring
+                    drawArc(if (even) Color(0xFFDC2626) else Color(0xFF16A34A), startA, 18f, false, Offset(cx - maxR * 0.56f, cy - maxR * 0.56f), Size(maxR * 1.12f, maxR * 1.12f), style = Stroke(maxR * 0.12f))
+                }
+                // Bullseye rings
+                drawCircle(Color(0xFF16A34A), radius = maxR * 0.21f, center = Offset(cx, cy))
+                drawCircle(Color(0xFFDC2626), radius = maxR * 0.10f, center = Offset(cx, cy))
+
+                // Landed darts
+                darts.forEach { (pt, col) ->
+                    val p = Offset(pt.x * size.width, pt.y * size.height)
+                    drawCircle(Color.White, radius = 9f, center = p)
+                    drawCircle(col, radius = 6f, center = p)
+                }
+
+                // Active oscillating aim beams
+                if (!done && (p1Turn || !vsBot)) {
+                    val gx = sweepX * size.width
+                    val gy = sweepY * size.height
+                    drawLine(VaultPalette.Gold.copy(alpha = 0.85f), Offset(gx, 0f), Offset(gx, size.height), strokeWidth = 3f)
+                    if (phase == 1) {
+                        drawLine(VaultPalette.Sky.copy(alpha = 0.9f), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 3f)
+                        drawCircle(Color.White, radius = 10f, center = Offset(gx, gy), style = Stroke(3f))
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (done || (vsBot && !p1Turn)) return@Button
+                    if (phase == 0) { phase = 1; store.playTap() }
+                    else {
+                        val (pts, label) = scoreDart(sweepX, sweepY)
+                        val col = if (p1Turn) VaultPalette.Sky else VaultPalette.Gold
+                        darts = (darts + (Offset(sweepX, sweepY) to col)).takeLast(6)
+                        if (p1Turn) {
+                            p1Score = (p1Score - pts).coerceAtLeast(0); lastHit = label
+                            if (p1Score == 0) { done = true; store.recordWin(GameId.PRO_DARTS, 280, "301 Dart Champion!") }
+                            else { p1Turn = false; phase = 0 }
+                        } else {
+                            p2Score = (p2Score - pts).coerceAtLeast(0); lastHit = "P2: $label"
+                            if (p2Score == 0) { done = true; store.recordWin(GameId.PRO_DARTS, 280, "Player 2 Wins!") }
+                            else { p1Turn = true; phase = 0 }
+                        }
+                        if (pts >= 25) store.playGood() else store.playClack()
+                    }
+                },
+                enabled = !done && (p1Turn || !vsBot),
+                modifier = Modifier.weight(1.5f).height(42.dp), shape = RoundedCornerShape(12.dp)
+            ) { Text(if (phase == 0) "Lock Horizontal X" else "🎯 Throw Dart!", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+            OutlinedButton(onClick = { resetDarts(vsBot) }, modifier = Modifier.weight(0.9f).height(42.dp), shape = RoundedCornerShape(12.dp)) {
+                Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+// ==================== #54 BASKETBALL HOOP SWIPE (PARABOLIC ARC PHYSICS) ====================
+@Composable
+fun BasketballSwipeGame(state: TopGamesUiState, store: TopGamesStore) {
+    var score by remember { mutableStateOf(0) }
+    var streak by remember { mutableStateOf(0) }
+    var hoopX by remember { mutableStateOf(0.5f) }
+    var hoopDir by remember { mutableStateOf(1f) }
+    var ballX by remember { mutableStateOf(0.5f) }
+    var ballY by remember { mutableStateOf(0.84f) }
+    var ballVx by remember { mutableStateOf(0f) }
+    var ballVy by remember { mutableStateOf(0f) }
+    var flying by remember { mutableStateOf(false) }
+    var scoredThisShot by remember { mutableStateOf(false) }
+    var swishText by remember { mutableStateOf("Swipe UP from the basketball toward the hoop!") }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(16L)
+            // Gentle moving backboard after 3 baskets!
+            if (score >= 3) {
+                hoopX += hoopDir * (0.004f + (score * 0.0003f).coerceAtMost(0.006f))
+                if (hoopX > 0.76f) { hoopX = 0.76f; hoopDir = -1f }
+                if (hoopX < 0.24f) { hoopX = 0.24f; hoopDir = 1f }
+            }
+            if (flying) {
+                val prevY = ballY
+                ballX += ballVx
+                ballY += ballVy
+                ballVy += 0.00145f // Gravity
+
+                // Check hoop swish when ball descends through rim plane (y = 0.28)
+                if (!scoredThisShot && ballVy > 0f && prevY <= 0.29f && ballY >= 0.27f && abs(ballX - hoopX) < 0.115f) {
+                    scoredThisShot = true
+                    streak++
+                    val pts = if (streak >= 3) 3 else 2
+                    score += pts
+                    swishText = if (streak >= 3) "🔥 SWISH! +$pts pts (${streak}x Streak!)" else "🏀 SWISH! +$pts pts"
+                    store.playBubblePop()
+                    store.updateBestScore(GameId.BASKETBALL_SWIPE, score)
+                    if (score >= 15 && score - pts < 15) {
+                        store.recordWin(GameId.BASKETBALL_SWIPE, score * 12, "Hot-Hand Hoop Master!")
+                    }
+                }
+
+                // Reset ball after shot finishes
+                if (ballY > 1.05f || ballX < -0.15f || ballX > 1.15f) {
+                    if (!scoredThisShot) {
+                        streak = 0
+                        swishText = "Rim out! Adjust your swipe angle & speed."
+                        store.playError()
+                    }
+                    flying = false
+                    scoredThisShot = false
+                    ballX = 0.5f; ballY = 0.84f; ballVx = 0f; ballVy = 0f
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Points" to "$score", "Streak" to "${streak}🔥", "Best" to "${maxOf(score, store.statsFor(GameId.BASKETBALL_SWIPE).bestScore)}"))
+        Text(swishText, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Gold, textAlign = TextAlign.Center)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val h = maxHeight
+            val w = minOf(maxWidth, h * 0.72f)
+            val latestFlying by rememberUpdatedState(flying)
+
+            Surface(
+                modifier = Modifier.size(w, h),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF1A1F35),
+                border = BorderStroke(2.dp, Color(0xFFF97316).copy(alpha = 0.6f))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            var startPt = Offset.Zero
+                            var endPt = Offset.Zero
+                            detectDragGestures(
+                                onDragStart = { startPt = it; endPt = it },
+                                onDrag = { change, _ -> change.consume(); endPt = change.position },
+                                onDragEnd = {
+                                    if (latestFlying) return@detectDragGestures
+                                    val dx = (endPt.x - startPt.x) / size.width
+                                    val dy = (endPt.y - startPt.y) / size.height
+                                    if (dy < -0.04f) {
+                                        ballVx = (dx * 0.085f).coerceIn(-0.025f, 0.025f)
+                                        ballVy = (dy * 0.145f).coerceIn(-0.048f, -0.028f)
+                                        flying = true
+                                        scoredThisShot = false
+                                        store.playTap()
+                                    }
+                                }
+                            )
+                        }
+                ) {
+                    val cw = size.width; val ch = size.height
+                    // Warm court floor bottom band
+                    drawRect(Color(0xFF92400E).copy(alpha = 0.35f), Offset(0f, ch * 0.72f), Size(cw, ch * 0.28f))
+                    // Glass Backboard
+                    val hx = hoopX * cw; val hy = ch * 0.28f
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.15f),
+                        topLeft = Offset(hx - cw * 0.18f, hy - ch * 0.14f),
+                        size = Size(cw * 0.36f, ch * 0.17f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.85f),
+                        topLeft = Offset(hx - cw * 0.18f, hy - ch * 0.14f),
+                        size = Size(cw * 0.36f, ch * 0.17f),
+                        cornerRadius = CornerRadius(10f, 10f),
+                        style = Stroke(3.5f)
+                    )
+                    // Inner shooter's square
+                    drawRect(Color(0xFFF97316), Offset(hx - cw * 0.07f, hy - ch * 0.06f), Size(cw * 0.14f, ch * 0.06f), style = Stroke(2.5f))
+                    // Woven white net
+                    for (i in -3..3) {
+                        drawLine(Color.White.copy(alpha = 0.72f), Offset(hx + i * cw * 0.032f, hy), Offset(hx + i * cw * 0.022f, hy + ch * 0.10f), strokeWidth = 2f)
+                    }
+                    // Orange Rim
+                    drawLine(Color(0xFFF97316), Offset(hx - cw * 0.115f, hy), Offset(hx + cw * 0.115f, hy), strokeWidth = 7f, cap = StrokeCap.Round)
+
+                    // Perspective-scaled Basketball
+                    val scale = (0.62f + ballY * 0.45f).coerceIn(0.60f, 1.08f)
+                    val br = cw * 0.095f * scale
+                    val bp = Offset(ballX * cw, ballY * ch)
+                    drawCircle(Color(0xFFEA580C), radius = br, center = bp)
+                    drawCircle(Color(0xFF7C2D12), radius = br, center = bp, style = Stroke(2.5f))
+                    drawLine(Color(0xFF431407), Offset(bp.x - br, bp.y), Offset(bp.x + br, bp.y), strokeWidth = 2f)
+                    drawLine(Color(0xFF431407), Offset(bp.x, bp.y - br), Offset(bp.x, bp.y + br), strokeWidth = 2f)
+                    drawCircle(Color(0xFFFDBA74).copy(alpha = 0.55f), radius = br * 0.28f, center = Offset(bp.x - br * 0.28f, bp.y - br * 0.28f))
+                }
+            }
+        }
+    }
+}
+
+// ==================== #55 FRUIT BLADE SLICE (CONTINUOUS KATANA TRAIL) ====================
+private data class FlyingFruit(
+    val id: Int, val x: Float, val y: Float, val vx: Float, val vy: Float,
+    val color: Color, val isBomb: Boolean, val sliced: Boolean = false
+)
+
+@Composable
+fun FruitSliceGame(state: TopGamesUiState, store: TopGamesStore) {
+    var running by remember { mutableStateOf(false) }
+    var score by remember { mutableStateOf(0) }
+    var lives by remember { mutableStateOf(3) }
+    var fruits by remember { mutableStateOf<List<FlyingFruit>>(emptyList()) }
+    var bladeTrail by remember { mutableStateOf<List<Offset>>(emptyList()) }
+    var nextId by remember { mutableStateOf(1) }
+    var status by remember { mutableStateOf("Tap Start, then swipe your finger to slice flying fruit — dodge black bombs!") }
+
+    val fruitColors = remember { listOf(Color(0xFFEF4444), Color(0xFFF97316), Color(0xFF22C55E), Color(0xFFFACC15), Color(0xFFEC4899)) }
+
+    fun startFruit() {
+        score = 0; lives = 3; fruits = emptyList(); bladeTrail = emptyList(); running = true
+        status = "Slice fruit with smooth swipes! Watch out for bombs!"
+        store.clearOutcome()
+    }
+
+    LaunchedEffect(running) {
+        var tick = 0
+        while (running) {
+            delay(18L)
+            tick++
+            if (tick % 36 == 1) {
+                val rng = Random(currentEpochMillis().toInt() + nextId * 23)
+                val count = if (score > 120) 2 else 1
+                val spawned = List(count) {
+                    val isBomb = rng.nextInt(100) < 18
+                    val sx = 0.16f + rng.nextFloat() * 0.68f
+                    val vx = ((0.5f - sx) * 0.026f) + (rng.nextFloat() - 0.5f) * 0.01f
+                    FlyingFruit(
+                        id = nextId++,
+                        x = sx,
+                        y = 1.02f,
+                        vx = vx,
+                        vy = -(0.032f + rng.nextFloat() * 0.012f),
+                        color = if (isBomb) Color(0xFF1F2937) else fruitColors[rng.nextInt(fruitColors.size)],
+                        isBomb = isBomb
+                    )
+                }
+                fruits = fruits + spawned
+            }
+
+            var missed = 0
+            val nextList = mutableListOf<FlyingFruit>()
+            fruits.forEach { f ->
+                val ny = f.y + f.vy
+                val nx = f.x + f.vx
+                val nvy = f.vy + 0.00105f
+                if (ny > 1.15f) {
+                    if (!f.sliced && !f.isBomb) missed++
+                } else {
+                    nextList += f.copy(x = nx, y = ny, vy = nvy)
+                }
+            }
+            fruits = nextList
+            if (missed > 0) {
+                lives = (lives - missed).coerceAtLeast(0)
+                if (lives == 0) {
+                    running = false
+                    status = "Dropped 3 fruits! Final Score: $score"
+                    store.updateBestScore(GameId.FRUIT_SLICE, score)
+                    store.recordLoss(GameId.FRUIT_SLICE, "Game Over! Score: $score")
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Score" to "$score", "Lives" to "❤".repeat(lives).ifEmpty { "0" }, "Best" to "${maxOf(score, store.statsFor(GameId.FRUIT_SLICE).bestScore)}"))
+        Text(status, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight)
+            val latestRun by rememberUpdatedState(running)
+            val latestFruits by rememberUpdatedState(fruits)
+
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF271811),
+                border = BorderStroke(2.5.dp, Color(0xFF92400E))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { offset -> bladeTrail = listOf(offset) },
+                                onDragEnd = { bladeTrail = emptyList() },
+                                onDragCancel = { bladeTrail = emptyList() },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val pt = change.position
+                                    bladeTrail = (bladeTrail + pt).takeLast(14)
+                                    if (!latestRun) return@detectDragGestures
+                                    val nx = pt.x / size.width
+                                    val ny = pt.y / size.height
+                                    var hitBomb = false
+                                    var gained = 0
+                                    val updated = latestFruits.map { f ->
+                                        if (!f.sliced && hypot(f.x - nx, f.y - ny) < 0.095f) {
+                                            if (f.isBomb) hitBomb = true else gained += 10
+                                            f.copy(sliced = true)
+                                        } else f
+                                    }
+                                    if (hitBomb) {
+                                        running = false
+                                        fruits = updated
+                                        status = "💥 Sliced a Bomb! Final Score: $score"
+                                        store.updateBestScore(GameId.FRUIT_SLICE, score)
+                                        store.recordLoss(GameId.FRUIT_SLICE, "Boom! Sliced a Bomb!")
+                                    } else if (gained > 0) {
+                                        fruits = updated
+                                        score += gained
+                                        store.playBubblePop()
+                                        if (score >= 150 && score - gained < 150) {
+                                            store.recordWin(GameId.FRUIT_SLICE, score, "Fruit Blade Master!")
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                ) {
+                    // Warm dojo plank lines
+                    for (i in 1..5) {
+                        val y = size.height * i / 6f
+                        drawLine(Color(0xFF451A03).copy(alpha = 0.55f), Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
+                    }
+
+                    // Inviting dojo showcase fruits + luminous katana slash arc before Start is tapped
+                    if (!running && fruits.isEmpty()) {
+                        val cx = size.width / 2f; val cy = size.height * 0.46f
+                        val r = size.minDimension * 0.115f
+                        // Watermelon
+                        drawCircle(Color(0xFF15803D), radius = r * 1.18f, center = Offset(cx, cy))
+                        drawCircle(Color(0xFFEF4444), radius = r * 0.94f, center = Offset(cx, cy))
+                        drawCircle(Color(0xFF1F2937), radius = r * 0.10f, center = Offset(cx - r * 0.3f, cy - r * 0.2f))
+                        drawCircle(Color(0xFF1F2937), radius = r * 0.10f, center = Offset(cx + r * 0.28f, cy + r * 0.25f))
+                        // Orange & Lime flanking
+                        drawCircle(Color(0xFFF97316), radius = r * 0.84f, center = Offset(cx - r * 1.75f, cy + r * 1.1f))
+                        drawCircle(Color(0xFFFDBA74), radius = r * 0.24f, center = Offset(cx - r * 1.95f, cy + r * 0.9f))
+                        drawCircle(Color(0xFF22C55E), radius = r * 0.78f, center = Offset(cx + r * 1.75f, cy - r * 0.95f))
+                        drawCircle(Color(0xFFBBF7D0), radius = r * 0.22f, center = Offset(cx + r * 1.55f, cy - r * 1.12f))
+                        // Luminous diagonal katana trail
+                        drawLine(VaultPalette.Sky.copy(alpha = 0.42f), Offset(cx - r * 2.2f, cy + r * 1.8f), Offset(cx + r * 2.2f, cy - r * 1.7f), strokeWidth = 14f, cap = StrokeCap.Round)
+                        drawLine(Color.White.copy(alpha = 0.92f), Offset(cx - r * 2.2f, cy + r * 1.8f), Offset(cx + r * 2.2f, cy - r * 1.7f), strokeWidth = 4.5f, cap = StrokeCap.Round)
+                    }
+
+                    // Fruits & Bombs
+                    fruits.forEach { f ->
+                        val cx = f.x * size.width; val cy = f.y * size.height
+                        val r = size.minDimension * 0.072f
+                        if (f.isBomb) {
+                            drawCircle(Color(0xFF111827), radius = r, center = Offset(cx, cy))
+                            drawCircle(Color(0xFFEF4444), radius = r, center = Offset(cx, cy), style = Stroke(3.5f))
+                            drawCircle(VaultPalette.Gold, radius = r * 0.25f, center = Offset(cx, cy - r * 0.9f))
+                        } else if (f.sliced) {
+                            // Split halves flying apart!
+                            drawArc(f.color, 180f, 180f, true, Offset(cx - r * 1.2f, cy - r), Size(r * 2f, r * 2f))
+                            drawArc(f.color.copy(alpha = 0.85f), 0f, 180f, true, Offset(cx - r * 0.7f, cy - r * 0.8f), Size(r * 2f, r * 2f))
+                        } else {
+                            drawCircle(f.color, radius = r, center = Offset(cx, cy))
+                            drawCircle(Color.White.copy(alpha = 0.45f), radius = r * 0.28f, center = Offset(cx - r * 0.28f, cy - r * 0.28f))
+                            drawCircle(Color(0xFF4ADE80), radius = r * 0.18f, center = Offset(cx, cy - r * 0.9f))
+                        }
+                    }
+
+                    // Glowing Katana Blade Trail
+                    if (bladeTrail.size >= 2) {
+                        val path = Path().apply {
+                            bladeTrail.forEachIndexed { idx, pt -> if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y) }
+                        }
+                        drawPath(path, VaultPalette.Sky.copy(alpha = 0.4f), style = Stroke(18f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(path, Color.White, style = Stroke(6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = { startFruit() },
+            modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)
+        ) { Text(if (running) "Restart Dojo" else "⚔ Start Slicing!", fontSize = 13.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+// ==================== #56 TANK BATTLE 2P / VS BOT (RICOCHET SHELLS) ====================
+private data class TankShell(val x: Float, val y: Float, val vx: Float, val vy: Float, val owner: Int, val bounces: Int = 0)
+
+@Composable
+fun TankBattle2PGame(state: TopGamesUiState, store: TopGamesStore) {
+    var vsBot by remember { mutableStateOf(true) }
+    var p1Hp by remember { mutableStateOf(5) }
+    var p2Hp by remember { mutableStateOf(5) }
+    var p1X by remember { mutableStateOf(0.5f) }
+    var p1Angle by remember { mutableStateOf(-90f) }
+    var p2X by remember { mutableStateOf(0.5f) }
+    var p2Angle by remember { mutableStateOf(90f) }
+    var shells by remember { mutableStateOf<List<TankShell>>(emptyList()) }
+    var done by remember { mutableStateOf(false) }
+
+    fun fire(owner: Int) {
+        if (done) return
+        val x = if (owner == 1) p1X else p2X
+        val y = if (owner == 1) 0.84f else 0.16f
+        val rad = (if (owner == 1) p1Angle else p2Angle) * PI / 180.0
+        val spd = 0.025f
+        shells = (shells + TankShell(x + cos(rad).toFloat() * 0.06f, y + sin(rad).toFloat() * 0.06f, cos(rad).toFloat() * spd, sin(rad).toFloat() * spd, owner)).takeLast(10)
+        store.playClack()
+    }
+
+    fun resetTanks(bot: Boolean = vsBot) {
+        vsBot = bot; p1Hp = 5; p2Hp = 5; p1X = 0.5f; p2X = 0.5f; p1Angle = -90f; p2Angle = 90f; shells = emptyList(); done = false
+        store.clearOutcome()
+    }
+
+    LaunchedEffect(done, vsBot) {
+        var tick = 0
+        while (!done) {
+            delay(18L)
+            tick++
+            if (vsBot) {
+                p2X = (0.5f + sin(tick * 0.032f) * 0.34f).coerceIn(0.12f, 0.88f)
+                p2Angle = (atan2((0.84f - 0.16f).toDouble(), (p1X - p2X).toDouble()) * 180.0 / PI).toFloat()
+                if (tick % 58 == 0) fire(2)
+            }
+            val nextShells = mutableListOf<TankShell>()
+            shells.forEach { sh ->
+                var nx = sh.x + sh.vx
+                var ny = sh.y + sh.vy
+                var nvx = sh.vx; var nvy = sh.vy; var nb = sh.bounces
+                if (nx < 0.04f || nx > 0.96f) { nvx = -nvx; nb++; store.playTap() }
+                if (ny < 0.04f || ny > 0.96f) { nvy = -nvy; nb++ }
+                // Center bunker obstacle bounce
+                if (nx in 0.32f..0.68f && ny in 0.45f..0.55f) { nvy = -nvy; nb++; store.playTap() }
+
+                val hitP1 = sh.owner == 2 && hypot(nx - p1X, ny - 0.86f) < 0.075f
+                val hitP2 = sh.owner == 1 && hypot(nx - p2X, ny - 0.14f) < 0.075f
+                when {
+                    hitP1 -> {
+                        p1Hp = (p1Hp - 1).coerceAtLeast(0)
+                        store.playError()
+                        if (p1Hp == 0) {
+                            done = true
+                            if (vsBot) store.recordLoss(GameId.TANK_BATTLE_2P, "AI Tank Destroyed You!")
+                            else store.recordWin(GameId.TANK_BATTLE_2P, 240, "Red Tank (P2) Wins!")
+                        }
+                    }
+                    hitP2 -> {
+                        p2Hp = (p2Hp - 1).coerceAtLeast(0)
+                        store.playGood()
+                        if (p2Hp == 0) {
+                            done = true
+                            store.recordWin(GameId.TANK_BATTLE_2P, 260, if (vsBot) "Tank Battle Victory!" else "Emerald Tank (P1) Wins!")
+                        }
+                    }
+                    nb <= 2 -> nextShells += sh.copy(x = nx, y = ny, vx = nvx, vy = nvy, bounces = nb)
+                }
+            }
+            shells = nextShells
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = { resetTanks(true) }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs AI Tank", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            }
+            Surface(onClick = { resetTanks(false) }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Split-Screen", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            }
+        }
+        VaultStatBar(listOf("Green HP" to "🛡".repeat(p1Hp).ifEmpty { "0" }, "Red HP" to "🛡".repeat(p2Hp).ifEmpty { "0" }, "Ricochet" to "2x Wall"))
+
+        if (!vsBot) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { p2X = (p2X - 0.1f).coerceAtLeast(0.12f); p2Angle = (p2Angle + 15f).coerceAtMost(145f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ P2", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                Button(onClick = { fire(2) }, modifier = Modifier.weight(1.3f).height(36.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Coral), contentPadding = PaddingValues(0.dp)) { Text("🔥 P2 Fire", fontSize = 11.5.sp, fontWeight = FontWeight.Black) }
+                OutlinedButton(onClick = { p2X = (p2X + 0.1f).coerceAtMost(0.88f); p2Angle = (p2Angle - 15f).coerceAtLeast(35f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("P2 ▶", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF1E293B),
+                border = BorderStroke(2.dp, Color(0xFF475569))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val nx = (change.position.x / size.width).coerceIn(0.12f, 0.88f)
+                                val ny = change.position.y / size.height
+                                if (ny >= 0.5f) {
+                                    p1X = nx
+                                    p1Angle = (-90f + (nx - 0.5f) * -65f).coerceIn(-140f, -40f)
+                                } else if (!vsBot) {
+                                    p2X = nx
+                                    p2Angle = (90f + (nx - 0.5f) * 65f).coerceIn(40f, 140f)
+                                }
+                            }
+                        }
+                ) {
+                    val w = size.width; val h = size.height
+                    // Center concrete barrier
+                    drawRoundRect(Color(0xFF64748B), Offset(w * 0.32f, h * 0.46f), Size(w * 0.36f, h * 0.08f), CornerRadius(8f, 8f))
+                    // Draw Tanks
+                    fun drawTank(x: Float, y: Float, angleDeg: Float, col: Color) {
+                        val cx = x * w; val cy = y * h
+                        drawRoundRect(col.copy(alpha = 0.85f), Offset(cx - 24f, cy - 18f), Size(48f, 36f), CornerRadius(9f, 9f))
+                        drawCircle(col, radius = 14f, center = Offset(cx, cy))
+                        val rad = angleDeg * PI / 180.0
+                        drawLine(Color.White, Offset(cx, cy), Offset(cx + cos(rad).toFloat() * 30f, cy + sin(rad).toFloat() * 30f), strokeWidth = 6f, cap = StrokeCap.Round)
+                    }
+                    drawTank(p2X, 0.14f, p2Angle, VaultPalette.Coral)
+                    drawTank(p1X, 0.86f, p1Angle, VaultPalette.Emerald)
+                    // Draw ricochet shells
+                    shells.forEach { sh ->
+                        drawCircle(if (sh.owner == 1) VaultPalette.Gold else Color(0xFFFCA5A5), radius = 7f, center = Offset(sh.x * w, sh.y * h))
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(onClick = { p1X = (p1X - 0.1f).coerceAtLeast(0.12f); p1Angle = (p1Angle - 15f).coerceAtLeast(-145f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ Left", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            Button(onClick = { fire(1) }, modifier = Modifier.weight(1.4f).height(42.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Emerald), contentPadding = PaddingValues(0.dp)) { Text("🔥 Fire Shell", fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
+            OutlinedButton(onClick = { p1X = (p1X + 0.1f).coerceAtMost(0.88f); p1Angle = (p1Angle + 15f).coerceAtMost(-35f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("Right ▶", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+// ==================== #57 SUMO RING DUEL (2P / VS BOT BUMPER PUSH) ====================
+@Composable
+fun SumoRingPushGame(state: TopGamesUiState, store: TopGamesStore) {
+    var vsBot by remember { mutableStateOf(true) }
+    var p1Y by remember { mutableStateOf(0.64f) }
+    var p2Y by remember { mutableStateOf(0.36f) }
+    var p1Wins by remember { mutableStateOf(0) }
+    var p2Wins by remember { mutableStateOf(0) }
+    var shockwave by remember { mutableStateOf(0f) }
+    var done by remember { mutableStateOf(false) }
+
+    fun pushSumo(player: Int) {
+        if (done) return
+        if (player == 1) {
+            p1Y -= 0.048f
+            if (abs(p1Y - p2Y) < 0.18f) { p2Y -= 0.052f; shockwave = 1f; store.playClack() }
+            else store.playTap()
+        } else {
+            p2Y += 0.048f
+            if (abs(p1Y - p2Y) < 0.18f) { p1Y += 0.052f; shockwave = 1f; store.playClack() }
+            else store.playTap()
+        }
+        if (p2Y < 0.14f) {
+            p1Wins++; p1Y = 0.64f; p2Y = 0.36f; store.playGood()
+            if (p1Wins >= 3) { done = true; store.recordWin(GameId.SUMO_RING_2P, 220, if (vsBot) "Grand Sumo Yokozuna!" else "Blue (P1) Wins Sumo!") }
+        } else if (p1Y > 0.86f) {
+            p2Wins++; p1Y = 0.64f; p2Y = 0.36f; store.playError()
+            if (p2Wins >= 3) {
+                done = true
+                if (vsBot) store.recordLoss(GameId.SUMO_RING_2P, "AI Sumo Pushed You Out!")
+                else store.recordWin(GameId.SUMO_RING_2P, 220, "Red (P2) Wins Sumo!")
+            }
+        }
+    }
+
+    LaunchedEffect(vsBot, done) {
+        while (!done) {
+            delay(50L)
+            if (shockwave > 0f) shockwave = (shockwave - 0.15f).coerceAtLeast(0f)
+            if (vsBot && Random.nextInt(100) < 26) pushSumo(2)
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 500.dp).fillMaxSize().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(onClick = { vsBot = true; p1Wins = 0; p2Wins = 0; p1Y = 0.64f; p2Y = 0.36f; done = false; store.clearOutcome() }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs AI Sumo", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface) }
+            }
+            Surface(onClick = { vsBot = false; p1Wins = 0; p2Wins = 0; p1Y = 0.64f; p2Y = 0.36f; done = false; store.clearOutcome() }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Split-Screen", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface) }
+            }
+        }
+        VaultStatBar(listOf("Blue (P1)" to "$p1Wins / 3", "Red (${if (vsBot) "Bot" else "P2"})" to "$p2Wins / 3"))
+
+        if (!vsBot) {
+            Button(onClick = { pushSumo(2) }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Coral)) {
+                Text("🔴 P2 TAP FAST TO PUSH!", fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight, 330.dp)
+            Canvas(Modifier.size(side)) {
+                val cx = size.width / 2f; val cy = size.height / 2f; val ringR = size.minDimension * 0.44f
+                // Sand Dohyo Ring
+                drawCircle(Color(0xFFE7CA94), radius = ringR, center = Offset(cx, cy))
+                drawCircle(Color(0xFF92400E), radius = ringR, center = Offset(cx, cy), style = Stroke(8f))
+                if (shockwave > 0f) {
+                    drawCircle(VaultPalette.Gold.copy(alpha = shockwave * 0.7f), radius = ringR * (0.25f + (1f - shockwave) * 0.45f), center = Offset(cx, (p1Y + p2Y) * 0.5f * size.height), style = Stroke(6f))
+                }
+                // Sumo Wrestlers
+                drawCircle(VaultPalette.Coral, radius = ringR * 0.22f, center = Offset(cx, p2Y * size.height))
+                drawCircle(Color.White, radius = ringR * 0.22f, center = Offset(cx, p2Y * size.height), style = Stroke(3.5f))
+                drawCircle(VaultPalette.Sky, radius = ringR * 0.22f, center = Offset(cx, p1Y * size.height))
+                drawCircle(Color.White, radius = ringR * 0.22f, center = Offset(cx, p1Y * size.height), style = Stroke(3.5f))
+            }
+        }
+
+        Button(
+            onClick = { if (done) { p1Wins = 0; p2Wins = 0; p1Y = 0.64f; p2Y = 0.36f; done = false; store.clearOutcome() } else pushSumo(1) },
+            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Sky)
+        ) { Text(if (done) "Rematch Sumo!" else "🔵 TAP FAST TO PUSH!", fontSize = 15.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+// ==================== #58 PENALTY KICK STRIKER (FLICK CURVE VS KEEPER) ====================
+@Composable
+fun PenaltyKickGame(state: TopGamesUiState, store: TopGamesStore) {
+    var kickNum by remember { mutableStateOf(1) }
+    var goals by remember { mutableStateOf(0) }
+    var ballX by remember { mutableStateOf(0.5f) }
+    var ballY by remember { mutableStateOf(0.84f) }
+    var keeperX by remember { mutableStateOf(0.5f) }
+    var targetX by remember { mutableStateOf(0.5f) }
+    var targetY by remember { mutableStateOf(0.26f) }
+    var keeperDive by remember { mutableStateOf(0.5f) }
+    var kicking by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("Swipe UP from the soccer ball toward left or right corner!") }
+
+    LaunchedEffect(kicking) {
+        if (!kicking) return@LaunchedEffect
+        val steps = 22
+        val sx = 0.5f; val sy = 0.84f
+        val kStart = keeperX
+        for (i in 1..steps) {
+            delay(18L)
+            val t = i.toFloat() / steps
+            ballX = sx + (targetX - sx) * t
+            ballY = sy + (targetY - sy) * t - sin(t * PI).toFloat() * 0.08f
+            keeperX = kStart + (keeperDive - kStart) * t
+        }
+        val onTarget = targetX in 0.16f..0.84f && targetY in 0.14f..0.38f
+        val saved = abs(targetX - keeperDive) < 0.13f
+        if (onTarget && !saved) {
+            goals++; msg = "⚽ GOOOAL! Top corner finish!"
+            store.playGood()
+        } else if (saved) {
+            msg = "🧤 Keeper dove and saved it!"
+            store.playError()
+        } else {
+            msg = "Wide of the goalpost!"
+            store.playError()
+        }
+        delay(650L)
+        if (kickNum >= 5) {
+            done = true
+            if (goals >= 3) store.recordWin(GameId.PENALTY_KICK, goals * 60, "Shootout Winner ($goals/5)!")
+            else store.recordLoss(GameId.PENALTY_KICK, "Keeper Won Shootout ($goals/5)!")
+        } else {
+            kickNum++; ballX = 0.5f; ballY = 0.84f; keeperX = 0.5f
+        }
+        kicking = false
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Kick" to "$kickNum / 5", "Goals" to "⚽ $goals", "Need" to "3+ to Win"))
+        Text(msg, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald, textAlign = TextAlign.Center)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val latestKick by rememberUpdatedState(kicking)
+            val latestDone by rememberUpdatedState(done)
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF14532D),
+                border = BorderStroke(2.dp, Color(0xFF22C55E))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            var s = Offset.Zero; var e = Offset.Zero
+                            detectDragGestures(
+                                onDragStart = { s = it; e = it },
+                                onDrag = { ch, _ -> ch.consume(); e = ch.position },
+                                onDragEnd = {
+                                    if (latestKick || latestDone) return@detectDragGestures
+                                    val dx = (e.x - s.x) / size.width
+                                    val dy = (e.y - s.y) / size.height
+                                    if (dy < -0.04f) {
+                                        targetX = (0.5f + dx * 1.45f).coerceIn(0.10f, 0.90f)
+                                        targetY = (0.36f + dy * 0.45f).coerceIn(0.16f, 0.36f)
+                                        val rng = Random(currentEpochMillis().toInt() + kickNum * 19)
+                                        keeperDive = listOf(0.24f, 0.50f, 0.76f)[rng.nextInt(3)]
+                                        kicking = true
+                                        store.playTap()
+                                    }
+                                }
+                            )
+                        }
+                ) {
+                    val w = size.width; val h = size.height
+                    // Night sky stadium top
+                    drawRect(Color(0xFF0F172A), Offset.Zero, Size(w, h * 0.36f))
+                    // Goal frame & net
+                    drawRect(Color.White.copy(alpha = 0.12f), Offset(w * 0.14f, h * 0.14f), Size(w * 0.72f, h * 0.24f))
+                    drawRect(Color.White, Offset(w * 0.14f, h * 0.14f), Size(w * 0.72f, h * 0.24f), style = Stroke(6f))
+                    // Penalty box lines
+                    drawRect(Color.White.copy(alpha = 0.4f), Offset(w * 0.10f, h * 0.38f), Size(w * 0.80f, h * 0.40f), style = Stroke(3f))
+                    // Goalkeeper
+                    val kx = keeperX * w; val ky = h * 0.31f
+                    drawRoundRect(VaultPalette.Gold, Offset(kx - 26f, ky - 22f), Size(52f, 44f), CornerRadius(12f, 12f))
+                    drawCircle(Color(0xFFFDE68A), radius = 13f, center = Offset(kx, ky - 30f))
+                    // Soccer ball scaled by depth
+                    val br = (14f + ballY * 20f)
+                    val bp = Offset(ballX * w, ballY * h)
+                    drawCircle(Color.White, radius = br, center = bp)
+                    drawCircle(Color(0xFF0F172A), radius = br * 0.38f, center = bp)
+                    drawCircle(Color(0xFF0F172A), radius = br, center = bp, style = Stroke(2.5f))
+                }
+            }
+        }
+
+        Button(
+            onClick = { kickNum = 1; goals = 0; ballX = 0.5f; ballY = 0.84f; keeperX = 0.5f; done = false; kicking = false; msg = "Swipe UP from the soccer ball!"; store.clearOutcome() },
+            modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)
+        ) { Text("New 5-Kick Shootout", fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+// ==================== #59 CARROM BOARD FLICK (STRIKER + RED QUEEN) ====================
+private data class CarromDisc(val id: Int, val x: Float, val y: Float, val vx: Float, val vy: Float, val color: Color, val isQueen: Boolean = false, val pocketed: Boolean = false)
+
+@Composable
+fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
+    fun initCarrom(): List<CarromDisc> {
+        val list = mutableListOf(
+            CarromDisc(0, 0.5f, 0.80f, 0f, 0f, Color(0xFF38BDF8)), // Striker
+            CarromDisc(1, 0.5f, 0.50f, 0f, 0f, Color(0xFFDC2626), isQueen = true) // Red Queen
+        )
+        for (i in 0 until 6) {
+            val ang = i * 60.0 * PI / 180.0
+            list += CarromDisc(i + 2, 0.5f + cos(ang).toFloat() * 0.085f, 0.5f + sin(ang).toFloat() * 0.085f, 0f, 0f, if (i % 2 == 0) Color(0xFFFFFBEB) else Color(0xFF1E293B))
+        }
+        return list
+    }
+
+    var discs by remember { mutableStateOf(initCarrom()) }
+    var strikerPos by remember { mutableStateOf(0.5f) }
+    var shots by remember { mutableStateOf(0) }
+    var won by remember { mutableStateOf(false) }
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragCur by remember { mutableStateOf<Offset?>(null) }
+
+    val pockets = remember { listOf(0.06f to 0.06f, 0.94f to 0.06f, 0.06f to 0.94f, 0.94f to 0.94f) }
+    val moving = remember(discs) { discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } }
+
+    LaunchedEffect(moving, won) {
+        val rad = 0.036f
+        while (discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } && !won) {
+            delay(16L)
+            val list = discs.toMutableList()
+            for (i in list.indices) {
+                val d = list[i]; if (d.pocketed) continue
+                var nx = d.x + d.vx; var ny = d.y + d.vy
+                var nvx = d.vx * 0.972f; var nvy = d.vy * 0.972f
+                if (hypot(nvx, nvy) < 0.0005f) { nvx = 0f; nvy = 0f }
+                if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.072f }) {
+                    if (d.id == 0) { nx = strikerPos; ny = 0.80f; nvx = 0f; nvy = 0f; store.playError() }
+                    else { list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f); store.playGood(); continue }
+                }
+                if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f }
+                if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f }
+                if (ny < 0.07f) { ny = 0.07f; nvy = abs(nvy) * 0.86f }
+                if (ny > 0.93f) { ny = 0.93f; nvy = -abs(nvy) * 0.86f }
+                list[i] = d.copy(x = nx, y = ny, vx = nvx, vy = nvy)
+            }
+            for (i in 0 until list.size) for (j in i + 1 until list.size) {
+                val a = list[i]; val b = list[j]
+                if (a.pocketed || b.pocketed) continue
+                val dx = b.x - a.x; val dy = b.y - a.y; val dist = hypot(dx, dy)
+                if (dist < rad * 2f && dist > 0.0001f) {
+                    val nx = dx / dist; val ny = dy / dist
+                    val ov = (rad * 2f - dist) * 0.52f
+                    val va = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+                    var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
+                    if (va < 0f) { val imp = va * 0.93f; avx += imp * nx; avy += imp * ny; bvx -= imp * nx; bvy -= imp * ny; store.playClack() }
+                    list[i] = a.copy(x = a.x - nx * ov, y = a.y - ny * ov, vx = avx, vy = avy)
+                    list[j] = b.copy(x = b.x + nx * ov, y = b.y + ny * ov, vx = bvx, vy = bvy)
+                }
+            }
+            discs = list
+            if (list.drop(1).all { it.pocketed } && !won) {
+                won = true
+                store.recordWin(GameId.CARROM_FLICK, (300 - shots * 8).coerceAtLeast(100), "Carrom Board Cleared!")
+            }
+        }
+        // Reset striker neatly onto baseline once stopped
+        if (!won) {
+            discs = discs.map { if (it.id == 0) it.copy(x = strikerPos, y = 0.80f, vx = 0f, vy = 0f) else it }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Coins" to "${discs.drop(1).count { it.pocketed }}/7", "Shots" to "$shots", "Queen" to if (discs[1].pocketed) "Pocketed!" else "On Board"))
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight, 370.dp)
+            val latestMoving by rememberUpdatedState(moving)
+
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF5C2D0C),
+                border = BorderStroke(5.dp, Color(0xFF3E1C06))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { if (!latestMoving && !won) { dragStart = it; dragCur = it } },
+                                onDrag = { ch, _ -> ch.consume(); if (dragStart != null) dragCur = ch.position },
+                                onDragEnd = {
+                                    val s = dragStart; val e = dragCur; dragStart = null; dragCur = null
+                                    if (s != null && e != null && !latestMoving && !won) {
+                                        val dx = (s.x - e.x) / size.width; val dy = (s.y - e.y) / size.height
+                                        if (hypot(dx, dy) > 0.02f) {
+                                            discs = discs.map { if (it.id == 0) it.copy(vx = dx * 0.11f, vy = dy * 0.11f) else it }
+                                            shots++; store.playClack()
+                                        }
+                                    }
+                                },
+                                onDragCancel = { dragStart = null; dragCur = null }
+                            )
+                        }
+                ) {
+                    val w = size.width; val h = size.height
+                    drawRoundRect(Color(0xFFF3DEC0), cornerRadius = CornerRadius(12f, 12f))
+                    // Center rose + baseline
+                    drawCircle(Color(0xFFB91C1C).copy(alpha = 0.28f), radius = w * 0.13f, center = Offset(w / 2f, h / 2f), style = Stroke(3f))
+                    drawLine(Color(0xFF78350F), Offset(w * 0.18f, h * 0.80f), Offset(w * 0.82f, h * 0.80f), strokeWidth = 3f)
+                    pockets.forEach { (px, py) -> drawCircle(Color(0xFF111827), radius = w * 0.064f, center = Offset(px * w, py * h)) }
+
+                    val s = dragStart; val e = dragCur
+                    if (s != null && e != null && !moving) {
+                        val st = discs.first()
+                        val pt = Offset(st.x * w, st.y * h)
+                        drawLine(VaultPalette.Sky, pt, Offset(pt.x + (s.x - e.x) * 1.4f, pt.y + (s.y - e.y) * 1.4f), strokeWidth = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                    }
+
+                    discs.forEach { d ->
+                        if (d.pocketed) return@forEach
+                        val r = if (d.id == 0) w * 0.048f else w * 0.038f
+                        val c = Offset(d.x * w, d.y * h)
+                        drawCircle(d.color, radius = r, center = c)
+                        drawCircle(Color(0xFF451A03), radius = r, center = c, style = Stroke(2f))
+                    }
+                }
+            }
+        }
+
+        // Baseline Striker Position Slider + Reset
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Striker", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Slider(
+                value = strikerPos,
+                onValueChange = { v ->
+                    strikerPos = v
+                    if (!moving) discs = discs.map { if (it.id == 0) it.copy(x = v, y = 0.80f) else it }
+                },
+                valueRange = 0.20f..0.80f,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(
+                onClick = { discs = initCarrom(); shots = 0; won = false; store.clearOutcome() },
+                modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) { Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+// ==================== #60 FLAPPY GLIDE (ONE-TAP 60FPS ARCADE) ====================
+private data class GlidePipe(val x: Float, val gapY: Float, val passed: Boolean = false)
+
+@Composable
+fun FlappyGlideGame(state: TopGamesUiState, store: TopGamesStore) {
+    var running by remember { mutableStateOf(false) }
+    var dead by remember { mutableStateOf(false) }
+    var birdY by remember { mutableStateOf(0.45f) }
+    var birdVy by remember { mutableStateOf(0f) }
+    var pipes by remember { mutableStateOf(listOf(GlidePipe(0.85f, 0.42f), GlidePipe(1.40f, 0.56f))) }
+    var score by remember { mutableStateOf(0) }
+
+    fun flap() {
+        if (dead) {
+            birdY = 0.45f; birdVy = -0.017f; score = 0; dead = false; running = true
+            pipes = listOf(GlidePipe(0.90f, 0.44f), GlidePipe(1.45f, 0.55f))
+            store.clearOutcome()
+        } else {
+            if (!running) running = true
+            birdVy = -0.017f
+        }
+        store.playTap()
+    }
+
+    LaunchedEffect(running) {
+        while (running && !dead) {
+            delay(16L)
+            birdVy += 0.00095f
+            birdY += birdVy
+            var hit = birdY < 0.04f || birdY > 0.94f
+            val updated = pipes.map { p ->
+                val nx = p.x - 0.0095f
+                var passed = p.passed
+                if (!passed && nx < 0.26f) {
+                    passed = true
+                    score++
+                    store.playBubblePop()
+                    store.updateBestScore(GameId.FLAPPY_GLIDE, score)
+                    if (score == 10) store.recordWin(GameId.FLAPPY_GLIDE, 200, "Sky Glider Ace! Keep Going!")
+                }
+                if (nx in 0.18f..0.34f && abs(birdY - p.gapY) > 0.135f) hit = true
+                if (nx < -0.14f) {
+                    val rng = Random(currentEpochMillis().toInt() + score * 41)
+                    GlidePipe(1.12f, 0.26f + rng.nextFloat() * 0.44f, false)
+                } else p.copy(x = nx, passed = passed)
+            }
+            pipes = updated
+            if (hit) {
+                dead = true; running = false
+                store.recordLoss(GameId.FLAPPY_GLIDE, "Crashed! Score: $score")
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Pipes" to "$score", "Best" to "${maxOf(score, store.statsFor(GameId.FLAPPY_GLIDE).bestScore)}", "Control" to "Tap Anywhere"))
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF0C2340),
+            border = BorderStroke(2.dp, VaultPalette.Sky)
+        ) {
+            Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { flap() } }) {
+                val w = size.width; val h = size.height
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0C4A6E), Color(0xFF1E3A8A))))
+                // Pillars
+                pipes.forEach { p ->
+                    val px = p.x * w; val pw = w * 0.14f
+                    val gapTop = (p.gapY - 0.15f) * h
+                    val gapBot = (p.gapY + 0.15f) * h
+                    drawRoundRect(Color(0xFF10B981), Offset(px - pw / 2f, -10f), Size(pw, gapTop + 10f), CornerRadius(10f, 10f))
+                    drawRoundRect(Color(0xFF10B981), Offset(px - pw / 2f, gapBot), Size(pw, h - gapBot + 10f), CornerRadius(10f, 10f))
+                }
+                // Ground strip
+                drawRect(Color(0xFF15803D), Offset(0f, h * 0.94f), Size(w, h * 0.06f))
+                // Golden Glider Bird
+                val bx = w * 0.26f; val by = birdY * h
+                drawCircle(VaultPalette.Gold, radius = w * 0.052f, center = Offset(bx, by))
+                drawCircle(Color.White, radius = w * 0.018f, center = Offset(bx + w * 0.02f, by - w * 0.012f))
+                drawCircle(Color.Black, radius = w * 0.009f, center = Offset(bx + w * 0.024f, by - w * 0.012f))
+                drawOval(Color(0xFFFEF08A), Offset(bx - w * 0.045f, by + (if (birdVy < 0f) -6f else 4f)), Size(w * 0.05f, w * 0.028f))
+            }
+        }
+    }
+}
+
+// ==================== #61 2248 NUMBER LINK (CONTINUOUS 8-WAY DRAG CHAIN) ====================
+@Composable
+fun Link2248Game(state: TopGamesUiState, store: TopGamesStore) {
+    val rows = 5; val cols = 5
+    fun randomGrid(seed: Int): List<List<Int>> {
+        val rng = Random(seed * 67 + 11)
+        val vals = listOf(2, 2, 4, 4, 8, 16)
+        return List(rows) { List(cols) { vals[rng.nextInt(vals.size)] } }
+    }
+
+    var seed by remember { mutableStateOf(1) }
+    var grid by remember(seed) { mutableStateOf(randomGrid(seed)) }
+    var chain by remember(seed) { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
+    var score by remember(seed) { mutableStateOf(0) }
+    var maxTile by remember(seed) { mutableStateOf(16) }
+
+    fun tileColor(v: Int): Color = when (v) {
+        2 -> Color(0xFF3B82F6); 4 -> Color(0xFF10B981); 8 -> Color(0xFFF59E0B)
+        16 -> Color(0xFFEC4899); 32 -> Color(0xFF8B5CF6); 64 -> Color(0xFFEF4444)
+        128 -> Color(0xFF06B6D4); 256 -> Color(0xFFD97706); else -> Color(0xFF6366F1)
+    }
+
+    fun nextPowerOf2(sum: Int): Int {
+        var p = 2
+        while (p < sum) p *= 2
+        return p
+    }
+
+    val liveSum = remember(chain, grid) {
+        if (chain.size < 2) 0 else nextPowerOf2(chain.sumOf { (r, c) -> grid[r][c] })
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Score" to "$score", "Max Tile" to "$maxTile", "Chain" to if (liveSum > 0) "→ $liveSum" else "Drag"))
+        Text(
+            "Drag across matching numbers (including diagonals!) like 2 → 2 → 4 → 8 to merge!",
+            fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+        )
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val side = minOf(maxWidth, maxHeight, 360.dp)
+            val latestGrid by rememberUpdatedState(grid)
+            val latestChain by rememberUpdatedState(chain)
+
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(8.dp)
+                        .pointerInput(seed) {
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    val c = ((offset.x / size.width) * cols).toInt().coerceIn(0, cols - 1)
+                                    val r = ((offset.y / size.height) * rows).toInt().coerceIn(0, rows - 1)
+                                    chain = listOf(r to c)
+                                    store.playTap()
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val cur = latestChain
+                                    val last = cur.lastOrNull() ?: return@detectDragGestures
+                                    val c = ((change.position.x / size.width) * cols).toInt().coerceIn(0, cols - 1)
+                                    val r = ((change.position.y / size.height) * rows).toInt().coerceIn(0, rows - 1)
+                                    val cell = r to c
+                                    if (cell == last) return@detectDragGestures
+                                    // Backtrack
+                                    if (cur.size >= 2 && cur[cur.size - 2] == cell) {
+                                        chain = cur.dropLast(1); store.playTap(); return@detectDragGestures
+                                    }
+                                    if (cell in cur) return@detectDragGestures
+                                    val adjacent = abs(last.first - r) <= 1 && abs(last.second - c) <= 1
+                                    val lastVal = latestGrid[last.first][last.second]
+                                    val nextVal = latestGrid[r][c]
+                                    val allowed = if (cur.size == 1) nextVal == lastVal else (nextVal == lastVal || nextVal == lastVal * 2)
+                                    if (adjacent && allowed) {
+                                        chain = cur + cell
+                                        store.playTap()
+                                    }
+                                },
+                                onDragEnd = {
+                                    val cur = latestChain
+                                    if (cur.size >= 2) {
+                                        val fused = nextPowerOf2(cur.sumOf { (r, c) -> latestGrid[r][c] })
+                                        val endCell = cur.last()
+                                        val cleared = cur.dropLast(1).toSet()
+                                        val rng = Random(currentEpochMillis().toInt() + score)
+                                        val refill = listOf(2, 2, 4, 8, 16)
+                                        val mut = latestGrid.map { it.toMutableList() }
+                                        mut[endCell.first][endCell.second] = fused
+                                        cleared.forEach { (r, c) -> mut[r][c] = 0 }
+                                        // Gravity drop down each column
+                                        for (col in 0 until cols) {
+                                            val kept = (rows - 1 downTo 0).map { mut[it][col] }.filter { it > 0 }
+                                            for (row in rows - 1 downTo 0) {
+                                                val idx = (rows - 1) - row
+                                                mut[row][col] = if (idx < kept.size) kept[idx] else refill[rng.nextInt(refill.size)]
+                                            }
+                                        }
+                                        grid = mut.map { it.toList() }
+                                        score += fused
+                                        if (fused > maxTile) maxTile = fused
+                                        store.playBubblePop()
+                                        store.updateBestScore(GameId.LINK_2248, score)
+                                        if (fused >= 256) store.recordWin(GameId.LINK_2248, score, "Reached $fused Tile!")
+                                    }
+                                    chain = emptyList()
+                                },
+                                onDragCancel = { chain = emptyList() }
+                            )
+                        }
+                ) {
+                    // Glowing chain connector line behind tiles
+                    Canvas(Modifier.fillMaxSize()) {
+                        if (chain.size >= 2) {
+                            val cw = size.width / cols; val ch = size.height / rows
+                            val path = Path().apply {
+                                chain.forEachIndexed { i, (r, c) ->
+                                    val p = Offset((c + 0.5f) * cw, (r + 0.5f) * ch)
+                                    if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+                                }
+                            }
+                            drawPath(path, VaultPalette.Gold, style = Stroke(14f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (r in 0 until rows) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (c in 0 until cols) {
+                                    val v = grid[r][c]
+                                    val inChain = (r to c) in chain
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(tileColor(v))
+                                            .border(if (inChain) 3.dp else 1.dp, if (inChain) Color.White else Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("$v", fontSize = if (v >= 1000) 14.sp else 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Button(onClick = { seed++; store.playTap() }, modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)) {
+            Text("New 2248 Grid", fontSize = 12.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+// ==================== #62 MINI GOLF 9-HOLE (PULL-BACK PUTT PHYSICS) ====================
+private data class GolfHole(val par: Int, val tee: Offset, val cup: Offset, val wall: Pair<Offset, Size>)
+
+@Composable
+fun MiniGolf9HoleGame(state: TopGamesUiState, store: TopGamesStore) {
+    val holes = remember {
+        listOf(
+            GolfHole(2, Offset(0.50f, 0.84f), Offset(0.50f, 0.16f), Offset(0.22f, 0.46f) to Size(0.34f, 0.06f)),
+            GolfHole(3, Offset(0.24f, 0.84f), Offset(0.76f, 0.16f), Offset(0.45f, 0.34f) to Size(0.08f, 0.34f)),
+            GolfHole(3, Offset(0.76f, 0.84f), Offset(0.24f, 0.16f), Offset(0.25f, 0.48f) to Size(0.50f, 0.06f)),
+            GolfHole(2, Offset(0.50f, 0.86f), Offset(0.24f, 0.16f), Offset(0.42f, 0.38f) to Size(0.42f, 0.06f)),
+            GolfHole(3, Offset(0.22f, 0.84f), Offset(0.50f, 0.14f), Offset(0.16f, 0.42f) to Size(0.44f, 0.06f)),
+            GolfHole(3, Offset(0.78f, 0.84f), Offset(0.78f, 0.16f), Offset(0.44f, 0.46f) to Size(0.48f, 0.06f)),
+            GolfHole(2, Offset(0.50f, 0.85f), Offset(0.76f, 0.16f), Offset(0.14f, 0.46f) to Size(0.44f, 0.06f)),
+            GolfHole(3, Offset(0.26f, 0.85f), Offset(0.74f, 0.18f), Offset(0.32f, 0.50f) to Size(0.36f, 0.06f)),
+            GolfHole(3, Offset(0.50f, 0.86f), Offset(0.50f, 0.14f), Offset(0.32f, 0.46f) to Size(0.36f, 0.08f))
+        )
+    }
+    var holeIdx by remember { mutableStateOf(0) }
+    val hole = holes[holeIdx % holes.size]
+    var bx by remember(holeIdx) { mutableStateOf(hole.tee.x) }
+    var by by remember(holeIdx) { mutableStateOf(hole.tee.y) }
+    var vx by remember(holeIdx) { mutableStateOf(0f) }
+    var vy by remember(holeIdx) { mutableStateOf(0f) }
+    var strokes by remember(holeIdx) { mutableStateOf(0) }
+    var totalStrokes by remember { mutableStateOf(0) }
+    var sunk by remember(holeIdx) { mutableStateOf(false) }
+    var dragStart by remember { mutableStateOf<Offset?>(null) }
+    var dragCur by remember { mutableStateOf<Offset?>(null) }
+
+    val rolling = hypot(vx, vy) > 0.0005f
+
+    LaunchedEffect(rolling, holeIdx) {
+        val (wPos, wSz) = hole.wall
+        while (hypot(vx, vy) > 0.0005f && !sunk) {
+            delay(16L)
+            var nx = bx + vx; var ny = by + vy
+            var nvx = vx * 0.974f; var nvy = vy * 0.974f
+            if (hypot(nvx, nvy) < 0.00045f) { nvx = 0f; nvy = 0f }
+            if (nx < 0.06f) { nx = 0.06f; nvx = abs(nvx) * 0.85f; store.playTap() }
+            if (nx > 0.94f) { nx = 0.94f; nvx = -abs(nvx) * 0.85f; store.playTap() }
+            if (ny < 0.06f) { ny = 0.06f; nvy = abs(nvy) * 0.85f; store.playTap() }
+            if (ny > 0.94f) { ny = 0.94f; nvy = -abs(nvy) * 0.85f; store.playTap() }
+
+            // Wooden obstacle block bounce
+            if (nx in (wPos.x - 0.03f)..(wPos.x + wSz.width + 0.03f) && ny in (wPos.y - 0.03f)..(wPos.y + wSz.height + 0.03f)) {
+                val fromVert = by < wPos.y || by > wPos.y + wSz.height
+                if (fromVert) nvy = -nvy * 0.85f else nvx = -nvx * 0.85f
+                nx = bx + nvx; ny = by + nvy
+                store.playClack()
+            }
+
+            bx = nx; by = ny; vx = nvx; vy = nvy
+            if (hypot(bx - hole.cup.x, by - hole.cup.y) < 0.055f && hypot(vx, vy) < 0.028f) {
+                sunk = true; vx = 0f; vy = 0f; bx = hole.cup.x; by = hole.cup.y
+                store.playGood()
+                if (holeIdx == holes.lastIndex) {
+                    store.recordWin(GameId.MINI_GOLF_9, (340 - totalStrokes * 8).coerceAtLeast(100), "9-Hole Course Complete ($totalStrokes strokes)!")
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Hole" to "${holeIdx + 1} / 9", "Par" to "${hole.par}", "Strokes" to "$strokes"))
+        Text(
+            if (sunk) (if (strokes == 1) "⛳ HOLE IN ONE!" else "⛳ Sunk in $strokes strokes!")
+            else "Pull back anywhere on the green to aim your putt and release!",
+            fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (sunk) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val h = maxHeight
+            val w = minOf(maxWidth, h * 0.68f)
+            val latestRoll by rememberUpdatedState(rolling)
+            val latestSunk by rememberUpdatedState(sunk)
+
+            Surface(
+                modifier = Modifier.size(w, h),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF15803D),
+                border = BorderStroke(4.dp, Color(0xFF92400E))
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(holeIdx) {
+                            detectDragGestures(
+                                onDragStart = { if (!latestRoll && !latestSunk) { dragStart = it; dragCur = it } },
+                                onDrag = { ch, _ -> ch.consume(); if (dragStart != null) dragCur = ch.position },
+                                onDragEnd = {
+                                    val s = dragStart; val e = dragCur; dragStart = null; dragCur = null
+                                    if (s != null && e != null && !latestRoll && !latestSunk) {
+                                        val dx = (s.x - e.x) / size.width; val dy = (s.y - e.y) / size.height
+                                        if (hypot(dx, dy) > 0.02f) {
+                                            vx = (dx * 0.085f).coerceIn(-0.032f, 0.032f)
+                                            vy = (dy * 0.085f).coerceIn(-0.032f, 0.032f)
+                                            strokes++; totalStrokes++
+                                            store.playClack()
+                                        }
+                                    }
+                                },
+                                onDragCancel = { dragStart = null; dragCur = null }
+                            )
+                        }
+                ) {
+                    val gw = size.width; val gh = size.height
+                    // Mowed lawn stripes
+                    for (i in 0 until 8) {
+                        if (i % 2 == 0) drawRect(Color(0xFF16A34A).copy(alpha = 0.35f), Offset(0f, i * gh / 8f), Size(gw, gh / 8f))
+                    }
+                    // Wooden bunker obstacle
+                    val (wp, ws) = hole.wall
+                    drawRoundRect(Color(0xFF92400E), Offset(wp.x * gw, wp.y * gh), Size(ws.width * gw, ws.height * gh), CornerRadius(8f, 8f))
+                    drawRoundRect(Color(0xFFD97706), Offset(wp.x * gw, wp.y * gh), Size(ws.width * gw, ws.height * gh), CornerRadius(8f, 8f), style = Stroke(2.5f))
+
+                    // Cup & Red Flag
+                    val cupPt = Offset(hole.cup.x * gw, hole.cup.y * gh)
+                    drawCircle(Color(0xFF0F172A), radius = gw * 0.046f, center = cupPt)
+                    drawLine(Color.White, cupPt, Offset(cupPt.x, cupPt.y - 36f), strokeWidth = 3f)
+                    drawPath(Path().apply { moveTo(cupPt.x, cupPt.y - 36f); lineTo(cupPt.x + 22f, cupPt.y - 28f); lineTo(cupPt.x, cupPt.y - 20f); close() }, VaultPalette.Coral)
+
+                    // Aim dotted line
+                    val s = dragStart; val e = dragCur
+                    val ballPt = Offset(bx * gw, by * gh)
+                    if (s != null && e != null && !rolling) {
+                        drawLine(Color.White.copy(alpha = 0.85f), ballPt, Offset(ballPt.x + (s.x - e.x) * 1.4f, ballPt.y + (s.y - e.y) * 1.4f), strokeWidth = 3.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                    }
+                    // White dimpled Golf Ball
+                    drawCircle(Color.Black.copy(alpha = 0.25f), radius = gw * 0.032f, center = Offset(ballPt.x + 2f, ballPt.y + 3f))
+                    drawCircle(Color.White, radius = gw * 0.032f, center = ballPt)
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { bx = hole.tee.x; by = hole.tee.y; vx = 0f; vy = 0f; strokes = 0; sunk = false },
+                modifier = Modifier.weight(1f).height(38.dp), shape = RoundedCornerShape(12.dp)
+            ) { Text("Replay Hole", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            Button(
+                onClick = { holeIdx = (holeIdx + 1) % holes.size; store.playTap() },
+                modifier = Modifier.weight(1.2f).height(38.dp), shape = RoundedCornerShape(12.dp)
+            ) { Text(if (sunk) "Next Hole →" else "Skip Hole →", fontSize = 12.sp, fontWeight = FontWeight.Black) }
+        }
+    }
+}
