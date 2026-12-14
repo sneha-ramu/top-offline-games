@@ -178,7 +178,7 @@ private fun VaultSplashScreen(autoAdvance: Boolean, onFinished: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Top Offline Games", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color.White, letterSpacing = (-0.5).sp)
-                Text("${GameId.entries.size} Ad-Free Classics • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
+                Text("${GameCatalog500.allGames.size} Ad-Free Classics • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
             }
             Surface(
                 shape = CircleShape,
@@ -208,13 +208,13 @@ private data class VaultOnboardSlide(
 
 @Composable
 private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
-    val totalCount = GameId.entries.size
+    val totalCount = GameCatalog500.allGames.size
     val slides = remember(totalCount) {
         listOf(
             VaultOnboardSlide(
                 "$totalCount OFFLINE GAMES • 1 APP",
-                "Every Top Puzzle, Party &\nAntistress Game, Ad-Free",
-                "Play Air Hockey, 8-Ball Pool, Block Clear, Liquid Sort, Sudoku, Solitaire, Word puzzles & ASMR Zen toys with zero video ads.",
+                "Every Top Puzzle, Arcade &\nAntistress Game, Ad-Free",
+                "Play 4P Ludo, Snakes & Ladders, Chess AI, 8-Ball Pool, Air Hockey, Sudoku, Solitaire, Trivia, Music & Zen toys with zero video ads.",
                 listOf("$totalCount Games", "Zero Ads", "Zero Wi-Fi"),
                 VaultPalette.Indigo
             ),
@@ -405,13 +405,15 @@ private fun VaultHomeHubScreen(
     store: TopGamesStore,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
-    val totalGames = GameId.entries.size
+    val allCatalogGames = remember { GameCatalog500.allGames }
+    val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
     val isKidsLocked = state.config.kidsSafeModeEnabled
     var searchQuery by remember { mutableStateOf("") }
     var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.ALL) }
     var mobileCategoryFilter by remember { mutableStateOf<GameCategory?>(null) }
+    var sortOrder by remember { mutableStateOf(VaultSortOrder.FEATURED) }
     var showParentExitDialog by remember { mutableStateOf(false) }
 
     val dailyGames = remember(state.config.lastPlayedEpochDay) { store.todaysDailyLineup() }
@@ -420,15 +422,17 @@ private fun VaultHomeHubScreen(
         searchQuery,
         discoveryFilter,
         mobileCategoryFilter,
+        sortOrder,
         isKidsLocked,
-        state.config.favoriteGameIds
+        state.config.favoriteGameIds,
+        state.config.statsByGame
     ) {
-        if (isKidsLocked) {
-            GameId.entries.filter { it.isKidsSafe }
+        val baseList = if (isKidsLocked) {
+            allCatalogGames.filter { it.isKidsSafe }
         } else {
             val q = searchQuery.trim()
             if (q.isNotEmpty()) {
-                GameId.entries.filter {
+                allCatalogGames.filter {
                     it.title.contains(q, ignoreCase = true) ||
                         it.subtitle.contains(q, ignoreCase = true) ||
                         it.category.label.contains(q, ignoreCase = true) ||
@@ -438,28 +442,29 @@ private fun VaultHomeHubScreen(
                 when (state.activeTab) {
                     VaultTab.HOME -> {
                         if (mobileCategoryFilter != null) {
-                            GameId.byCategory(mobileCategoryFilter!!)
+                            GameCatalog500.byCategory(mobileCategoryFilter!!)
                         } else {
                             when (discoveryFilter) {
-                                QuickDiscoveryFilter.ALL -> GameId.entries.toList()
-                                QuickDiscoveryFilter.QUICK_2MIN -> GameId.entries.filter { it.isQuick2Min }
-                                QuickDiscoveryFilter.TWO_PLAYER -> GameId.entries.filter { it.isTwoPlayer }
-                                QuickDiscoveryFilter.ANTISTRESS -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN)
-                                QuickDiscoveryFilter.KIDS_SAFE -> GameId.entries.filter { it.isKidsSafe }
-                                QuickDiscoveryFilter.BRAINTEASERS -> GameId.entries.filter { it.isBrainteaser }
-                                QuickDiscoveryFilter.FAVORITES -> GameId.entries.filter { it.id in state.config.favoriteGameIds }
+                                QuickDiscoveryFilter.ALL -> allCatalogGames
+                                QuickDiscoveryFilter.QUICK_2MIN -> allCatalogGames.filter { it.isQuick2Min }
+                                QuickDiscoveryFilter.TWO_PLAYER -> allCatalogGames.filter { it.isTwoPlayer }
+                                QuickDiscoveryFilter.ANTISTRESS -> GameCatalog500.byCategory(GameCategory.ANTISTRESS_ZEN)
+                                QuickDiscoveryFilter.KIDS_SAFE -> allCatalogGames.filter { it.isKidsSafe }
+                                QuickDiscoveryFilter.BRAINTEASERS -> allCatalogGames.filter { it.isBrainteaser }
+                                QuickDiscoveryFilter.FAVORITES -> allCatalogGames.filter { it.id in state.config.favoriteGameIds }
                             }
                         }
                     }
-                    VaultTab.DAILY -> GameId.byCategory(GameCategory.DAILY_VIRAL)
-                    VaultTab.BOARD -> GameId.byCategory(GameCategory.BOARD_BOT)
-                    VaultTab.LOGIC -> GameId.byCategory(GameCategory.LOGIC_GRID)
-                    VaultTab.WORDS -> GameId.byCategory(GameCategory.WORD_CIPHER)
-                    VaultTab.ARCADE -> GameId.byCategory(GameCategory.CARDS_ARCADE)
-                    VaultTab.PARTY -> GameId.byCategory(GameCategory.PARTY_PHYSICS)
-                    VaultTab.ZEN -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN)
+                    else -> GameCatalog500.byTab(state.activeTab)
                 }
             }
+        }
+        when (sortOrder) {
+            VaultSortOrder.FEATURED -> baseList
+            VaultSortOrder.A_TO_Z -> baseList.sortedBy { it.title }
+            VaultSortOrder.HIGHEST_LEVEL -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.currentLevel ?: 1 }
+            VaultSortOrder.MOST_PLAYED -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.playedCount ?: 0 }
+            VaultSortOrder.TWO_PLAYER_FIRST -> baseList.sortedByDescending { if (it.isTwoPlayer) 1 else 0 }
         }
     }
 
@@ -718,13 +723,20 @@ private fun VaultHomeHubScreen(
                                 )
                             }
 
-                            // Smart Discovery Filter Pills + Category Pills
+                            // Sort Pill + Smart Discovery Filter Pills + Category Pills
                             item(span = { GridItemSpan(columns) }) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    FilterChipPill(
+                                        label = "⇅ ${sortOrder.label}",
+                                        selected = sortOrder != VaultSortOrder.FEATURED
+                                    ) {
+                                        val allSorts = VaultSortOrder.entries
+                                        sortOrder = allSorts[(allSorts.indexOf(sortOrder) + 1) % allSorts.size]
+                                    }
                                     QuickDiscoveryFilter.entries.forEach { pill ->
                                         val isSel = mobileCategoryFilter == null && discoveryFilter == pill
                                         val pillLabel = if (pill == QuickDiscoveryFilter.ALL) "All $totalGames" else pill.label
@@ -734,10 +746,24 @@ private fun VaultHomeHubScreen(
                                         }
                                     }
                                     GameCategory.entries.forEach { cat ->
-                                        val count = GameId.byCategory(cat).size
+                                        val count = GameCatalog500.byCategory(cat).size
                                         FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
                                             mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
                                             if (mobileCategoryFilter != null) discoveryFilter = QuickDiscoveryFilter.ALL
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (state.activeTab != VaultTab.HOME && searchQuery.isBlank()) {
+                            item(span = { GridItemSpan(columns) }) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    VaultSortOrder.entries.forEach { order ->
+                                        FilterChipPill("⇅ ${order.label}", sortOrder == order) {
+                                            sortOrder = order
                                         }
                                     }
                                 }
@@ -785,14 +811,14 @@ private fun VaultHomeHubScreen(
                             }
                         }
                     } else {
-                        // Crisp Game Poster Cards
+                        // Crisp 500-Game Poster Cards
                         items(filteredGames, key = { it.id }) { game ->
                             GameVaultPosterCard(
                                 game = game,
                                 stats = store.statsFor(game),
                                 isFavorite = game.id in state.config.favoriteGameIds,
-                                onToggleFav = { store.toggleFavorite(game) },
-                                onClick = { store.openGame(game) }
+                                onToggleFav = { store.toggleFavoriteGame(game) },
+                                onClick = { store.openVaultGame(game) }
                             )
                         }
                     }
@@ -946,7 +972,7 @@ private fun DesktopVaultSidebar(
     onEnterKidsLock: () -> Unit,
     onRequestParentExit: () -> Unit
 ) {
-    val totalGames = GameId.entries.size
+    val totalGames = GameCatalog500.allGames.size
     val isKidsLocked = state.config.kidsSafeModeEnabled
 
     Row(modifier = Modifier.width(256.dp).fillMaxHeight()) {
@@ -1004,28 +1030,22 @@ private fun DesktopVaultSidebar(
                             val icon = when (tab) {
                                 VaultTab.HOME -> Icons.Rounded.Home
                                 VaultTab.DAILY -> Icons.Rounded.Bolt
+                                VaultTab.ACTION -> Icons.Rounded.RocketLaunch
                                 VaultTab.BOARD -> Icons.Rounded.SmartToy
                                 VaultTab.LOGIC -> Icons.Rounded.GridOn
                                 VaultTab.WORDS -> Icons.Rounded.Spellcheck
                                 VaultTab.ARCADE -> Icons.Rounded.Style
                                 VaultTab.PARTY -> Icons.Rounded.SportsEsports
+                                VaultTab.BRAIN -> Icons.Rounded.Psychology
                                 VaultTab.ZEN -> Icons.Rounded.Spa
                             }
-                            val count = when (tab) {
-                                VaultTab.HOME -> totalGames
-                                VaultTab.DAILY -> GameId.byCategory(GameCategory.DAILY_VIRAL).size
-                                VaultTab.BOARD -> GameId.byCategory(GameCategory.BOARD_BOT).size
-                                VaultTab.LOGIC -> GameId.byCategory(GameCategory.LOGIC_GRID).size
-                                VaultTab.WORDS -> GameId.byCategory(GameCategory.WORD_CIPHER).size
-                                VaultTab.ARCADE -> GameId.byCategory(GameCategory.CARDS_ARCADE).size
-                                VaultTab.PARTY -> GameId.byCategory(GameCategory.PARTY_PHYSICS).size
-                                VaultTab.ZEN -> GameId.byCategory(GameCategory.ANTISTRESS_ZEN).size
-                            }
+                            val count = GameCatalog500.byTab(tab).size
+                            val shortcut = if (idx == 9) "⌘0" else "⌘${idx + 1}"
                             Surface(
                                 onClick = { onSelectTab(tab) },
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().height(38.dp)
+                                modifier = Modifier.fillMaxWidth().height(36.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp),
@@ -1044,7 +1064,7 @@ private fun DesktopVaultSidebar(
                                         )
                                     }
                                     Text(
-                                        "$count  ⌘${idx + 1}",
+                                        "$count  $shortcut",
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (selected) Color.White.copy(alpha = 0.80f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
@@ -1266,7 +1286,7 @@ private fun DailyChallengeHeroStrip(
 
 @Composable
 private fun GameVaultPosterCard(
-    game: GameId,
+    game: VaultGame,
     stats: GameStats,
     isFavorite: Boolean,
     onToggleFav: () -> Unit,
@@ -1289,7 +1309,7 @@ private fun GameVaultPosterCard(
                     .padding(6.dp)
                     .clip(RoundedCornerShape(14.dp))
             ) {
-                GameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
+                VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
                 Surface(
                     shape = CircleShape,
                     color = Color(0xFF0F172A).copy(alpha = 0.78f),
@@ -1369,7 +1389,7 @@ private fun GameVaultPosterCard(
 
 @Composable
 private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Unit) {
-    val mobileTabs = listOf(VaultTab.HOME, VaultTab.PARTY, VaultTab.BOARD, VaultTab.LOGIC, VaultTab.ZEN)
+    val mobileTabs = listOf(VaultTab.HOME, VaultTab.ACTION, VaultTab.BOARD, VaultTab.LOGIC, VaultTab.ZEN)
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 4.dp,
@@ -1384,17 +1404,17 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
             ) {
                 mobileTabs.forEach { tab ->
                     val selected = activeTab == tab ||
-                        (tab == VaultTab.HOME && (activeTab == VaultTab.DAILY || activeTab == VaultTab.WORDS || activeTab == VaultTab.ARCADE))
+                        (tab == VaultTab.HOME && (activeTab == VaultTab.DAILY || activeTab == VaultTab.WORDS || activeTab == VaultTab.ARCADE || activeTab == VaultTab.PARTY || activeTab == VaultTab.BRAIN))
                     val icon = when (tab) {
                         VaultTab.HOME -> Icons.Rounded.Home
-                        VaultTab.PARTY -> Icons.Rounded.SportsEsports
+                        VaultTab.ACTION -> Icons.Rounded.RocketLaunch
                         VaultTab.BOARD -> Icons.Rounded.SmartToy
                         VaultTab.LOGIC -> Icons.Rounded.GridOn
                         else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
-                        VaultTab.HOME -> "Home"
-                        VaultTab.PARTY -> "2P & Fun"
+                        VaultTab.HOME -> "All 500"
+                        VaultTab.ACTION -> "Arcade"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
                         else -> "Zen"
@@ -1423,8 +1443,8 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
 // ==================== ELEVATED DESKTOP STUDIO GAME HOST ====================
 @Composable
 private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
-    val game = state.activeGame
-    var showHowToPlay by remember(game) { mutableStateOf(false) }
+    val game = state.activeVaultGame
+    var showHowToPlay by remember(game.id) { mutableStateOf(false) }
     val stats = store.statsFor(game)
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
@@ -1471,9 +1491,10 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                             Text(game.title, fontSize = if (isDesktopStage) 16.5.sp else 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
                                 buildString {
-                                    if (state.dailyModeActive) append("Daily Challenge • ")
+                                    if (state.dailyModeActive) append("Daily • ")
                                     append("${game.category.label} • Lv.${stats.currentLevel}")
                                     if (stats.bestScore > 0) append(" • Best ${stats.bestScore}")
+                                    if (isDesktopStage && state.config.musicEnabled) append(" • ♪ ${game.musicProfile.label}")
                                 },
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1508,7 +1529,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                             )
                             SmallCircleIconBtn(
                                 icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                                desc = "Toggle ambient music",
+                                desc = "Toggle per-game music",
                                 onClick = { store.toggleMusic() }
                             )
                             if (isDesktopStage) {
@@ -1532,7 +1553,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
             ) {
                 val content: @Composable () -> Unit = {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        RenderGameById(game = game, state = state, store = store)
+                        RenderVaultGame(game = game, state = state, store = store)
                     }
                 }
                 if (isDesktopStage) {
@@ -1572,7 +1593,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        game.howToPlaySteps().forEachIndexed { idx, step ->
+                        game.howToPlay.forEachIndexed { idx, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), modifier = Modifier.size(22.dp)) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1831,8 +1852,8 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                     Text("Audio, Privacy & Vault Pass", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Calm Offline Ambient Music", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("Warm Rhodes & kalimba lounge loop (silent tabs)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Per-Game Soundtracks", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("8 genre-matched themes inside games (menus stay silent)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = state.config.musicEnabled, onCheckedChange = { store.toggleMusic() })
                     }
@@ -1874,7 +1895,7 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
 
 @Composable
 private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
-    val totalGames = GameId.entries.size
+    val totalGames = GameCatalog500.allGames.size
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { store.openHome() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
@@ -1889,7 +1910,7 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
             Text("Own All $totalGames Offline Games Forever", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-            Text("One-time ${TopGamesStore.LIFETIME_PRICE} unlock. Replaces 20 ad-bloated puzzle apps. Zero subscriptions, zero Wi-Fi.", fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text("One-time ${TopGamesStore.LIFETIME_PRICE} unlock. Replaces 50+ ad-bloated puzzle apps. Zero subscriptions, zero Wi-Fi.", fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             Button(
                 onClick = { store.openHome(); store.showToast("All $totalGames Offline Games Active!") },
                 modifier = Modifier.fillMaxWidth().height(50.dp),

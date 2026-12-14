@@ -14,7 +14,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.topgames.core.GameId
+import com.topgames.core.GameCatalog500
 import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultScreen
 import com.topgames.core.VaultTab
@@ -29,7 +29,7 @@ fun main() = application {
 
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Top Offline Games — ${GameId.entries.size} Ad-Free Games & Thinking Bot",
+        title = "Top Offline Games — ${GameCatalog500.allGames.size} Ad-Free Games & Thinking Bot",
         icon = painterResource(Res.drawable.app_icon_vault),
         state = rememberWindowState(
             width = 1240.dp,
@@ -58,7 +58,9 @@ fun main() = application {
                 !locked && mod && ev.key == Key.Five -> { store.selectTab(VaultTab.WORDS); true }
                 !locked && mod && ev.key == Key.Six -> { store.selectTab(VaultTab.ARCADE); true }
                 !locked && mod && ev.key == Key.Seven -> { store.selectTab(VaultTab.PARTY); true }
-                !locked && mod && ev.key == Key.Eight -> { store.selectTab(VaultTab.ZEN); true }
+                !locked && mod && ev.key == Key.Eight -> { store.selectTab(VaultTab.ACTION); true }
+                !locked && mod && ev.key == Key.Nine -> { store.selectTab(VaultTab.BRAIN); true }
+                !locked && mod && ev.key == Key.Zero -> { store.selectTab(VaultTab.ZEN); true }
                 mod && ev.key == Key.M -> { store.toggleMusic(); true }
                 mod && ev.key == Key.T -> { store.cycleThemeMode(); true }
                 !locked && mod && ev.key == Key.Comma -> { store.openSettings(); true }

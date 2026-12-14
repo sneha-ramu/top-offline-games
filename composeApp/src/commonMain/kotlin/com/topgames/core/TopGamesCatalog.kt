@@ -7,10 +7,12 @@ enum class VaultTab(val id: String, val label: String, val title: String) {
     DAILY("daily", "Daily & Hits", "Daily Brain Shorts & Viral Hits"),
     BOARD("board", "Board & Bot", "Classic Tabletop vs Thinking Bot"),
     LOGIC("logic", "Logic Grids", "Deep Logic & Grid Puzzles"),
-    WORDS("words", "Words", "Word, Crossword & Cipher Vault"),
-    ARCADE("arcade", "Cards & Arcade", "Solitaire, Dice & One-Thumb Arcade"),
-    PARTY("party", "2P & Physics", "2-Player Party, Pool, Hockey & Action"),
-    ZEN("zen", "Antistress", "Zero-Ad ASMR, Fidget & Zen Relaxation");
+    WORDS("words", "Words & Quiz", "Word, Crossword, Cipher & Trivia"),
+    ARCADE("arcade", "Cards & Casino", "Solitaire, Mahjong, Blackjack & Dice"),
+    PARTY("party", "2P & Sports", "2-Player Party, Pool, Hockey & Sports"),
+    ACTION("action", "Action Arcade", "60fps Shooters, Runners & Breakers"),
+    BRAIN("brain", "Brain & Math", "Memory, IQ, Stroop & Mental Math"),
+    ZEN("zen", "Zen & Music", "ASMR, Instruments, Creative & Calm");
 
     companion object {
         fun fromId(id: String): VaultTab = entries.firstOrNull { it.id == id } ?: HOME
@@ -21,20 +23,64 @@ enum class GameCategory(val tab: VaultTab, val label: String, val accentHex: Lon
     DAILY_VIRAL(VaultTab.DAILY, "Daily & Viral", 0xFF6366F1),
     BOARD_BOT(VaultTab.BOARD, "Board & Bot", 0xFFD97706),
     LOGIC_GRID(VaultTab.LOGIC, "Logic Grids", 0xFF0EA5E9),
-    WORD_CIPHER(VaultTab.WORDS, "Word & Cipher", 0xFF10B981),
-    CARDS_ARCADE(VaultTab.ARCADE, "Cards & Arcade", 0xFFEC4899),
-    PARTY_PHYSICS(VaultTab.PARTY, "2P & Physics", 0xFFF97316),
-    ANTISTRESS_ZEN(VaultTab.ZEN, "Antistress Zen", 0xFF14B8A6)
+    WORD_CIPHER(VaultTab.WORDS, "Word & Trivia", 0xFF10B981),
+    CARDS_ARCADE(VaultTab.ARCADE, "Cards & Mahjong", 0xFFEC4899),
+    PARTY_PHYSICS(VaultTab.PARTY, "2P & Sports", 0xFFF97316),
+    ACTION_ARCADE(VaultTab.ACTION, "Action Arcade", 0xFFEF4444),
+    BRAIN_MEMORY(VaultTab.BRAIN, "Brain & Math", 0xFF8B5CF6),
+    ANTISTRESS_ZEN(VaultTab.ZEN, "Zen & Music", 0xFF14B8A6)
 }
 
 enum class QuickDiscoveryFilter(val label: String) {
-    ALL("All 70"),
+    ALL("All 500"),
     QUICK_2MIN("Quick 2-Min"),
     TWO_PLAYER("2P Pass & Play"),
-    ANTISTRESS("Antistress Zen"),
+    ANTISTRESS("Zen & Music"),
     KIDS_SAFE("Kids Safe"),
     BRAINTEASERS("Brainteasers"),
     FAVORITES("★ Favorites")
+}
+
+enum class VaultSortOrder(val label: String) {
+    FEATURED("Featured"),
+    A_TO_Z("A–Z"),
+    HIGHEST_LEVEL("Highest Lv"),
+    MOST_PLAYED("Most Played"),
+    TWO_PLAYER_FIRST("2P First")
+}
+
+enum class GameArtworkKind {
+    LEGACY_FLAGSHIP,
+    BRICK_PADDLE,
+    SPACE_SHIP,
+    LANE_RUNNER,
+    BUBBLE_CANNON,
+    BALLZ_BOUNCE,
+    MAZE_CHASE,
+    GOMOKU_STONES,
+    HEX_TERRITORY,
+    TOWER_DEFENSE,
+    DICE_PAIR,
+    LASER_MIRROR,
+    ICE_SLIDE,
+    LOGIC_NUMBERS,
+    FLIP_LIGHTS,
+    NODE_BRIDGES,
+    WORD_WHEEL,
+    ANAGRAM_TILES,
+    TRIVIA_GLOBE,
+    BLACKJACK_CARDS,
+    SOLITAIRE_FAN,
+    MAHJONG_STACK,
+    BOWLING_PINS,
+    ARCHERY_TARGET,
+    SPLIT_ARENA_2P,
+    BRAIN_SPARK,
+    MATH_EQUATION,
+    PIANO_KEYS,
+    BEAT_GRID,
+    PIXEL_CANVAS,
+    FIREWORKS_ZEN
 }
 
 enum class VaultThemeMode(val id: String, val label: String, val subtitle: String) {

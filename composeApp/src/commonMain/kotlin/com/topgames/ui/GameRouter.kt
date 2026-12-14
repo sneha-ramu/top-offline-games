@@ -1,14 +1,51 @@
 package com.topgames.ui
 
 import androidx.compose.runtime.Composable
+import com.topgames.core.EngineFamily
 import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
+import com.topgames.core.VaultGame
 
 /**
- * Exhaustive 50-game router. Kotlin compiler enforces every GameId entry (#1–#50)
- * has a real, playable screen implementation.
+ * Exhaustive 500-game router:
+ * - #1–#70 route directly to their handcrafted flagship screens.
+ * - #71–#500 route exhaustively to all 27 interactive, animated, gesture-driven engines.
  */
+@Composable
+fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    when (game.engineFamily) {
+        EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)
+        EngineFamily.BRICK_ARKANOID -> BrickArkanoidEngine(game, store)
+        EngineFamily.STAR_BLASTER -> StarBlasterEngine(game, store)
+        EngineFamily.LANE_RUNNER -> LaneRunnerEngine(game, store)
+        EngineFamily.BUBBLE_CANNON -> BubbleCannonEngine(game, store)
+        EngineFamily.BALLZ_BOUNCE -> BallzBounceEngine(game, store)
+        EngineFamily.MAZE_CHASE -> MazeChaseEngine(game, store)
+        EngineFamily.GOMOKU_BOARD -> GomokuBoardEngine(game, store)
+        EngineFamily.HEX_TERRITORY -> HexTerritoryEngine(game, store)
+        EngineFamily.TOWER_DEFENSE -> TowerDefenseEngine(game, store)
+        EngineFamily.DICE_STRATEGY -> DiceStrategyEngine(game, store)
+        EngineFamily.LASER_OPTICS -> LaserOpticsEngine(game, store)
+        EngineFamily.ICE_SLIDE_MAZE -> IceSlideMazeEngine(game, store)
+        EngineFamily.GRID_DEDUCTION -> GridDeductionEngine(game, store)
+        EngineFamily.FLIP_SYMMETRY -> FlipSymmetryEngine(game, store)
+        EngineFamily.PATTERN_CONNECT -> PatternConnectEngine(game, store)
+        EngineFamily.BOGGLE_SWIPE -> BoggleSwipeEngine(game, store)
+        EngineFamily.ANAGRAM_SCRAMBLE -> AnagramScrambleEngine(game, store)
+        EngineFamily.OFFLINE_TRIVIA -> OfflineTriviaEngine(game, store)
+        EngineFamily.BLACKJACK_CASINO -> BlackjackCasinoEngine(game, store)
+        EngineFamily.SOLITAIRE_VARIANTS -> SolitaireVariantsEngine(game, store)
+        EngineFamily.TILE_MATCH_3D -> TileMatch3DEngine(game, store)
+        EngineFamily.PHYSICS_LAUNCH -> PhysicsLaunchEngine(game, store)
+        EngineFamily.SPLIT_PARTY_2P -> SplitParty2PEngine(game, store)
+        EngineFamily.COGNITIVE_GYM -> CognitiveGymEngine(game, store)
+        EngineFamily.MATH_BLITZ -> MathBlitzEngine(game, store)
+        EngineFamily.MUSIC_INSTRUMENT -> MusicInstrumentEngine(game, store)
+        EngineFamily.CREATIVE_ZEN_CANVAS -> CreativeZenCanvasEngine(game, store)
+    }
+}
+
 @Composable
 fun RenderGameById(game: GameId, state: TopGamesUiState, store: TopGamesStore) {
     when (game) {

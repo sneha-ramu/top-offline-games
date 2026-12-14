@@ -88,58 +88,190 @@ object SharedGameSoundSynth {
     }
 
     /**
-     * Warm, calm 12-second seamless offline lounge loop (Cmaj9 -> Am9 -> Fmaj7 -> G6)
-     * with soft velvet sine chords & gentle kalimba top notes — zero APK asset bloat.
+     * 8 distinct procedural game-genre music loops (8–12 s seamless offline loops).
+     * Menus stay peacefully silent; entering any game plays its matching soundtrack
+     * (globally toggleable with the Music button).
      */
-    fun synthesizeAmbientMusicLoop(): ShortArray {
-        val durationSec = 12.0
+    fun synthesizeGameTheme(profile: GameMusicProfile): ShortArray {
+        val durationSec = 8.0
         val total = (SAMPLE_RATE * durationSec).toInt()
         val out = ShortArray(total)
-        val chords = listOf(
-            doubleArrayOf(130.81, 196.00, 246.94, 293.66, 329.63), // Cmaj9
-            doubleArrayOf(110.00, 164.81, 220.00, 246.94, 261.63), // Am9
-            doubleArrayOf(87.31, 174.61, 220.00, 261.63, 329.63),  // Fmaj7
-            doubleArrayOf(98.00, 196.00, 246.94, 293.66, 329.63)   // G6
-        )
-        val melodyNotes = doubleArrayOf(
-            523.25, 659.25, 587.33, 493.88,
-            523.25, 659.25, 783.99, 659.25,
-            587.33, 523.25, 440.00, 523.25,
-            587.33, 493.88, 392.00, 440.00
-        )
-        val chordLenSec = 3.0
-        val noteLenSec = 0.75
-        val masterGain = 3100.0
 
+        val chords: List<DoubleArray>
+        val melody: DoubleArray
+        val tempoStepSec: Double
+        val padWeight: Double
+        val pluckWeight: Double
+        val overtoneDecay: Double
+        val masterGain: Double
+
+        when (profile) {
+            GameMusicProfile.CANDY_SPARKLE -> {
+                // Bright upbeat marimba pop (C - G - Am - F) like Candy Crush / Match-3
+                chords = listOf(
+                    doubleArrayOf(261.63, 329.63, 392.00),
+                    doubleArrayOf(196.00, 246.94, 293.66),
+                    doubleArrayOf(220.00, 261.63, 329.63),
+                    doubleArrayOf(174.61, 220.00, 261.63)
+                )
+                melody = doubleArrayOf(
+                    523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+                    523.25, 659.25, 783.99, 1046.50, 880.00, 783.99, 659.25, 523.25
+                )
+                tempoStepSec = 0.5; padWeight = 0.42; pluckWeight = 0.55; overtoneDecay = 12.0; masterGain = 3000.0
+            }
+            GameMusicProfile.ROYAL_TABLETOP -> {
+                // Warm lute/harp parlor theme (D - A - Bm - G) for Chess, Ludo, Snakes & Checkers
+                chords = listOf(
+                    doubleArrayOf(146.83, 220.00, 293.66, 369.99),
+                    doubleArrayOf(110.00, 164.81, 220.00, 277.18),
+                    doubleArrayOf(123.47, 185.00, 246.94, 293.66),
+                    doubleArrayOf(98.00, 196.00, 246.94, 293.66)
+                )
+                melody = doubleArrayOf(
+                    587.33, 493.88, 440.00, 587.33, 554.37, 440.00, 369.99, 440.00,
+                    493.88, 587.33, 659.25, 587.33, 493.88, 440.00, 392.00, 440.00
+                )
+                tempoStepSec = 0.5; padWeight = 0.58; pluckWeight = 0.40; overtoneDecay = 9.0; masterGain = 2800.0
+            }
+            GameMusicProfile.LOGIC_LOFI -> {
+                // Calm Rhodes studio focus (Cmaj9 - Am9 - Fmaj7 - G6) for Sudoku, 2048, Nonograms
+                chords = listOf(
+                    doubleArrayOf(130.81, 196.00, 246.94, 329.63),
+                    doubleArrayOf(110.00, 164.81, 220.00, 261.63),
+                    doubleArrayOf(87.31, 174.61, 220.00, 261.63),
+                    doubleArrayOf(98.00, 196.00, 246.94, 329.63)
+                )
+                melody = doubleArrayOf(
+                    523.25, 659.25, 587.33, 493.88, 523.25, 659.25, 783.99, 659.25,
+                    587.33, 523.25, 440.00, 523.25, 587.33, 493.88, 392.00, 440.00
+                )
+                tempoStepSec = 0.5; padWeight = 0.65; pluckWeight = 0.34; overtoneDecay = 10.0; masterGain = 2700.0
+            }
+            GameMusicProfile.WORD_CAFE -> {
+                // Warm coffeehouse acoustic kalimba (Fmaj7 - Cmaj7 - Dm7 - Cmaj7)
+                chords = listOf(
+                    doubleArrayOf(174.61, 220.00, 261.63, 329.63),
+                    doubleArrayOf(130.81, 196.00, 246.94, 329.63),
+                    doubleArrayOf(146.83, 220.00, 261.63, 349.23),
+                    doubleArrayOf(130.81, 196.00, 261.63, 329.63)
+                )
+                melody = doubleArrayOf(
+                    440.00, 523.25, 587.33, 523.25, 493.88, 392.00, 440.00, 523.25,
+                    587.33, 523.25, 440.00, 349.23, 392.00, 440.00, 523.25, 392.00
+                )
+                tempoStepSec = 0.5; padWeight = 0.56; pluckWeight = 0.42; overtoneDecay = 11.0; masterGain = 2750.0
+            }
+            GameMusicProfile.CASINO_VELVET -> {
+                // Smooth velvet lounge jazz (Dm9 - G13 - Cmaj9 - A7) for Solitaire, Pool, Poker
+                chords = listOf(
+                    doubleArrayOf(146.83, 174.61, 220.00, 261.63, 329.63),
+                    doubleArrayOf(98.00, 174.61, 246.94, 329.63),
+                    doubleArrayOf(130.81, 196.00, 246.94, 293.66),
+                    doubleArrayOf(110.00, 164.81, 196.00, 277.18)
+                )
+                melody = doubleArrayOf(
+                    329.63, 392.00, 440.00, 523.25, 493.88, 440.00, 392.00, 329.63,
+                    293.66, 329.63, 392.00, 493.88, 440.00, 392.00, 329.63, 277.18
+                )
+                tempoStepSec = 0.5; padWeight = 0.68; pluckWeight = 0.30; overtoneDecay = 8.0; masterGain = 2650.0
+            }
+            GameMusicProfile.ARCADE_PULSE -> {
+                // Energetic retro-modern synth pulse (Am - F - C - G) for Air Hockey, Tank, Space, Breaker
+                chords = listOf(
+                    doubleArrayOf(110.00, 220.00, 261.63, 329.63),
+                    doubleArrayOf(87.31, 174.61, 220.00, 261.63),
+                    doubleArrayOf(130.81, 196.00, 261.63, 329.63),
+                    doubleArrayOf(98.00, 196.00, 246.94, 293.66)
+                )
+                melody = doubleArrayOf(
+                    440.00, 523.25, 659.25, 523.25, 440.00, 659.25, 783.99, 659.25,
+                    523.25, 659.25, 783.99, 880.00, 783.99, 659.25, 587.33, 493.88
+                )
+                tempoStepSec = 0.25; padWeight = 0.44; pluckWeight = 0.58; overtoneDecay = 16.0; masterGain = 2900.0
+            }
+            GameMusicProfile.BRAIN_FOCUS -> {
+                // Crisp rhythmic marimba tick-tock (Em - C - G - D) for Math, Stroop, Memory
+                chords = listOf(
+                    doubleArrayOf(164.81, 196.00, 246.94),
+                    doubleArrayOf(130.81, 196.00, 261.63),
+                    doubleArrayOf(196.00, 246.94, 293.66),
+                    doubleArrayOf(146.83, 220.00, 293.66)
+                )
+                melody = doubleArrayOf(
+                    659.25, 493.88, 587.33, 493.88, 523.25, 659.25, 587.33, 523.25,
+                    587.33, 659.25, 783.99, 659.25, 587.33, 493.88, 440.00, 493.88
+                )
+                tempoStepSec = 0.5; padWeight = 0.48; pluckWeight = 0.48; overtoneDecay = 14.0; masterGain = 2650.0
+            }
+            GameMusicProfile.ZEN_SPA -> {
+                // Deep Tibetan singing bowl drone + spaced pentatonic chimes for Antistress & Zen
+                chords = listOf(
+                    doubleArrayOf(130.81, 196.00, 261.63),
+                    doubleArrayOf(146.83, 220.00, 293.66),
+                    doubleArrayOf(130.81, 196.00, 329.63),
+                    doubleArrayOf(110.00, 164.81, 261.63)
+                )
+                melody = doubleArrayOf(
+                    523.25, 0.0, 659.25, 0.0, 587.33, 0.0, 783.99, 0.0
+                )
+                tempoStepSec = 1.0; padWeight = 0.80; pluckWeight = 0.28; overtoneDecay = 4.5; masterGain = 2400.0
+            }
+        }
+
+        val chordLenSec = durationSec / chords.size
         for (i in 0 until total) {
             val t = i.toDouble() / SAMPLE_RATE
             val chordIdx = ((t / chordLenSec).toInt()).coerceIn(0, chords.lastIndex)
             val ct = t - chordIdx * chordLenSec
-            // Smooth pad envelope across each 3-second bar
-            val padEnv = (1.0 - exp(-ct * 3.5)) * exp(-ct * 0.28)
+            val padEnv = (1.0 - exp(-ct * 4.0)) * exp(-ct * 0.35)
             var pad = 0.0
             val freqs = chords[chordIdx]
             for (k in freqs.indices) {
-                pad += sin(2.0 * PI * freqs[k] * t) * (if (k == 0) 0.28 else 0.16)
+                pad += sin(2.0 * PI * freqs[k] * t) * (if (k == 0) 0.30 else 0.17)
             }
-            // Gentle plucked kalimba note every 0.75s
-            val noteIdx = ((t / noteLenSec).toInt()).coerceIn(0, melodyNotes.lastIndex)
-            val nt = t - noteIdx * noteLenSec
-            val pluckFreq = melodyNotes[noteIdx]
-            val pluckEnv = (1.0 - exp(-nt * 55.0)) * exp(-nt * 3.8)
-            val pluck = (0.78 * sin(2.0 * PI * pluckFreq * nt) +
-                0.22 * sin(2.0 * PI * pluckFreq * 2.0 * nt) * exp(-nt * 9.0)) * pluckEnv * 0.36
 
-            // Seamless 120ms fade at exact loop boundaries so loop never clicks
+            val stepIdx = ((t / tempoStepSec).toInt()) % melody.size
+            val nt = t - ((t / tempoStepSec).toInt()) * tempoStepSec
+            val pluckFreq = melody[stepIdx]
+            val pluck = if (pluckFreq > 1.0) {
+                val pluckEnv = (1.0 - exp(-nt * 60.0)) * exp(-nt * (if (profile == GameMusicProfile.ZEN_SPA) 2.1 else 4.2))
+                (0.76 * sin(2.0 * PI * pluckFreq * nt) +
+                    0.24 * sin(2.0 * PI * pluckFreq * 2.0 * nt) * exp(-nt * overtoneDecay)) * pluckEnv * pluckWeight
+            } else 0.0
+
             val edgeFade = when {
-                t < 0.12 -> t / 0.12
-                t > durationSec - 0.12 -> (durationSec - t) / 0.12
+                t < 0.10 -> t / 0.10
+                t > durationSec - 0.10 -> (durationSec - t) / 0.10
                 else -> 1.0
             }
-            val sample = ((pad * padEnv * 0.65 + pluck) * edgeFade * masterGain).toInt()
+            val sample = ((pad * padEnv * padWeight + pluck) * edgeFade * masterGain).toInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
             out[i] = sample.toShort()
         }
         return out
     }
+
+    /**
+     * Backward-compatible 12-second ambient lounge loop (used in unit tests).
+     */
+    fun synthesizeAmbientMusicLoop(): ShortArray {
+        val durationSec = 12.0
+        val total = (SAMPLE_RATE * durationSec).toInt()
+        val theme = synthesizeGameTheme(GameMusicProfile.LOGIC_LOFI)
+        val out = ShortArray(total)
+        for (i in 0 until total) out[i] = theme[i % theme.size]
+        return out
+    }
+}
+
+enum class GameMusicProfile(val id: String, val label: String) {
+    CANDY_SPARKLE("candy_sparkle", "Sparkle Pop"),
+    ROYAL_TABLETOP("royal_tabletop", "Royal Parlor"),
+    LOGIC_LOFI("logic_lofi", "Studio Lo-Fi"),
+    WORD_CAFE("word_cafe", "Acoustic Cafe"),
+    CASINO_VELVET("casino_velvet", "Velvet Lounge"),
+    ARCADE_PULSE("arcade_pulse", "Arcade Synth"),
+    BRAIN_FOCUS("brain_focus", "Focus Marimba"),
+    ZEN_SPA("zen_spa", "Zen Bowls")
 }

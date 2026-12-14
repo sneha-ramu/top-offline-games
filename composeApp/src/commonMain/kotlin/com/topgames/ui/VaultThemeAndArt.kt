@@ -18,8 +18,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
+import com.topgames.core.GameArtworkKind
 import com.topgames.core.GameCategory
 import com.topgames.core.GameId
+import com.topgames.core.VaultGame
 import com.topgames.core.VaultThemeMode
 
 object VaultPalette {
@@ -498,7 +500,181 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
                         drawCircle(accent.copy(alpha = 0.88f), radius = r * 0.48f, center = Offset(cx, cy))
                         drawCircle(Color.White.copy(alpha = 0.85f), radius = r * 0.16f, center = Offset(cx - r * 0.14f, cy - r * 0.14f))
                     }
+                    GameCategory.ACTION_ARCADE -> {
+                        drawCircle(accent.copy(alpha = 0.85f), radius = r * 0.9f, center = Offset(cx, cy))
+                        drawCircle(Color.White, radius = r * 0.35f, center = Offset(cx, cy))
+                    }
+                    GameCategory.BRAIN_MEMORY -> {
+                        drawCircle(accent.copy(alpha = 0.32f), radius = r * 1.15f, center = Offset(cx, cy), style = Stroke(3.5f))
+                        drawCircle(VaultPalette.Gold, radius = r * 0.55f, center = Offset(cx, cy))
+                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Universal 500-game bespoke vector card poster renderer (#1–#500).
+ * Delegates #1–#70 to GameCardArtwork and renders crisp custom vector icons for all 30 Wave 3–10 kinds!
+ */
+@Composable
+fun VaultGameCardArtwork(game: VaultGame, modifier: Modifier = Modifier) {
+    if (game.legacyGameId != null) {
+        GameCardArtwork(game = game.legacyGameId, modifier = modifier)
+        return
+    }
+    val accent = Color(game.accentHex)
+    val base = MaterialTheme.colorScheme.surface
+    Canvas(modifier = modifier) {
+        val w = size.width; val h = size.height
+        val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.32f
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(accent.copy(alpha = 0.32f), base.copy(alpha = 0.95f), accent.copy(alpha = 0.14f)),
+                start = Offset(0f, 0f),
+                end = Offset(w, h)
+            )
+        )
+        when (game.artworkKind) {
+            GameArtworkKind.BRICK_PADDLE -> {
+                val bw = r * 0.65f; val bh = r * 0.32f
+                for (row in 0..1) for (col in -1..1) {
+                    drawRoundRect(if ((row + col) % 2 == 0) accent else VaultPalette.Gold, Offset(cx + col * (bw + 4f) - bw / 2f, cy - r * 0.95f + row * (bh + 4f)), Size(bw, bh), CornerRadius(5f, 5f))
+                }
+                drawRoundRect(Color.White, Offset(cx - r * 0.85f, cy + r * 0.65f), Size(r * 1.7f, r * 0.28f), CornerRadius(6f, 6f))
+                drawCircle(VaultPalette.Gold, radius = r * 0.18f, center = Offset(cx + r * 0.15f, cy + r * 0.25f))
+            }
+            GameArtworkKind.SPACE_SHIP -> {
+                val p = Path().apply {
+                    moveTo(cx, cy - r * 0.95f); lineTo(cx - r * 0.78f, cy + r * 0.72f); lineTo(cx, cy + r * 0.35f); lineTo(cx + r * 0.78f, cy + r * 0.72f); close()
+                }
+                drawPath(p, accent)
+                drawPath(p, Color.White, style = Stroke(2.5f))
+                drawLine(VaultPalette.Gold, Offset(cx, cy - r * 1.25f), Offset(cx, cy - r * 0.98f), strokeWidth = 4f, cap = StrokeCap.Round)
+            }
+            GameArtworkKind.LANE_RUNNER -> {
+                drawLine(Color.White.copy(alpha = 0.4f), Offset(cx - r * 0.95f, cy - r), Offset(cx - r * 1.35f, cy + r), strokeWidth = 3f)
+                drawLine(Color.White.copy(alpha = 0.4f), Offset(cx + r * 0.95f, cy - r), Offset(cx + r * 1.35f, cy + r), strokeWidth = 3f)
+                drawRoundRect(accent, Offset(cx - r * 0.38f, cy - r * 0.2f), Size(r * 0.76f, r * 1.05f), CornerRadius(10f, 10f))
+                drawCircle(VaultPalette.Gold, radius = r * 0.22f, center = Offset(cx, cy - r * 0.68f))
+            }
+            GameArtworkKind.BUBBLE_CANNON -> {
+                val cols = listOf(accent, VaultPalette.Gold, VaultPalette.Sky, VaultPalette.Pink)
+                for (i in -1..1) drawCircle(cols[(i + 2) % cols.size], radius = r * 0.34f, center = Offset(cx + i * r * 0.7f, cy - r * 0.48f))
+                drawCircle(accent, radius = r * 0.38f, center = Offset(cx, cy + r * 0.58f))
+                drawLine(Color.White.copy(alpha = 0.7f), Offset(cx, cy + r * 0.18f), Offset(cx + r * 0.3f, cy - r * 0.18f), strokeWidth = 3f, cap = StrokeCap.Round)
+            }
+            GameArtworkKind.BALLZ_BOUNCE -> {
+                drawRoundRect(accent, Offset(cx - r * 1.1f, cy - r * 0.85f), Size(r * 0.8f, r * 0.65f), CornerRadius(7f, 7f))
+                drawRoundRect(VaultPalette.Gold, Offset(cx + r * 0.3f, cy - r * 0.85f), Size(r * 0.8f, r * 0.65f), CornerRadius(7f, 7f))
+                drawCircle(Color.White, radius = r * 0.22f, center = Offset(cx - r * 0.25f, cy + r * 0.4f))
+                drawCircle(Color.White, radius = r * 0.22f, center = Offset(cx + r * 0.22f, cy + r * 0.68f))
+            }
+            GameArtworkKind.MAZE_CHASE -> {
+                drawArc(VaultPalette.Gold, startAngle = 35f, sweepAngle = 290f, useCenter = true, topLeft = Offset(cx - r * 0.8f, cy - r * 0.8f), size = Size(r * 1.6f, r * 1.6f))
+                drawCircle(Color.White, radius = r * 0.16f, center = Offset(cx + r * 0.85f, cy))
+                drawCircle(accent, radius = r * 0.16f, center = Offset(cx + r * 1.3f, cy))
+            }
+            GameArtworkKind.GOMOKU_STONES -> {
+                drawLine(Color.White.copy(alpha = 0.35f), Offset(cx - r, cy), Offset(cx + r, cy), strokeWidth = 2.5f)
+                drawLine(Color.White.copy(alpha = 0.35f), Offset(cx, cy - r), Offset(cx, cy + r), strokeWidth = 2.5f)
+                drawCircle(Color(0xFF0F172A), radius = r * 0.36f, center = Offset(cx - r * 0.45f, cy - r * 0.35f))
+                drawCircle(Color.White, radius = r * 0.36f, center = Offset(cx + r * 0.45f, cy + r * 0.35f))
+                drawCircle(accent, radius = r * 0.32f, center = Offset(cx, cy))
+            }
+            GameArtworkKind.HEX_TERRITORY -> {
+                val cell = r * 0.62f
+                for (rr in 0..1) for (cc in 0..2) {
+                    drawRoundRect(if ((rr + cc) % 2 == 0) accent else VaultPalette.Coral, Offset(cx + (cc - 1) * (cell + 4f) - cell / 2f, cy + (rr - 0.5f) * (cell + 4f) - cell / 2f), Size(cell, cell), CornerRadius(7f, 7f))
+                }
+            }
+            GameArtworkKind.TOWER_DEFENSE -> {
+                drawRoundRect(accent, Offset(cx - r * 0.55f, cy - r * 0.45f), Size(r * 1.1f, r * 1.25f), CornerRadius(8f, 8f))
+                drawCircle(VaultPalette.Gold, radius = r * 0.35f, center = Offset(cx, cy - r * 0.55f))
+                drawLine(Color.White, Offset(cx, cy - r * 0.55f), Offset(cx + r * 1.05f, cy - r * 0.95f), strokeWidth = 4f, cap = StrokeCap.Round)
+            }
+            GameArtworkKind.DICE_PAIR -> {
+                drawRoundRect(Color(0xFFFFFDF7), Offset(cx - r * 1.05f, cy - r * 0.6f), Size(r * 0.95f, r * 0.95f), CornerRadius(9f, 9f))
+                drawRoundRect(Color(0xFFFFFDF7), Offset(cx + r * 0.10f, cy - r * 0.35f), Size(r * 0.95f, r * 0.95f), CornerRadius(9f, 9f))
+                drawCircle(Color(0xFFDC2626), radius = r * 0.14f, center = Offset(cx - r * 0.58f, cy - r * 0.12f))
+                drawCircle(Color(0xFF0F172A), radius = r * 0.12f, center = Offset(cx + r * 0.38f, cy - r * 0.08f))
+                drawCircle(Color(0xFF0F172A), radius = r * 0.12f, center = Offset(cx + r * 0.78f, cy + r * 0.32f))
+            }
+            GameArtworkKind.LASER_MIRROR -> {
+                drawLine(accent, Offset(cx - r * 1.2f, cy + r * 0.4f), Offset(cx, cy + r * 0.4f), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(accent, Offset(cx, cy + r * 0.4f), Offset(cx, cy - r * 0.9f), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(Color.White, Offset(cx - r * 0.35f, cy + r * 0.75f), Offset(cx + r * 0.35f, cy + r * 0.05f), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawCircle(VaultPalette.Gold, radius = r * 0.28f, center = Offset(cx, cy - r * 0.85f))
+            }
+            GameArtworkKind.ICE_SLIDE -> {
+                drawRoundRect(Color(0xFF38BDF8).copy(alpha = 0.28f), Offset(cx - r, cy - r * 0.8f), Size(r * 2f, r * 1.6f), CornerRadius(12f, 12f))
+                drawLine(Color.White.copy(alpha = 0.7f), Offset(cx - r * 0.7f, cy), Offset(cx + r * 0.4f, cy), strokeWidth = 4f, cap = StrokeCap.Round)
+                drawCircle(accent, radius = r * 0.38f, center = Offset(cx + r * 0.45f, cy))
+            }
+            GameArtworkKind.LOGIC_NUMBERS, GameArtworkKind.FLIP_LIGHTS -> {
+                val cell = r * 0.62f
+                for (rr in 0..1) for (cc in 0..1) {
+                    val lit = (rr + cc) % 2 == 0
+                    drawRoundRect(if (lit) accent else Color.White.copy(alpha = 0.25f), Offset(cx + (cc - 0.5f) * (cell + 6f) - cell / 2f, cy + (rr - 0.5f) * (cell + 6f) - cell / 2f), Size(cell, cell), CornerRadius(8f, 8f))
+                }
+            }
+            GameArtworkKind.NODE_BRIDGES -> {
+                drawLine(VaultPalette.Gold, Offset(cx - r * 0.85f, cy), Offset(cx + r * 0.85f, cy), strokeWidth = 6f, cap = StrokeCap.Round)
+                drawCircle(accent, radius = r * 0.42f, center = Offset(cx - r * 0.85f, cy))
+                drawCircle(VaultPalette.Emerald, radius = r * 0.42f, center = Offset(cx + r * 0.85f, cy))
+            }
+            GameArtworkKind.WORD_WHEEL, GameArtworkKind.ANAGRAM_TILES -> {
+                for (i in -1..1) {
+                    drawRoundRect(if (i == 0) Color(0xFFFDE68A) else accent, Offset(cx + i * r * 0.78f - r * 0.34f, cy - r * 0.38f), Size(r * 0.68f, r * 0.76f), CornerRadius(8f, 8f))
+                }
+            }
+            GameArtworkKind.TRIVIA_GLOBE -> {
+                drawCircle(accent.copy(alpha = 0.85f), radius = r * 0.88f, center = Offset(cx, cy))
+                drawCircle(Color.White.copy(alpha = 0.8f), radius = r * 0.88f, center = Offset(cx, cy), style = Stroke(3f))
+                drawLine(Color.White.copy(alpha = 0.7f), Offset(cx - r * 0.88f, cy), Offset(cx + r * 0.88f, cy), strokeWidth = 2.5f)
+                drawCircle(VaultPalette.Gold, radius = r * 0.25f, center = Offset(cx, cy))
+            }
+            GameArtworkKind.BLACKJACK_CARDS, GameArtworkKind.SOLITAIRE_FAN -> {
+                drawRoundRect(Color(0xFFFFFDF7), Offset(cx - r * 0.82f, cy - r * 0.68f), Size(r * 0.92f, r * 1.36f), CornerRadius(10f, 10f))
+                drawRoundRect(accent, Offset(cx - r * 0.08f, cy - r * 0.56f), Size(r * 0.92f, r * 1.36f), CornerRadius(10f, 10f))
+                drawCircle(Color.White, radius = r * 0.22f, center = Offset(cx + r * 0.38f, cy + r * 0.12f))
+            }
+            GameArtworkKind.MAHJONG_STACK -> {
+                drawRoundRect(Color(0xFFCBD5E1), Offset(cx - r * 0.75f, cy - r * 0.62f), Size(r * 1.2f, r * 1.35f), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFFFFFDF7), Offset(cx - r * 0.55f, cy - r * 0.78f), Size(r * 1.2f, r * 1.35f), CornerRadius(10f, 10f))
+                drawCircle(accent, radius = r * 0.32f, center = Offset(cx + r * 0.05f, cy - r * 0.10f))
+            }
+            GameArtworkKind.BOWLING_PINS, GameArtworkKind.ARCHERY_TARGET -> {
+                drawCircle(VaultPalette.Sky, radius = r * 0.95f, center = Offset(cx, cy))
+                drawCircle(Color.White, radius = r * 0.62f, center = Offset(cx, cy))
+                drawCircle(VaultPalette.Coral, radius = r * 0.32f, center = Offset(cx, cy))
+            }
+            GameArtworkKind.SPLIT_ARENA_2P -> {
+                drawRoundRect(VaultPalette.Coral, Offset(cx - r * 1.05f, cy - r * 0.85f), Size(r * 2.1f, r * 0.72f), CornerRadius(10f, 10f))
+                drawRoundRect(accent, Offset(cx - r * 1.05f, cy + r * 0.13f), Size(r * 2.1f, r * 0.72f), CornerRadius(10f, 10f))
+            }
+            GameArtworkKind.BRAIN_SPARK, GameArtworkKind.MATH_EQUATION -> {
+                drawCircle(accent.copy(alpha = 0.28f), radius = r * 1.05f, center = Offset(cx, cy))
+                drawCircle(accent, radius = r * 0.62f, center = Offset(cx, cy))
+                drawLine(Color.White, Offset(cx - r * 0.32f, cy), Offset(cx + r * 0.32f, cy), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(Color.White, Offset(cx, cy - r * 0.32f), Offset(cx, cy + r * 0.32f), strokeWidth = 5f, cap = StrokeCap.Round)
+            }
+            GameArtworkKind.PIANO_KEYS, GameArtworkKind.BEAT_GRID -> {
+                for (i in -2..2) {
+                    drawRoundRect(if (i % 2 == 0) Color(0xFFFFFDF7) else accent, Offset(cx + i * r * 0.44f - r * 0.18f, cy - r * 0.75f), Size(r * 0.36f, r * 1.5f), CornerRadius(5f, 5f))
+                }
+            }
+            else -> {
+                // PIXEL_CANVAS / FIREWORKS_ZEN / fallback
+                for (k in 0 until 8) {
+                    val a = k * (kotlin.math.PI / 4.0)
+                    val px = cx + kotlin.math.cos(a).toFloat() * r * 0.8f
+                    val py = cy + kotlin.math.sin(a).toFloat() * r * 0.8f
+                    drawLine(accent, Offset(cx, cy), Offset(px, py), strokeWidth = 4f, cap = StrokeCap.Round)
+                    drawCircle(VaultPalette.Gold, radius = r * 0.18f, center = Offset(px, py))
+                }
+                drawCircle(Color.White, radius = r * 0.22f, center = Offset(cx, cy))
             }
         }
     }

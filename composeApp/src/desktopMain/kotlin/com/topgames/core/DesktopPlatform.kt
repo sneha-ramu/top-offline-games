@@ -54,13 +54,23 @@ actual class VaultSoundEngine actual constructor() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
     }
 
-    actual fun startAmbientMusic() {
+    @Volatile private var activeProfile: GameMusicProfile? = null
+
+    actual fun startAmbientMusic() = startGameMusic(GameMusicProfile.LOGIC_LOFI)
+
+    actual fun startGameMusic(profile: GameMusicProfile) {
         if (DesktopVaultTestControl.muteAudioForTests) return
-        thread(isDaemon = true, name = "DesktopAmbientMusic") {
+        thread(isDaemon = true, name = "DesktopGameMusic") {
             synchronized(musicLock) {
-                if (musicClip != null) return@thread
+                if (musicClip != null && activeProfile == profile) return@thread
                 runCatching {
-                    val samples = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
+                    musicClip?.stop()
+                    musicClip?.close()
+                }
+                musicClip = null
+                activeProfile = profile
+                runCatching {
+                    val samples = SharedGameSoundSynth.synthesizeGameTheme(profile)
                     val bytes = SharedGameSoundSynth.shortsToLittleEndianBytes(samples)
                     val fmt = AudioFormat(SharedGameSoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false)
                     val clip = AudioSystem.getClip()
@@ -79,6 +89,7 @@ actual class VaultSoundEngine actual constructor() {
                 musicClip?.close()
             }
             musicClip = null
+            activeProfile = null
         }
     }
 

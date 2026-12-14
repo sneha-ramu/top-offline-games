@@ -669,47 +669,66 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         return List(7) { row -> List(7) { col -> (row + col) % gemColors.size } }
     }
 
+    val scope = rememberCoroutineScope()
     var board by remember(level) { mutableStateOf(makeBoard(level)) }
     var cascadeRng by remember(level) { mutableStateOf(level * 913 + 17) }
-
-    fun resolveCascades(initial: List<MutableList<Int>>): Pair<List<List<Int>>, Int> {
-        var gained = 0
-        var mult = 1
-        val rng = Random(cascadeRng++)
-        while (true) {
-            val hits = findMatches(initial)
-            if (hits.isEmpty()) break
-            gained += hits.size * 25 * mult
-            mult += 1
-            for ((r, c) in hits) initial[r][c] = -1
-            for (c in 0..6) {
-                val kept = (6 downTo 0).mapNotNull { r -> initial[r][c].takeIf { it >= 0 } }
-                var idx = 6
-                kept.forEach { initial[idx--][c] = it }
-                while (idx >= 0) initial[idx--][c] = rng.nextInt(gemColors.size)
-            }
-        }
-        return initial to gained
-    }
+    var poppingCells by remember(level) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
+    var comboPraise by remember(level) { mutableStateOf<String?>(null) }
+    var animating by remember(level) { mutableStateOf(false) }
 
     fun trySwap(a: Pair<Int, Int>, bPos: Pair<Int, Int>) {
-        if (movesLeft <= 0) return
+        if (movesLeft <= 0 || animating) return
         if (bPos.first !in 0..6 || bPos.second !in 0..6) return
         val copy = board.map { it.toMutableList() }
         val tmp = copy[a.first][a.second]
         copy[a.first][a.second] = copy[bPos.first][bPos.second]
         copy[bPos.first][bPos.second] = tmp
         if (findMatches(copy).isNotEmpty()) {
-            val (resolved, pts) = resolveCascades(copy)
-            board = if (findValidSwap(resolved) == null) makeBoard(level + cascadeRng) else resolved
-            score += pts
-            movesLeft -= 1
+            animating = true
             selected = null
             hintPair = null
-            store.playGood()
-            if (score >= targetScore) {
-                store.recordWin(GameId.GEM_CRUSH, score, "Gem Crush Lv.$level Cleared!")
-                level += 1
+            movesLeft -= 1
+            board = copy.map { it.toList() }
+            scope.launch {
+                val cur = copy
+                var mult = 1
+                var totalGained = 0
+                val rng = Random(cascadeRng++)
+                while (true) {
+                    val hits = findMatches(cur)
+                    if (hits.isEmpty()) break
+                    poppingCells = hits
+                    val pts = hits.size * 25 * mult
+                    totalGained += pts
+                    score += pts
+                    comboPraise = when {
+                        mult >= 4 || hits.size >= 6 -> "✨ DIVINE! ${mult}× (+$pts)"
+                        mult == 3 || hits.size >= 5 -> "🌟 DELICIOUS! ${mult}× (+$pts)"
+                        mult == 2 || hits.size == 4 -> "🍬 TASTY! ${mult}× (+$pts)"
+                        else -> "💎 SWEET! (+$pts)"
+                    }
+                    store.playChime(523.25 + (mult - 1) * 110.0)
+                    delay(175L)
+                    for ((r, c) in hits) cur[r][c] = -1
+                    for (c in 0..6) {
+                        val kept = (6 downTo 0).mapNotNull { r -> cur[r][c].takeIf { it >= 0 } }
+                        var idx = 6
+                        kept.forEach { cur[idx--][c] = it }
+                        while (idx >= 0) cur[idx--][c] = rng.nextInt(gemColors.size)
+                    }
+                    poppingCells = emptySet()
+                    board = cur.map { it.toList() }
+                    mult += 1
+                    delay(110L)
+                }
+                if (findValidSwap(cur) == null) board = makeBoard(level + cascadeRng)
+                animating = false
+                if (score >= targetScore) {
+                    store.recordWin(GameId.GEM_CRUSH, score, "Gem Crush Lv.$level Cleared!")
+                    level += 1
+                }
+                delay(900L)
+                comboPraise = null
             }
         } else {
             store.playError()
@@ -724,10 +743,10 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
     ) {
         VaultStatBar(listOf("Level" to "$level", "Score" to "$score / $targetScore", "Moves" to "$movesLeft"))
         Text(
-            "Swipe (or tap) 2 neighboring gems to match 3+ identical shapes in a row or column. Tap Hint anytime!",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            comboPraise ?: "Swipe neighboring gems to match 3+ shapes for sparkling cascades & combo multipliers!",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Black,
+            color = if (comboPraise != null) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
         LinearProgressIndicator(
@@ -750,11 +769,12 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                             for (c in 0..6) {
                                 val gIdx = board[r][c]
                                 val isSel = selected == (r to c)
+                                val isPop = (r to c) in poppingCells
                                 val isHint = hintPair?.let { it.first == (r to c) || it.second == (r to c) } == true
                                 val latestSwap by rememberUpdatedState(::trySwap)
                                 Surface(
                                     onClick = {
-                                        if (movesLeft <= 0) return@Surface
+                                        if (movesLeft <= 0 || animating) return@Surface
                                         val prev = selected
                                         if (prev == null) {
                                             selected = r to c
@@ -792,10 +812,11 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                                             )
                                         },
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(gemColors[gIdx]).copy(alpha = if (isSel || isHint) 0.98f else 0.8f),
+                                    color = if (isPop) VaultPalette.Gold else Color(gemColors[gIdx]).copy(alpha = if (isSel || isHint) 0.98f else 0.84f),
                                     border = BorderStroke(
-                                        if (isSel || isHint) 2.5.dp else 1.dp,
+                                        if (isSel || isHint || isPop) 2.5.dp else 1.dp,
                                         when {
+                                            isPop -> Color.White
                                             isHint -> VaultPalette.Gold
                                             isSel -> Color.White
                                             else -> Color.White.copy(alpha = 0.25f)
@@ -803,7 +824,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                 ) {
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text(gemGlyphs[gIdx], fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        Text(if (isPop) "✦" else gemGlyphs[gIdx], fontSize = if (isPop) 22.sp else 18.sp, fontWeight = FontWeight.Black, color = Color.White)
                                     }
                                 }
                             }

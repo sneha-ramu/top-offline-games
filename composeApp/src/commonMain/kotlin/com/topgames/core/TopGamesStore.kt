@@ -16,6 +16,7 @@ expect class VaultSoundEngine() {
     fun playMelody(freqsHz: List<Double>, stepMs: Int = 85)
     fun playWin()
     fun startAmbientMusic()
+    fun startGameMusic(profile: GameMusicProfile)
     fun stopAmbientMusic()
 }
 
@@ -42,6 +43,7 @@ data class TopGamesUiState(
     val currentScreen: VaultScreen = VaultScreen.SPLASH,
     val activeTab: VaultTab = VaultTab.HOME,
     val activeGame: GameId = GameId.CHESS_BOT,
+    val activeVaultGame: VaultGame = GameCatalog500.fromLegacy(GameId.CHESS_BOT),
     val dailyModeActive: Boolean = false,
     val toastMessage: String? = null,
     val activeOutcome: GameOutcomeBanner? = null
@@ -61,11 +63,7 @@ class TopGamesStore(
     val state: StateFlow<TopGamesUiState> = _state.asStateFlow()
     private var outcomeSeq = 1L
 
-    init {
-        if (_state.value.config.musicEnabled) {
-            sound.startAmbientMusic()
-        }
-    }
+    // Menus stay calm and silent; each game starts its own matching procedural soundtrack on launch!
 
     private fun loadInitialConfig(): TopGamesConfig {
         val raw = storage.loadConfigJson()
@@ -98,43 +96,62 @@ class TopGamesStore(
     }
 
     fun selectTab(tab: VaultTab) {
+        sound.stopAmbientMusic()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab, activeOutcome = null)
     }
 
     fun openHome() {
+        sound.stopAmbientMusic()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, dailyModeActive = false, activeOutcome = null)
     }
 
     fun openSettings() {
+        sound.stopAmbientMusic()
         _state.value = _state.value.copy(currentScreen = VaultScreen.SETTINGS, activeOutcome = null)
     }
 
     fun openPaywall() {
+        sound.stopAmbientMusic()
         _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL, activeOutcome = null)
     }
 
     fun openGame(game: GameId, dailyChallenge: Boolean = false) {
+        openVaultGame(GameCatalog500.fromLegacy(game), dailyChallenge)
+    }
+
+    fun openVaultGame(game: VaultGame, dailyChallenge: Boolean = false) {
         val cfg = _state.value.config
-        val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(8)
+        val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(12)
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         val updatedStats = cfg.statsByGame + (game.id to prev.copy(playedCount = prev.playedCount + 1))
         persist(cfg.copy(recentGameIds = updatedRecents, statsByGame = updatedStats))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
-            activeGame = game,
+            activeGame = game.legacyGameId ?: _state.value.activeGame,
+            activeVaultGame = game,
             dailyModeActive = dailyChallenge,
             activeOutcome = null
         )
+        if (_state.value.config.musicEnabled) {
+            sound.startGameMusic(game.musicProfile)
+        } else {
+            sound.stopAmbientMusic()
+        }
     }
 
-    fun toggleFavorite(game: GameId) {
+    fun toggleFavorite(game: GameId) = toggleFavoriteGame(GameCatalog500.fromLegacy(game))
+
+    fun toggleFavoriteGame(game: VaultGame) {
         val cfg = _state.value.config
         val favs = if (game.id in cfg.favoriteGameIds) cfg.favoriteGameIds - game.id else cfg.favoriteGameIds + game.id
         persist(cfg.copy(favoriteGameIds = favs))
         showToast(if (game.id in favs) "Pinned ${game.title} to Favorites" else "Removed ${game.title} from Favorites")
     }
 
-    fun recordWin(game: GameId, score: Int = 100, message: String? = null) {
+    fun recordWin(game: GameId, score: Int = 100, message: String? = null) =
+        recordVaultWin(GameCatalog500.fromLegacy(game), score, message)
+
+    fun recordVaultWin(game: VaultGame, score: Int = 100, message: String? = null) {
         if (_state.value.config.soundEnabled) sound.playWin()
         val cfg = _state.value.config
         val prev = cfg.statsByGame[game.id] ?: GameStats()
@@ -165,7 +182,10 @@ class TopGamesStore(
         )
     }
 
-    fun recordLoss(game: GameId, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") {
+    fun recordLoss(game: GameId, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") =
+        recordVaultLoss(GameCatalog500.fromLegacy(game), title, subtitle)
+
+    fun recordVaultLoss(game: VaultGame, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") {
         playSad()
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
@@ -177,7 +197,10 @@ class TopGamesStore(
         )
     }
 
-    fun recordDraw(game: GameId, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") {
+    fun recordDraw(game: GameId, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") =
+        recordVaultDraw(GameCatalog500.fromLegacy(game), title, subtitle)
+
+    fun recordVaultDraw(game: VaultGame, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") {
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 440.0), 80)
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
@@ -193,7 +216,9 @@ class TopGamesStore(
         _state.value = _state.value.copy(activeOutcome = null)
     }
 
-    fun updateBestScore(game: GameId, score: Int) {
+    fun updateBestScore(game: GameId, score: Int) = updateVaultBestScore(GameCatalog500.fromLegacy(game), score)
+
+    fun updateVaultBestScore(game: VaultGame, score: Int) {
         val cfg = _state.value.config
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         if (score > prev.bestScore) {
@@ -201,7 +226,9 @@ class TopGamesStore(
         }
     }
 
-    fun statsFor(game: GameId): GameStats = _state.value.config.statsByGame[game.id] ?: GameStats()
+    fun statsFor(game: GameId): GameStats = statsForId(game.id)
+    fun statsFor(game: VaultGame): GameStats = statsForId(game.id)
+    fun statsForId(gameId: String): GameStats = _state.value.config.statsByGame[gameId] ?: GameStats()
 
     fun todaysDailyLineup(): List<GameId> {
         val day = currentEpochDay().toInt().let { if (it < 0) -it else it }
@@ -235,8 +262,12 @@ class TopGamesStore(
     fun toggleMusic() {
         val next = !_state.value.config.musicEnabled
         persist(_state.value.config.copy(musicEnabled = next))
-        if (next) sound.startAmbientMusic() else sound.stopAmbientMusic()
-        showToast(if (next) "Ambient Music On" else "Ambient Music Off")
+        if (next && _state.value.currentScreen == VaultScreen.GAME) {
+            sound.startGameMusic(_state.value.activeVaultGame.musicProfile)
+        } else {
+            sound.stopAmbientMusic()
+        }
+        showToast(if (next) "Game Music On (${_state.value.activeVaultGame.musicProfile.label})" else "Game Music Muted")
     }
 
     fun toggleSound() {
@@ -251,13 +282,14 @@ class TopGamesStore(
     }
 
     fun setKidsSafeMode(enabled: Boolean) {
+        sound.stopAmbientMusic()
         persist(_state.value.config.copy(kidsSafeModeEnabled = enabled))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.HOME,
             activeTab = VaultTab.HOME,
             activeOutcome = null
         )
-        showToast(if (enabled) "Kids Safe Mode Active (Parent Lock On)" else "Full 70-Game Vault Unlocked")
+        showToast(if (enabled) "Kids Safe Mode Active (Parent Lock On)" else "Full ${GameCatalog500.allGames.size}-Game Vault Unlocked")
     }
 
     fun playChime(freqHz: Double) {

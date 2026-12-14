@@ -33,9 +33,16 @@ actual class VaultSoundEngine actual constructor() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
     }
 
-    actual fun startAmbientMusic() {
-        if (musicPlayer != null) return
-        val wav = SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeAmbientMusicLoop())
+    private var activeProfile: GameMusicProfile? = null
+
+    actual fun startAmbientMusic() = startGameMusic(GameMusicProfile.LOGIC_LOFI)
+
+    actual fun startGameMusic(profile: GameMusicProfile) {
+        if (musicPlayer != null && activeProfile == profile) return
+        runCatching { musicPlayer?.stop() }
+        musicPlayer = null
+        activeProfile = profile
+        val wav = SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeGameTheme(profile))
         runCatching {
             wav.usePinned { pinned ->
                 val data = NSData.create(bytes = pinned.addressOf(0), length = wav.size.toULong())
@@ -52,6 +59,7 @@ actual class VaultSoundEngine actual constructor() {
     actual fun stopAmbientMusic() {
         runCatching { musicPlayer?.stop() }
         musicPlayer = null
+        activeProfile = null
     }
 
     private fun playWav(wav: ByteArray) {
