@@ -778,6 +778,27 @@ private fun DailyChallengeHeroStrip(
     streak: Int,
     botSkill: BotSkillLevel
 ) {
+    val cfg = store.state.value.config
+    val totalWins = cfg.statsByGame.values.sumOf { it.winsCount }
+    val totalLevels = cfg.statsByGame.values.sumOf { (it.currentLevel - 1).coerceAtLeast(0) }
+    val playerLevel = 1 + (cfg.totalScorePoints / 300) + (totalWins / 2)
+    val xpInLevel = cfg.totalScorePoints % 300
+    val xpProgress = (xpInLevel / 300f).coerceIn(0.06f, 1f)
+    val masteryRank = when {
+        playerLevel >= 20 -> "Grandmaster"
+        playerLevel >= 10 -> "Tactician"
+        playerLevel >= 5 -> "Challenger"
+        else -> "Vault Explorer"
+    }
+    val playedOrFeatured = remember(cfg.statsByGame, dailyGames) {
+        val played = GameId.entries
+            .filter { (cfg.statsByGame[it.id]?.winsCount ?: 0) > 0 || (cfg.statsByGame[it.id]?.bestScore ?: 0) > 0 }
+            .sortedByDescending { cfg.statsByGame[it.id]?.currentLevel ?: 1 }
+        (played + listOf(GameId.CHESS_BOT, GameId.LUDO_RACE, GameId.SNAKES_LADDERS, GameId.KLONDIKE_SOLITAIRE, GameId.WORD_SEARCH))
+            .distinct()
+            .take(5)
+    }
+
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -787,37 +808,87 @@ private fun DailyChallengeHeroStrip(
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text("Today's Offline Daily Mix", fontSize = 15.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Zero Wi-Fi needed • $streak-day streak • Bot AI ${botSkill.label}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = VaultPalette.Gold.copy(alpha = 0.18f),
+                        border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("LV", fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                            Text("$playerLevel", fontSize = 16.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(masteryRank, fontSize = 15.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "$totalWins Wins • $totalLevels Cleared • AI ${botSkill.label}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                Surface(shape = CircleShape, color = VaultPalette.Emerald.copy(alpha = 0.16f), modifier = Modifier.height(28.dp)) {
+                Surface(shape = CircleShape, color = VaultPalette.Emerald.copy(alpha = 0.16f), modifier = Modifier.height(26.dp)) {
                     Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text("100% OFFLINE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                        Text("NO ADS", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
                     }
                 }
             }
+
+            // Smooth Level XP Progress Bar
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(xpProgress)
+                            .clip(CircleShape)
+                            .background(VaultPalette.Gold)
+                    )
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${cfg.totalScorePoints} XP total", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${300 - xpInLevel} XP to Level ${playerLevel + 1}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Gold)
+                }
+            }
+
+            // Quick Level Progress Chips
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                dailyGames.forEach { g ->
-                    val done = store.isDailyCompletedToday(g)
+                playedOrFeatured.forEach { g ->
+                    val gs = store.statsFor(g)
                     val acc = Color(g.accentHex)
                     Surface(
-                        onClick = { store.openGame(g, dailyChallenge = true) },
+                        onClick = { store.openGame(g) },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (done) VaultPalette.Emerald.copy(alpha = 0.14f) else acc.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, if (done) VaultPalette.Emerald else acc.copy(alpha = 0.35f)),
-                        modifier = Modifier.height(40.dp)
+                        color = acc.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, acc.copy(alpha = 0.35f)),
+                        modifier = Modifier.height(36.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
+                            modifier = Modifier.fillMaxHeight().padding(horizontal = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(if (done) Icons.Rounded.CheckCircle else Icons.Rounded.Bolt, null, tint = if (done) VaultPalette.Emerald else acc, modifier = Modifier.size(16.dp))
-                            Text(g.title, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Text(g.title, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            Surface(shape = CircleShape, color = acc.copy(alpha = 0.22f)) {
+                                Text("Lv.${gs.currentLevel}", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = acc, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
+                            }
                         }
                     }
                 }
@@ -1112,6 +1183,13 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
+        state.activeOutcome?.let { outcome ->
+            OutcomeCelebrationOverlay(
+                outcome = outcome,
+                onDismiss = { store.clearOutcome() }
+            )
+        }
+
         if (showHowToPlay) {
             AlertDialog(
                 onDismissRequest = { showHowToPlay = false },
@@ -1149,6 +1227,161 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     }
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun OutcomeCelebrationOverlay(
+    outcome: GameOutcomeBanner,
+    onDismiss: () -> Unit
+) {
+    val progress = remember(outcome.id) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(outcome.id) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, animationSpec = tween(durationMillis = 2600, easing = FastOutSlowInEasing))
+        delay(1800L)
+        onDismiss()
+    }
+
+    // Deterministic particles for bottom-to-top Party Poppers (WIN) or soft falling Sad Rain (LOSS)
+    data class Particle(
+        val originSide: Int, // 0 = bottom-left cannon, 1 = bottom-right cannon
+        val vx: Float,
+        val vy: Float,
+        val sizePx: Float,
+        val color: Color,
+        val spinSpeed: Float,
+        val xRand: Float
+    )
+
+    val particles = remember(outcome.id) {
+        val rng = kotlin.random.Random(outcome.id.toInt() * 79 + 13)
+        val confettiColors = listOf(
+            VaultPalette.Gold, VaultPalette.Emerald, VaultPalette.Pink,
+            VaultPalette.Sky, VaultPalette.Indigo, VaultPalette.Violet, Color.White
+        )
+        List(72) { idx ->
+            val side = idx % 2
+            val angleSpread = rng.nextFloat() * 0.72f + 0.14f
+            val vx = if (side == 0) angleSpread * 0.85f else -angleSpread * 0.85f
+            val vy = -(1.15f + rng.nextFloat() * 0.85f) // Launches strongly UPWARD from bottom corners!
+            Particle(
+                originSide = side,
+                vx = vx,
+                vy = vy,
+                sizePx = 6f + rng.nextFloat() * 8f,
+                color = if (outcome.kind == OutcomeKind.WIN) confettiColors[idx % confettiColors.size]
+                else if (outcome.kind == OutcomeKind.LOSS) Color(0xFF60A5FA).copy(alpha = 0.55f + rng.nextFloat() * 0.35f)
+                else VaultPalette.Gold.copy(alpha = 0.45f),
+                spinSpeed = (rng.nextFloat() - 0.5f) * 14f,
+                xRand = rng.nextFloat()
+            )
+        }
+    }
+
+    val t = progress.value
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Particle Animation Layer (bottom-to-top Party Poppers on WIN, gentle Sad Rain on LOSS)
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val fadeOut = if (t > 0.78f) ((1f - t) / 0.22f).coerceIn(0f, 1f) else 1f
+            when (outcome.kind) {
+                OutcomeKind.WIN -> {
+                    val gravity = 1.65f
+                    particles.forEach { p ->
+                        val startX = if (p.originSide == 0) w * 0.08f else w * 0.92f
+                        val startY = h * 0.96f
+                        val px = startX + p.vx * w * t
+                        val py = startY + (p.vy * t + 0.5f * gravity * t * t) * h
+                        if (px in -20f..(w + 20f) && py in -20f..(h + 20f)) {
+                            val wobble = kotlin.math.cos(t * p.spinSpeed * 2.5f).toFloat()
+                            drawRoundRect(
+                                color = p.color.copy(alpha = fadeOut),
+                                topLeft = androidx.compose.ui.geometry.Offset(px, py),
+                                size = androidx.compose.ui.geometry.Size(p.sizePx, (p.sizePx * (0.45f + 0.55f * kotlin.math.abs(wobble))).coerceAtLeast(3f)),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f)
+                            )
+                        }
+                    }
+                }
+                OutcomeKind.LOSS -> {
+                    // Calm drifting blue rain streaks spread evenly across the full viewport
+                    particles.take(42).forEachIndexed { i, p ->
+                        val rx = p.xRand * w
+                        val yPhase = ((i * 43 + 17) % 89) / 89f
+                        val ry = ((yPhase + t * (1.15f + (i % 3) * 0.25f)) % 1.15f) * h - 30f
+                        drawLine(
+                            color = p.color.copy(alpha = fadeOut * 0.72f),
+                            start = androidx.compose.ui.geometry.Offset(rx, ry),
+                            end = androidx.compose.ui.geometry.Offset(rx - 4f, ry + 20f),
+                            strokeWidth = 3f,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round
+                        )
+                    }
+                }
+                OutcomeKind.DRAW -> Unit
+            }
+        }
+
+        // Expressive Outcome Snackbar / Banner Card clearly announcing WHO won!
+        val accent = when (outcome.kind) {
+            OutcomeKind.WIN -> VaultPalette.Emerald
+            OutcomeKind.LOSS -> VaultPalette.Coral
+            OutcomeKind.DRAW -> VaultPalette.Gold
+        }
+        val emoji = when (outcome.kind) {
+            OutcomeKind.WIN -> "🎉"
+            OutcomeKind.LOSS -> "😔"
+            OutcomeKind.DRAW -> "🤝"
+        }
+        Surface(
+            onClick = onDismiss,
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF0F172A).copy(alpha = 0.96f),
+            border = BorderStroke(2.dp, accent),
+            shadowElevation = 14.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 72.dp)
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = accent.copy(alpha = 0.22f),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(emoji, fontSize = 22.sp)
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        outcome.title,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        maxLines = 2
+                    )
+                    Text(
+                        outcome.subtitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFCBD5E1),
+                        maxLines = 2
+                    )
+                }
+                Icon(Icons.Rounded.Close, "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

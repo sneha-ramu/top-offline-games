@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,17 +20,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import com.topgames.core.currentEpochDay
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 // ==================== #23 CLASSIC 9×9 SUDOKU ====================
@@ -69,10 +81,22 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
     val (fixed, solution) = remember(seed, difficulty) { generateSudoku9x9(seed, cluesCount) }
     var board by remember(seed, difficulty) { mutableStateOf(fixed.map { it.toList() }) }
     var notes by remember(seed, difficulty) { mutableStateOf(List(9) { List(9) { emptySet<Int>() } }) }
+    var undoStack by remember(seed, difficulty) { mutableStateOf<List<Pair<List<List<Int>>, List<List<Set<Int>>>>>>(emptyList()) }
     var noteMode by remember(seed, difficulty) { mutableStateOf(false) }
     var selected by remember(seed, difficulty) { mutableStateOf<Pair<Int, Int>?>(null) }
     var mistakes by remember(seed, difficulty) { mutableStateOf(0) }
     var won by remember(seed, difficulty) { mutableStateOf(false) }
+
+    val remainingByDigit = remember(board, solution) {
+        (1..9).associateWith { d ->
+            val placedCorrect = (0..8).sumOf { r -> (0..8).count { c -> board[r][c] == d && solution[r][c] == d } }
+            (9 - placedCorrect).coerceAtLeast(0)
+        }
+    }
+
+    fun pushUndo() {
+        undoStack = (undoStack + (board to notes)).takeLast(40)
+    }
 
     Column(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
@@ -91,13 +115,13 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                 FilterChip(
                     selected = difficulty == idx,
                     onClick = { store.playTap(); difficulty = idx },
-                    label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                    label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 )
             }
             FilterChip(
                 selected = noteMode,
                 onClick = { store.playTap(); noteMode = !noteMode },
-                label = { Text(if (noteMode) "Notes ON" else "Notes", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                label = { Text(if (noteMode) "Notes ON" else "Notes", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
         }
 
@@ -127,7 +151,7 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                                 val bg = when {
                                     isSel -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
                                     isWrong -> VaultPalette.Coral.copy(alpha = 0.22f)
-                                    sameDigit -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                    sameDigit -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                                     sameRowOrCol -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
                                     else -> MaterialTheme.colorScheme.background
                                 }
@@ -177,13 +201,17 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
+        // Number Pad 1..9 with Remaining Digit Counters
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (d in 1..9) {
-                Button(
+                val left = remainingByDigit[d] ?: 0
+                val doneDigit = left == 0 && !noteMode
+                Surface(
                     onClick = {
-                        val pos = selected ?: return@Button
+                        val pos = selected ?: return@Surface
                         val (r, c) = pos
-                        if (fixed[r][c] != 0 || won) return@Button
+                        if (fixed[r][c] != 0 || won) return@Surface
+                        pushUndo()
                         if (noteMode) {
                             store.playTap()
                             val cur = notes[r][c]
@@ -205,29 +233,61 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                             }
                         }
                     },
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    contentPadding = PaddingValues(0.dp)
+                    enabled = !won && !doneDigit,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (doneDigit) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
                 ) {
-                    Text("$d", fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "$d",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (doneDigit) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else Color.White
+                        )
+                        Text(
+                            if (left == 0) "✓" else "$left",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (doneDigit) VaultPalette.Emerald else Color.White.copy(alpha = 0.8f)
+                        )
+                    }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    board = prev.first
+                    notes = prev.second
+                    undoStack = undoStack.dropLast(1)
+                    store.playTap()
+                },
+                enabled = undoStack.isNotEmpty() && !won,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+
             OutlinedButton(
                 onClick = {
                     val pos = selected ?: return@OutlinedButton
                     val (r, c) = pos
                     if (fixed[r][c] == 0 && !won) {
+                        pushUndo()
                         store.playTap()
                         board = board.mapIndexed { ri, row -> row.mapIndexed { ci, v -> if (ri == r && ci == c) 0 else v } }
                         notes = notes.mapIndexed { ri, row -> row.mapIndexed { ci, s -> if (ri == r && ci == c) emptySet() else s } }
                     }
                 },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) { Text("Erase", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Erase", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
 
             OutlinedButton(
                 onClick = {
@@ -235,6 +295,7 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                     val target = selected?.takeIf { (r, c) -> board[r][c] != solution[r][c] }
                         ?: (0..8).flatMap { r -> (0..8).map { c -> r to c } }.firstOrNull { (r, c) -> board[r][c] != solution[r][c] }
                     if (target != null) {
+                        pushUndo()
                         val (r, c) = target
                         val nb = board.mapIndexed { ri, row -> row.mapIndexed { ci, v -> if (ri == r && ci == c) solution[r][c] else v } }
                         board = nb
@@ -246,20 +307,20 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                         }
                     }
                 },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) { Text("Hint", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Hint", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
 
             Button(
                 onClick = { store.playTap(); seed++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text(if (won) "Next Puzzle" else "New Board", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1.25f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text(if (won) "Next" else "New", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
         }
     }
 }
 
-// ==================== #24 NONOGRAM (PICROSS) ====================
+// ==================== #24 NONOGRAM (PICROSS — CONTINUOUS DRAG PAINTING) ====================
 private data class NonogramLevel(val title: String, val grid: List<String>)
 
 private val NONOGRAM_LEVELS = listOf(
@@ -305,9 +366,28 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
     var markXMode by remember(levelIdx) { mutableStateOf(false) }
     var won by remember(levelIdx) { mutableStateOf(false) }
 
+    fun applyPaint(r: Int, c: Int, paintVal: Int) {
+        if (won || r !in 0 until rowsCount || c !in 0 until colsCount) return
+        if (cells[r][c] == paintVal) return
+        val updated = cells.mapIndexed { ri, row ->
+            row.mapIndexed { ci, v -> if (ri == r && ci == c) paintVal else v }
+        }
+        cells = updated
+        store.playClack()
+        val solved = (0 until rowsCount).all { ri ->
+            lineClues(updated[ri].map { it == 1 }) == rowClues[ri]
+        } && (0 until colsCount).all { ci ->
+            lineClues(List(rowsCount) { ri -> updated[ri][ci] == 1 }) == colClues[ci]
+        }
+        if (solved) {
+            won = true
+            store.recordWin(GameId.NONOGRAM_PICROSS, score = 150, message = "Revealed: ${level.title}!")
+        }
+    }
+
     Column(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
@@ -317,21 +397,32 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                 "Reveal" to if (won) level.title else "Hidden Art"
             )
         )
+        Text(
+            if (won) "Revealed ${level.title}!" else "Drag across rows or columns to paint smoothly, or tap any cell!",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !markXMode,
                 onClick = { store.playTap(); markXMode = false },
-                label = { Text("Fill Square", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("Fill Square", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
             FilterChip(
                 selected = markXMode,
                 onClick = { store.playTap(); markXMode = true },
-                label = { Text("Mark ×", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("Mark ×", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
+            val latestCells by rememberUpdatedState(cells)
+            val latestMarkX by rememberUpdatedState(markXMode)
+            val latestWon by rememberUpdatedState(won)
+
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
@@ -341,7 +432,7 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                 Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Column clue header row
                     Row(Modifier.fillMaxWidth().height(42.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Spacer(Modifier.width(48.dp))
+                        Spacer(Modifier.width(46.dp))
                         for (c in 0 until colsCount) {
                             val colDone = lineClues(List(rowsCount) { r -> cells[r][c] == 1 }) == colClues[c]
                             Box(
@@ -358,63 +449,86 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                             }
                         }
                     }
-                    // Rows
-                    for (r in 0 until rowsCount) {
-                        val rowDone = lineClues(cells[r].map { it == 1 }) == rowClues[r]
-                        Row(
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.width(48.dp), contentAlignment = Alignment.CenterEnd) {
-                                Text(
-                                    rowClues[r].joinToString(" "),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = if (rowDone) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(end = 4.dp)
-                                )
+                    // Row clues + Interactive Drag-Paintable Grid
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            for (r in 0 until rowsCount) {
+                                val rowDone = lineClues(cells[r].map { it == 1 }) == rowClues[r]
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                    Text(
+                                        rowClues[r].joinToString(" "),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (rowDone) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(end = 4.dp)
+                                    )
+                                }
                             }
-                            for (c in 0 until colsCount) {
-                                val st = cells[r][c]
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(
-                                            when (st) {
-                                                1 -> VaultPalette.Violet
-                                                2 -> MaterialTheme.colorScheme.surfaceVariant
-                                                else -> MaterialTheme.colorScheme.background
-                                            }
-                                        )
-                                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(7.dp))
-                                        .clickable(enabled = !won) {
-                                            val nextVal = if (markXMode) {
-                                                if (st == 2) 0 else 2
-                                            } else {
-                                                if (st == 1) 0 else 1
-                                            }
-                                            val updated = cells.mapIndexed { ri, row ->
-                                                row.mapIndexed { ci, v -> if (ri == r && ci == c) nextVal else v }
-                                            }
-                                            cells = updated
-                                            store.playClack()
-                                            val solved = (0 until rowsCount).all { ri ->
-                                                lineClues(updated[ri].map { it == 1 }) == rowClues[ri]
-                                            } && (0 until colsCount).all { ci ->
-                                                lineClues(List(rowsCount) { ri -> updated[ri][ci] == 1 }) == colClues[ci]
-                                            }
-                                            if (solved) {
-                                                won = true
-                                                store.recordWin(GameId.NONOGRAM_PICROSS, score = 150, message = "Revealed: ${level.title}!")
-                                            }
+                        }
+                        // Continuous finger-drag & tap grid
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .pointerInput(levelIdx, rowsCount, colsCount) {
+                                    detectTapGestures { offset ->
+                                        if (latestWon) return@detectTapGestures
+                                        val c = ((offset.x / size.width) * colsCount).toInt().coerceIn(0, colsCount - 1)
+                                        val r = ((offset.y / size.height) * rowsCount).toInt().coerceIn(0, rowsCount - 1)
+                                        val st = latestCells[r][c]
+                                        val targetVal = if (latestMarkX) (if (st == 2) 0 else 2) else (if (st == 1) 0 else 1)
+                                        applyPaint(r, c, targetVal)
+                                    }
+                                }
+                                .pointerInput(levelIdx, rowsCount, colsCount) {
+                                    var dragPaintVal = 1
+                                    detectDragGestures(
+                                        onDragStart = { offset ->
+                                            if (latestWon) return@detectDragGestures
+                                            val c = ((offset.x / size.width) * colsCount).toInt().coerceIn(0, colsCount - 1)
+                                            val r = ((offset.y / size.height) * rowsCount).toInt().coerceIn(0, rowsCount - 1)
+                                            val st = latestCells[r][c]
+                                            dragPaintVal = if (latestMarkX) (if (st == 2) 0 else 2) else (if (st == 1) 0 else 1)
+                                            applyPaint(r, c, dragPaintVal)
                                         },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (st == 2) {
-                                        Text("×", fontSize = 16.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            if (latestWon) return@detectDragGestures
+                                            val pos = change.position
+                                            if (pos.x in 0f..size.width.toFloat() && pos.y in 0f..size.height.toFloat()) {
+                                                val c = ((pos.x / size.width) * colsCount).toInt().coerceIn(0, colsCount - 1)
+                                                val r = ((pos.y / size.height) * rowsCount).toInt().coerceIn(0, rowsCount - 1)
+                                                applyPaint(r, c, dragPaintVal)
+                                            }
+                                        }
+                                    )
+                                }
+                        ) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (r in 0 until rowsCount) {
+                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for (c in 0 until colsCount) {
+                                            val st = cells[r][c]
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(
+                                                        when (st) {
+                                                            1 -> VaultPalette.Violet
+                                                            2 -> MaterialTheme.colorScheme.surfaceVariant
+                                                            else -> MaterialTheme.colorScheme.background
+                                                        }
+                                                    )
+                                                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(7.dp)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (st == 2) {
+                                                    Text("×", fontSize = 16.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -424,17 +538,38 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = { if (levelIdx > 0) { store.playTap(); levelIdx-- } },
+                enabled = levelIdx > 0,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = {
+                    if (won) return@OutlinedButton
+                    val miss = (0 until rowsCount).flatMap { r -> (0 until colsCount).map { c -> r to c } }
+                        .firstOrNull { (r, c) -> (target[r][c] && cells[r][c] != 1) || (!target[r][c] && cells[r][c] == 1) }
+                    if (miss != null) {
+                        val (r, c) = miss
+                        applyPaint(r, c, if (target[r][c]) 1 else 2)
+                        store.playGood()
+                    }
+                },
+                enabled = !won,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Hint", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = { store.playTap(); cells = List(rowsCount) { List(colsCount) { 0 } }; won = false },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Clear", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
                 onClick = { store.playTap(); levelIdx++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text(if (won) "Next Picross" else "Skip Puzzle", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1.2f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text(if (won) "Next" else "Skip", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -649,7 +784,7 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
     val palette = listOf(VaultPalette.Coral, VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Violet)
 
     var paths by remember(levelIdx) {
-        mutableStateOf(puzzle.pairs.mapIndexed { idx, (a, _) -> idx to listOf(a) }.toMap())
+        mutableStateOf(puzzle.pairs.indices.associateWith { emptyList<Pair<Int, Int>>() })
     }
     var activeColor by remember(levelIdx) { mutableStateOf(0) }
     var won by remember(levelIdx) { mutableStateOf(false) }
@@ -663,24 +798,86 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
         return p.size >= 2 && ((p.first() == a && p.last() == b) || (p.first() == b && p.last() == a))
     }
 
+    fun startPathAt(cell: Pair<Int, Int>): Int? {
+        if (won) return null
+        val ep = endpointOwner(cell)
+        if (ep != null) {
+            activeColor = ep
+            paths = paths + (ep to listOf(cell))
+            store.playTap()
+            return ep
+        }
+        val existingOwner = paths.entries.firstOrNull { cell in it.value }?.key
+        if (existingOwner != null) {
+            activeColor = existingOwner
+            val cur = paths[existingOwner].orEmpty()
+            val idx = cur.indexOf(cell)
+            paths = paths + (existingOwner to cur.take(idx + 1))
+            store.playTap()
+            return existingOwner
+        }
+        return null
+    }
+
+    fun stepPipe(colorIdx: Int, cell: Pair<Int, Int>) {
+        if (won) return
+        val cur = paths[colorIdx].orEmpty()
+        val last = cur.lastOrNull() ?: return
+        if (cell == last) return
+
+        // Backtrack smoothly if finger moves back onto own pipe
+        val backIdx = cur.indexOf(cell)
+        if (backIdx >= 0) {
+            paths = paths + (colorIdx to cur.take(backIdx + 1))
+            store.playTap()
+            return
+        }
+
+        // Stop extending once both endpoints of this color are already connected
+        if (isPairComplete(colorIdx, paths)) return
+
+        // Only step orthogonally (or interpolate single orthogonal bridge if dragged quickly)
+        val dist = abs(last.first - cell.first) + abs(last.second - cell.second)
+        if (dist != 1) return
+
+        val ep = endpointOwner(cell)
+        if (ep != null && ep != colorIdx) return // Never overwrite another color's dot
+
+        val cleaned = paths.mapValues { (k, v) ->
+            if (k == colorIdx) v + cell
+            else if (cell in v) v.take(v.indexOf(cell))
+            else v
+        }
+        paths = cleaned
+        if (ep == colorIdx) {
+            store.playGood()
+            if (puzzle.pairs.indices.all { isPairComplete(it, cleaned) }) {
+                won = true
+                store.recordWin(GameId.COLOR_FLOW, score = 150, message = "All Pipes Connected!")
+            }
+        } else {
+            store.playClack()
+        }
+    }
+
     val completedCount = puzzle.pairs.indices.count { isPairComplete(it, paths) }
 
     Column(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
             listOf(
                 "Level" to "#${levelIdx + 1}",
                 "Connected" to "$completedCount/${puzzle.pairs.size}",
-                "Active" to "Pipe ${activeColor + 1}"
+                "Grid" to "${puzzle.size}×${puzzle.size}"
             )
         )
         Text(
             if (won) "All glowing pipes connected cleanly!"
-            else "Select a colored dot, then tap adjacent tiles step-by-step to link its twin without crossing.",
-            fontSize = 12.sp,
+            else "Press any glowing dot and drag smoothly to its matching twin without crossing pipes.",
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -692,124 +889,175 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
                 Surface(
                     onClick = { store.playTap(); activeColor = idx },
                     shape = CircleShape,
-                    color = palette[idx % palette.size].copy(alpha = if (activeColor == idx) 1f else 0.35f),
-                    border = BorderStroke(if (activeColor == idx) 2.5.dp else 1.dp, Color.White.copy(alpha = 0.8f)),
-                    modifier = Modifier.size(34.dp)
+                    color = palette[idx % palette.size].copy(alpha = if (done) 1f else if (activeColor == idx) 0.9f else 0.4f),
+                    border = BorderStroke(if (activeColor == idx) 2.dp else 1.dp, Color.White.copy(alpha = 0.85f)),
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(if (done) "✓" else "${idx + 1}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text(if (done) "✓" else "${idx + 1}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                 }
             }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight)
+            val side = minOf(maxWidth, maxHeight, 370.dp)
+            val latestPaths by rememberUpdatedState(paths)
+            val latestActive by rememberUpdatedState(activeColor)
+            val latestWon by rememberUpdatedState(won)
+            val gridN = puzzle.size
+
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                color = Color(0xFF0F172A),
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
             ) {
-                Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (r in 0 until puzzle.size) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (c in 0 until puzzle.size) {
-                                val cell = r to c
-                                val epOwner = endpointOwner(cell)
-                                val pathOwner = paths.entries.firstOrNull { cell in it.value }?.key
-                                val owner = epOwner ?: pathOwner
-                                val tint = owner?.let { palette[it % palette.size] }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(tint?.copy(alpha = if (epOwner != null) 0.32f else 0.62f) ?: MaterialTheme.colorScheme.background)
-                                        .border(
-                                            if (owner == activeColor) 2.dp else 1.dp,
-                                            tint ?: MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .clickable(enabled = !won) {
-                                            if (epOwner != null && epOwner != activeColor) {
-                                                // Switch active pipe & restart from that endpoint
-                                                activeColor = epOwner
-                                                paths = paths + (epOwner to listOf(cell))
-                                                store.playTap()
-                                                return@clickable
-                                            }
-                                            if (epOwner == activeColor) {
-                                                val cur = paths[activeColor].orEmpty()
-                                                val last = cur.lastOrNull()
-                                                if (last != null && abs(last.first - r) + abs(last.second - c) == 1 && cell !in cur) {
-                                                    val nextPaths = paths + (activeColor to (cur + cell))
-                                                    paths = nextPaths
-                                                    store.playGood()
-                                                    if (puzzle.pairs.indices.all { isPairComplete(it, nextPaths) }) {
-                                                        won = true
-                                                        store.recordWin(GameId.COLOR_FLOW, score = 140)
-                                                    }
-                                                } else {
-                                                    paths = paths + (activeColor to listOf(cell))
-                                                    store.playTap()
-                                                }
-                                                return@clickable
-                                            }
-                                            val cur = paths[activeColor].orEmpty()
-                                            val last = cur.lastOrNull()
-                                            if (cell in cur) {
-                                                val idxIn = cur.indexOf(cell)
-                                                paths = paths + (activeColor to cur.take(idxIn + 1))
-                                                store.playTap()
-                                            } else if (last != null && abs(last.first - r) + abs(last.second - c) == 1) {
-                                                // Do not cross another pipe's endpoint; trim conflicting pipe cleanly
-                                                val cleaned = paths.mapValues { (k, v) ->
-                                                    if (k == activeColor) v + cell
-                                                    else if (cell in v) v.take(v.indexOf(cell))
-                                                    else v
-                                                }
-                                                paths = cleaned
-                                                store.playClack()
-                                            } else {
-                                                store.playError()
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (epOwner != null) {
-                                        Box(
-                                            modifier = Modifier.size(26.dp).clip(CircleShape).background(palette[epOwner % palette.size]),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("${epOwner + 1}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                        }
-                                    } else if (pathOwner != null) {
-                                        Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.7f)))
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .pointerInput(levelIdx, gridN) {
+                            var dragColor: Int? = null
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    if (latestWon) return@detectDragGestures
+                                    val c = ((offset.x / size.width) * gridN).toInt().coerceIn(0, gridN - 1)
+                                    val r = ((offset.y / size.height) * gridN).toInt().coerceIn(0, gridN - 1)
+                                    dragColor = startPathAt(r to c)
+                                },
+                                onDragEnd = { dragColor = null },
+                                onDragCancel = { dragColor = null },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val col = dragColor ?: return@detectDragGestures
+                                    val pos = change.position
+                                    if (pos.x in 0f..size.width.toFloat() && pos.y in 0f..size.height.toFloat()) {
+                                        val c = ((pos.x / size.width) * gridN).toInt().coerceIn(0, gridN - 1)
+                                        val r = ((pos.y / size.height) * gridN).toInt().coerceIn(0, gridN - 1)
+                                        stepPipe(col, r to c)
                                     }
                                 }
+                            )
+                        }
+                        .pointerInput(levelIdx, gridN) {
+                            detectTapGestures { offset ->
+                                if (latestWon) return@detectTapGestures
+                                val c = ((offset.x / size.width) * gridN).toInt().coerceIn(0, gridN - 1)
+                                val r = ((offset.y / size.height) * gridN).toInt().coerceIn(0, gridN - 1)
+                                val cell = r to c
+                                if (endpointOwner(cell) != null) {
+                                    val ep = endpointOwner(cell)!!
+                                    val cur = latestPaths[latestActive].orEmpty()
+                                    val last = cur.lastOrNull()
+                                    if (ep == latestActive && last != null && abs(last.first - r) + abs(last.second - c) == 1 && cell !in cur) {
+                                        stepPipe(latestActive, cell)
+                                    } else {
+                                        startPathAt(cell)
+                                    }
+                                } else {
+                                    stepPipe(latestActive, cell)
+                                }
                             }
+                        }
+                ) {
+                    val cellW = size.width / gridN
+                    val cellH = size.height / gridN
+                    val cellMin = minOf(cellW, cellH)
+
+                    // 1. Subtle recessed grid cells
+                    for (r in 0 until gridN) {
+                        for (c in 0 until gridN) {
+                            val cell = r to c
+                            val pathOwner = paths.entries.firstOrNull { cell in it.value }?.key
+                            val tint = pathOwner?.let { palette[it % palette.size].copy(alpha = 0.16f) } ?: Color(0xFF1E293B)
+                            drawRoundRect(
+                                color = tint,
+                                topLeft = Offset(c * cellW + 3f, r * cellH + 3f),
+                                size = androidx.compose.ui.geometry.Size(cellW - 6f, cellH - 6f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
+                            )
+                            drawRoundRect(
+                                color = Color(0xFF334155),
+                                topLeft = Offset(c * cellW + 3f, r * cellH + 3f),
+                                size = androidx.compose.ui.geometry.Size(cellW - 6f, cellH - 6f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
+                                style = Stroke(width = 1.2f)
+                            )
+                        }
+                    }
+
+                    // 2. Smooth Glowing Pipe Tubes
+                    paths.forEach { (colorIdx, cellsList) ->
+                        if (cellsList.size >= 2) {
+                            val col = palette[colorIdx % palette.size]
+                            val pipePath = Path().apply {
+                                cellsList.forEachIndexed { i, (r, c) ->
+                                    val pt = Offset((c + 0.5f) * cellW, (r + 0.5f) * cellH)
+                                    if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                                }
+                            }
+                            // Outer neon glow
+                            drawPath(
+                                path = pipePath,
+                                color = col.copy(alpha = 0.32f),
+                                style = Stroke(width = cellMin * 0.52f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                            // Main solid tube
+                            drawPath(
+                                path = pipePath,
+                                color = col,
+                                style = Stroke(width = cellMin * 0.30f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                            // Center bright specular filament
+                            drawPath(
+                                path = pipePath,
+                                color = Color.White.copy(alpha = 0.38f),
+                                style = Stroke(width = cellMin * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
+                        }
+                    }
+
+                    // 3. Glossy Endpoint Nodes
+                    puzzle.pairs.forEachIndexed { idx, (a, b) ->
+                        val col = palette[idx % palette.size]
+                        val done = isPairComplete(idx, paths)
+                        listOf(a, b).forEach { (r, c) ->
+                            val center = Offset((c + 0.5f) * cellW, (r + 0.5f) * cellH)
+                            val rad = cellMin * 0.34f
+                            if (done) {
+                                drawCircle(col.copy(alpha = 0.35f), radius = rad * 1.32f, center = center)
+                            }
+                            drawCircle(Color.White.copy(alpha = 0.9f), radius = rad * 1.05f, center = center)
+                            drawCircle(col, radius = rad * 0.88f, center = center)
+                            drawCircle(Color.White.copy(alpha = 0.55f), radius = rad * 0.28f, center = Offset(center.x - rad * 0.28f, center.y - rad * 0.28f))
                         }
                     }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { if (levelIdx > 0) { store.playTap(); levelIdx-- } },
+                enabled = levelIdx > 0,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Prev", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             OutlinedButton(
                 onClick = {
                     store.playTap()
-                    paths = puzzle.pairs.mapIndexed { idx, (a, _) -> idx to listOf(a) }.toMap()
+                    paths = puzzle.pairs.indices.associateWith { emptyList<Pair<Int, Int>>() }
                     won = false
                 },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
                 onClick = { store.playTap(); levelIdx++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text(if (won) "Next Board" else "Switch Level", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1.3f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) { Text(if (won) "Next Board" else "Next", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -1184,6 +1432,27 @@ private val SLITHER_PUZZLES = listOf(
             listOf(3, 1, 2),
             listOf(2, 2, null)
         )
+    ),
+    SlitherPuzzle(
+        listOf(
+            listOf(2, 2, 2),
+            listOf(2, 0, 2),
+            listOf(2, 2, 2)
+        )
+    ),
+    SlitherPuzzle(
+        listOf(
+            listOf(3, 1, 3),
+            listOf(null, 2, null),
+            listOf(3, 1, 3)
+        )
+    ),
+    SlitherPuzzle(
+        listOf(
+            listOf(null, 2, 3),
+            listOf(2, 2, 1),
+            listOf(3, 2, null)
+        )
     )
 )
 
@@ -1191,9 +1460,10 @@ private val SLITHER_PUZZLES = listOf(
 fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
     var puzzleIdx by remember { mutableStateOf(0) }
     val puzzle = SLITHER_PUZZLES[puzzleIdx % SLITHER_PUZZLES.size]
-    val n = 3 // 3×3 cells
+    val n = 3 // 3×3 cells -> 4×4 dots
     var hEdges by remember(puzzleIdx) { mutableStateOf(List(n + 1) { List(n) { false } }) }
     var vEdges by remember(puzzleIdx) { mutableStateOf(List(n) { List(n + 1) { false } }) }
+    var undoStack by remember(puzzleIdx) { mutableStateOf<List<Pair<List<List<Boolean>>, List<List<Boolean>>>>>(emptyList()) }
     var won by remember(puzzleIdx) { mutableStateOf(false) }
 
     fun cellEdgeCount(h: List<List<Boolean>>, v: List<List<Boolean>>, r: Int, c: Int): Int {
@@ -1244,19 +1514,85 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
         }
         if (cluesOk && isSingleClosedLoop(h, v)) {
             won = true
-            store.recordWin(GameId.SLITHERLINK_LOOP, score = 170)
+            store.recordWin(GameId.SLITHERLINK_LOOP, score = 170, message = "Loop #${puzzleIdx + 1} Closed!")
         }
+    }
+
+    fun setEdge(isHorizontal: Boolean, r: Int, c: Int, newVal: Boolean? = null) {
+        if (won) return
+        if (isHorizontal) {
+            if (r !in 0..n || c !in 0 until n) return
+            val target = newVal ?: !hEdges[r][c]
+            if (hEdges[r][c] == target) return
+            undoStack = (undoStack + (hEdges to vEdges)).takeLast(35)
+            val nh = hEdges.mapIndexed { ri, row -> row.mapIndexed { ci, b -> if (ri == r && ci == c) target else b } }
+            hEdges = nh
+            store.playClack()
+            checkSolved(nh, vEdges)
+        } else {
+            if (r !in 0 until n || c !in 0..n) return
+            val target = newVal ?: !vEdges[r][c]
+            if (vEdges[r][c] == target) return
+            undoStack = (undoStack + (hEdges to vEdges)).takeLast(35)
+            val nv = vEdges.mapIndexed { ri, row -> row.mapIndexed { ci, b -> if (ri == r && ci == c) target else b } }
+            vEdges = nv
+            store.playClack()
+            checkSolved(hEdges, nv)
+        }
+    }
+
+    // Nearest edge detector for smooth drag-along-dots AND tap gestures
+    fun nearestEdge(pt: Offset, width: Float, height: Float, pad: Float): Triple<Boolean, Int, Int>? {
+        val cellW = (width - pad * 2f) / n
+        val cellH = (height - pad * 2f) / n
+        var best: Triple<Boolean, Int, Int>? = null
+        var bestDist = Float.MAX_VALUE
+        for (r in 0..n) {
+            val y = pad + r * cellH
+            for (c in 0 until n) {
+                val xMid = pad + (c + 0.5f) * cellW
+                val dx = pt.x - xMid
+                val dy = pt.y - y
+                val d = dx * dx + dy * dy
+                if (d < bestDist) {
+                    bestDist = d
+                    best = Triple(true, r, c)
+                }
+            }
+        }
+        for (r in 0 until n) {
+            val yMid = pad + (r + 0.5f) * cellH
+            for (c in 0..n) {
+                val x = pad + c * cellW
+                val dx = pt.x - x
+                val dy = pt.y - yMid
+                val d = dx * dx + dy * dy
+                if (d < bestDist) {
+                    bestDist = d
+                    best = Triple(false, r, c)
+                }
+            }
+        }
+        val thresh = (minOf(cellW, cellH) * 0.42f).let { it * it }
+        return if (bestDist <= thresh) best else null
     }
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Loop" to "#${puzzleIdx + 1}", "Edges" to "${hEdges.sumOf { r -> r.count { it } } + vEdges.sumOf { r -> r.count { it } }}", "State" to if (won) "Closed!" else "Building"))
+        VaultStatBar(
+            listOf(
+                "Loop" to "#${puzzleIdx + 1} / ${SLITHER_PUZZLES.size}",
+                "Edges" to "${hEdges.sumOf { r -> r.count { it } } + vEdges.sumOf { r -> r.count { it } }}",
+                "State" to if (won) "Closed!" else "Drawing"
+            )
+        )
         Text(
-            "Tap the dashes between dots to form ONE closed loop matching every cell's edge number.",
-            fontSize = 12.sp,
+            if (won) "Closed single loop solved cleanly!"
+            else "Drag along the dots (or tap dashes) to form ONE closed loop matching every number.",
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -1264,71 +1600,31 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 360.dp)
+            val latestH by rememberUpdatedState(hEdges)
+            val latestV by rememberUpdatedState(vEdges)
+            val latestWon by rememberUpdatedState(won)
+            val dotColor = MaterialTheme.colorScheme.onSurface
+            val dashIdle = MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)
+
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
             ) {
-                Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                    for (r in 0..n) {
-                        // Horizontal edge row (dot - hEdge - dot ...)
-                        Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                            for (c in 0 until n) {
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
-                                val on = hEdges[r][c]
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(18.dp)
-                                        .clickable(enabled = !won) {
-                                            val nh = hEdges.mapIndexed { ri, row -> row.mapIndexed { ci, b -> if (ri == r && ci == c) !b else b } }
-                                            hEdges = nh
-                                            store.playClack()
-                                            checkSolved(nh, vEdges)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (on) 5.dp else 2.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(if (on) VaultPalette.Indigo else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                                    )
-                                }
-                            }
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
-                        }
-
-                        if (r < n) {
-                            // Vertical edges + Clue numbers row
-                            Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.fillMaxSize()) {
+                    // Numbers centered inside each cell
+                    Column(Modifier.fillMaxSize().padding(28.dp)) {
+                        for (r in 0 until n) {
+                            Row(Modifier.fillMaxWidth().weight(1f)) {
                                 for (c in 0 until n) {
-                                    val onL = vEdges[r][c]
-                                    Box(
-                                        modifier = Modifier
-                                            .width(18.dp)
-                                            .fillMaxHeight()
-                                            .clickable(enabled = !won) {
-                                                val nv = vEdges.mapIndexed { ri, row -> row.mapIndexed { ci, b -> if (ri == r && ci == c) !b else b } }
-                                                vEdges = nv
-                                                store.playClack()
-                                                checkSolved(hEdges, nv)
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            Modifier.fillMaxHeight().padding(vertical = 4.dp).width(if (onL) 5.dp else 2.dp)
-                                                .clip(RoundedCornerShape(3.dp))
-                                                .background(if (onL) VaultPalette.Indigo else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                                        )
-                                    }
                                     val cl = puzzle.clues[r][c]
                                     val cnt = cellEdgeCount(hEdges, vEdges, r, c)
                                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                         if (cl != null) {
                                             Text(
                                                 "$cl",
-                                                fontSize = 22.sp,
+                                                fontSize = 26.sp,
                                                 fontWeight = FontWeight.Black,
                                                 color = when {
                                                     cnt == cl -> VaultPalette.Emerald
@@ -1339,26 +1635,91 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
                                         }
                                     }
                                 }
-                                // Rightmost vertical edge
-                                val onR = vEdges[r][n]
-                                Box(
-                                    modifier = Modifier
-                                        .width(18.dp)
-                                        .fillMaxHeight()
-                                        .clickable(enabled = !won) {
-                                            val nv = vEdges.mapIndexed { ri, row -> row.mapIndexed { ci, b -> if (ri == r && ci == n) !b else b } }
-                                            vEdges = nv
-                                            store.playClack()
-                                            checkSolved(hEdges, nv)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        Modifier.fillMaxHeight().padding(vertical = 4.dp).width(if (onR) 5.dp else 2.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(if (onR) VaultPalette.Indigo else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                                    )
+                            }
+                        }
+                    }
+
+                    // Interactive Canvas for glowing loop lines + dots + finger-drag gesture
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(puzzleIdx) {
+                                detectTapGestures { offset ->
+                                    if (latestWon) return@detectTapGestures
+                                    val pad = 28.dp.toPx()
+                                    nearestEdge(offset, size.width.toFloat(), size.height.toFloat(), pad)?.let { (isH, r, c) ->
+                                        setEdge(isH, r, c)
+                                    }
                                 }
+                            }
+                            .pointerInput(puzzleIdx) {
+                                var dragMode = true
+                                var lastEdge: Triple<Boolean, Int, Int>? = null
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        if (latestWon) return@detectDragGestures
+                                        val pad = 28.dp.toPx()
+                                        val hit = nearestEdge(offset, size.width.toFloat(), size.height.toFloat(), pad)
+                                        if (hit != null) {
+                                            val (isH, r, c) = hit
+                                            val curOn = if (isH) latestH[r][c] else latestV[r][c]
+                                            dragMode = !curOn
+                                            lastEdge = hit
+                                            setEdge(isH, r, c, dragMode)
+                                        }
+                                    },
+                                    onDragEnd = { lastEdge = null },
+                                    onDragCancel = { lastEdge = null },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        if (latestWon) return@detectDragGestures
+                                        val pad = 28.dp.toPx()
+                                        val hit = nearestEdge(change.position, size.width.toFloat(), size.height.toFloat(), pad)
+                                        if (hit != null && hit != lastEdge) {
+                                            lastEdge = hit
+                                            setEdge(hit.first, hit.second, hit.third, dragMode)
+                                        }
+                                    }
+                                )
+                            }
+                    ) {
+                        val pad = 28.dp.toPx()
+                        val cellW = (size.width - pad * 2f) / n
+                        val cellH = (size.height - pad * 2f) / n
+
+                        // Horizontal edges
+                        for (r in 0..n) {
+                            val y = pad + r * cellH
+                            for (c in 0 until n) {
+                                val a = Offset(pad + c * cellW, y)
+                                val b = Offset(pad + (c + 1) * cellW, y)
+                                if (hEdges[r][c]) {
+                                    drawLine(VaultPalette.Indigo.copy(alpha = 0.28f), a, b, strokeWidth = 18f, cap = StrokeCap.Round)
+                                    drawLine(if (won) VaultPalette.Emerald else VaultPalette.Indigo, a, b, strokeWidth = 9f, cap = StrokeCap.Round)
+                                } else {
+                                    drawLine(dashIdle, a, b, strokeWidth = 3f, cap = StrokeCap.Round)
+                                }
+                            }
+                        }
+                        // Vertical edges
+                        for (r in 0 until n) {
+                            for (c in 0..n) {
+                                val x = pad + c * cellW
+                                val a = Offset(x, pad + r * cellH)
+                                val b = Offset(x, pad + (r + 1) * cellH)
+                                if (vEdges[r][c]) {
+                                    drawLine(VaultPalette.Indigo.copy(alpha = 0.28f), a, b, strokeWidth = 18f, cap = StrokeCap.Round)
+                                    drawLine(if (won) VaultPalette.Emerald else VaultPalette.Indigo, a, b, strokeWidth = 9f, cap = StrokeCap.Round)
+                                } else {
+                                    drawLine(dashIdle, a, b, strokeWidth = 3f, cap = StrokeCap.Round)
+                                }
+                            }
+                        }
+                        // Corner dots
+                        for (r in 0..n) {
+                            for (c in 0..n) {
+                                val pt = Offset(pad + c * cellW, pad + r * cellH)
+                                drawCircle(dotColor, radius = 6.5f, center = pt)
                             }
                         }
                     }
@@ -1366,22 +1727,47 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Prev / Undo / Clear / Next action bar
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
                 onClick = {
                     store.playTap()
+                    puzzleIdx = (puzzleIdx - 1 + SLITHER_PUZZLES.size) % SLITHER_PUZZLES.size
+                },
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = {
+                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    hEdges = prev.first
+                    vEdges = prev.second
+                    undoStack = undoStack.dropLast(1)
+                    store.playTap()
+                },
+                enabled = undoStack.isNotEmpty() && !won,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = {
+                    store.playTap()
+                    undoStack = emptyList()
                     hEdges = List(n + 1) { List(n) { false } }
                     vEdges = List(n) { List(n + 1) { false } }
                     won = false
                 },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Clear", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
-                onClick = { store.playTap(); puzzleIdx++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text(if (won) "Next Loop" else "Next Puzzle", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                onClick = {
+                    store.playTap()
+                    puzzleIdx = (puzzleIdx + 1) % SLITHER_PUZZLES.size
+                },
+                modifier = Modifier.weight(1.2f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Next →", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -1557,11 +1943,36 @@ fun SokobanCratesGame(state: TopGamesUiState, store: TopGamesStore) {
 // ==================== #31 POLYOMINO / TANGRAM FIT ====================
 private data class PolyPiece(val id: Int, val name: String, val cells: List<Pair<Int, Int>>, val color: Color)
 
-private val POLY_PIECES = listOf(
-    PolyPiece(0, "L-Tile", listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1), VaultPalette.Pink),
-    PolyPiece(1, "Square", listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1), VaultPalette.Sky),
-    PolyPiece(2, "Bar-4", listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3), VaultPalette.Emerald),
-    PolyPiece(3, "T-Tile", listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1), VaultPalette.Gold)
+private data class PolyLevel(val title: String, val pieces: List<PolyPiece>)
+
+private val POLY_LEVELS = listOf(
+    PolyLevel(
+        "Classic Quartet",
+        listOf(
+            PolyPiece(0, "L-Tile", listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1), VaultPalette.Pink),
+            PolyPiece(1, "Square", listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1), VaultPalette.Sky),
+            PolyPiece(2, "Bar-4", listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3), VaultPalette.Emerald),
+            PolyPiece(3, "T-Tile", listOf(0 to 0, 0 to 1, 0 to 2, 1 to 1), VaultPalette.Gold)
+        )
+    ),
+    PolyLevel(
+        "Twin L's & Blocks",
+        listOf(
+            PolyPiece(0, "L-Gold", listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1), VaultPalette.Gold),
+            PolyPiece(1, "L-Coral", listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1), VaultPalette.Coral),
+            PolyPiece(2, "Box-A", listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1), VaultPalette.Sky),
+            PolyPiece(3, "Box-B", listOf(0 to 0, 0 to 1, 1 to 0, 1 to 1), VaultPalette.Violet)
+        )
+    ),
+    PolyLevel(
+        "Zigzag Fit",
+        listOf(
+            PolyPiece(0, "S-Tile", listOf(0 to 1, 0 to 2, 1 to 0, 1 to 1), VaultPalette.Emerald),
+            PolyPiece(1, "L-Tile", listOf(0 to 0, 1 to 0, 2 to 0, 2 to 1), VaultPalette.Sky),
+            PolyPiece(2, "J-Tile", listOf(0 to 1, 1 to 1, 2 to 0, 2 to 1), VaultPalette.Coral),
+            PolyPiece(3, "Bar-4", listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3), VaultPalette.Gold)
+        )
+    )
 )
 
 private fun rotateCells90(cells: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
@@ -1573,130 +1984,309 @@ private fun rotateCells90(cells: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
 
 @Composable
 fun TangramFitGame(state: TopGamesUiState, store: TopGamesStore) {
-    var round by remember { mutableStateOf(1) }
-    var board by remember(round) { mutableStateOf(List(4) { List(4) { -1 } }) }
-    var selectedPiece by remember(round) { mutableStateOf(0) }
-    var rotations by remember(round) { mutableStateOf(List(4) { 0 }) }
-    var won by remember(round) { mutableStateOf(false) }
+    var levelIdx by remember { mutableStateOf(0) }
+    val level = POLY_LEVELS[levelIdx % POLY_LEVELS.size]
+    val pieces = level.pieces
+    var board by remember(levelIdx) { mutableStateOf(List(4) { List(4) { -1 } }) }
+    var selectedPiece by remember(levelIdx) { mutableStateOf(0) }
+    var rotations by remember(levelIdx) { mutableStateOf(List(4) { 0 }) }
+    var won by remember(levelIdx) { mutableStateOf(false) }
+
+    // Drag-and-drop coordinates in root space
+    var boardTopLeft by remember { mutableStateOf(Offset.Zero) }
+    var boardSizePx by remember { mutableStateOf(0f) }
+    var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
+    var draggingPieceId by remember(levelIdx) { mutableStateOf<Int?>(null) }
+    var dragFingerRoot by remember(levelIdx) { mutableStateOf(Offset.Zero) }
 
     fun orientedCells(id: Int): List<Pair<Int, Int>> {
-        var c = POLY_PIECES[id].cells
+        var c = pieces[id].cells
         repeat(rotations[id] % 4) { c = rotateCells90(c) }
         return c
     }
 
+    fun tryPlaceAt(pieceId: Int, anchorR: Int, anchorC: Int): Boolean {
+        val shape = orientedCells(pieceId)
+        val cleaned = board.map { row -> row.map { if (it == pieceId) -1 else it } }
+        val targets = shape.map { (dr, dc) -> (anchorR + dr) to (anchorC + dc) }
+        if (targets.all { (tr, tc) -> tr in 0..3 && tc in 0..3 && cleaned[tr][tc] == -1 }) {
+            val next = cleaned.mapIndexed { ri, row ->
+                row.mapIndexed { ci, v -> if ((ri to ci) in targets) pieceId else v }
+            }
+            board = next
+            store.playClack()
+            val nextFree = (0..3).firstOrNull { id -> next.flatten().none { it == id } }
+            if (nextFree != null) selectedPiece = nextFree
+            if (next.flatten().all { it >= 0 }) {
+                won = true
+                store.recordWin(GameId.TANGRAM_FIT, score = 160, message = "${level.title} Fitted!")
+            }
+            return true
+        }
+        return false
+    }
+
+    val ghostAnchor = remember(draggingPieceId, dragFingerRoot, boardTopLeft, boardSizePx, rotations) {
+        val pid = draggingPieceId ?: return@remember null
+        if (boardSizePx <= 1f) return@remember null
+        val cellPx = boardSizePx / 4f
+        val shape = orientedCells(pid)
+        val maxR = shape.maxOf { it.first }
+        val maxC = shape.maxOf { it.second }
+        val relX = dragFingerRoot.x - boardTopLeft.x - (maxC + 1) * cellPx * 0.5f
+        val relY = dragFingerRoot.y - boardTopLeft.y - (maxR + 1) * cellPx * 0.5f - cellPx * 0.65f
+        val r = (relY / cellPx).roundToInt()
+        val c = (relX / cellPx).roundToInt()
+        if (r in -1..4 && c in -1..4) r to c else null
+    }
+
+    val ghostTargets = remember(ghostAnchor, draggingPieceId, board, rotations) {
+        val pid = draggingPieceId ?: return@remember Pair(emptySet<Pair<Int, Int>>(), false)
+        val (ar, ac) = ghostAnchor ?: return@remember Pair(emptySet<Pair<Int, Int>>(), false)
+        val shape = orientedCells(pid)
+        val cleaned = board.map { row -> row.map { if (it == pid) -1 else it } }
+        val cells = shape.map { (dr, dc) -> (ar + dr) to (ac + dc) }
+        val valid = cells.all { (tr, tc) -> tr in 0..3 && tc in 0..3 && cleaned[tr][tc] == -1 }
+        cells.filter { (tr, tc) -> tr in 0..3 && tc in 0..3 }.toSet() to valid
+    }
+
     val placedIds = board.flatten().filter { it >= 0 }.toSet()
+    val density = LocalDensity.current
 
-    Column(
-        modifier = Modifier.widthIn(max = 540.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        modifier = Modifier
+            .widthIn(max = 540.dp)
+            .fillMaxSize()
+            .onGloballyPositioned { rootTopLeft = it.boundsInRoot().topLeft }
     ) {
-        VaultStatBar(listOf("Placed" to "${placedIds.size}/4", "Filled" to "${board.flatten().count { it >= 0 }}/16", "Round" to "#$round"))
-        Text(
-            if (won) "Perfect 100% geometric coverage!"
-            else "Choose a polyomino, rotate it if needed, and tap any cell on the 4×4 silhouette to snap it in.",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            VaultStatBar(
+                listOf(
+                    "Level" to "#${levelIdx + 1} / ${POLY_LEVELS.size}",
+                    "Placed" to "${placedIds.size}/4",
+                    "Filled" to "${board.flatten().count { it >= 0 }}/16"
+                )
+            )
+            Text(
+                if (won) "Perfect 100% geometric fit!"
+                else "Drag any block shape onto the 4×4 frame (tap a shape to select/rotate, tap placed blocks to lift).",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 320.dp)
-            Surface(
-                modifier = Modifier.size(side),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (r in 0..3) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (c in 0..3) {
-                                val owner = board[r][c]
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (owner >= 0) POLY_PIECES[owner].color else MaterialTheme.colorScheme.background)
-                                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                                        .clickable(enabled = !won) {
-                                            if (owner >= 0) {
-                                                // Remove tapped piece
-                                                board = board.map { row -> row.map { if (it == owner) -1 else it } }
-                                                selectedPiece = owner
-                                                store.playTap()
-                                                return@clickable
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                val side = minOf(maxWidth, maxHeight, 310.dp)
+                Surface(
+                    modifier = Modifier
+                        .size(side)
+                        .onGloballyPositioned { coords ->
+                            val rect = coords.boundsInRoot()
+                            boardTopLeft = rect.topLeft
+                            boardSizePx = rect.width
+                        },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (r in 0..3) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                for (c in 0..3) {
+                                    val owner = board[r][c]
+                                    val inGhost = (r to c) in ghostTargets.first
+                                    val ghostColor = if (ghostTargets.second) VaultPalette.Emerald.copy(alpha = 0.45f) else VaultPalette.Coral.copy(alpha = 0.45f)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(
+                                                when {
+                                                    inGhost -> ghostColor
+                                                    owner >= 0 -> pieces[owner].color
+                                                    else -> MaterialTheme.colorScheme.background
+                                                }
+                                            )
+                                            .border(
+                                                if (inGhost) 2.dp else 1.dp,
+                                                if (inGhost) (if (ghostTargets.second) VaultPalette.Emerald else VaultPalette.Coral)
+                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .clickable(enabled = !won) {
+                                                if (owner >= 0) {
+                                                    board = board.map { row -> row.map { if (it == owner) -1 else it } }
+                                                    selectedPiece = owner
+                                                    store.playTap()
+                                                    return@clickable
+                                                }
+                                                if (!tryPlaceAt(selectedPiece, r, c)) {
+                                                    store.playError()
+                                                }
                                             }
-                                            val shape = orientedCells(selectedPiece)
-                                            // Remove old placement of selectedPiece first
-                                            val cleaned = board.map { row -> row.map { if (it == selectedPiece) -1 else it } }
-                                            val targets = shape.map { (dr, dc) -> (r + dr) to (c + dc) }
-                                            if (targets.all { (tr, tc) -> tr in 0..3 && tc in 0..3 && cleaned[tr][tc] == -1 }) {
-                                                val next = cleaned.mapIndexed { ri, row ->
-                                                    row.mapIndexed { ci, v -> if ((ri to ci) in targets) selectedPiece else v }
-                                                }
-                                                board = next
-                                                store.playClack()
-                                                val nextFree = (0..3).firstOrNull { id -> next.flatten().none { it == id } }
-                                                if (nextFree != null) selectedPiece = nextFree
-                                                if (next.flatten().all { it >= 0 }) {
-                                                    won = true
-                                                    store.recordWin(GameId.TANGRAM_FIT, score = 150)
-                                                }
-                                            } else {
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Visual Polyomino Tray with Real Block Previews + Direct Drag-and-Drop
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                pieces.forEach { piece ->
+                    val isSel = selectedPiece == piece.id
+                    val isPlaced = piece.id in placedIds
+                    val shape = orientedCells(piece.id)
+                    val rows = shape.maxOf { it.first } + 1
+                    val cols = shape.maxOf { it.second } + 1
+                    var slotRoot by remember { mutableStateOf(Offset.Zero) }
+                    val latestGhost by rememberUpdatedState(ghostAnchor)
+                    val latestWon by rememberUpdatedState(won)
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(68.dp)
+                            .onGloballyPositioned { slotRoot = it.boundsInRoot().topLeft }
+                            .pointerInput(levelIdx, piece.id) {
+                                detectTapGestures {
+                                    if (latestWon) return@detectTapGestures
+                                    store.playTap()
+                                    if (selectedPiece == piece.id) {
+                                        rotations = rotations.mapIndexed { idx, rot -> if (idx == piece.id) (rot + 1) % 4 else rot }
+                                    } else {
+                                        selectedPiece = piece.id
+                                    }
+                                }
+                            }
+                            .pointerInput(levelIdx, piece.id) {
+                                detectDragGestures(
+                                    onDragStart = { local ->
+                                        if (latestWon) return@detectDragGestures
+                                        selectedPiece = piece.id
+                                        draggingPieceId = piece.id
+                                        dragFingerRoot = slotRoot + local
+                                        store.playTap()
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        dragFingerRoot = slotRoot + change.position
+                                    },
+                                    onDragEnd = {
+                                        val anchor = latestGhost
+                                        if (anchor != null) {
+                                            if (!tryPlaceAt(piece.id, anchor.first, anchor.second)) {
                                                 store.playError()
                                             }
                                         }
+                                        draggingPieceId = null
+                                    },
+                                    onDragCancel = { draggingPieceId = null }
+                                )
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isPlaced) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) piece.color else MaterialTheme.colorScheme.outline)
+                    ) {
+                        Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+                            if (isPlaced) {
+                                Text("✓ Placed", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    for (rr in 0 until rows) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            for (cc in 0 until cols) {
+                                                val filled = (rr to cc) in shape
+                                                Box(
+                                                    Modifier
+                                                        .size(11.dp)
+                                                        .clip(RoundedCornerShape(3.dp))
+                                                        .background(if (filled) piece.color else Color.Transparent)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = { store.playTap(); levelIdx = (levelIdx - 1 + POLY_LEVELS.size) % POLY_LEVELS.size },
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                OutlinedButton(
+                    onClick = {
+                        store.playTap()
+                        rotations = rotations.mapIndexed { idx, rot -> if (idx == selectedPiece) (rot + 1) % 4 else rot }
+                    },
+                    modifier = Modifier.weight(1.25f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("Rotate 90°", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                OutlinedButton(
+                    onClick = { store.playTap(); board = List(4) { List(4) { -1 } }; won = false },
+                    modifier = Modifier.weight(0.95f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("Clear", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                Button(
+                    onClick = { store.playTap(); levelIdx = (levelIdx + 1) % POLY_LEVELS.size },
+                    modifier = Modifier.weight(1.1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) { Text("Next →", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+            }
+        }
+
+        // Floating dragged polyomino preview under finger
+        draggingPieceId?.let { pid ->
+            val shape = orientedCells(pid)
+            val rows = shape.maxOf { it.first } + 1
+            val cols = shape.maxOf { it.second } + 1
+            val cellDp = with(density) { (if (boardSizePx > 1f) boardSizePx / 4.5f else 48f).toDp() }
+            val pieceW = with(density) { (cellDp * cols).toPx() }
+            val pieceH = with(density) { (cellDp * rows).toPx() }
+            val rel = dragFingerRoot - rootTopLeft
+            Box(
+                modifier = Modifier
+                    .zIndex(20f)
+                    .offset {
+                        IntOffset(
+                            (rel.x - pieceW / 2f).roundToInt(),
+                            (rel.y - pieceH * 0.95f).roundToInt()
+                        )
+                    }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (rr in 0 until rows) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (cc in 0 until cols) {
+                                val filled = (rr to cc) in shape
+                                Box(
+                                    Modifier
+                                        .size(cellDp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (filled) pieces[pid].color.copy(alpha = 0.92f) else Color.Transparent)
+                                        .then(
+                                            if (filled) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+                                            else Modifier
+                                        )
                                 )
                             }
                         }
                     }
                 }
             }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            POLY_PIECES.forEach { piece ->
-                val isSel = selectedPiece == piece.id
-                val isPlaced = piece.id in placedIds
-                Surface(
-                    onClick = { store.playTap(); selectedPiece = piece.id },
-                    modifier = Modifier.weight(1f).height(44.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    color = piece.color.copy(alpha = if (isPlaced) 0.22f else if (isSel) 0.9f else 0.45f),
-                    border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) Color.White else piece.color)
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            if (isPlaced) "${piece.name} ✓" else piece.name,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = {
-                    store.playTap()
-                    rotations = rotations.mapIndexed { idx, rot -> if (idx == selectedPiece) (rot + 1) % 4 else rot }
-                },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Rotate 90°", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            Button(
-                onClick = { store.playTap(); round++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text("Reset Board", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -1961,7 +2551,7 @@ fun PipeRotateGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #34 15-SLIDE PUZZLE ====================
+// ==================== #34 15-SLIDE PUZZLE (SWIPE & MULTI-TILE SLIDE GESTURES) ====================
 @Composable
 fun Slide15Game(state: TopGamesUiState, store: TopGamesStore) {
     var dim by remember { mutableStateOf(4) } // 3×3 or 4×4
@@ -1990,29 +2580,117 @@ fun Slide15Game(state: TopGamesUiState, store: TopGamesStore) {
     }
 
     var tiles by remember(dim, seed) { mutableStateOf(initialTiles) }
+    var undoStack by remember(dim, seed) { mutableStateOf<List<List<Int>>>(emptyList()) }
     var moves by remember(dim, seed) { mutableStateOf(0) }
     var won by remember(dim, seed) { mutableStateOf(false) }
 
     val targetSolved = remember(dim) { List(dim * dim) { if (it == dim * dim - 1) 0 else it + 1 } }
 
+    fun slideFrom(r: Int, c: Int): Boolean {
+        if (won || r !in 0 until dim || c !in 0 until dim) return false
+        val blank = tiles.indexOf(0)
+        val br = blank / dim; val bc = blank % dim
+        if (r == br && c == bc) return false
+        if (r != br && c != bc) return false
+        val next = tiles.toMutableList()
+        if (r == br) {
+            val step = if (c < bc) -1 else 1
+            var cur = bc
+            while (cur != c) {
+                next[br * dim + cur] = next[br * dim + (cur + step)]
+                cur += step
+            }
+            next[r * dim + c] = 0
+        } else {
+            val step = if (r < br) -1 else 1
+            var cur = br
+            while (cur != r) {
+                next[cur * dim + bc] = next[(cur + step) * dim + bc]
+                cur += step
+            }
+            next[r * dim + c] = 0
+        }
+        undoStack = (undoStack + listOf(tiles)).takeLast(40)
+        tiles = next
+        moves++
+        store.playClack()
+        if (next == targetSolved) {
+            won = true
+            store.recordWin(GameId.SLIDE_15, score = (240 - moves).coerceAtLeast(90), message = "15-Slide Solved in $moves moves!")
+        }
+        return true
+    }
+
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Grid" to "${dim}×${dim}", "Moves" to "$moves", "Status" to if (won) "Solved!" else "Sliding"))
+        VaultStatBar(listOf("Grid" to "${dim}×${dim}", "Moves" to "$moves", "Board" to "#$seed"))
+        Text(
+            if (won) "Perfectly ordered in $moves slides!"
+            else "Swipe any tile (or whole row/column) toward the empty pocket, or tap to slide.",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = dim == 3, onClick = { store.playTap(); dim = 3 }, label = { Text("3×3 Quick", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
-            FilterChip(selected = dim == 4, onClick = { store.playTap(); dim = 4 }, label = { Text("4×4 Classic 15", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
+            FilterChip(selected = dim == 3, onClick = { store.playTap(); dim = 3 }, label = { Text("3×3 Quick", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) })
+            FilterChip(selected = dim == 4, onClick = { store.playTap(); dim = 4 }, label = { Text("4×4 Classic 15", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) })
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 360.dp)
+            val latestTiles by rememberUpdatedState(tiles)
+            val latestWon by rememberUpdatedState(won)
+
             Surface(
-                modifier = Modifier.size(side),
+                modifier = Modifier
+                    .size(side)
+                    .pointerInput(dim, seed) {
+                        var startOffset = Offset.Zero
+                        var totalDrag = Offset.Zero
+                        var fired = false
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                startOffset = offset
+                                totalDrag = Offset.Zero
+                                fired = false
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                if (fired || latestWon) return@detectDragGestures
+                                totalDrag += dragAmount
+                                if (abs(totalDrag.x) > 22f || abs(totalDrag.y) > 22f) {
+                                    fired = true
+                                    val c0 = ((startOffset.x / size.width) * dim).toInt().coerceIn(0, dim - 1)
+                                    val r0 = ((startOffset.y / size.height) * dim).toInt().coerceIn(0, dim - 1)
+                                    val blank = latestTiles.indexOf(0)
+                                    val br = blank / dim; val bc = blank % dim
+                                    val dx = totalDrag.x; val dy = totalDrag.y
+                                    val swipeHoriz = abs(dx) >= abs(dy)
+                                    // Try sliding the touched tile in the swiped direction first
+                                    val touchedMatches = if (swipeHoriz) {
+                                        r0 == br && ((dx > 0 && c0 < bc) || (dx < 0 && c0 > bc))
+                                    } else {
+                                        c0 == bc && ((dy > 0 && r0 < br) || (dy < 0 && r0 > br))
+                                    }
+                                    if (touchedMatches) {
+                                        slideFrom(r0, c0)
+                                    } else {
+                                        // Fallback: swipe direction anywhere slides the neighbor into the empty pocket
+                                        val nr = if (!swipeHoriz) br + (if (dy > 0) -1 else 1) else br
+                                        val nc = if (swipeHoriz) bc + (if (dx > 0) -1 else 1) else bc
+                                        slideFrom(nr, nc)
+                                    }
+                                }
+                            }
+                        )
+                    },
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (r in 0 until dim) {
@@ -2028,31 +2706,25 @@ fun Slide15Game(state: TopGamesUiState, store: TopGamesStore) {
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
-                                                num == 0 -> MaterialTheme.colorScheme.background
-                                                correct -> VaultPalette.Emerald.copy(alpha = 0.85f)
+                                                num == 0 -> MaterialTheme.colorScheme.background.copy(alpha = 0.7f)
+                                                correct -> VaultPalette.Emerald.copy(alpha = 0.88f)
                                                 else -> VaultPalette.Indigo
                                             }
                                         )
+                                        .border(
+                                            if (num == 0) 1.5.dp else 1.dp,
+                                            if (num == 0) MaterialTheme.colorScheme.outline.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.25f),
+                                            RoundedCornerShape(12.dp)
+                                        )
                                         .clickable(enabled = !won && num != 0) {
-                                            val blank = tiles.indexOf(0)
-                                            val br = blank / dim; val bc = blank % dim
-                                            if (abs(br - r) + abs(bc - c) == 1) {
-                                                val next = tiles.toMutableList()
-                                                next[blank] = num
-                                                next[idx] = 0
-                                                tiles = next
-                                                moves++
-                                                store.playClack()
-                                                if (next == targetSolved) {
-                                                    won = true
-                                                    store.recordWin(GameId.SLIDE_15, score = (220 - moves).coerceAtLeast(90))
-                                                }
-                                            }
+                                            slideFrom(r, c)
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (num != 0) {
                                         Text("$num", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                    } else {
+                                        Text("•", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
                                     }
                                 }
                             }
@@ -2062,10 +2734,24 @@ fun Slide15Game(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Button(
-            onClick = { store.playTap(); seed++ },
-            modifier = Modifier.height(36.dp),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
-        ) { Text("Shuffle New Board", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    tiles = prev
+                    undoStack = undoStack.dropLast(1)
+                    moves = (moves - 1).coerceAtLeast(0)
+                    store.playTap()
+                },
+                enabled = undoStack.isNotEmpty() && !won,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Undo", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            Button(
+                onClick = { store.playTap(); seed++ },
+                modifier = Modifier.weight(1.4f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            ) { Text("New Board", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+        }
     }
 }

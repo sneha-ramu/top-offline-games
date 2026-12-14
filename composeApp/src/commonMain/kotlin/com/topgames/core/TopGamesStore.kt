@@ -26,13 +26,25 @@ enum class VaultScreen {
     SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL
 }
 
+enum class OutcomeKind {
+    WIN, LOSS, DRAW
+}
+
+data class GameOutcomeBanner(
+    val id: Long,
+    val kind: OutcomeKind,
+    val title: String,
+    val subtitle: String
+)
+
 data class TopGamesUiState(
     val config: TopGamesConfig = TopGamesConfig(),
     val currentScreen: VaultScreen = VaultScreen.SPLASH,
     val activeTab: VaultTab = VaultTab.HOME,
     val activeGame: GameId = GameId.CHESS_BOT,
     val dailyModeActive: Boolean = false,
-    val toastMessage: String? = null
+    val toastMessage: String? = null,
+    val activeOutcome: GameOutcomeBanner? = null
 )
 
 class TopGamesStore(
@@ -47,6 +59,7 @@ class TopGamesStore(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _state = MutableStateFlow(TopGamesUiState(config = loadInitialConfig()))
     val state: StateFlow<TopGamesUiState> = _state.asStateFlow()
+    private var outcomeSeq = 1L
 
     init {
         if (_state.value.config.musicEnabled) {
@@ -85,19 +98,19 @@ class TopGamesStore(
     }
 
     fun selectTab(tab: VaultTab) {
-        _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab)
+        _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab, activeOutcome = null)
     }
 
     fun openHome() {
-        _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, dailyModeActive = false)
+        _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, dailyModeActive = false, activeOutcome = null)
     }
 
     fun openSettings() {
-        _state.value = _state.value.copy(currentScreen = VaultScreen.SETTINGS)
+        _state.value = _state.value.copy(currentScreen = VaultScreen.SETTINGS, activeOutcome = null)
     }
 
     fun openPaywall() {
-        _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL)
+        _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL, activeOutcome = null)
     }
 
     fun openGame(game: GameId, dailyChallenge: Boolean = false) {
@@ -109,7 +122,8 @@ class TopGamesStore(
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
             activeGame = game,
-            dailyModeActive = dailyChallenge
+            dailyModeActive = dailyChallenge,
+            activeOutcome = null
         )
     }
 
@@ -140,7 +154,43 @@ class TopGamesStore(
                 completedDailyKeys = updatedDaily
             )
         )
-        showToast(message ?: "${game.title} Cleared! Lv.${updatedGame.currentLevel} • +$score pts")
+        val title = message ?: "${game.title} — You Win!"
+        _state.value = _state.value.copy(
+            activeOutcome = GameOutcomeBanner(
+                id = outcomeSeq++,
+                kind = OutcomeKind.WIN,
+                title = title,
+                subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • Tap anywhere to dismiss"
+            )
+        )
+    }
+
+    fun recordLoss(game: GameId, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") {
+        playSad()
+        _state.value = _state.value.copy(
+            activeOutcome = GameOutcomeBanner(
+                id = outcomeSeq++,
+                kind = OutcomeKind.LOSS,
+                title = title,
+                subtitle = subtitle
+            )
+        )
+    }
+
+    fun recordDraw(game: GameId, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 440.0), 80)
+        _state.value = _state.value.copy(
+            activeOutcome = GameOutcomeBanner(
+                id = outcomeSeq++,
+                kind = OutcomeKind.DRAW,
+                title = title,
+                subtitle = subtitle
+            )
+        )
+    }
+
+    fun clearOutcome() {
+        _state.value = _state.value.copy(activeOutcome = null)
     }
 
     fun updateBestScore(game: GameId, score: Int) {
@@ -209,8 +259,32 @@ class TopGamesStore(
         if (_state.value.config.soundEnabled) sound.playTone(310.0, 50)
     }
 
+    fun playDiceRattle() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(520.0, 390.0, 610.0, 440.0, 560.0), 40)
+    }
+
+    fun playCardSlide() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(340.0, 620.0), 34)
+    }
+
+    fun playLadderClimb() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 523.25, 659.25, 783.99, 1046.50), 54)
+    }
+
+    fun playSnakeSlide() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
+    }
+
+    fun playBubblePop() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(480.0, 880.0), 42)
+    }
+
     fun playGood() {
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(523.25, 659.25), 70)
+    }
+
+    fun playSad() {
+        if (_state.value.config.soundEnabled) sound.playMelody(listOf(392.0, 349.23, 293.66, 261.63), 120)
     }
 
     fun playError() {

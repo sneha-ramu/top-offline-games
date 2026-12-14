@@ -1,9 +1,16 @@
 package com.topgames.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,9 +23,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,7 +40,14 @@ import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import com.topgames.core.currentEpochDay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.random.Random
 
 // Shared compact QWERTY row keyboard for Word & Cipher Vault
@@ -292,33 +313,50 @@ fun MiniCrosswordGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #36 WORD SEARCH ====================
+// ==================== #36 WORD SEARCH (CONTINUOUS FINGER-DRAG CAPSULE HIGHLIGHTER) ====================
 private data class WordSearchTheme(val theme: String, val words: List<String>)
 
 private val WORD_SEARCH_THEMES = listOf(
     WordSearchTheme("Aviation & Travel", listOf("FLIGHT", "PILOT", "ATLAS", "CABIN", "TRAIN")),
     WordSearchTheme("Deep Space", listOf("COMET", "ORBIT", "LUNAR", "STAR", "NOVA")),
     WordSearchTheme("World Kitchen", listOf("PASTA", "CURRY", "SUSHI", "BREAD", "MANGO")),
-    WordSearchTheme("Nature Trails", listOf("RIVER", "CEDAR", "TRAIL", "CLIFF", "MOSS"))
+    WordSearchTheme("Nature Trails", listOf("RIVER", "CEDAR", "TRAIL", "CLIFF", "MOSS")),
+    WordSearchTheme("Ocean Voyage", listOf("CORAL", "WHALE", "SHARK", "PEARL", "TIDE")),
+    WordSearchTheme("Music Studio", listOf("PIANO", "CHORD", "TEMPO", "FLUTE", "BASS"))
 )
 
 private fun buildWordSearchBoard(theme: WordSearchTheme, seed: Int): Pair<List<List<Char>>, Map<String, List<Pair<Int, Int>>>> {
-    val size = 7
+    val size = 8
     val grid = Array(size) { CharArray(size) { ' ' } }
     val placements = mutableMapOf<String, List<Pair<Int, Int>>>()
-    val rng = Random(seed * 47 + 3)
+    val rng = Random(seed * 47 + 13)
+    val dirs = listOf(0 to 1, 1 to 0, 1 to 1, -1 to 1) // Horiz, Vert, Diag-Down, Diag-Up
 
-    // Place each word cleanly on its own horizontal row or vertical column
     theme.words.forEachIndexed { idx, w ->
-        val r = (idx * 1) % size
-        val maxStart = (size - w.length).coerceAtLeast(0)
-        val startC = if (maxStart == 0) 0 else rng.nextInt(maxStart + 1)
-        val coords = mutableListOf<Pair<Int, Int>>()
-        for (i in w.indices) {
-            grid[r][startC + i] = w[i]
-            coords += (r to (startC + i))
+        var placed = false
+        for (attempt in 0..80) {
+            val (dr, dc) = dirs[(idx + attempt) % dirs.size]
+            val r0 = rng.nextInt(size)
+            val c0 = rng.nextInt(size)
+            val rEnd = r0 + dr * (w.length - 1)
+            val cEnd = c0 + dc * (w.length - 1)
+            if (rEnd !in 0 until size || cEnd !in 0 until size) continue
+            val coords = (w.indices).map { i -> (r0 + dr * i) to (c0 + dc * i) }
+            if (coords.all { (r, c) -> grid[r][c] == ' ' || grid[r][c] == w[coords.indexOf(r to c)] }) {
+                coords.forEachIndexed { i, (r, c) -> grid[r][c] = w[i] }
+                placements[w] = coords
+                placed = true
+                break
+            }
         }
-        placements[w] = coords
+        if (!placed) {
+            // Guaranteed horizontal fallback on a clear row
+            val r = idx % size
+            val startC = 0
+            val coords = w.indices.map { i -> r to (startC + i) }
+            coords.forEachIndexed { i, (rr, cc) -> grid[rr][cc] = w[i] }
+            placements[w] = coords
+        }
     }
     val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     for (r in 0 until size) for (c in 0 until size) {
@@ -327,17 +365,50 @@ private fun buildWordSearchBoard(theme: WordSearchTheme, seed: Int): Pair<List<L
     return List(size) { r -> grid[r].toList() } to placements
 }
 
+private fun snappedWordLine(start: Pair<Int, Int>, end: Pair<Int, Int>, size: Int): List<Pair<Int, Int>> {
+    val dr = end.first - start.first
+    val dc = end.second - start.second
+    if (dr == 0 && dc == 0) return listOf(start)
+    // Snap angle to nearest 45-degree ray (8-way straight word search stroke)
+    val angleDeg = atan2(dr.toDouble(), dc.toDouble()) * 180.0 / PI
+    val sector = ((angleDeg / 45.0).roundToInt() + 8) % 8
+    val (sr, sc) = when (sector) {
+        0 -> 0 to 1
+        1 -> 1 to 1
+        2 -> 1 to 0
+        3 -> 1 to -1
+        4 -> 0 to -1
+        5 -> -1 to -1
+        6 -> -1 to 0
+        else -> -1 to 1
+    }
+    val steps = max(abs(dr), abs(dc))
+    val out = mutableListOf<Pair<Int, Int>>()
+    for (i in 0..steps) {
+        val nr = start.first + sr * i
+        val nc = start.second + sc * i
+        if (nr !in 0 until size || nc !in 0 until size) break
+        out += (nr to nc)
+    }
+    return out
+}
+
 @Composable
 fun WordSearchGame(state: TopGamesUiState, store: TopGamesStore) {
     var themeIdx by remember { mutableStateOf(0) }
     val theme = WORD_SEARCH_THEMES[themeIdx % WORD_SEARCH_THEMES.size]
     val (grid, placements) = remember(themeIdx) { buildWordSearchBoard(theme, themeIdx + 10) }
-    var selectedCells by remember(themeIdx) { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
-    var foundWords by remember(themeIdx) { mutableStateOf<Set<String>>(emptySet()) }
+    val gridDim = grid.size
+    val capsulePalette = remember {
+        listOf(VaultPalette.Coral, VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Violet)
+    }
+    var dragLine by remember(themeIdx) { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
+    var foundPaths by remember(themeIdx) { mutableStateOf<Map<String, List<Pair<Int, Int>>>>(emptyMap()) }
+    var hintCell by remember(themeIdx) { mutableStateOf<Pair<Int, Int>?>(null) }
     var won by remember(themeIdx) { mutableStateOf(false) }
 
-    val foundCoords = remember(foundWords, placements) {
-        foundWords.flatMap { placements[it].orEmpty() }.toSet()
+    val liveSpelled = remember(dragLine, grid) {
+        dragLine.map { (r, c) -> grid[r][c] }.joinToString("")
     }
 
     Column(
@@ -345,78 +416,167 @@ fun WordSearchGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Pack" to theme.theme, "Found" to "${foundWords.size}/${theme.words.size}", "Picking" to selectedCells.map { (r, c) -> grid[r][c] }.joinToString("")))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-            theme.words.forEach { w ->
-                val done = w in foundWords
+        VaultStatBar(
+            listOf(
+                "Pack" to theme.theme,
+                "Found" to "${foundPaths.size}/${theme.words.size}",
+                "Drag" to liveSpelled.ifEmpty { "Swipe Word" }
+            )
+        )
+        Text(
+            if (won) "All ${theme.theme} words encircled!"
+            else "Press the first letter and drag smoothly across horizontal, vertical, or diagonal words!",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        // Word target chips with matching locked capsule color & strikethrough
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)) {
+            theme.words.forEachIndexed { idx, w ->
+                val done = w in foundPaths
+                val tint = capsulePalette[idx % capsulePalette.size]
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (done) VaultPalette.Emerald.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant
+                    color = if (done) tint.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, if (done) tint else Color.Transparent)
                 ) {
                     Text(
                         w,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Black,
-                        color = if (done) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface
+                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                        color = if (done) tint else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 360.dp)
+            val side = minOf(maxWidth, maxHeight, 376.dp)
+            val latestFound by rememberUpdatedState(foundPaths)
+            val latestWon by rememberUpdatedState(won)
+            val latestDrag by rememberUpdatedState(dragLine)
+
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
             ) {
-                Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (r in 0..6) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            for (c in 0..6) {
-                                val cell = r to c
-                                val isSel = cell in selectedCells
-                                val isFound = cell in foundCoords
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(
-                                            when {
-                                                isSel -> VaultPalette.Sky
-                                                isFound -> VaultPalette.Emerald.copy(alpha = 0.35f)
-                                                else -> MaterialTheme.colorScheme.background
-                                            }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp)
+                        .pointerInput(themeIdx) {
+                            var startCell: Pair<Int, Int>? = null
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    if (latestWon) return@detectDragGestures
+                                    val c = ((offset.x / size.width) * gridDim).toInt().coerceIn(0, gridDim - 1)
+                                    val r = ((offset.y / size.height) * gridDim).toInt().coerceIn(0, gridDim - 1)
+                                    startCell = r to c
+                                    dragLine = listOf(r to c)
+                                    store.playTap()
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    val s = startCell ?: return@detectDragGestures
+                                    val c = ((change.position.x / size.width) * gridDim).toInt().coerceIn(0, gridDim - 1)
+                                    val r = ((change.position.y / size.height) * gridDim).toInt().coerceIn(0, gridDim - 1)
+                                    val snapped = snappedWordLine(s, r to c, gridDim)
+                                    if (snapped != latestDrag) {
+                                        dragLine = snapped
+                                    }
+                                },
+                                onDragEnd = {
+                                    val line = latestDrag
+                                    val spelled = line.map { (r, c) -> grid[r][c] }.joinToString("")
+                                    val matched = theme.words.firstOrNull { w ->
+                                        w !in latestFound && (w == spelled || w == spelled.reversed())
+                                    }
+                                    if (matched != null) {
+                                        val nf = latestFound + (matched to line)
+                                        foundPaths = nf
+                                        hintCell = null
+                                        store.playGood()
+                                        if (nf.size == theme.words.size) {
+                                            won = true
+                                            store.recordWin(GameId.WORD_SEARCH, score = 160, message = "${theme.theme} Cleared!")
+                                        }
+                                    } else if (line.size >= 2) {
+                                        store.playError()
+                                    }
+                                    dragLine = emptyList()
+                                    startCell = null
+                                },
+                                onDragCancel = {
+                                    dragLine = emptyList()
+                                    startCell = null
+                                }
+                            )
+                        }
+                ) {
+                    // Canvas Layer: Rounded Pill/Capsule Highlighters BEHIND letters (exact real Word Search feel!)
+                    Canvas(Modifier.fillMaxSize()) {
+                        val cellW = size.width / gridDim
+                        val cellH = size.height / gridDim
+                        val capsuleStroke = minOf(cellW, cellH) * 0.76f
+
+                        fun drawWordCapsule(cells: List<Pair<Int, Int>>, color: Color, fillAlpha: Float, outlineAlpha: Float) {
+                            if (cells.isEmpty()) return
+                            val first = cells.first()
+                            val last = cells.last()
+                            val a = Offset((first.second + 0.5f) * cellW, (first.first + 0.5f) * cellH)
+                            val b = Offset((last.second + 0.5f) * cellW, (last.first + 0.5f) * cellH)
+                            if (cells.size == 1) {
+                                drawCircle(color.copy(alpha = fillAlpha), radius = capsuleStroke * 0.5f, center = a)
+                                drawCircle(color.copy(alpha = outlineAlpha), radius = capsuleStroke * 0.5f, center = a, style = Stroke(width = 3f))
+                            } else {
+                                // Outer crisp capsule outline
+                                drawLine(color.copy(alpha = outlineAlpha), a, b, strokeWidth = capsuleStroke + 5f, cap = StrokeCap.Round)
+                                // Inner translucent highlighter pill
+                                drawLine(color.copy(alpha = fillAlpha), a, b, strokeWidth = capsuleStroke, cap = StrokeCap.Round)
+                            }
+                        }
+
+                        // Hint pulse circle
+                        hintCell?.let { (hr, hc) ->
+                            val pt = Offset((hc + 0.5f) * cellW, (hr + 0.5f) * cellH)
+                            drawCircle(VaultPalette.Gold.copy(alpha = 0.35f), radius = capsuleStroke * 0.55f, center = pt)
+                            drawCircle(VaultPalette.Gold, radius = capsuleStroke * 0.55f, center = pt, style = Stroke(width = 3f))
+                        }
+
+                        // Locked found word capsules
+                        theme.words.forEachIndexed { idx, w ->
+                            val path = foundPaths[w] ?: return@forEachIndexed
+                            drawWordCapsule(path, capsulePalette[idx % capsulePalette.size], fillAlpha = 0.34f, outlineAlpha = 0.85f)
+                        }
+
+                        // Live active finger-drag capsule
+                        if (dragLine.isNotEmpty()) {
+                            drawWordCapsule(dragLine, VaultPalette.Sky, fillAlpha = 0.42f, outlineAlpha = 0.95f)
+                        }
+                    }
+
+                    // Crisp Centered Letter Grid on Top of Capsules
+                    Column(Modifier.fillMaxSize()) {
+                        for (r in 0 until gridDim) {
+                            Row(Modifier.fillMaxWidth().weight(1f)) {
+                                for (c in 0 until gridDim) {
+                                    val inDrag = (r to c) in dragLine
+                                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            "${grid[r][c]}",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (inDrag) Color.White else MaterialTheme.colorScheme.onSurface
                                         )
-                                        .clickable(enabled = !won) {
-                                            val next = if (cell in selectedCells) selectedCells - cell else selectedCells + cell
-                                            val spelled = next.map { (ri, ci) -> grid[ri][ci] }.joinToString("")
-                                            val matched = theme.words.firstOrNull { it !in foundWords && (it == spelled || it == spelled.reversed()) }
-                                            if (matched != null) {
-                                                val nf = foundWords + matched
-                                                foundWords = nf
-                                                selectedCells = emptyList()
-                                                store.playGood()
-                                                if (nf.size == theme.words.size) {
-                                                    won = true
-                                                    store.recordWin(GameId.WORD_SEARCH, score = 140)
-                                                }
-                                            } else {
-                                                selectedCells = next
-                                                store.playTap()
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "${grid[r][c]}",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -425,17 +585,29 @@ fun WordSearchGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
-                onClick = { store.playTap(); selectedCells = emptyList() },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Clear Selection", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                onClick = { store.playTap(); themeIdx = (themeIdx - 1 + WORD_SEARCH_THEMES.size) % WORD_SEARCH_THEMES.size },
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = {
+                    val remaining = theme.words.firstOrNull { it !in foundPaths }
+                    if (remaining != null) {
+                        hintCell = placements[remaining]?.firstOrNull()
+                        store.playGood()
+                    }
+                },
+                enabled = !won,
+                modifier = Modifier.weight(1f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Hint", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
-                onClick = { store.playTap(); themeIdx++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text("Next Theme Pack", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                onClick = { store.playTap(); themeIdx = (themeIdx + 1) % WORD_SEARCH_THEMES.size },
+                modifier = Modifier.weight(1.3f).height(36.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Next Pack →", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
         }
     }
 }
@@ -562,12 +734,73 @@ private val HIVE_PUZZLES = listOf(
 )
 
 @Composable
+private fun HoneycombHexTile(
+    letter: Char,
+    isCenter: Boolean,
+    bounceTrigger: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scale = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val fill = if (isCenter) VaultPalette.Gold else MaterialTheme.colorScheme.surfaceVariant
+    val border = if (isCenter) Color(0xFFFDE047) else MaterialTheme.colorScheme.outline
+
+    LaunchedEffect(bounceTrigger) {
+        if (bounceTrigger > 0) {
+            scale.snapTo(0.84f)
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .size(66.dp)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .clickable {
+                scope.launch {
+                    scale.snapTo(0.82f)
+                    scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                }
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val r = size.minDimension * 0.47f
+            val hex = Path().apply {
+                for (i in 0 until 6) {
+                    val ang = (i * 60.0) * PI / 180.0
+                    val x = cx + (r * cos(ang)).toFloat()
+                    val y = cy + (r * sin(ang)).toFloat()
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+            drawPath(hex, color = fill)
+            drawPath(hex, color = border, style = Stroke(width = if (isCenter) 3.5f else 2f))
+        }
+        Text(
+            "$letter",
+            fontSize = if (isCenter) 24.sp else 21.sp,
+            fontWeight = FontWeight.Black,
+            color = if (isCenter) Color(0xFF1E1B4B) else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
 fun SpellingHiveGame(state: TopGamesUiState, store: TopGamesStore) {
     var puzzleIdx by remember { mutableStateOf(0) }
     val puzzle = HIVE_PUZZLES[puzzleIdx % HIVE_PUZZLES.size]
+    var outerLetters by remember(puzzleIdx) { mutableStateOf(puzzle.outer.toList()) }
+    var shuffleTick by remember(puzzleIdx) { mutableStateOf(0) }
     var input by remember(puzzleIdx) { mutableStateOf("") }
     var found by remember(puzzleIdx) { mutableStateOf<List<String>>(emptyList()) }
-    var feedback by remember(puzzleIdx) { mutableStateOf("Build 4+ letter words using the golden center letter '${puzzle.center}'!") }
+    var feedback by remember(puzzleIdx) { mutableStateOf("Build 4+ letter words using the golden center '${puzzle.center}'!") }
+    var popBadge by remember(puzzleIdx) { mutableStateOf<String?>(null) }
     var won by remember(puzzleIdx) { mutableStateOf(false) }
 
     val score = found.sumOf { if (it.length == 4) 1 else it.length }
@@ -577,110 +810,158 @@ fun SpellingHiveGame(state: TopGamesUiState, store: TopGamesStore) {
         score >= 8 -> "Solid"
         else -> "Starter"
     }
+    val progressAnim by animateFloatAsState(
+        targetValue = (score / 25f).coerceIn(0f, 1f),
+        animationSpec = tween(420)
+    )
+    val wordPop = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier.widthIn(max = 540.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Rank" to rank, "Points" to "$score", "Words" to "${found.size}/${puzzle.validWords.size}"))
-        Text(feedback, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
-        // Live typed word pill
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.6f))
+        // Animated Rank Progress Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
         ) {
-            Text(
-                input.ifEmpty { "Tap Honeycomb Letters" },
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                color = if (input.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(progressAnim)
+                    .clip(CircleShape)
+                    .background(VaultPalette.Gold)
             )
         }
 
-        // Honeycomb cluster (top 3 + center + bottom 3)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                puzzle.outer.take(3).forEach { ch ->
-                    Surface(
-                        onClick = { store.playTap(); input += ch },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("$ch", fontSize = 20.sp, fontWeight = FontWeight.Black)
-                        }
-                    }
-                }
-            }
-            // Golden required center letter
-            Surface(
-                onClick = { store.playTap(); input += puzzle.center },
-                shape = CircleShape,
-                color = VaultPalette.Gold,
-                border = BorderStroke(2.dp, Color.White),
-                modifier = Modifier.size(64.dp)
+        Text(
+            popBadge ?: feedback,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (popBadge != null) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+
+        // Live animated typed word pill
+        Surface(
+            modifier = Modifier.graphicsLayer { scaleX = wordPop.value; scaleY = wordPop.value },
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.7f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("${puzzle.center}", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF1E1B4B))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                puzzle.outer.drop(3).forEach { ch ->
-                    Surface(
-                        onClick = { store.playTap(); input += ch },
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.size(56.dp)
-                    ) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("$ch", fontSize = 20.sp, fontWeight = FontWeight.Black)
-                        }
+                if (input.isEmpty()) {
+                    Text("Tap Hex Letters", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    input.forEach { ch ->
+                        Text(
+                            "$ch",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (ch == puzzle.center) VaultPalette.Gold else MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Authentic 7-Hexagon Honeycomb Flower Layout
+        Box(
+            modifier = Modifier.size(width = 220.dp, height = 210.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            val radiusDp = 64.dp
+            // 6 outer hexagons at 30°, 90°, 150°, 210°, 270°, 330°
+            outerLetters.take(6).forEachIndexed { i, ch ->
+                val angle = (i * 60.0 - 90.0) * PI / 180.0
+                val ox = (radiusDp.value * cos(angle)).dp
+                val oy = (radiusDp.value * sin(angle)).dp
+                HoneycombHexTile(
+                    letter = ch,
+                    isCenter = false,
+                    bounceTrigger = shuffleTick,
+                    onClick = {
+                        store.playTap()
+                        input += ch
+                        popBadge = null
+                    },
+                    modifier = Modifier.offset(x = ox, y = oy)
+                )
+            }
+            // Golden center required hexagon
+            HoneycombHexTile(
+                letter = puzzle.center,
+                isCenter = true,
+                bounceTrigger = shuffleTick,
+                onClick = {
+                    store.playTap()
+                    input += puzzle.center
+                    popBadge = null
+                }
+            )
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
                 onClick = { store.playTap(); input = input.dropLast(1) },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("Delete", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Delete", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            OutlinedButton(
+                onClick = {
+                    store.playTap()
+                    outerLetters = outerLetters.shuffled()
+                    shuffleTick++
+                },
+                modifier = Modifier.weight(0.95f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
                 onClick = {
                     val w = input.uppercase()
                     when {
-                        w.length < 4 -> { feedback = "Need at least 4 letters"; store.playError() }
-                        puzzle.center !in w -> { feedback = "Must include golden letter '${puzzle.center}'"; store.playError() }
-                        w in found -> { feedback = "Already found $w!"; store.playError() }
+                        w.length < 4 -> { feedback = "Need at least 4 letters"; popBadge = null; store.playError() }
+                        puzzle.center !in w -> { feedback = "Must include golden '${puzzle.center}'"; popBadge = null; store.playError() }
+                        w in found -> { feedback = "Already found $w!"; popBadge = null; store.playError() }
                         w in puzzle.validWords -> {
+                            val pts = if (w.length == 4) 1 else w.length
+                            val isPangram = puzzle.outer.all { it in w } && puzzle.center in w
                             found = listOf(w) + found
-                            feedback = "Awesome! +${if (w.length == 4) 1 else w.length} pts ($w)"
+                            popBadge = if (isPangram) "✨ PANGRAM! +${pts + 7} pts ($w)" else "✨ Nice! +$pts pts ($w)"
+                            feedback = popBadge!!
                             store.playGood()
+                            scope.launch {
+                                wordPop.snapTo(1.18f)
+                                wordPop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+                            }
                             if (found.size >= 6 && !won) {
                                 won = true
-                                store.recordWin(GameId.SPELLING_HIVE, score = 150)
+                                store.recordWin(GameId.SPELLING_HIVE, score = 160, message = "Honeycomb Rank: $rank!")
                             }
                         }
-                        else -> { feedback = "Not in this honeycomb word list"; store.playError() }
+                        else -> { feedback = "Not in this honeycomb word list"; popBadge = null; store.playError() }
                     }
                     input = ""
                 },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
-            ) { Text("Enter", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                modifier = Modifier.weight(1.1f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+            ) { Text("Enter", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
             OutlinedButton(
-                onClick = { store.playTap(); puzzleIdx++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) { Text("Next Hive", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                onClick = { store.playTap(); puzzleIdx = (puzzleIdx + 1) % HIVE_PUZZLES.size },
+                modifier = Modifier.weight(0.95f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) { Text("Next →", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
         }
 
         Surface(

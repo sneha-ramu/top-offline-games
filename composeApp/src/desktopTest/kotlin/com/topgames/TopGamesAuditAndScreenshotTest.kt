@@ -76,6 +76,22 @@ class TopGamesAuditAndScreenshotTest {
         val musicLoop = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
         assertEquals(SharedGameSoundSynth.SAMPLE_RATE * 12, musicLoop.size)
         assertTrue(GameId.entries.all { it.howToPlaySteps().size >= 2 }, "All 50 games must include How to Play steps")
+
+        // Verify Win / Loss / Draw outcome banners & game-specific SFX calls
+        store.openGame(GameId.ULTIMATE_TTT)
+        store.recordWin(GameId.ULTIMATE_TTT, 150, "You Beat Minimax!")
+        assertEquals(OutcomeKind.WIN, store.state.value.activeOutcome?.kind)
+        store.recordLoss(GameId.ULTIMATE_TTT, "Minimax Bot Wins!")
+        assertEquals(OutcomeKind.LOSS, store.state.value.activeOutcome?.kind)
+        store.recordDraw(GameId.ULTIMATE_TTT, "Perfect Draw!")
+        assertEquals(OutcomeKind.DRAW, store.state.value.activeOutcome?.kind)
+        store.clearOutcome()
+        assertEquals(null, store.state.value.activeOutcome)
+        store.playDiceRattle()
+        store.playCardSlide()
+        store.playLadderClimb()
+        store.playSnakeSlide()
+        store.playBubblePop()
     }
 
     // ==================== 2. THINKING AI BOT ENGINE (CHESS, FOUR-IN-ROW, REVERSI, TTT) ====================
@@ -191,33 +207,63 @@ class TopGamesAuditAndScreenshotTest {
             it.completeOnboarding()
             it.openGame(GameId.LIQUID_SORT)
         }
-        capture(desktop, "07_tile_2048_gestures") {
+        capture(desktop, "07_ludo_15x15_board") {
             it.completeOnboarding()
-            it.openGame(GameId.TILE_2048)
+            it.openGame(GameId.LUDO_RACE)
         }
-        capture(desktop, "08_settings_bot_ai") {
+        capture(desktop, "08_snakes_ladders_wood") {
             it.completeOnboarding()
-            it.openSettings()
+            it.openGame(GameId.SNAKES_LADDERS)
         }
 
         // Mobile portrait flagship screens
         capture(phone, "01_onboarding") { it.finishSplash() }
-        capture(phone, "02_home_hub") { it.completeOnboarding() }
-        capture(phone, "03_liquid_sort_glass") {
+        capture(phone, "02_home_hub_levels") { it.completeOnboarding() }
+        capture(phone, "03_ludo_15x15_board") {
             it.completeOnboarding()
-            it.openGame(GameId.LIQUID_SORT)
+            it.openGame(GameId.LUDO_RACE)
         }
-        capture(phone, "04_crown_queens") {
+        capture(phone, "04_snakes_ladders_wood") {
             it.completeOnboarding()
-            it.openGame(GameId.CROWN_QUEENS)
+            it.openGame(GameId.SNAKES_LADDERS)
         }
-        capture(phone, "05_mini_sudoku_6x6") {
+        capture(phone, "05_color_flow_pipes") {
             it.completeOnboarding()
-            it.openGame(GameId.MINI_SUDOKU_6X6)
+            it.openGame(GameId.COLOR_FLOW)
         }
-        capture(phone, "06_path_zip") {
+        capture(phone, "06_word_search_capsules") {
             it.completeOnboarding()
-            it.openGame(GameId.PATH_ZIP)
+            it.openGame(GameId.WORD_SEARCH)
+        }
+        capture(phone, "07_spelling_hive_hex") {
+            it.completeOnboarding()
+            it.openGame(GameId.SPELLING_HIVE)
+        }
+        capture(phone, "08_klondike_solitaire_felt") {
+            it.completeOnboarding()
+            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+        }
+        capture(phone, "09_classic_snake_arcade") {
+            it.completeOnboarding()
+            it.openGame(GameId.CLASSIC_SNAKE)
+        }
+        capture(phone, "10_slitherlink_loop") {
+            it.completeOnboarding()
+            it.openGame(GameId.SLITHERLINK_LOOP)
+        }
+        capture(phone, "11_polyomino_fit") {
+            it.completeOnboarding()
+            it.openGame(GameId.TANGRAM_FIT)
+        }
+        capture(phone, "12_ttt_victory_poppers") {
+            it.completeOnboarding()
+            it.openGame(GameId.ULTIMATE_TTT)
+            it.recordWin(GameId.ULTIMATE_TTT, 150, "You Beat Minimax!")
+        }
+        capture(phone, "13_ttt_bot_sad_rain") {
+            it.completeOnboarding()
+            it.openGame(GameId.ULTIMATE_TTT)
+            it.recordLoss(GameId.ULTIMATE_TTT, "Minimax Bot Wins!")
         }
 
         // Accessibility compact 130% & large 150% stress screens
@@ -225,6 +271,6 @@ class TopGamesAuditAndScreenshotTest {
         capture(large150, "home_hub_150") { it.completeOnboarding() }
 
         val rendered = outDir.listFiles { f -> f.extension == "png" }?.size ?: 0
-        assertTrue(rendered >= 16, "Expected >=16 QA screenshots across Desktop, Phone & Accessibility viewports")
+        assertTrue(rendered >= 22, "Expected >=22 QA screenshots across Desktop, Phone & Accessibility viewports")
     }
 }

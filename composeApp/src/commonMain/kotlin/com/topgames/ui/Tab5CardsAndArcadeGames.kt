@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,19 +19,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -53,43 +66,102 @@ private fun fullShuffledDeck(seed: Int): List<PlayingCard> =
 private fun MiniCardChip(
     card: PlayingCard?,
     selected: Boolean = false,
-    onClick: () -> Unit,
+    placeholder: String = "",
+    compact: Boolean = false,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val bg = when {
-        card == null -> MaterialTheme.colorScheme.background.copy(alpha = 0.5f)
-        !card.faceUp -> Color(0xFF1E3A8A)
-        else -> Color(0xFFFDFBF7)
+        card == null -> Color(0xFF0A2A1B).copy(alpha = 0.65f)
+        !card.faceUp -> Color(0xFF1D4ED8)
+        else -> Color(0xFFFFFDF8)
     }
     val border = when {
         selected -> VaultPalette.Gold
-        card == null -> MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+        card == null -> Color(0xFF34D399).copy(alpha = 0.35f)
+        !card.faceUp -> Color(0xFF93C5FD).copy(alpha = 0.7f)
         else -> Color(0xFFCBD5E1)
     }
+    val surfaceMod = if (onClick != null) modifier.clickable { onClick() } else modifier
+
     Surface(
-        onClick = onClick,
-        modifier = modifier,
+        modifier = surfaceMod,
         shape = RoundedCornerShape(8.dp),
         color = bg,
-        border = BorderStroke(if (selected) 2.5.dp else 1.dp, border)
+        shadowElevation = if (card != null) 3.dp else 0.dp,
+        border = BorderStroke(if (selected) 2.2.dp else 1.dp, border)
     ) {
-        Box(Modifier.fillMaxSize().padding(2.dp), contentAlignment = Alignment.Center) {
-            if (card != null && card.faceUp) {
-                Text(
-                    "${card.label}${card.suit.symbol}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    color = if (card.suit.isRed) Color(0xFFDC2626) else Color(0xFF0F172A),
-                    maxLines = 1
-                )
-            } else if (card != null) {
-                Text("❖", fontSize = 12.sp, color = Color.White.copy(alpha = 0.6f))
+        if (card == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (placeholder.isNotEmpty()) {
+                    Text(placeholder, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.32f))
+                }
+            }
+        } else if (!card.faceUp) {
+            // Classic Casino Navy & Gold Diamond Card Back
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xFF1E3A8A))
+                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f), RoundedCornerShape(5.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("❖", fontSize = 14.sp, color = Color(0xFFFDE047).copy(alpha = 0.75f))
+            }
+        } else {
+            val ink = if (card.suit.isRed) Color(0xFFDC2626) else Color(0xFF0F172A)
+            if (compact) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${card.label}${card.suit.symbol}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = ink, maxLines = 1, softWrap = false)
+                    Text(card.suit.symbol, fontSize = 11.sp, color = ink.copy(alpha = 0.65f))
+                }
+            } else {
+                Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
+                    Text(
+                        "${card.label}${card.suit.symbol}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = ink,
+                        modifier = Modifier.align(Alignment.TopStart),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        card.suit.symbol,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Black,
+                        color = ink.copy(alpha = 0.88f),
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                    Text(
+                        card.label,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ink.copy(alpha = 0.7f),
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
 }
 
-// ==================== #42 KLONDIKE SOLITAIRE ====================
+// ==================== #42 KLONDIKE SOLITAIRE (DRAG-AND-DROP + CASINO FELT) ====================
+private data class KlondikeSnapshot(
+    val tableau: List<List<PlayingCard>>,
+    val stock: List<PlayingCard>,
+    val waste: List<PlayingCard>,
+    val foundations: List<List<PlayingCard>>
+)
+
 @Composable
 fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     var seed by remember { mutableStateOf(420) }
@@ -109,214 +181,360 @@ fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     var stock by remember(seed) { mutableStateOf(initDeal.second) }
     var waste by remember(seed) { mutableStateOf<List<PlayingCard>>(emptyList()) }
     var foundations by remember(seed) { mutableStateOf(List(4) { emptyList<PlayingCard>() }) }
-    var selectedSource by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) } // ("waste", 0) or ("tab", col)
+    var undoStack by remember(seed) { mutableStateOf<List<KlondikeSnapshot>>(emptyList()) }
+    var selectedSource by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) }
     var moves by remember(seed) { mutableStateOf(0) }
     var won by remember(seed) { mutableStateOf(false) }
+
+    // Drag-and-drop overlay tracking
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val foundationBounds = remember(seed) { mutableStateMapOf<Int, Rect>() }
+    val tabBounds = remember(seed) { mutableStateMapOf<Int, Rect>() }
+    var draggingSource by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) }
+    var draggingCards by remember(seed) { mutableStateOf<List<PlayingCard>>(emptyList()) }
+    var dragFingerRoot by remember(seed) { mutableStateOf(Offset.Zero) }
+
+    fun saveUndo() {
+        undoStack = (undoStack + KlondikeSnapshot(tableau, stock, waste, foundations)).takeLast(30)
+    }
 
     fun checkKlondikeWin(f: List<List<PlayingCard>>) {
         if (f.sumOf { it.size } == 52 && !won) {
             won = true
-            store.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 250)
+            store.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 280, message = "Solitaire Cleared!")
         }
     }
 
-    fun tryAutoFoundation(card: PlayingCard, removeSource: () -> Unit): Boolean {
+    fun trySendToFoundation(src: Pair<String, Int>, targetFIdx: Int? = null): Boolean {
+        val card = if (src.first == "waste") waste.lastOrNull() else tableau[src.second].lastOrNull()
+        if (card == null || !card.faceUp) return false
         val fIdx = card.suit.ordinal
-        val top = foundations[fIdx].lastOrNull()
-        val expected = (top?.rank ?: 0) + 1
-        if (card.rank == expected) {
-            removeSource()
-            val nf = foundations.mapIndexed { i, list -> if (i == fIdx) list + card else list }
-            foundations = nf
-            moves++
-            store.playGood()
-            checkKlondikeWin(nf)
-            return true
-        }
-        return false
-    }
-
-    Column(
-        modifier = Modifier.widthIn(max = 620.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        VaultStatBar(listOf("Foundations" to "${foundations.sumOf { it.size }}/52", "Stock" to "${stock.size}", "Moves" to "$moves"))
-
-        // Top row: Stock + Waste + 4 Foundations
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MiniCardChip(
-                card = stock.lastOrNull(),
-                onClick = {
-                    selectedSource = null
-                    if (stock.isNotEmpty()) {
-                        val drawn = stock.last().copy(faceUp = true)
-                        stock = stock.dropLast(1)
-                        waste = waste + drawn
-                        moves++
-                        store.playClack()
-                    } else if (waste.isNotEmpty()) {
-                        stock = waste.reversed().map { it.copy(faceUp = false) }
-                        waste = emptyList()
-                        store.playTap()
-                    }
-                },
-                modifier = Modifier.weight(1f).height(52.dp)
-            )
-            MiniCardChip(
-                card = waste.lastOrNull(),
-                selected = selectedSource?.first == "waste",
-                onClick = {
-                    val top = waste.lastOrNull() ?: return@MiniCardChip
-                    if (selectedSource?.first == "waste") {
-                        if (!tryAutoFoundation(top) { waste = waste.dropLast(1) }) {
-                            selectedSource = null
-                        } else selectedSource = null
-                    } else {
-                        selectedSource = "waste" to 0
-                        store.playTap()
-                    }
-                },
-                modifier = Modifier.weight(1f).height(52.dp)
-            )
-            Spacer(Modifier.width(4.dp))
-            foundations.forEachIndexed { fIdx, pile ->
-                MiniCardChip(
-                    card = pile.lastOrNull(),
-                    onClick = {
-                        val src = selectedSource ?: return@MiniCardChip
-                        val card = if (src.first == "waste") waste.lastOrNull() else tableau[src.second].lastOrNull()
-                        if (card != null && card.suit.ordinal == fIdx) {
-                            tryAutoFoundation(card) {
-                                if (src.first == "waste") waste = waste.dropLast(1)
-                                else {
-                                    tableau = tableau.mapIndexed { ci, col ->
-                                        if (ci != src.second) col
-                                        else {
-                                            val rem = col.dropLast(1)
-                                            if (rem.isNotEmpty()) rem.dropLast(1) + rem.last().copy(faceUp = true) else rem
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        selectedSource = null
-                    },
-                    modifier = Modifier.weight(1f).height(52.dp)
-                )
+        if (targetFIdx != null && targetFIdx != fIdx) return false
+        val expected = (foundations[fIdx].lastOrNull()?.rank ?: 0) + 1
+        if (card.rank != expected) return false
+        saveUndo()
+        if (src.first == "waste") {
+            waste = waste.dropLast(1)
+        } else {
+            tableau = tableau.mapIndexed { ci, col ->
+                if (ci != src.second) col
+                else {
+                    val rem = col.dropLast(1)
+                    if (rem.isNotEmpty()) rem.dropLast(1) + rem.last().copy(faceUp = true) else rem
+                }
             }
         }
+        val nf = foundations.mapIndexed { i, list -> if (i == fIdx) list + card else list }
+        foundations = nf
+        moves++
+        store.playCardSlide()
+        checkKlondikeWin(nf)
+        return true
+    }
 
-        // 7 Tableau Columns
-        Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF0E3326),
-            border = BorderStroke(1.5.dp, Color(0xFF245745))
+    fun tryMoveToTableau(src: Pair<String, Int>, colIdx: Int): Boolean {
+        if (src == ("tab" to colIdx)) return false
+        val movingCards = if (src.first == "waste") listOfNotNull(waste.lastOrNull())
+        else tableau[src.second].filter { it.faceUp }
+        val lead = movingCards.firstOrNull() ?: return false
+        val dstTop = tableau[colIdx].lastOrNull()
+        val validMove = (dstTop == null && lead.rank == 13) ||
+            (dstTop != null && dstTop.faceUp && dstTop.suit.isRed != lead.suit.isRed && dstTop.rank == lead.rank + 1)
+        if (!validMove) return false
+        saveUndo()
+        if (src.first == "waste") {
+            waste = waste.dropLast(1)
+            tableau = tableau.mapIndexed { ci, c -> if (ci == colIdx) c + lead else c }
+        } else {
+            tableau = tableau.mapIndexed { ci, c ->
+                when (ci) {
+                    src.second -> {
+                        val rem = c.dropLast(movingCards.size)
+                        if (rem.isNotEmpty()) rem.dropLast(1) + rem.last().copy(faceUp = true) else rem
+                    }
+                    colIdx -> c + movingCards
+                    else -> c
+                }
+            }
+        }
+        moves++
+        store.playCardSlide()
+        return true
+    }
+
+    fun handleDrop(src: Pair<String, Int>, dropPt: Offset) {
+        // 1. Check Foundation hit
+        val fHit = foundationBounds.entries.firstOrNull { (_, r) -> r.contains(dropPt) }?.key
+        if (fHit != null && trySendToFoundation(src, fHit)) return
+        // 2. Check Tableau hit
+        val tHit = tabBounds.entries.firstOrNull { (_, r) -> r.contains(dropPt) }?.key
+        if (tHit != null && tryMoveToTableau(src, tHit)) return
+        // 3. Smart fallback: auto-foundation if single card dropped near top
+        if (fHit != null && trySendToFoundation(src)) return
+        store.playError()
+    }
+
+    val feltBrush = remember {
+        Brush.verticalGradient(listOf(Color(0xFF14532D), Color(0xFF0A2E1B)))
+    }
+    val suitIcons = listOf("♠", "♥", "♣", "♦")
+
+    Box(
+        modifier = Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.boundsInRoot().topLeft }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                tableau.forEachIndexed { colIdx, pile ->
-                    val isSelCol = selectedSource == ("tab" to colIdx)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable {
-                                val src = selectedSource
-                                val dstTop = pile.lastOrNull()
-                                if (src == null) {
-                                    if (pile.isNotEmpty()) {
-                                        selectedSource = "tab" to colIdx
-                                        store.playTap()
-                                    }
-                                    return@clickable
-                                }
-                                if (src == ("tab" to colIdx)) {
-                                    val top = pile.lastOrNull()
-                                    if (top != null) {
-                                        tryAutoFoundation(top) {
-                                            tableau = tableau.mapIndexed { ci, col ->
-                                                if (ci != colIdx) col
-                                                else {
-                                                    val rem = col.dropLast(1)
-                                                    if (rem.isNotEmpty()) rem.dropLast(1) + rem.last().copy(faceUp = true) else rem
-                                                }
-                                            }
-                                        }
-                                    }
-                                    selectedSource = null
-                                    return@clickable
-                                }
-                                // Attempt move from src to colIdx
-                                val movingCards = if (src.first == "waste") {
-                                    listOfNotNull(waste.lastOrNull())
-                                } else {
-                                    tableau[src.second].filter { it.faceUp }
-                                }
-                                val lead = movingCards.firstOrNull()
-                                val validMove = lead != null && (
-                                    (dstTop == null && lead.rank == 13) ||
-                                    (dstTop != null && dstTop.faceUp && dstTop.suit.isRed != lead.suit.isRed && dstTop.rank == lead.rank + 1)
-                                )
-                                if (validMove && lead != null) {
-                                    if (src.first == "waste") {
-                                        waste = waste.dropLast(1)
-                                        tableau = tableau.mapIndexed { ci, c -> if (ci == colIdx) c + lead else c }
-                                    } else {
-                                        tableau = tableau.mapIndexed { ci, c ->
-                                            when (ci) {
-                                                src.second -> {
-                                                    val rem = c.dropLast(movingCards.size)
-                                                    if (rem.isNotEmpty()) rem.dropLast(1) + rem.last().copy(faceUp = true) else rem
-                                                }
-                                                colIdx -> c + movingCards
-                                                else -> c
-                                            }
-                                        }
-                                    }
-                                    moves++
-                                    store.playClack()
-                                } else {
-                                    store.playError()
-                                }
+            VaultStatBar(listOf("Foundations" to "${foundations.sumOf { it.size }}/52", "Stock" to "${stock.size}", "Moves" to "$moves"))
+
+            // Casino Green Felt Table Housing Top Deck + Foundations + 7 Draggable Columns
+            Surface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF0E3E24),
+                border = BorderStroke(2.5.dp, Color(0xFFD97706).copy(alpha = 0.65f))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(feltBrush).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Top Row: Stock + Draggable Waste + 4 Foundations
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        MiniCardChip(
+                            card = stock.lastOrNull(),
+                            placeholder = "↻",
+                            onClick = {
                                 selectedSource = null
+                                if (stock.isNotEmpty()) {
+                                    saveUndo()
+                                    val drawn = stock.last().copy(faceUp = true)
+                                    stock = stock.dropLast(1)
+                                    waste = waste + drawn
+                                    moves++
+                                    store.playCardSlide()
+                                } else if (waste.isNotEmpty()) {
+                                    saveUndo()
+                                    stock = waste.reversed().map { it.copy(faceUp = false) }
+                                    waste = emptyList()
+                                    store.playCardSlide()
+                                }
                             },
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        if (pile.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(8.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) { Text("K", fontSize = 11.sp, color = Color.White.copy(alpha = 0.35f)) }
-                        } else {
-                            pile.takeLast(8).forEachIndexed { i, card ->
-                                val isTop = i == pile.takeLast(8).lastIndex
-                                MiniCardChip(
-                                    card = card,
-                                    selected = isSelCol && isTop,
-                                    onClick = {},
-                                    modifier = Modifier.fillMaxWidth().height(if (isTop) 44.dp else 26.dp)
-                                )
+                            modifier = Modifier.weight(1f).height(64.dp)
+                        )
+
+                        var wasteOrigin by remember { mutableStateOf(Offset.Zero) }
+                        val latestWaste by rememberUpdatedState(waste)
+                        val latestSelected by rememberUpdatedState(selectedSource)
+                        val latestDragPt by rememberUpdatedState(dragFingerRoot)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(64.dp)
+                                .onGloballyPositioned { wasteOrigin = it.boundsInRoot().topLeft }
+                                .pointerInput(seed) {
+                                    detectTapGestures {
+                                        if (latestWaste.isEmpty()) return@detectTapGestures
+                                        if (latestSelected == ("waste" to 0)) {
+                                            trySendToFoundation("waste" to 0)
+                                            selectedSource = null
+                                        } else {
+                                            if (!trySendToFoundation("waste" to 0)) {
+                                                selectedSource = "waste" to 0
+                                                store.playTap()
+                                            }
+                                        }
+                                    }
+                                }
+                                .pointerInput(seed) {
+                                    detectDragGestures(
+                                        onDragStart = { local ->
+                                            val top = latestWaste.lastOrNull() ?: return@detectDragGestures
+                                            selectedSource = null
+                                            draggingSource = "waste" to 0
+                                            draggingCards = listOf(top)
+                                            dragFingerRoot = wasteOrigin + local
+                                            store.playTap()
+                                        },
+                                        onDrag = { change, _ ->
+                                            change.consume()
+                                            dragFingerRoot = wasteOrigin + change.position
+                                        },
+                                        onDragEnd = {
+                                            draggingSource?.let { handleDrop(it, latestDragPt) }
+                                            draggingSource = null
+                                            draggingCards = emptyList()
+                                        },
+                                        onDragCancel = { draggingSource = null; draggingCards = emptyList() }
+                                    )
+                                }
+                        ) {
+                            MiniCardChip(
+                                card = if (draggingSource == ("waste" to 0)) waste.dropLast(1).lastOrNull() else waste.lastOrNull(),
+                                selected = selectedSource == ("waste" to 0),
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        Spacer(Modifier.width(3.dp))
+
+                        foundations.forEachIndexed { fIdx, pile ->
+                            MiniCardChip(
+                                card = pile.lastOrNull(),
+                                placeholder = suitIcons[fIdx],
+                                onClick = {
+                                    val src = selectedSource ?: return@MiniCardChip
+                                    trySendToFoundation(src, fIdx)
+                                    selectedSource = null
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(64.dp)
+                                    .onGloballyPositioned { foundationBounds[fIdx] = it.boundsInRoot() }
+                            )
+                        }
+                    }
+
+                    // 7 Draggable Tableau Columns
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        tableau.forEachIndexed { colIdx, pile ->
+                            val isSelCol = selectedSource == ("tab" to colIdx)
+                            val isDraggingThisCol = draggingSource == ("tab" to colIdx)
+                            var colOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val latestTableau by rememberUpdatedState(tableau)
+                            val latestSel by rememberUpdatedState(selectedSource)
+                            val latestDragPt by rememberUpdatedState(dragFingerRoot)
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .onGloballyPositioned {
+                                        val rect = it.boundsInRoot()
+                                        tabBounds[colIdx] = rect
+                                        colOrigin = rect.topLeft
+                                    }
+                                    .pointerInput(seed, colIdx) {
+                                        detectTapGestures {
+                                            val src = latestSel
+                                            val col = latestTableau[colIdx]
+                                            if (src == null) {
+                                                if (col.isNotEmpty()) {
+                                                    selectedSource = "tab" to colIdx
+                                                    store.playTap()
+                                                }
+                                            } else if (src == ("tab" to colIdx)) {
+                                                trySendToFoundation(src)
+                                                selectedSource = null
+                                            } else {
+                                                if (!tryMoveToTableau(src, colIdx)) store.playError()
+                                                selectedSource = null
+                                            }
+                                        }
+                                    }
+                                    .pointerInput(seed, colIdx) {
+                                        detectDragGestures(
+                                            onDragStart = { local ->
+                                                val faceUpCards = latestTableau[colIdx].filter { it.faceUp }
+                                                if (faceUpCards.isEmpty()) return@detectDragGestures
+                                                selectedSource = null
+                                                draggingSource = "tab" to colIdx
+                                                draggingCards = faceUpCards
+                                                dragFingerRoot = colOrigin + local
+                                                store.playTap()
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                dragFingerRoot = colOrigin + change.position
+                                            },
+                                            onDragEnd = {
+                                                draggingSource?.let { handleDrop(it, latestDragPt) }
+                                                draggingSource = null
+                                                draggingCards = emptyList()
+                                            },
+                                            onDragCancel = { draggingSource = null; draggingCards = emptyList() }
+                                        )
+                                    },
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                val visiblePile = if (isDraggingThisCol) pile.filter { !it.faceUp } else pile
+                                if (visiblePile.isEmpty()) {
+                                    MiniCardChip(
+                                        card = null,
+                                        placeholder = "K",
+                                        modifier = Modifier.fillMaxWidth().height(54.dp)
+                                    )
+                                } else {
+                                    val shown = visiblePile.takeLast(8)
+                                    shown.forEachIndexed { i, card ->
+                                        val isTop = i == shown.lastIndex
+                                        MiniCardChip(
+                                            card = card,
+                                            selected = isSelCol && isTop,
+                                            compact = !isTop,
+                                            modifier = Modifier.fillMaxWidth().height(if (isTop) 60.dp else if (card.faceUp) 22.dp else 14.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        val snap = undoStack.lastOrNull() ?: return@OutlinedButton
+                        tableau = snap.tableau; stock = snap.stock; waste = snap.waste; foundations = snap.foundations
+                        undoStack = undoStack.dropLast(1)
+                        store.playTap()
+                    },
+                    enabled = undoStack.isNotEmpty() && !won,
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                Text(
+                    "Drag cards across felt or tap to stack",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.8f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Button(
+                    onClick = { store.playTap(); seed++ },
+                    modifier = Modifier.weight(1.1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("New Deal", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+            }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Tap card/column to select, tap again to auto-send to Foundation.",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
-            )
-            Button(
-                onClick = { store.playTap(); seed++ },
-                modifier = Modifier.height(34.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("New Deal", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        // Floating lifted card stack under finger while dragging
+        if (draggingCards.isNotEmpty()) {
+            val rel = dragFingerRoot - rootOrigin
+            Column(
+                modifier = Modifier
+                    .zIndex(30f)
+                    .width(58.dp)
+                    .offset { IntOffset((rel.x - 80f).roundToInt(), (rel.y - 110f).roundToInt()) },
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                draggingCards.forEachIndexed { idx, card ->
+                    val isTop = idx == draggingCards.lastIndex
+                    MiniCardChip(
+                        card = card,
+                        selected = true,
+                        compact = !isTop,
+                        modifier = Modifier.fillMaxWidth().height(if (isTop) 64.dp else 22.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -451,7 +669,13 @@ fun SpiderSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #44 FREECELL SOLITAIRE ====================
+// ==================== #44 FREECELL SOLITAIRE (DRAG-AND-DROP + CASINO FELT) ====================
+private data class FreeCellSnapshot(
+    val cascades: List<List<PlayingCard>>,
+    val freeCells: List<PlayingCard?>,
+    val foundations: List<List<PlayingCard>>
+)
+
 @Composable
 fun FreeCellSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     var seed by remember { mutableStateOf(440) }
@@ -462,157 +686,329 @@ fun FreeCellSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     var cascades by remember(seed) { mutableStateOf(initCascades) }
     var freeCells by remember(seed) { mutableStateOf(List<PlayingCard?>(4) { null }) }
     var foundations by remember(seed) { mutableStateOf(List(4) { emptyList<PlayingCard>() }) }
-    var selected by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) } // ("free", idx) or ("cas", idx)
+    var undoStack by remember(seed) { mutableStateOf<List<FreeCellSnapshot>>(emptyList()) }
+    var selected by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) }
     var won by remember(seed) { mutableStateOf(false) }
 
-    fun sendToFoundationIfLegal(card: PlayingCard, onRemove: () -> Unit): Boolean {
-        val fIdx = card.suit.ordinal
-        val exp = (foundations[fIdx].lastOrNull()?.rank ?: 0) + 1
-        if (card.rank == exp) {
-            onRemove()
-            val nf = foundations.mapIndexed { i, list -> if (i == fIdx) list + card else list }
-            foundations = nf
-            store.playGood()
-            if (nf.sumOf { it.size } == 52 && !won) {
-                won = true
-                store.recordWin(GameId.FREECELL_SOLITAIRE, score = 260)
-            }
-            return true
-        }
-        return false
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    val freeBounds = remember(seed) { mutableStateMapOf<Int, Rect>() }
+    val foundBounds = remember(seed) { mutableStateMapOf<Int, Rect>() }
+    val casBounds = remember(seed) { mutableStateMapOf<Int, Rect>() }
+    var draggingSrc by remember(seed) { mutableStateOf<Pair<String, Int>?>(null) }
+    var draggingCard by remember(seed) { mutableStateOf<PlayingCard?>(null) }
+    var dragFingerRoot by remember(seed) { mutableStateOf(Offset.Zero) }
+
+    fun saveUndo() {
+        undoStack = (undoStack + FreeCellSnapshot(cascades, freeCells, foundations)).takeLast(30)
     }
 
-    Column(
-        modifier = Modifier.widthIn(max = 640.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        VaultStatBar(listOf("Foundations" to "${foundations.sumOf { it.size }}/52", "Free Cells" to "${freeCells.count { it == null }}/4", "Open" to "100% Visible"))
+    fun cardAt(src: Pair<String, Int>): PlayingCard? =
+        if (src.first == "free") freeCells[src.second] else cascades[src.second].lastOrNull()
 
-        // 4 Free Cells + 4 Foundations
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            freeCells.forEachIndexed { idx, card ->
-                MiniCardChip(
-                    card = card,
-                    selected = selected == ("free" to idx),
-                    onClick = {
-                        val src = selected
-                        if (src == null) {
-                            if (card != null) { selected = "free" to idx; store.playTap() }
-                        } else if (src == ("free" to idx)) {
-                            if (card != null) sendToFoundationIfLegal(card) { freeCells = freeCells.mapIndexed { i, c -> if (i == idx) null else c } }
-                            selected = null
-                        } else if (card == null) {
-                            val moving = if (src.first == "free") freeCells[src.second] else cascades[src.second].lastOrNull()
-                            if (moving != null) {
-                                freeCells = freeCells.mapIndexed { i, c ->
-                                    when {
-                                        i == idx -> moving
-                                        src.first == "free" && i == src.second -> null
-                                        else -> c
-                                    }
-                                }
-                                if (src.first == "cas") {
-                                    cascades = cascades.mapIndexed { i, col -> if (i == src.second) col.dropLast(1) else col }
-                                }
-                                store.playClack()
-                            }
-                            selected = null
-                        } else {
-                            selected = "free" to idx
-                        }
-                    },
-                    modifier = Modifier.weight(1f).height(46.dp)
-                )
-            }
-            Spacer(Modifier.width(4.dp))
-            foundations.forEachIndexed { fIdx, pile ->
-                MiniCardChip(
-                    card = pile.lastOrNull(),
-                    onClick = {
-                        val src = selected ?: return@MiniCardChip
-                        val card = if (src.first == "free") freeCells[src.second] else cascades[src.second].lastOrNull()
-                        if (card != null && card.suit.ordinal == fIdx) {
-                            sendToFoundationIfLegal(card) {
-                                if (src.first == "free") freeCells = freeCells.mapIndexed { i, c -> if (i == src.second) null else c }
-                                else cascades = cascades.mapIndexed { i, col -> if (i == src.second) col.dropLast(1) else col }
-                            }
-                        }
-                        selected = null
-                    },
-                    modifier = Modifier.weight(1f).height(46.dp)
-                )
+    fun tryToFoundation(src: Pair<String, Int>, targetFIdx: Int? = null): Boolean {
+        val card = cardAt(src) ?: return false
+        val fIdx = card.suit.ordinal
+        if (targetFIdx != null && targetFIdx != fIdx) return false
+        val exp = (foundations[fIdx].lastOrNull()?.rank ?: 0) + 1
+        if (card.rank != exp) return false
+        saveUndo()
+        if (src.first == "free") freeCells = freeCells.mapIndexed { i, c -> if (i == src.second) null else c }
+        else cascades = cascades.mapIndexed { i, col -> if (i == src.second) col.dropLast(1) else col }
+        val nf = foundations.mapIndexed { i, list -> if (i == fIdx) list + card else list }
+        foundations = nf
+        store.playCardSlide()
+        if (nf.sumOf { it.size } == 52 && !won) {
+            won = true
+            store.recordWin(GameId.FREECELL_SOLITAIRE, score = 280, message = "FreeCell Cleared!")
+        }
+        return true
+    }
+
+    fun tryToFreeCell(src: Pair<String, Int>, fIdx: Int): Boolean {
+        if (src == ("free" to fIdx) || freeCells[fIdx] != null) return false
+        val moving = cardAt(src) ?: return false
+        saveUndo()
+        freeCells = freeCells.mapIndexed { i, c ->
+            when {
+                i == fIdx -> moving
+                src.first == "free" && i == src.second -> null
+                else -> c
             }
         }
+        if (src.first == "cas") {
+            cascades = cascades.mapIndexed { i, col -> if (i == src.second) col.dropLast(1) else col }
+        }
+        store.playCardSlide()
+        return true
+    }
 
-        // 8 Open Cascades
-        Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF0E3326),
-            border = BorderStroke(1.5.dp, Color(0xFF245745))
+    fun tryToCascade(src: Pair<String, Int>, cIdx: Int): Boolean {
+        if (src == ("cas" to cIdx)) return false
+        val moving = cardAt(src) ?: return false
+        val dstTop = cascades[cIdx].lastOrNull()
+        val ok = dstTop == null || (dstTop.suit.isRed != moving.suit.isRed && dstTop.rank == moving.rank + 1)
+        if (!ok) return false
+        saveUndo()
+        if (src.first == "free") {
+            freeCells = freeCells.mapIndexed { i, c -> if (i == src.second) null else c }
+            cascades = cascades.mapIndexed { i, c -> if (i == cIdx) c + moving else c }
+        } else {
+            cascades = cascades.mapIndexed { i, c ->
+                when (i) {
+                    src.second -> c.dropLast(1)
+                    cIdx -> c + moving
+                    else -> c
+                }
+            }
+        }
+        store.playCardSlide()
+        return true
+    }
+
+    fun handleDrop(src: Pair<String, Int>, dropPt: Offset) {
+        val fHit = foundBounds.entries.firstOrNull { (_, r) -> r.contains(dropPt) }?.key
+        if (fHit != null && tryToFoundation(src, fHit)) return
+        val frHit = freeBounds.entries.firstOrNull { (_, r) -> r.contains(dropPt) }?.key
+        if (frHit != null && tryToFreeCell(src, frHit)) return
+        val cHit = casBounds.entries.firstOrNull { (_, r) -> r.contains(dropPt) }?.key
+        if (cHit != null && tryToCascade(src, cHit)) return
+        if (fHit != null && tryToFoundation(src)) return
+        store.playError()
+    }
+
+    val feltBrush = remember {
+        Brush.verticalGradient(listOf(Color(0xFF14532D), Color(0xFF0A2E1B)))
+    }
+    val suitIcons = listOf("♠", "♥", "♣", "♦")
+
+    Box(
+        modifier = Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxSize()
+            .onGloballyPositioned { rootOrigin = it.boundsInRoot().topLeft }
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxSize().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                cascades.forEachIndexed { cIdx, col ->
-                    val isSel = selected == ("cas" to cIdx)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable(enabled = !won) {
-                                val src = selected
-                                if (src == null) {
-                                    if (col.isNotEmpty()) { selected = "cas" to cIdx; store.playTap() }
-                                } else if (src == ("cas" to cIdx)) {
-                                    val top = col.lastOrNull()
-                                    if (top != null) sendToFoundationIfLegal(top) {
-                                        cascades = cascades.mapIndexed { i, c -> if (i == cIdx) c.dropLast(1) else c }
+            VaultStatBar(listOf("Foundations" to "${foundations.sumOf { it.size }}/52", "Free Cells" to "${freeCells.count { it == null }}/4", "Open" to "100% Visible"))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF0E3E24),
+                border = BorderStroke(2.5.dp, Color(0xFFD97706).copy(alpha = 0.65f))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().background(feltBrush).padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // 4 Draggable Free Cells + 4 Foundations
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        freeCells.forEachIndexed { idx, card ->
+                            var cellOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val latestSel by rememberUpdatedState(selected)
+                            val latestFree by rememberUpdatedState(freeCells)
+                            val latestDragPt by rememberUpdatedState(dragFingerRoot)
+
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .onGloballyPositioned {
+                                        val rect = it.boundsInRoot()
+                                        freeBounds[idx] = rect
+                                        cellOrigin = rect.topLeft
                                     }
-                                    selected = null
-                                } else {
-                                    val moving = if (src.first == "free") freeCells[src.second] else cascades[src.second].lastOrNull()
-                                    val dstTop = col.lastOrNull()
-                                    if (moving != null && (dstTop == null || (dstTop.suit.isRed != moving.suit.isRed && dstTop.rank == moving.rank + 1))) {
-                                        if (src.first == "free") {
-                                            freeCells = freeCells.mapIndexed { i, c -> if (i == src.second) null else c }
-                                            cascades = cascades.mapIndexed { i, c -> if (i == cIdx) c + moving else c }
-                                        } else {
-                                            cascades = cascades.mapIndexed { i, c ->
-                                                when (i) {
-                                                    src.second -> c.dropLast(1)
-                                                    cIdx -> c + moving
-                                                    else -> c
-                                                }
+                                    .pointerInput(seed, idx) {
+                                        detectTapGestures {
+                                            val src = latestSel
+                                            val c = latestFree[idx]
+                                            if (src == null) {
+                                                if (c != null) { selected = "free" to idx; store.playTap() }
+                                            } else if (src == ("free" to idx)) {
+                                                tryToFoundation(src)
+                                                selected = null
+                                            } else if (c == null) {
+                                                tryToFreeCell(src, idx)
+                                                selected = null
+                                            } else {
+                                                selected = "free" to idx
                                             }
                                         }
-                                        store.playClack()
-                                    } else {
-                                        store.playError()
                                     }
-                                    selected = null
-                                }
-                            },
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        col.takeLast(8).forEachIndexed { i, card ->
-                            val isTop = i == col.takeLast(8).lastIndex
+                                    .pointerInput(seed, idx) {
+                                        detectDragGestures(
+                                            onDragStart = { local ->
+                                                val c = latestFree[idx] ?: return@detectDragGestures
+                                                selected = null
+                                                draggingSrc = "free" to idx
+                                                draggingCard = c
+                                                dragFingerRoot = cellOrigin + local
+                                                store.playTap()
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                dragFingerRoot = cellOrigin + change.position
+                                            },
+                                            onDragEnd = {
+                                                draggingSrc?.let { handleDrop(it, latestDragPt) }
+                                                draggingSrc = null
+                                                draggingCard = null
+                                            },
+                                            onDragCancel = { draggingSrc = null; draggingCard = null }
+                                        )
+                                    }
+                            ) {
+                                MiniCardChip(
+                                    card = if (draggingSrc == ("free" to idx)) null else card,
+                                    selected = selected == ("free" to idx),
+                                    placeholder = "F",
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(3.dp))
+
+                        foundations.forEachIndexed { fIdx, pile ->
                             MiniCardChip(
-                                card = card,
-                                selected = isSel && isTop,
-                                onClick = {},
-                                modifier = Modifier.fillMaxWidth().height(if (isTop) 40.dp else 22.dp)
+                                card = pile.lastOrNull(),
+                                placeholder = suitIcons[fIdx],
+                                onClick = {
+                                    val src = selected ?: return@MiniCardChip
+                                    tryToFoundation(src, fIdx)
+                                    selected = null
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .onGloballyPositioned { foundBounds[fIdx] = it.boundsInRoot() }
                             )
+                        }
+                    }
+
+                    // 8 Draggable Open Cascades
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        cascades.forEachIndexed { cIdx, col ->
+                            val isSel = selected == ("cas" to cIdx)
+                            val isDraggingThis = draggingSrc == ("cas" to cIdx)
+                            var colOrigin by remember { mutableStateOf(Offset.Zero) }
+                            val latestSel by rememberUpdatedState(selected)
+                            val latestCas by rememberUpdatedState(cascades)
+                            val latestDragPt by rememberUpdatedState(dragFingerRoot)
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .onGloballyPositioned {
+                                        val rect = it.boundsInRoot()
+                                        casBounds[cIdx] = rect
+                                        colOrigin = rect.topLeft
+                                    }
+                                    .pointerInput(seed, cIdx) {
+                                        detectTapGestures {
+                                            val src = latestSel
+                                            val curCol = latestCas[cIdx]
+                                            if (src == null) {
+                                                if (curCol.isNotEmpty()) { selected = "cas" to cIdx; store.playTap() }
+                                            } else if (src == ("cas" to cIdx)) {
+                                                tryToFoundation(src)
+                                                selected = null
+                                            } else {
+                                                if (!tryToCascade(src, cIdx)) store.playError()
+                                                selected = null
+                                            }
+                                        }
+                                    }
+                                    .pointerInput(seed, cIdx) {
+                                        detectDragGestures(
+                                            onDragStart = { local ->
+                                                val top = latestCas[cIdx].lastOrNull() ?: return@detectDragGestures
+                                                selected = null
+                                                draggingSrc = "cas" to cIdx
+                                                draggingCard = top
+                                                dragFingerRoot = colOrigin + local
+                                                store.playTap()
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                dragFingerRoot = colOrigin + change.position
+                                            },
+                                            onDragEnd = {
+                                                draggingSrc?.let { handleDrop(it, latestDragPt) }
+                                                draggingSrc = null
+                                                draggingCard = null
+                                            },
+                                            onDragCancel = { draggingSrc = null; draggingCard = null }
+                                        )
+                                    },
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                val shownCol = if (isDraggingThis) col.dropLast(1) else col
+                                if (shownCol.isEmpty()) {
+                                    MiniCardChip(card = null, modifier = Modifier.fillMaxWidth().height(48.dp))
+                                } else {
+                                    val visible = shownCol.takeLast(8)
+                                    visible.forEachIndexed { i, card ->
+                                        val isTop = i == visible.lastIndex
+                                        MiniCardChip(
+                                            card = card,
+                                            selected = isSel && isTop,
+                                            compact = !isTop,
+                                            modifier = Modifier.fillMaxWidth().height(if (isTop) 54.dp else 22.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = {
+                        val snap = undoStack.lastOrNull() ?: return@OutlinedButton
+                        cascades = snap.cascades; freeCells = snap.freeCells; foundations = snap.foundations
+                        undoStack = undoStack.dropLast(1)
+                        store.playTap()
+                    },
+                    enabled = undoStack.isNotEmpty() && !won,
+                    modifier = Modifier.weight(1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                Text(
+                    "Drag any top card to Free Cells, Cascades, or Suits",
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1.8f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Button(
+                    onClick = { store.playTap(); seed++ },
+                    modifier = Modifier.weight(1.1f).height(36.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                ) { Text("New Deal", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+            }
         }
 
-        Button(
-            onClick = { store.playTap(); seed++ },
-            modifier = Modifier.height(34.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-        ) { Text("New FreeCell Deal", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        // Floating dragged card under finger
+        draggingCard?.let { card ->
+            val rel = dragFingerRoot - rootOrigin
+            MiniCardChip(
+                card = card,
+                selected = true,
+                modifier = Modifier
+                    .zIndex(30f)
+                    .size(width = 54.dp, height = 66.dp)
+                    .offset { IntOffset((rel.x - 75f).roundToInt(), (rel.y - 105f).roundToInt()) }
+            )
+        }
     }
 }
 
@@ -1135,113 +1531,224 @@ fun BrickBreakerGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #49 CLASSIC SNAKE (LIVE ARCADE LOOP) ====================
+// ==================== #49 CLASSIC SNAKE (REAL SWIPE + BIGGER D-PAD + LUSH VISUALS) ====================
 @Composable
 fun ClassicSnakeGame(state: TopGamesUiState, store: TopGamesStore) {
-    val dim = 12
+    val dim = 14
+    var speedIdx by remember { mutableStateOf(1) } // 0 Calm, 1 Classic, 2 Turbo
+    val tickMs = when (speedIdx) { 0 -> 195L; 1 -> 145L; else -> 105L }
     var running by remember { mutableStateOf(false) }
     var gameOver by remember { mutableStateOf(false) }
-    var snake by remember { mutableStateOf(listOf(6 to 6, 6 to 5, 6 to 4)) }
+    var snake by remember { mutableStateOf(listOf(7 to 6, 7 to 5, 7 to 4, 7 to 3)) }
     var dir by remember { mutableStateOf(0 to 1) } // right
-    var food by remember { mutableStateOf(3 to 8) }
+    var nextDir by remember { mutableStateOf(0 to 1) }
+    var food by remember { mutableStateOf(4 to 10) }
     var score by remember { mutableStateOf(0) }
 
+    fun steer(target: Pair<Int, Int>) {
+        if (gameOver) return
+        // Prevent 180-degree reverse into own neck
+        if (target.first + dir.first == 0 && target.second + dir.second == 0) return
+        nextDir = target
+        if (!running) running = true
+    }
+
     fun resetSnake() {
-        snake = listOf(6 to 6, 6 to 5, 6 to 4)
+        snake = listOf(7 to 6, 7 to 5, 7 to 4, 7 to 3)
         dir = 0 to 1
-        food = 3 to 8
+        nextDir = 0 to 1
+        food = 4 to 10
         score = 0
         gameOver = false
         running = true
+        store.clearOutcome()
     }
 
-    LaunchedEffect(running) {
+    LaunchedEffect(running, speedIdx) {
         while (running && !gameOver) {
-            delay(170L)
+            delay(tickMs)
+            dir = nextDir
             val head = snake.first()
             val next = (head.first + dir.first) to (head.second + dir.second)
             if (next.first !in 0 until dim || next.second !in 0 until dim || next in snake.dropLast(1)) {
                 gameOver = true
                 running = false
-                store.playError()
                 store.updateBestScore(GameId.CLASSIC_SNAKE, score)
+                store.recordLoss(GameId.CLASSIC_SNAKE, "Snake Crashed! Score: $score")
             } else {
                 val ate = next == food
                 val ns = if (ate) listOf(next) + snake else listOf(next) + snake.dropLast(1)
                 snake = ns
                 if (ate) {
                     score += 10
-                    store.playGood()
+                    store.playBubblePop()
                     val open = (0 until dim).flatMap { r -> (0 until dim).map { c -> r to c } }.filterNot { it in ns }
                     if (open.isEmpty()) {
                         running = false
-                        store.recordWin(GameId.CLASSIC_SNAKE, score = score)
+                        store.recordWin(GameId.CLASSIC_SNAKE, score = score, message = "Full Arena Mastered!")
                     } else {
                         food = open[Random.nextInt(open.size)]
                     }
-                    if (score > 0 && score % 50 == 0) store.updateBestScore(GameId.CLASSIC_SNAKE, score)
+                    if (score > 0 && score % 30 == 0) store.updateBestScore(GameId.CLASSIC_SNAKE, score)
                 }
             }
         }
     }
 
     Column(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 540.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Score" to "$score", "Length" to "${snake.size}", "Best" to "${maxOf(score, store.statsFor(GameId.CLASSIC_SNAKE).bestScore)}"))
+        VaultStatBar(
+            listOf(
+                "Score" to "$score",
+                "Length" to "${snake.size}",
+                "Best" to "${maxOf(score, store.statsFor(GameId.CLASSIC_SNAKE).bestScore)}"
+            )
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("Calm", "Classic", "Turbo").forEachIndexed { idx, label ->
+                FilterChip(
+                    selected = speedIdx == idx,
+                    onClick = { store.playTap(); speedIdx = idx },
+                    label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                )
+            }
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 350.dp)
+            val side = minOf(maxWidth, maxHeight, 360.dp)
             Surface(
-                modifier = Modifier.size(side),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF0B1F16),
-                border = BorderStroke(1.5.dp, Color(0xFF1F4E3A))
-            ) {
-                Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (r in 0 until dim) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            for (c in 0 until dim) {
-                                val cell = r to c
-                                val isHead = cell == snake.first()
-                                val isBody = cell in snake
-                                val isFood = cell == food
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(if (isFood) 99.dp else 4.dp))
-                                        .background(
-                                            when {
-                                                isHead -> Color(0xFF4ADE80)
-                                                isBody -> VaultPalette.Emerald
-                                                isFood -> VaultPalette.Coral
-                                                else -> Color(0xFF112C20)
-                                            }
-                                        )
-                                )
+                modifier = Modifier
+                    .size(side)
+                    .pointerInput(Unit) {
+                        var dragAccum = Offset.Zero
+                        var steered = false
+                        detectDragGestures(
+                            onDragStart = { dragAccum = Offset.Zero; steered = false },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                if (steered) return@detectDragGestures
+                                dragAccum += amount
+                                if (abs(dragAccum.x) > 18f || abs(dragAccum.y) > 18f) {
+                                    steered = true
+                                    if (abs(dragAccum.x) >= abs(dragAccum.y)) {
+                                        steer(if (dragAccum.x > 0f) 0 to 1 else 0 to -1)
+                                    } else {
+                                        steer(if (dragAccum.y > 0f) 1 to 0 else -1 to 0)
+                                    }
+                                }
                             }
+                        )
+                    },
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF0D2818),
+                border = BorderStroke(2.5.dp, Color(0xFF22C55E).copy(alpha = 0.65f))
+            ) {
+                Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+                    val cell = size.width / dim
+                    // 1. Lush alternating arcade grass checkerboard
+                    for (r in 0 until dim) {
+                        for (c in 0 until dim) {
+                            val tileColor = if ((r + c) % 2 == 0) Color(0xFF143A26) else Color(0xFF10311F)
+                            drawRect(tileColor, Offset(c * cell, r * cell), Size(cell, cell))
                         }
                     }
+
+                    // 2. Juicy Red Apple with Gloss & Green Leaf
+                    val fc = Offset((food.second + 0.5f) * cell, (food.first + 0.5f) * cell)
+                    drawCircle(Color(0xFFEF4444).copy(alpha = 0.28f), radius = cell * 0.58f, center = fc)
+                    drawCircle(Color(0xFFDC2626), radius = cell * 0.40f, center = fc)
+                    drawCircle(Color(0xFFFF8A8A), radius = cell * 0.14f, center = Offset(fc.x - cell * 0.12f, fc.y - cell * 0.12f))
+                    // Stem + Leaf
+                    drawLine(Color(0xFF92400E), Offset(fc.x, fc.y - cell * 0.34f), Offset(fc.x + cell * 0.05f, fc.y - cell * 0.48f), strokeWidth = 2.5f, cap = StrokeCap.Round)
+                    drawOval(Color(0xFF4ADE80), topLeft = Offset(fc.x + cell * 0.02f, fc.y - cell * 0.48f), size = Size(cell * 0.22f, cell * 0.13f))
+
+                    // 3. Smooth Connected Emerald Snake Body
+                    if (snake.size >= 2) {
+                        val bodyPath = Path().apply {
+                            snake.forEachIndexed { idx, (r, c) ->
+                                val pt = Offset((c + 0.5f) * cell, (r + 0.5f) * cell)
+                                if (idx == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
+                            }
+                        }
+                        drawPath(bodyPath, Color(0xFF15803D), style = Stroke(width = cell * 0.78f, cap = StrokeCap.Round))
+                        drawPath(bodyPath, Color(0xFF22C55E), style = Stroke(width = cell * 0.60f, cap = StrokeCap.Round))
+                    }
+                    // Subtle scales along body
+                    snake.drop(1).forEachIndexed { idx, (r, c) ->
+                        val pt = Offset((c + 0.5f) * cell, (r + 0.5f) * cell)
+                        val rad = cell * (0.20f - (idx * 0.004f).coerceAtMost(0.08f))
+                        drawCircle(Color(0xFF86EFAC).copy(alpha = 0.45f), radius = rad, center = pt)
+                    }
+
+                    // 4. Snake Head + Directional Eyes + Forked Red Tongue
+                    val (hr, hc) = snake.first()
+                    val headCenter = Offset((hc + 0.5f) * cell, (hr + 0.5f) * cell)
+                    val tongueEnd = Offset(headCenter.x + dir.second * cell * 0.58f, headCenter.y + dir.first * cell * 0.58f)
+                    drawLine(Color(0xFFEF4444), headCenter, tongueEnd, strokeWidth = 3f, cap = StrokeCap.Round)
+                    drawCircle(Color(0xFF16A34A), radius = cell * 0.46f, center = headCenter)
+                    drawCircle(Color(0xFF4ADE80), radius = cell * 0.36f, center = headCenter)
+                    // Two directional eyes
+                    val perpX = -dir.first * cell * 0.18f
+                    val perpY = dir.second * cell * 0.18f
+                    val fwdX = dir.second * cell * 0.14f
+                    val fwdY = dir.first * cell * 0.14f
+                    val eye1 = Offset(headCenter.x + fwdX + perpX, headCenter.y + fwdY + perpY)
+                    val eye2 = Offset(headCenter.x + fwdX - perpX, headCenter.y + fwdY - perpY)
+                    drawCircle(Color.White, radius = cell * 0.12f, center = eye1)
+                    drawCircle(Color.White, radius = cell * 0.12f, center = eye2)
+                    drawCircle(Color(0xFF0F172A), radius = cell * 0.06f, center = Offset(eye1.x + fwdX * 0.25f, eye1.y + fwdY * 0.25f))
+                    drawCircle(Color(0xFF0F172A), radius = cell * 0.06f, center = Offset(eye2.x + fwdX * 0.25f, eye2.y + fwdY * 0.25f))
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { if (dir != (0 to 1)) dir = 0 to -1; if (!running && !gameOver) running = true }) { Icon(Icons.Rounded.ArrowBack, "Left") }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilledTonalIconButton(onClick = { if (dir != (1 to 0)) dir = -1 to 0; if (!running && !gameOver) running = true }) { Icon(Icons.Rounded.ArrowUpward, "Up") }
-                FilledTonalIconButton(onClick = { if (dir != (-1 to 0)) dir = 1 to 0; if (!running && !gameOver) running = true }) { Icon(Icons.Rounded.ArrowDownward, "Down") }
+        // Bigger Ergonomic Arcade D-Pad + Start/Pause Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilledTonalIconButton(
+                onClick = { steer(0 to -1) },
+                modifier = Modifier.size(54.dp)
+            ) { Icon(Icons.Rounded.ArrowBack, "Left", modifier = Modifier.size(28.dp)) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilledTonalIconButton(
+                    onClick = { steer(-1 to 0) },
+                    modifier = Modifier.size(54.dp)
+                ) { Icon(Icons.Rounded.ArrowUpward, "Up", modifier = Modifier.size(28.dp)) }
+                FilledTonalIconButton(
+                    onClick = { steer(1 to 0) },
+                    modifier = Modifier.size(54.dp)
+                ) { Icon(Icons.Rounded.ArrowDownward, "Down", modifier = Modifier.size(28.dp)) }
             }
-            FilledTonalIconButton(onClick = { if (dir != (0 to -1)) dir = 0 to 1; if (!running && !gameOver) running = true }) { Icon(Icons.Rounded.ArrowForward, "Right") }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { store.playTap(); if (gameOver) resetSnake() else running = !running },
-                modifier = Modifier.height(38.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text(if (gameOver) "Play Again" else if (running) "Pause" else "Start", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            FilledTonalIconButton(
+                onClick = { steer(0 to 1) },
+                modifier = Modifier.size(54.dp)
+            ) { Icon(Icons.Rounded.ArrowForward, "Right", modifier = Modifier.size(28.dp)) }
+
+            Spacer(Modifier.width(4.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = { store.playTap(); if (gameOver) resetSnake() else running = !running },
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        if (gameOver) "Play Again" else if (running) "Pause" else "Start",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                Text("Swipe arena or tap pad", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
