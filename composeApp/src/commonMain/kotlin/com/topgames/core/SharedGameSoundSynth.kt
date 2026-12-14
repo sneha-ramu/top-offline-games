@@ -86,4 +86,60 @@ object SharedGameSoundSynth {
         pcm.copyInto(wav, 44)
         return wav
     }
+
+    /**
+     * Warm, calm 12-second seamless offline lounge loop (Cmaj9 -> Am9 -> Fmaj7 -> G6)
+     * with soft velvet sine chords & gentle kalimba top notes — zero APK asset bloat.
+     */
+    fun synthesizeAmbientMusicLoop(): ShortArray {
+        val durationSec = 12.0
+        val total = (SAMPLE_RATE * durationSec).toInt()
+        val out = ShortArray(total)
+        val chords = listOf(
+            doubleArrayOf(130.81, 196.00, 246.94, 293.66, 329.63), // Cmaj9
+            doubleArrayOf(110.00, 164.81, 220.00, 246.94, 261.63), // Am9
+            doubleArrayOf(87.31, 174.61, 220.00, 261.63, 329.63),  // Fmaj7
+            doubleArrayOf(98.00, 196.00, 246.94, 293.66, 329.63)   // G6
+        )
+        val melodyNotes = doubleArrayOf(
+            523.25, 659.25, 587.33, 493.88,
+            523.25, 659.25, 783.99, 659.25,
+            587.33, 523.25, 440.00, 523.25,
+            587.33, 493.88, 392.00, 440.00
+        )
+        val chordLenSec = 3.0
+        val noteLenSec = 0.75
+        val masterGain = 3100.0
+
+        for (i in 0 until total) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val chordIdx = ((t / chordLenSec).toInt()).coerceIn(0, chords.lastIndex)
+            val ct = t - chordIdx * chordLenSec
+            // Smooth pad envelope across each 3-second bar
+            val padEnv = (1.0 - exp(-ct * 3.5)) * exp(-ct * 0.28)
+            var pad = 0.0
+            val freqs = chords[chordIdx]
+            for (k in freqs.indices) {
+                pad += sin(2.0 * PI * freqs[k] * t) * (if (k == 0) 0.28 else 0.16)
+            }
+            // Gentle plucked kalimba note every 0.75s
+            val noteIdx = ((t / noteLenSec).toInt()).coerceIn(0, melodyNotes.lastIndex)
+            val nt = t - noteIdx * noteLenSec
+            val pluckFreq = melodyNotes[noteIdx]
+            val pluckEnv = (1.0 - exp(-nt * 55.0)) * exp(-nt * 3.8)
+            val pluck = (0.78 * sin(2.0 * PI * pluckFreq * nt) +
+                0.22 * sin(2.0 * PI * pluckFreq * 2.0 * nt) * exp(-nt * 9.0)) * pluckEnv * 0.36
+
+            // Seamless 120ms fade at exact loop boundaries so loop never clicks
+            val edgeFade = when {
+                t < 0.12 -> t / 0.12
+                t > durationSec - 0.12 -> (durationSec - t) / 0.12
+                else -> 1.0
+            }
+            val sample = ((pad * padEnv * 0.65 + pluck) * edgeFade * masterGain).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+            out[i] = sample.toShort()
+        }
+        return out
+    }
 }

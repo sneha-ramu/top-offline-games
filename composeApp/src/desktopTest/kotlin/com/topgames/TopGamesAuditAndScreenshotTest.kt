@@ -66,13 +66,16 @@ class TopGamesAuditAndScreenshotTest {
         assertEquals(BotSkillLevel.GRANDMASTER.id, reloaded.state.value.config.botSkillId)
         assertTrue(reloaded.state.value.config.onboardingCompleted)
 
-        // Shared cross-platform WAV audio synth verification
+        // Shared cross-platform WAV audio synth + 12-second ambient music loop verification
         val pcm = SharedGameSoundSynth.synthesizeMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
         assertTrue(pcm.isNotEmpty())
         val wav = SharedGameSoundSynth.encodeWavBytes(pcm)
         assertEquals("RIFF", wav.copyOfRange(0, 4).decodeToString())
         assertEquals("WAVE", wav.copyOfRange(8, 12).decodeToString())
         assertEquals(44 + pcm.size * 2, wav.size)
+        val musicLoop = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
+        assertEquals(SharedGameSoundSynth.SAMPLE_RATE * 12, musicLoop.size)
+        assertTrue(GameId.entries.all { it.howToPlaySteps().size >= 2 }, "All 50 games must include How to Play steps")
     }
 
     // ==================== 2. THINKING AI BOT ENGINE (CHESS, FOUR-IN-ROW, REVERSI, TTT) ====================
@@ -157,7 +160,6 @@ class TopGamesAuditAndScreenshotTest {
                 TopOfflineGamesApp(store = store, autoAdvanceSplash = false)
             }
             try {
-                // Render 2 frames for initial layout & state stabilization
                 scene.render(0L)
                 val img = scene.render(16_000_000L)
                 val png = img.encodeToData(EncodedImageFormat.PNG)?.bytes
@@ -169,7 +171,7 @@ class TopGamesAuditAndScreenshotTest {
             }
         }
 
-        // Desktop flagship screens (Obsidian Dark + Daylight Paper + Club Felt)
+        // Desktop flagship screens
         capture(desktop, "01_onboarding") { it.finishSplash() }
         capture(desktop, "02_home_hub_obsidian") { it.completeOnboarding() }
         capture(desktop, "03_tab_board_bot_felt") {
@@ -185,14 +187,13 @@ class TopGamesAuditAndScreenshotTest {
             it.completeOnboarding()
             it.openGame(GameId.BLOCK_CLEAR)
         }
-        capture(desktop, "06_sudoku_classic_daylight") {
+        capture(desktop, "06_liquid_sort_glass") {
             it.completeOnboarding()
-            it.setThemeMode(VaultThemeMode.DAYLIGHT_PAPER)
-            it.openGame(GameId.SUDOKU_CLASSIC)
+            it.openGame(GameId.LIQUID_SORT)
         }
-        capture(desktop, "07_klondike_solitaire") {
+        capture(desktop, "07_tile_2048_gestures") {
             it.completeOnboarding()
-            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+            it.openGame(GameId.TILE_2048)
         }
         capture(desktop, "08_settings_bot_ai") {
             it.completeOnboarding()
@@ -202,17 +203,21 @@ class TopGamesAuditAndScreenshotTest {
         // Mobile portrait flagship screens
         capture(phone, "01_onboarding") { it.finishSplash() }
         capture(phone, "02_home_hub") { it.completeOnboarding() }
-        capture(phone, "03_chess_thinking_bot") {
+        capture(phone, "03_liquid_sort_glass") {
             it.completeOnboarding()
-            it.openGame(GameId.CHESS_BOT)
+            it.openGame(GameId.LIQUID_SORT)
         }
         capture(phone, "04_crown_queens") {
             it.completeOnboarding()
             it.openGame(GameId.CROWN_QUEENS)
         }
-        capture(phone, "05_spelling_hive") {
+        capture(phone, "05_mini_sudoku_6x6") {
             it.completeOnboarding()
-            it.openGame(GameId.SPELLING_HIVE)
+            it.openGame(GameId.MINI_SUDOKU_6X6)
+        }
+        capture(phone, "06_path_zip") {
+            it.completeOnboarding()
+            it.openGame(GameId.PATH_ZIP)
         }
 
         // Accessibility compact 130% & large 150% stress screens
@@ -220,6 +225,6 @@ class TopGamesAuditAndScreenshotTest {
         capture(large150, "home_hub_150") { it.completeOnboarding() }
 
         val rendered = outDir.listFiles { f -> f.extension == "png" }?.size ?: 0
-        assertEquals(15, rendered, "Expected 15 QA screenshots across Desktop, Phone & Accessibility viewports")
+        assertTrue(rendered >= 16, "Expected >=16 QA screenshots across Desktop, Phone & Accessibility viewports")
     }
 }

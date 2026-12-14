@@ -30,6 +30,9 @@ actual class LocalVaultStorage actual constructor() {
 }
 
 actual class VaultSoundEngine actual constructor() {
+    @Volatile private var musicTrack: AudioTrack? = null
+    private val musicLock = Any()
+
     actual fun playTone(freqHz: Double, durationMs: Int) {
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)) }
     }
@@ -40,6 +43,50 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playWin() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
+    }
+
+    actual fun startAmbientMusic() {
+        thread(isDaemon = true, name = "VaultAmbientMusic") {
+            synchronized(musicLock) {
+                if (musicTrack != null) return@thread
+                runCatching {
+                    val samples = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
+                    val sr = SharedGameSoundSynth.SAMPLE_RATE
+                    val bytesLen = samples.size * 2
+                    val track = AudioTrack.Builder()
+                        .setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_GAME)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                .build()
+                        )
+                        .setAudioFormat(
+                            AudioFormat.Builder()
+                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                .setSampleRate(sr)
+                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                .build()
+                        )
+                        .setBufferSizeInBytes(bytesLen)
+                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .build()
+                    track.write(samples, 0, samples.size)
+                    track.setLoopPoints(0, samples.size, -1)
+                    track.play()
+                    musicTrack = track
+                }
+            }
+        }
+    }
+
+    actual fun stopAmbientMusic() {
+        synchronized(musicLock) {
+            runCatching {
+                musicTrack?.stop()
+                musicTrack?.release()
+            }
+            musicTrack = null
+        }
     }
 
     private fun playPcm(samples: ShortArray) {

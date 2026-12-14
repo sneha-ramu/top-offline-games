@@ -318,6 +318,226 @@ enum class GameId(
         GameCategory.CARDS_ARCADE, 0xFF0EA5E9, "REFLEX"
     );
 
+    fun howToPlaySteps(): List<String> = when (this) {
+        BLOCK_CLEAR -> listOf(
+            "Drag any block from the bottom tray straight onto the 8×8 grid — glowing tiles preview exact placement.",
+            "Fill any complete row or column to shatter it for combo points.",
+            "Switch to 'Falling Blocks' at the top anytime for classic top-to-bottom gameplay."
+        )
+        GEM_CRUSH -> listOf(
+            "Swipe (or tap) any two neighboring gems to swap their positions.",
+            "Line up 3 or more identical shapes horizontally or vertically to crush them & trigger cascades.",
+            "Stuck? Tap the Hint button at the bottom to highlight a valid swap."
+        )
+        LIQUID_SORT -> listOf(
+            "Tap a glass flask to lift it, then tap another flask to tilt and pour its top liquid color.",
+            "You can only pour onto an empty flask or onto the exact same top color with room left.",
+            "Sort every color into its own pure flask (sealed with a gold cork) to advance!"
+        )
+        TILE_2048 -> listOf(
+            "Swipe anywhere on the board (Left, Right, Up, or Down) — no arrows needed.",
+            "Matching numbers slide together and fuse (2+2→4, 4+4→8 … all the way to 2048!).",
+            "Keep your highest number tucked into one corner and use Undo if you make a slip."
+        )
+        CROWN_QUEENS -> listOf(
+            "Place exactly ONE ♛ Crown in every Row, every Column, and every Color Zone.",
+            "No two Crowns may touch — not even diagonally!",
+            "Auto × marks blocked cells automatically. Tap Hint anytime to place one guaranteed Crown."
+        )
+        SUN_MOON_BINARY -> listOf(
+            "Tap empty tiles to cycle ☀ Sun → ☾ Moon → Empty.",
+            "Every Row and Column must have exactly 3 Suns and 3 Moons.",
+            "Never place 3 identical icons next to each other (max 2 in a row)."
+        )
+        PATH_ZIP -> listOf(
+            "Drag your finger smoothly from #1 across neighboring squares to draw one unbroken trail.",
+            "Visit every checkpoint in exact order (1 → 2 → 3 → 4 → 5) while covering all 25 tiles.",
+            "Slide backward over your trail (or tap an earlier tile) to backtrack effortlessly."
+        )
+        MINI_SUDOKU_6X6 -> listOf(
+            "Fill every Row, Column, and bold 2×3 Box with the numbers 1 to 6 (no repeats).",
+            "Tap any empty cell, then tap 1–6 below. Toggle Notes to pencil in candidate numbers.",
+            "Remaining digit counts show how many of each number are left to place."
+        )
+        FIVE_LETTER_GUESS -> listOf(
+            "Guess the hidden 5-letter word in 6 tries using the keyboard.",
+            "Green = right letter in the exact spot. Gold = right letter in a different spot.",
+            "Play unlimited offline rounds with zero daily wait!"
+        )
+        WORD_LINKS_4X4 -> listOf(
+            "Find 4 hidden groups of 4 related words among the 16 tiles.",
+            "Tap 4 words that share a theme, then tap Submit before making 4 mistakes.",
+            "Use Shuffle to spot hidden patterns with fresh eyes."
+        )
+        CHESS_BOT -> listOf(
+            "Tap any White piece to highlight all its legal destination squares, then tap to move.",
+            "Play against the offline Alpha-Beta Thinking Bot (Casual / Club / Master ELO) or 2P Pass & Play.",
+            "Use Bot Hint if you want the AI to suggest a strong piece to move."
+        )
+        CHECKERS_BOT -> listOf(
+            "Move diagonally forward onto dark squares and jump over opponent pieces to capture.",
+            "Reach the far edge to crown a King (can move and capture both forward and backward).",
+            "Capture all opponent pieces or block all their moves to win!"
+        )
+        REVERSI_BOT -> listOf(
+            "Place a disc so it sandwiches one or more opponent discs between two of yours.",
+            "All sandwiched discs flip to your color! Lock down the 4 corners for a huge advantage.",
+            "Most discs on the board when no moves remain wins."
+        )
+        FOUR_IN_ROW_BOT -> listOf(
+            "Tap any column to drop your disc into the lowest open slot.",
+            "Connect 4 of your discs horizontally, vertically, or diagonally before the Bot does.",
+            "Switch between vs Thinking Bot and 2P Pass & Play anytime."
+        )
+        DOTS_AND_BOXES -> listOf(
+            "Tap any open dash between two dots to draw a line.",
+            "Completing the 4th side of a square claims that box AND grants an extra turn!",
+            "Avoid drawing the 3rd side of a box unless you're ready to trigger a chain."
+        )
+        MANCALA_KALAH -> listOf(
+            "Tap any of your bottom pits to scoop all seeds and sow them counter-clockwise.",
+            "Land your last seed in your right-hand Store for a free bonus turn!",
+            "Land in an empty pit on your side to capture all seeds from the opposite pit."
+        )
+        ULTIMATE_TTT -> listOf(
+            "Classic 3×3: Beat or draw the unbeatable Minimax Bot with 3 in a row.",
+            "Ultimate 9×9: Win 3 mini-boards in a line to claim the grand board!"
+        )
+        LUDO_RACE -> listOf(
+            "Tap Roll Die to move your tokens around the track toward Home.",
+            "Roll a 6 for an extra turn or to launch a token out of base.",
+            "Land on safe stars to stay protected from being sent back!"
+        )
+        SNAKES_LADDERS -> listOf(
+            "Roll the die to race from square 1 to square 100.",
+            "Land at the bottom of a ladder to climb up; dodge snake heads that slide you down!"
+        )
+        NAVAL_GRID -> listOf(
+            "Tap squares on the 8×8 radar grid to fire salvos and locate the Bot's hidden fleet.",
+            "Red hits show a ship; probe adjacent squares to sink the entire vessel."
+        )
+        BACKGAMMON_CLASSIC -> listOf(
+            "Roll twin dice and move your checkers toward your home board.",
+            "Once all checkers are home, bear them off the board before the Bot does!"
+        )
+        DOMINOES_DRAW -> listOf(
+            "Tap a domino tile in your hand whose pips match either open end of the chain.",
+            "Draw from the boneyard when blocked — first player to empty their hand wins!"
+        )
+        SUDOKU_CLASSIC -> listOf(
+            "Fill every Row, Column, and 3×3 Box with digits 1–9 without repeats.",
+            "Toggle Notes to mark candidates, switch Easy/Medium/Hard, or tap Hint anytime."
+        )
+        NONOGRAM_PICROSS -> listOf(
+            "Numbers along each row & column tell you the lengths of consecutive filled blocks.",
+            "Switch between Fill Square and Mark × to rule out empty cells and reveal pixel art."
+        )
+        MINESWEEPER -> listOf(
+            "Your very first tap is always safe! Numbers show how many mines touch that square.",
+            "Switch to Flag Mode to mark suspected mines and clear all safe tiles to win."
+        )
+        COLOR_FLOW -> listOf(
+            "Select a colored dot, then tap neighboring squares to route a pipe to its matching dot.",
+            "Connect all color pairs cleanly without crossing any pipes."
+        )
+        UNBLOCK_ESCAPE -> listOf(
+            "Tap any wooden block to select it, then slide it forward or back along its axis.",
+            "Clear a path so the crimson block glides straight out the EXIT gate on Row 3."
+        )
+        KAKURO_SUMS -> listOf(
+            "Fill digits 1–9 (no repeats in any row or column) so every row & column equals its target sum.",
+            "Green badges confirm when a row or column sum is satisfied."
+        )
+        SLITHERLINK_LOOP -> listOf(
+            "Tap the dashes between dots to draw ONE single continuous closed loop.",
+            "Each number tells you exactly how many sides of that square must be part of the loop."
+        )
+        SOKOBAN_CRATES -> listOf(
+            "Use the arrows to push every wooden crate onto a glowing green dock dot.",
+            "You can only push (never pull) crates — use Undo if a crate gets stuck in a corner."
+        )
+        TANGRAM_FIT -> listOf(
+            "Pick a geometric polyomino below, tap Rotate 90° if needed, and tap the 4×4 board to place.",
+            "Tap a placed shape to lift it back out. Cover 100% of the board to win!"
+        )
+        LIGHTS_OUT -> listOf(
+            "Tapping any lamp flips itself AND its 4 orthogonal neighbors (Up, Down, Left, Right).",
+            "Turn every single lamp OFF to solve the board!"
+        )
+        PIPE_ROTATE -> listOf(
+            "Tap any tile to rotate its copper pipe 90° clockwise.",
+            "Route glowing blue power from the central hub to energize all 16 tiles."
+        )
+        SLIDE_15 -> listOf(
+            "Tap any tile next to the empty slot to slide it into place.",
+            "Arrange numbers sequentially (1 → 8 or 1 → 15) with the blank in the bottom-right corner."
+        )
+        MINI_CROSSWORD -> listOf(
+            "Tap any square to see its Across clue above the grid, then type with the keyboard.",
+            "Fill all 5 rows accurately — tap Reveal Letter if you need a nudge."
+        )
+        WORD_SEARCH -> listOf(
+            "Tap letters spelling any of the hidden theme words listed at the top.",
+            "Matched words lock in emerald green until the whole pack is cleared!"
+        )
+        LETTER_WHEEL -> listOf(
+            "Tap letters around the wheel to spell hidden words and press Submit Word.",
+            "Unlock every crossword slot above to advance to the next wheel."
+        )
+        SPELLING_HIVE -> listOf(
+            "Build words of 4 or more letters using the 7 honeycomb letters (repeats allowed!).",
+            "Every word MUST include the golden center letter at least once."
+        )
+        CRYPTOGRAM_QUOTES -> listOf(
+            "Each cipher letter stands for one consistent real letter across the quote.",
+            "Tap a cipher letter in the quote, then tap the keyboard letter to decode it."
+        )
+        WORD_RESCUE -> listOf(
+            "Use the clue at the top and guess letters on the keyboard to uncover the secret word.",
+            "Solve the word before your 6 rocket fuel bars run out!"
+        )
+        IMPOSTOR_PARTY -> listOf(
+            "Pass one phone among 3–6 friends — everyone sees the secret word EXCEPT 1 Impostor.",
+            "Each player gives a subtle 1-word clue, then vote out who you suspect!"
+        )
+        KLONDIKE_SOLITAIRE -> listOf(
+            "Build 4 Foundation piles up from Ace to King by suit. Tap the top-left stock to draw.",
+            "Stack tableau columns descending in alternating Red/Black colors; tap a selected card again to auto-send to Foundation."
+        )
+        SPIDER_SOLITAIRE -> listOf(
+            "Stack cards in descending rank (K → Q → J … → A) across the 6 columns.",
+            "Complete a full King-to-Ace sequence to clear it; tap Deal Row when you need more cards."
+        )
+        FREECELL_SOLITAIRE -> listOf(
+            "All 52 cards are visible from Move 1! Use the 4 top-left Free Cells as temporary parking.",
+            "Build all 4 suits up from Ace to King on the top-right Foundations."
+        )
+        TRIPEAKS_SOLITAIRE -> listOf(
+            "Tap any uncovered card that is 1 rank higher or lower than the active waste card (Ace wraps with King).",
+            "Chain moves without drawing from the deck to build huge streak multipliers!"
+        )
+        MAHJONG_PAIRS -> listOf(
+            "Tap two identical ivory tiles to clear them from the board.",
+            "A tile is free to match whenever its left OR right edge is open."
+        )
+        YATZY_DICE -> listOf(
+            "Tap Roll Dice (up to 3 rolls per turn) and tap any dice you want to HOLD between rolls.",
+            "Lock your best score into one open category each turn and outscore the Thinking Bot!"
+        )
+        BRICK_BREAKER -> listOf(
+            "Slide the Aim bar to angle your glowing ball stream, then tap Fire!",
+            "Shatter numbered bricks before waves stack down to the bottom."
+        )
+        CLASSIC_SNAKE -> listOf(
+            "Guide the emerald snake to eat red apples and grow longer.",
+            "Avoid hitting the arena walls or your own tail!"
+        )
+        STACK_TOWER -> listOf(
+            "Tap anywhere on the tower right when the moving slab lines up with the stack below.",
+            "Overhanging edges trim off — hit perfect alignments for streaks and climb to 15+ floors!"
+        )
+    }
+
     companion object {
         fun fromId(id: String): GameId = entries.firstOrNull { it.id == id } ?: BLOCK_CLEAR
         fun byCategory(cat: GameCategory): List<GameId> = entries.filter { it.category == cat }
@@ -338,6 +558,7 @@ data class TopGamesConfig(
     val themeModeId: String = VaultThemeMode.OBSIDIAN_DARK.id,
     val botSkillId: String = BotSkillLevel.CLUB.id,
     val soundEnabled: Boolean = true,
+    val musicEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
     val proLifetimeUnlocked: Boolean = true,
     val dailyStreak: Int = 1,

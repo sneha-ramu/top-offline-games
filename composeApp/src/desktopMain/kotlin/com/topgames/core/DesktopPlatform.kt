@@ -37,6 +37,9 @@ actual class LocalVaultStorage actual constructor() {
 }
 
 actual class VaultSoundEngine actual constructor() {
+    @Volatile private var musicClip: javax.sound.sampled.Clip? = null
+    private val musicLock = Any()
+
     actual fun playTone(freqHz: Double, durationMs: Int) {
         if (DesktopVaultTestControl.muteAudioForTests) return
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)) }
@@ -49,6 +52,34 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playWin() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
+    }
+
+    actual fun startAmbientMusic() {
+        if (DesktopVaultTestControl.muteAudioForTests) return
+        thread(isDaemon = true, name = "DesktopAmbientMusic") {
+            synchronized(musicLock) {
+                if (musicClip != null) return@thread
+                runCatching {
+                    val samples = SharedGameSoundSynth.synthesizeAmbientMusicLoop()
+                    val bytes = SharedGameSoundSynth.shortsToLittleEndianBytes(samples)
+                    val fmt = AudioFormat(SharedGameSoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false)
+                    val clip = AudioSystem.getClip()
+                    clip.open(fmt, bytes, 0, bytes.size)
+                    clip.loop(javax.sound.sampled.Clip.LOOP_CONTINUOUSLY)
+                    musicClip = clip
+                }
+            }
+        }
+    }
+
+    actual fun stopAmbientMusic() {
+        synchronized(musicLock) {
+            runCatching {
+                musicClip?.stop()
+                musicClip?.close()
+            }
+            musicClip = null
+        }
     }
 
     private fun playPcm(samples: ShortArray) {

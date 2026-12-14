@@ -54,6 +54,8 @@ fun TopOfflineGamesApp(
 ) {
     val state by store.state.collectAsState()
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
+    // Preserve exact scroll position on every tab when returning from any game!
+    val tabGridStates = remember { VaultTab.entries.associateWith { androidx.compose.foundation.lazy.grid.LazyGridState() } }
 
     LaunchedEffect(state.toastMessage) {
         if (state.toastMessage != null) {
@@ -79,7 +81,11 @@ fun TopOfflineGamesApp(
                         initialPage = initialOnboardingPage,
                         onFinish = { store.completeOnboarding() }
                     )
-                    VaultScreen.HOME -> VaultHomeHubScreen(state = state, store = store)
+                    VaultScreen.HOME -> VaultHomeHubScreen(
+                        state = state,
+                        store = store,
+                        gridState = tabGridStates[state.activeTab] ?: tabGridStates.getValue(VaultTab.HOME)
+                    )
                     VaultScreen.GAME -> VaultGameHostScreen(state = state, store = store)
                     VaultScreen.SETTINGS -> VaultSettingsScreen(state = state, store = store)
                     VaultScreen.PAYWALL -> VaultPaywallScreen(state = state, store = store)
@@ -393,7 +399,11 @@ private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
 
 // ==================== ADAPTIVE HOME HUB (DESKTOP SIDEBAR + MOBILE 5-TAB BAR) ====================
 @Composable
-private fun VaultHomeHubScreen(state: TopGamesUiState, store: TopGamesStore) {
+private fun VaultHomeHubScreen(
+    state: TopGamesUiState,
+    store: TopGamesStore,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState
+) {
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
     var searchQuery by remember { mutableStateOf("") }
@@ -442,7 +452,7 @@ private fun VaultHomeHubScreen(state: TopGamesUiState, store: TopGamesStore) {
                     searchQuery = searchQuery,
                     onSearchChange = { searchQuery = it },
                     onSelectTab = { searchQuery = ""; store.selectTab(it) },
-                    onToggleSound = { store.toggleSound() },
+                    onToggleSound = { store.toggleMusic() },
                     onCycleTheme = { store.cycleThemeMode() },
                     onOpenSettings = { store.openSettings() }
                 )
@@ -479,9 +489,9 @@ private fun VaultHomeHubScreen(state: TopGamesUiState, store: TopGamesStore) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             SmallCircleIconBtn(
-                                icon = if (state.config.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                desc = "Toggle sound",
-                                onClick = { store.toggleSound() }
+                                icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                desc = "Toggle ambient music",
+                                onClick = { store.toggleMusic() }
                             )
                             SmallCircleIconBtn(
                                 icon = Icons.Rounded.Palette,
@@ -543,6 +553,7 @@ private fun VaultHomeHubScreen(state: TopGamesUiState, store: TopGamesStore) {
 
                 // Main Scrollable 50-Game Grid
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Fixed(columns),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     contentPadding = PaddingValues(
@@ -729,9 +740,9 @@ private fun DesktopVaultSidebar(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.weight(1f).height(36.dp)
                     ) {
-                        Icon(if (state.config.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
+                        Icon(if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, null, modifier = Modifier.size(15.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(if (state.config.soundEnabled) "Sound" else "Muted", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        Text(if (state.config.musicEnabled) "Music" else "Off", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                     }
                     OutlinedButton(
                         onClick = onCycleTheme,
@@ -974,6 +985,7 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
 @Composable
 private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
     val game = state.activeGame
+    var showHowToPlay by remember(game) { mutableStateOf(false) }
     val stats = store.statsFor(game)
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
@@ -1051,9 +1063,14 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                                 }
                             }
                             SmallCircleIconBtn(
-                                icon = if (state.config.soundEnabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
-                                desc = "Toggle sound",
-                                onClick = { store.toggleSound() }
+                                icon = Icons.Rounded.HelpOutline,
+                                desc = "How to play ${game.title}",
+                                onClick = { showHowToPlay = true }
+                            )
+                            SmallCircleIconBtn(
+                                icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                                desc = "Toggle ambient music",
+                                onClick = { store.toggleMusic() }
                             )
                             if (isDesktopStage) {
                                 SmallCircleIconBtn(icon = Icons.Rounded.Palette, desc = "Switch theme", onClick = { store.cycleThemeMode() })
@@ -1093,6 +1110,45 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     content()
                 }
             }
+        }
+
+        if (showHowToPlay) {
+            AlertDialog(
+                onDismissRequest = { showHowToPlay = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.HelpOutline, null, tint = VaultPalette.Gold, modifier = Modifier.size(22.dp))
+                        Text("How to Play ${game.title}", fontSize = 17.sp, fontWeight = FontWeight.Black)
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        game.howToPlaySteps().forEachIndexed { idx, step ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), modifier = Modifier.size(22.dp)) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("${idx + 1}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                Text(step, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { showHowToPlay = false },
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                        modifier = Modifier.height(38.dp)
+                    ) {
+                        Text("Got It!", fontSize = 13.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            )
         }
     }
 }
@@ -1174,8 +1230,16 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                     Text("Audio, Privacy & Vault Pass", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Tactile Marimba & Wood Sound FX", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("100% offline procedural audio synth", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Calm Offline Ambient Music", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Warm Rhodes & kalimba lounge loop (silent tabs)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = state.config.musicEnabled, onCheckedChange = { store.toggleMusic() })
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Game Move Sound FX", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Subtle wood clacks & chimes on game moves only", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(checked = state.config.soundEnabled, onCheckedChange = { store.toggleSound() })
                     }

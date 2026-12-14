@@ -19,6 +19,7 @@ actual class LocalVaultStorage actual constructor() {
 @OptIn(ExperimentalForeignApi::class)
 actual class VaultSoundEngine actual constructor() {
     private var activePlayer: platform.AVFAudio.AVAudioPlayer? = null
+    private var musicPlayer: platform.AVFAudio.AVAudioPlayer? = null
 
     actual fun playTone(freqHz: Double, durationMs: Int) {
         playWav(SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)))
@@ -30,6 +31,27 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playWin() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
+    }
+
+    actual fun startAmbientMusic() {
+        if (musicPlayer != null) return
+        val wav = SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeAmbientMusicLoop())
+        runCatching {
+            wav.usePinned { pinned ->
+                val data = NSData.create(bytes = pinned.addressOf(0), length = wav.size.toULong())
+                val player = platform.AVFAudio.AVAudioPlayer(data = data, error = null)
+                player.numberOfLoops = -1
+                player.volume = 0.65f
+                player.prepareToPlay()
+                player.play()
+                musicPlayer = player
+            }
+        }
+    }
+
+    actual fun stopAmbientMusic() {
+        runCatching { musicPlayer?.stop() }
+        musicPlayer = null
     }
 
     private fun playWav(wav: ByteArray) {

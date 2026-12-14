@@ -15,6 +15,8 @@ expect class VaultSoundEngine() {
     fun playTone(freqHz: Double, durationMs: Int = 95)
     fun playMelody(freqsHz: List<Double>, stepMs: Int = 85)
     fun playWin()
+    fun startAmbientMusic()
+    fun stopAmbientMusic()
 }
 
 expect fun currentEpochDay(): Long
@@ -45,6 +47,12 @@ class TopGamesStore(
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _state = MutableStateFlow(TopGamesUiState(config = loadInitialConfig()))
     val state: StateFlow<TopGamesUiState> = _state.asStateFlow()
+
+    init {
+        if (_state.value.config.musicEnabled) {
+            sound.startAmbientMusic()
+        }
+    }
 
     private fun loadInitialConfig(): TopGamesConfig {
         val raw = storage.loadConfigJson()
@@ -77,27 +85,22 @@ class TopGamesStore(
     }
 
     fun selectTab(tab: VaultTab) {
-        playTap()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab)
     }
 
     fun openHome() {
-        playTap()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, dailyModeActive = false)
     }
 
     fun openSettings() {
-        playTap()
         _state.value = _state.value.copy(currentScreen = VaultScreen.SETTINGS)
     }
 
     fun openPaywall() {
-        playTap()
         _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL)
     }
 
     fun openGame(game: GameId, dailyChallenge: Boolean = false) {
-        playTap()
         val cfg = _state.value.config
         val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(8)
         val prev = cfg.statsByGame[game.id] ?: GameStats()
@@ -111,7 +114,6 @@ class TopGamesStore(
     }
 
     fun toggleFavorite(game: GameId) {
-        playTap()
         val cfg = _state.value.config
         val favs = if (game.id in cfg.favoriteGameIds) cfg.favoriteGameIds - game.id else cfg.favoriteGameIds + game.id
         persist(cfg.copy(favoriteGameIds = favs))
@@ -165,7 +167,6 @@ class TopGamesStore(
         "${currentEpochDay()}_${game.id}" in _state.value.config.completedDailyKeys
 
     fun setThemeMode(mode: VaultThemeMode) {
-        playTap()
         persist(_state.value.config.copy(themeModeId = mode.id))
         showToast("Theme: ${mode.label}")
     }
@@ -177,16 +178,21 @@ class TopGamesStore(
     }
 
     fun setBotSkill(skill: BotSkillLevel) {
-        playTap()
         persist(_state.value.config.copy(botSkillId = skill.id))
         showToast("Thinking Bot: ${skill.label} (${skill.eloTag})")
+    }
+
+    fun toggleMusic() {
+        val next = !_state.value.config.musicEnabled
+        persist(_state.value.config.copy(musicEnabled = next))
+        if (next) sound.startAmbientMusic() else sound.stopAmbientMusic()
+        showToast(if (next) "Ambient Music On" else "Ambient Music Off")
     }
 
     fun toggleSound() {
         val next = !_state.value.config.soundEnabled
         persist(_state.value.config.copy(soundEnabled = next))
-        if (next) sound.playTone(587.33, 80)
-        showToast(if (next) "Tactile Sound On" else "Sound Muted")
+        showToast(if (next) "Game Sound FX On" else "Game Sound FX Muted")
     }
 
     fun toggleHaptics() {
@@ -195,11 +201,12 @@ class TopGamesStore(
     }
 
     fun playTap() {
-        if (_state.value.config.soundEnabled) sound.playTone(523.25, 45)
+        // Soft, quiet tactile cue only when used inside games (never on tabs/navigation)
+        if (_state.value.config.soundEnabled) sound.playTone(460.0, 32)
     }
 
     fun playClack() {
-        if (_state.value.config.soundEnabled) sound.playTone(310.0, 55)
+        if (_state.value.config.soundEnabled) sound.playTone(310.0, 50)
     }
 
     fun playGood() {
@@ -207,7 +214,7 @@ class TopGamesStore(
     }
 
     fun playError() {
-        if (_state.value.config.soundEnabled) sound.playTone(195.0, 110)
+        if (_state.value.config.soundEnabled) sound.playTone(195.0, 100)
     }
 
     fun showToast(msg: String) {
