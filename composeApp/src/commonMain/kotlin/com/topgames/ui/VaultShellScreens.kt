@@ -1,9 +1,11 @@
 package com.topgames.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,23 +74,32 @@ fun TopOfflineGamesApp(
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isDesktop = maxWidth >= 840.dp
-                when (state.currentScreen) {
-                    VaultScreen.SPLASH -> VaultSplashScreen(
-                        autoAdvance = autoAdvanceSplash,
-                        onFinished = { store.finishSplash() }
-                    )
-                    VaultScreen.ONBOARDING -> VaultOnboardingScreen(
-                        initialPage = initialOnboardingPage,
-                        onFinish = { store.completeOnboarding() }
-                    )
-                    VaultScreen.HOME -> VaultHomeHubScreen(
-                        state = state,
-                        store = store,
-                        gridState = tabGridStates[state.activeTab] ?: tabGridStates.getValue(VaultTab.HOME)
-                    )
-                    VaultScreen.GAME -> VaultGameHostScreen(state = state, store = store)
-                    VaultScreen.SETTINGS -> VaultSettingsScreen(state = state, store = store)
-                    VaultScreen.PAYWALL -> VaultPaywallScreen(state = state, store = store)
+                AnimatedContent(
+                    targetState = state.currentScreen,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "VaultScreenCrossfade"
+                ) { screen ->
+                    when (screen) {
+                        VaultScreen.SPLASH -> VaultSplashScreen(
+                            autoAdvance = autoAdvanceSplash,
+                            onFinished = { store.finishSplash() }
+                        )
+                        VaultScreen.ONBOARDING -> VaultOnboardingScreen(
+                            initialPage = initialOnboardingPage,
+                            onFinish = { store.completeOnboarding() }
+                        )
+                        VaultScreen.HOME -> VaultHomeHubScreen(
+                            state = state,
+                            store = store,
+                            gridState = tabGridStates[state.activeTab] ?: tabGridStates.getValue(VaultTab.HOME)
+                        )
+                        VaultScreen.GAME -> VaultGameHostScreen(state = state, store = store)
+                        VaultScreen.SETTINGS -> VaultSettingsScreen(state = state, store = store)
+                        VaultScreen.PAYWALL -> VaultPaywallScreen(state = state, store = store)
+                        VaultScreen.TROPHY_VAULT -> VaultTrophyAndSkinScreen(state = state, store = store)
+                    }
                 }
 
                 AnimatedVisibility(
@@ -460,7 +471,13 @@ private fun VaultHomeHubScreen(
             }
         }
         when (sortOrder) {
-            VaultSortOrder.FEATURED -> baseList
+            VaultSortOrder.FEATURED -> {
+                if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.ALL && !isKidsLocked) {
+                    val studioTop = store.recentAndTopStudioHits(limit = 16)
+                    val topIds = studioTop.map { it.id }.toSet()
+                    studioTop + baseList.filterNot { it.id in topIds }
+                } else baseList
+            }
             VaultSortOrder.A_TO_Z -> baseList.sortedBy { it.title }
             VaultSortOrder.HIGHEST_LEVEL -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.currentLevel ?: 1 }
             VaultSortOrder.MOST_PLAYED -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.playedCount ?: 0 }
@@ -1177,20 +1194,16 @@ private fun DailyChallengeHeroStrip(
         playerLevel >= 5 -> "Challenger"
         else -> "Vault Explorer"
     }
-    val playedOrFeatured = remember(cfg.statsByGame, dailyGames) {
-        val played = GameId.entries
-            .filter { (cfg.statsByGame[it.id]?.winsCount ?: 0) > 0 || (cfg.statsByGame[it.id]?.bestScore ?: 0) > 0 }
-            .sortedByDescending { cfg.statsByGame[it.id]?.currentLevel ?: 1 }
-        (played + listOf(GameId.CHESS_BOT, GameId.LUDO_RACE, GameId.SNAKES_LADDERS, GameId.KLONDIKE_SOLITAIRE, GameId.WORD_SEARCH))
-            .distinct()
-            .take(5)
+    val recentSet = cfg.recentGameIds.toSet()
+    val studioHits = remember(cfg.recentGameIds, cfg.statsByGame) {
+        store.recentAndTopStudioHits(limit = 10)
     }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        shadowElevation = 3.dp,
+        border = BorderStroke(1.2.dp, VaultPalette.Gold.copy(alpha = 0.34f)),
+        shadowElevation = 5.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1201,9 +1214,10 @@ private fun DailyChallengeHeroStrip(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
+                        onClick = { store.openTrophyVault() },
                         shape = RoundedCornerShape(14.dp),
-                        color = VaultPalette.Gold.copy(alpha = 0.18f),
-                        border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                        color = VaultPalette.Gold.copy(alpha = 0.20f),
+                        border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
                         modifier = Modifier.size(44.dp)
                     ) {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1222,9 +1236,14 @@ private fun DailyChallengeHeroStrip(
                         )
                     }
                 }
-                Surface(shape = CircleShape, color = VaultPalette.Emerald.copy(alpha = 0.16f), modifier = Modifier.height(26.dp)) {
+                Surface(
+                    onClick = { store.openTrophyVault() },
+                    shape = CircleShape,
+                    color = VaultPalette.Emerald.copy(alpha = 0.18f),
+                    modifier = Modifier.height(26.dp)
+                ) {
                     Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        Text("NO ADS", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald)
+                        Text("★ TROPHIES", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Emerald, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1246,34 +1265,59 @@ private fun DailyChallengeHeroStrip(
                             .background(VaultPalette.Gold)
                     )
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${cfg.totalScorePoints} XP total", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${300 - xpInLevel} XP to Level ${playerLevel + 1}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Gold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (recentSet.isNotEmpty()) "★ Recent Plays & Top Studio Hits" else "★ Top Studio Hits • Pick & Play",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = VaultPalette.Gold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "${300 - xpInLevel} XP to Lv.${playerLevel + 1}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
 
-            // Quick Level Progress Chips
+            // Dynamic Recent Plays & Top Studio Hits Quick-Launch Row
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                playedOrFeatured.forEach { g ->
+                studioHits.forEach { g ->
                     val gs = store.statsFor(g)
                     val acc = Color(g.accentHex)
+                    val isRecent = g.id in recentSet
                     Surface(
-                        onClick = { store.openGame(g) },
+                        onClick = { store.openVaultGame(g) },
                         shape = RoundedCornerShape(14.dp),
-                        color = acc.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, acc.copy(alpha = 0.35f)),
-                        modifier = Modifier.height(36.dp)
+                        color = acc.copy(alpha = if (isRecent) 0.22f else 0.13f),
+                        border = BorderStroke(if (isRecent) 1.5.dp else 1.dp, if (isRecent) VaultPalette.Gold else acc.copy(alpha = 0.38f)),
+                        modifier = Modifier.height(38.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxHeight().padding(horizontal = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (isRecent) {
+                                Surface(shape = CircleShape, color = VaultPalette.Gold) {
+                                    Text("RECENT", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A), modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp))
+                                }
+                            }
                             Text(g.title, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                            Surface(shape = CircleShape, color = acc.copy(alpha = 0.22f)) {
+                            Surface(shape = CircleShape, color = acc.copy(alpha = 0.24f)) {
                                 Text("Lv.${gs.currentLevel}", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = acc, modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp))
                             }
                         }
@@ -1413,7 +1457,7 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
                         else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
-                        VaultTab.HOME -> "All 500"
+                        VaultTab.HOME -> "All 5K"
                         VaultTab.ACTION -> "Arcade"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
@@ -1894,6 +1938,145 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
 }
 
 @Composable
+private fun VaultTrophyAndSkinScreen(state: TopGamesUiState, store: TopGamesStore) {
+    val activeTheme = VaultThemeMode.fromId(state.config.themeModeId)
+    val totalWins = state.config.statsByGame.values.sumOf { it.winsCount }
+    val totalPlayed = state.config.statsByGame.values.sumOf { it.playedCount }
+    var timeSec by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(32L)
+            timeSec += 0.032f
+        }
+    }
+
+    data class OfflineTrophy(val title: String, val subtitle: String, val unlocked: Boolean, val accent: Color)
+    val trophies = listOf(
+        OfflineTrophy("First Victory", "Win any offline match", totalWins >= 1, VaultPalette.Gold),
+        OfflineTrophy("Flight Marathon", "Play 5 different games", totalPlayed >= 5, Color(0xFF38BDF8)),
+        OfflineTrophy("Tabletop Tactician", "Earn 500+ Vault XP", state.config.totalScorePoints >= 500, Color(0xFFA855F7)),
+        OfflineTrophy("Zero-Wi-Fi Pioneer", "100% Airplane-Mode Certified", true, VaultPalette.Emerald)
+    )
+
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            ) {
+                IconButton(onClick = { store.openHome() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                Text(
+                    "Trophy & Skin Vault",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Surface(
+                onClick = { store.openPaywall() },
+                shape = CircleShape,
+                color = VaultPalette.Gold.copy(alpha = 0.2f),
+                border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.6f))
+            ) {
+                Text(
+                    "Pro ${TopGamesStore.LIFETIME_PRICE}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Holographic Offline Trophies", fontSize = 14.sp, fontWeight = FontWeight.Black)
+            trophies.forEach { t ->
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.4.dp, if (t.unlocked) t.accent.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (t.unlocked) Modifier.agslHolographicFoil(timeSec, 0.26f) else Modifier)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                if (t.unlocked) Icons.Rounded.EmojiEvents else Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = if (t.unlocked) t.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Column {
+                                Text(t.title, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                                Text(t.subtitle, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = if (t.unlocked) t.accent.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Text(
+                                if (t.unlocked) "EARNED" else "LOCKED",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (t.unlocked) t.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Text("Tabletop & Studio Skins", fontSize = 14.sp, fontWeight = FontWeight.Black)
+            VaultThemeMode.entries.forEach { mode ->
+                val sel = mode == activeTheme
+                Surface(
+                    onClick = { store.setThemeMode(mode); store.playCardSlide() },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(if (sel) 1.8.dp else 1.dp, if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(mode.label, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(mode.subtitle, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (sel) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
     val totalGames = GameCatalog500.allGames.size
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -1902,7 +2085,12 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
             Text("Top Offline Games Pro", fontSize = 17.sp, fontWeight = FontWeight.Black)
         }
         Column(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().align(Alignment.CenterHorizontally).padding(20.dp),
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxSize()
+                .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -1910,7 +2098,24 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
             Text("Own All $totalGames Offline Games Forever", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-            Text("One-time ${TopGamesStore.LIFETIME_PRICE} unlock. Replaces 50+ ad-bloated puzzle apps. Zero subscriptions, zero Wi-Fi.", fontSize = 13.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(
+                "Free Tier includes 30+ full games with ZERO ads forever. Upgrade once (${TopGamesStore.LIFETIME_PRICE}) to unlock all $totalGames games, 40 core engines, 3D skins & unlimited daily seeds — zero subscriptions, zero Wi-Fi.",
+                fontSize = 13.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("• 5,000+ Playable Offline Games across 10 Studio Pillars", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• 120Hz Smooth Gestures, 3D Dice, Pool & AGSL Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• Zero Ads, Zero Tracking SDKs, Zero Internet Permission", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald)
+                }
+            }
             Button(
                 onClick = { store.openHome(); store.showToast("All $totalGames Offline Games Active!") },
                 modifier = Modifier.fillMaxWidth().height(50.dp),

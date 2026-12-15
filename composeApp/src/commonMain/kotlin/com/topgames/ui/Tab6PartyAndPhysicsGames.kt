@@ -270,108 +270,182 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #52 8-BALL POCKET POOL (PULL-BACK CUE PHYSICS) ====================
-private data class PoolBall(val id: Int, val x: Float, val y: Float, val vx: Float, val vy: Float, val color: Color, val pocketed: Boolean = false)
+// ==================== #52 8-BALL POCKET POOL PRO (ALWAYS-VISIBLE MAPLE CUE + GHOST BALL RAYCAST + 15 BALLS + REAL IVORY CLACK) ====================
+private data class PoolBall(
+    val id: Int,
+    val x: Float,
+    val y: Float,
+    val vx: Float,
+    val vy: Float,
+    val color: Color,
+    val striped: Boolean = false,
+    val pocketed: Boolean = false
+)
 
 @Composable
 fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
-    fun initialRack(): List<PoolBall> {
-        val cols = listOf(
-            Color(0xFFFACC15), Color(0xFF2563EB), Color(0xFFEF4444),
-            Color(0xFF7C3AED), Color(0xFFF97316), Color(0xFF22C55E),
-            Color(0xFFEC4899), Color(0xFF111827) // id 8 is 8-ball
+    fun initialRack15(): List<PoolBall> {
+        val solidColors = listOf(
+            Color(0xFFFACC15), // 1 Yellow
+            Color(0xFF2563EB), // 2 Blue
+            Color(0xFFEF4444), // 3 Red
+            Color(0xFF7C3AED), // 4 Purple
+            Color(0xFFF97316), // 5 Orange
+            Color(0xFF16A34A), // 6 Green
+            Color(0xFF991B1B)  // 7 Maroon
         )
-        val out = mutableListOf(PoolBall(0, 0.5f, 0.78f, 0f, 0f, Color.White))
-        val rows = listOf(
-            listOf(0 to 0.50f),
-            listOf(1 to 0.455f, 2 to 0.545f),
-            listOf(3 to 0.41f, 7 to 0.50f, 4 to 0.59f),
-            listOf(5 to 0.455f, 6 to 0.545f)
+        // Official 15-ball triangle: 8-ball dead center (row 2 middle)
+        val specs = listOf(
+            // Row 0 (apex)
+            Triple(1, solidColors[0], false),
+            // Row 1
+            Triple(9, solidColors[0], true), Triple(2, solidColors[1], false),
+            // Row 2
+            Triple(3, solidColors[2], false), Triple(8, Color(0xFF111827), false), Triple(10, solidColors[1], true),
+            // Row 3
+            Triple(11, solidColors[2], true), Triple(4, solidColors[3], false), Triple(12, solidColors[3], true), Triple(5, solidColors[4], false),
+            // Row 4 (base)
+            Triple(6, solidColors[5], false), Triple(13, solidColors[4], true), Triple(7, solidColors[6], false), Triple(14, solidColors[5], true), Triple(15, solidColors[6], true)
         )
-        rows.forEachIndexed { rIdx, row ->
-            val y = 0.28f - rIdx * 0.046f
-            row.forEach { (cIdx, x) ->
-                out += PoolBall(cIdx + 1, x, y, 0f, 0f, cols[cIdx])
+        val out = mutableListOf(PoolBall(0, 0.5f, 0.78f, 0f, 0f, Color(0xFFFAF8F5), false))
+        val spacingX = 0.068f
+        val spacingY = 0.044f
+        var idx = 0
+        for (row in 0..4) {
+            val count = row + 1
+            val startX = 0.5f - (count - 1) * spacingX / 2f
+            val y = 0.30f - row * spacingY
+            for (k in 0 until count) {
+                val (num, col, stripe) = specs[idx++]
+                out += PoolBall(num, startX + k * spacingX, y, 0f, 0f, col, stripe)
             }
         }
         return out
     }
 
-    var balls by remember { mutableStateOf(initialRack()) }
+    val scope = rememberCoroutineScope()
+    var balls by remember { mutableStateOf(initialRack15()) }
     var shots by remember { mutableStateOf(0) }
     var won by remember { mutableStateOf(false) }
-    var dragStart by remember { mutableStateOf<Offset?>(null) }
-    var dragCur by remember { mutableStateOf<Offset?>(null) }
+    var aimAngle by remember { mutableStateOf((-PI / 2.0).toFloat()) } // Points directly at the apex ball on open!
+    var pullPower by remember { mutableStateOf(0f) } // 0f..1f visible stick drawback
+    var particles by remember { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var lastStatus by remember { mutableStateOf("Aim on the felt & pull the Power Stick on the right to break the 15-ball rack!") }
 
     val pockets = remember {
-        listOf(0.05f to 0.04f, 0.95f to 0.04f, 0.04f to 0.50f, 0.96f to 0.50f, 0.05f to 0.96f, 0.95f to 0.96f)
+        listOf(
+            0.055f to 0.042f, 0.945f to 0.042f,
+            0.045f to 0.500f, 0.955f to 0.500f,
+            0.055f to 0.958f, 0.945f to 0.958f
+        )
     }
-    val anyMoving = remember(balls) { balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0005f } }
+    val anyMoving = remember(balls) { balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0004f } }
 
-    LaunchedEffect(anyMoving, won) {
-        val rad = 0.030f
-        while (balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0005f } && !won) {
+    fun fireShot(power01: Float) {
+        if (anyMoving || won || power01 < 0.06f) {
+            pullPower = 0f
+            return
+        }
+        val p = power01.coerceIn(0.08f, 1f)
+        val speed = 0.014f + p * 0.036f
+        val ux = cos(aimAngle)
+        val uy = sin(aimAngle)
+        // Quick forward cue thrust visual feel!
+        pullPower = 0f
+        val cueBall = balls.first()
+        particles = (particles + spawnJuiceBurst(cueBall.x, cueBall.y, Color(0xFFBAE6FD), count = 8, speed = 0.012f, seed = shots * 19 + 7)).takeLast(80)
+        balls = balls.map { b ->
+            if (b.id == 0) b.copy(vx = ux * speed, vy = uy * speed) else b
+        }
+        shots++
+        lastStatus = if (p > 0.72f) "POWER BREAK!" else "Clean stroke — watch the roll!"
+        store.playBilliardClack(p.toDouble())
+    }
+
+    // 4x Sub-stepped 60fps Billiard Physics + Particle Loop (zero tunneling on high-speed breaks!)
+    LaunchedEffect(anyMoving, won, particles.isNotEmpty()) {
+        val rad = 0.031f
+        val aspect = 0.62f // table width / height ratio so collisions are circular in screen space
+        while ((balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0004f } && !won) || particles.isNotEmpty()) {
             delay(16L)
-            val list = balls.toMutableList()
-            // Move & rail bounce
-            for (i in list.indices) {
-                val b = list[i]
-                if (b.pocketed) continue
-                var nx = b.x + b.vx
-                var ny = b.y + b.vy
-                var nvx = b.vx * 0.978f
-                var nvy = b.vy * 0.978f
-                if (hypot(nvx, nvy) < 0.00045f) { nvx = 0f; nvy = 0f }
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0f)
+            if (!balls.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0004f } || won) continue
 
-                // Pocket check
-                val sunk = pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.060f }
-                if (sunk) {
-                    if (b.id == 0) {
-                        // Scratch: respawn cue ball
-                        nx = 0.5f; ny = 0.78f; nvx = 0f; nvy = 0f
-                        store.playError()
-                    } else {
-                        list[i] = b.copy(pocketed = true, vx = 0f, vy = 0f)
-                        store.playGood()
-                        continue
-                    }
-                }
-                if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f; store.playTap() }
-                if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f; store.playTap() }
-                if (ny < 0.06f) { ny = 0.06f; nvy = abs(nvy) * 0.86f; store.playTap() }
-                if (ny > 0.94f) { ny = 0.94f; nvy = -abs(nvy) * 0.86f; store.playTap() }
-                list[i] = b.copy(x = nx, y = ny, vx = nvx, vy = nvy)
-            }
-            // Ball-to-ball elastic collisions
-            for (i in 0 until list.size) {
-                for (j in i + 1 until list.size) {
-                    val a = list[i]; val b = list[j]
-                    if (a.pocketed || b.pocketed) continue
-                    val dx = b.x - a.x
-                    val dy = b.y - a.y
-                    val d = hypot(dx, dy)
-                    val minD = rad * 2f
-                    if (d < minD && d > 0.0001f) {
-                        val nx = dx / d; val ny = dy / d
-                        val overlap = (minD - d) * 0.52f
-                        val rvx = b.vx - a.vx; val rvy = b.vy - a.vy
-                        val velAlong = rvx * nx + rvy * ny
-                        var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
-                        if (velAlong < 0f) {
-                            val imp = velAlong * 0.94f
-                            avx += imp * nx; avy += imp * ny
-                            bvx -= imp * nx; bvy -= imp * ny
-                            store.playClack()
+            val list = balls.toMutableList()
+            var clackedThisFrame = false
+            var maxImpact = 0f
+            var cushionedThisFrame = false
+
+            repeat(4) {
+                for (i in list.indices) {
+                    val b = list[i]
+                    if (b.pocketed) continue
+                    var nx = b.x + b.vx * 0.25f
+                    var ny = b.y + b.vy * 0.25f * aspect
+                    var nvx = b.vx * 0.9952f
+                    var nvy = b.vy * 0.9952f
+                    if (hypot(nvx, nvy) < 0.00038f) { nvx = 0f; nvy = 0f }
+
+                    // Pocket capture check
+                    val sunk = pockets.any { (px, py) -> hypot(nx - px, (ny - py) / aspect) < 0.068f }
+                    if (sunk) {
+                        if (b.id == 0) {
+                            nx = 0.5f; ny = 0.78f; nvx = 0f; nvy = 0f
+                            lastStatus = "Scratch! Cue ball spotted back on the kitchen line."
+                            store.playCushionThud()
+                        } else {
+                            list[i] = b.copy(pocketed = true, vx = 0f, vy = 0f)
+                            lastStatus = "Pocketed #${b.id} Ball!"
+                            particles = (particles + spawnJuiceBurst(nx, ny, VaultPalette.Gold, count = 12, speed = 0.015f, seed = b.id * 37)).takeLast(80)
+                            store.playPocketDrop()
+                            continue
                         }
-                        list[i] = a.copy(x = a.x - nx * overlap, y = a.y - ny * overlap, vx = avx, vy = avy)
-                        list[j] = b.copy(x = b.x + nx * overlap, y = b.y + ny * overlap, vx = bvx, vy = bvy)
+                    }
+
+                    // Rubber cushion bounces
+                    if (nx < 0.078f) { nx = 0.078f; nvx = abs(nvx) * 0.84f; cushionedThisFrame = true }
+                    if (nx > 0.922f) { nx = 0.922f; nvx = -abs(nvx) * 0.84f; cushionedThisFrame = true }
+                    if (ny < 0.056f) { ny = 0.056f; nvy = abs(nvy) * 0.84f; cushionedThisFrame = true }
+                    if (ny > 0.944f) { ny = 0.944f; nvy = -abs(nvy) * 0.84f; cushionedThisFrame = true }
+                    list[i] = b.copy(x = nx, y = ny, vx = nvx, vy = nvy)
+                }
+
+                // Exact circle-circle elastic billiard collisions
+                for (i in 0 until list.size) {
+                    for (j in i + 1 until list.size) {
+                        val a = list[i]; val b = list[j]
+                        if (a.pocketed || b.pocketed) continue
+                        val dx = b.x - a.x
+                        val dy = (b.y - a.y) / aspect
+                        val d = hypot(dx, dy)
+                        val minD = rad * 2f
+                        if (d < minD && d > 0.0001f) {
+                            val nx = dx / d; val ny = dy / d
+                            val overlap = (minD - d) * 0.52f
+                            val rvx = b.vx - a.vx; val rvy = b.vy - a.vy
+                            val velAlong = rvx * nx + rvy * ny
+                            var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
+                            if (velAlong < 0f) {
+                                val imp = velAlong * 0.95f
+                                avx += imp * nx; avy += imp * ny
+                                bvx -= imp * nx; bvy -= imp * ny
+                                clackedThisFrame = true
+                                maxImpact = max(maxImpact, abs(velAlong))
+                            }
+                            list[i] = a.copy(x = a.x - nx * overlap, y = a.y - ny * overlap * aspect, vx = avx, vy = avy)
+                            list[j] = b.copy(x = b.x + nx * overlap, y = b.y + ny * overlap * aspect, vx = bvx, vy = bvy)
+                        }
                     }
                 }
             }
+
+            if (clackedThisFrame) store.playBilliardClack((maxImpact * 35.0).coerceIn(0.35, 1.0))
+            else if (cushionedThisFrame) store.playCushionThud()
+
             balls = list
             if (list.drop(1).all { it.pocketed } && !won) {
                 won = true
-                store.recordWin(GameId.POOL_8_BALL, (320 - shots * 10).coerceAtLeast(100), "Table Cleared in $shots Shots!")
+                store.recordWin(GameId.POOL_8_BALL, (450 - shots * 10).coerceAtLeast(150), "15-Ball Rack Cleared in $shots Shots!")
             }
         }
     }
@@ -379,124 +453,288 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
     val sunkCount = balls.drop(1).count { it.pocketed }
 
     Column(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Pocketed" to "$sunkCount / 8", "Shots" to "$shots", "State" to if (anyMoving) "Rolling…" else "Aim Cue"))
+        VaultStatBar(listOf("Pocketed" to "$sunkCount / 15", "Shots" to "$shots", "Cue" to if (anyMoving) "Rolling…" else "Ready"))
         Text(
-            if (won) "Clean table run in $shots shots!"
-            else "Pull back anywhere on the felt to aim the white cue ball, then release to shoot!",
-            fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+            lastStatus,
+            fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, maxLines = 1
         )
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val h = maxHeight
-            val w = minOf(maxWidth, h * 0.62f)
-            val latestMoving by rememberUpdatedState(anyMoving)
-            val latestWon by rememberUpdatedState(won)
+        Row(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Main Mahogany & Championship Emerald Baize Table
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                val h = maxHeight
+                val w = minOf(maxWidth, h * 0.62f)
+                val latestMoving by rememberUpdatedState(anyMoving)
+                val latestWon by rememberUpdatedState(won)
+                val latestCue by rememberUpdatedState(balls.first())
+                val latestFire by rememberUpdatedState(::fireShot)
 
-            Surface(
-                modifier = Modifier.size(w, h),
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF78350F),
-                border = BorderStroke(5.dp, Color(0xFF451A03))
-            ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    if (latestMoving || latestWon) return@detectDragGestures
-                                    dragStart = offset
-                                    dragCur = offset
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    if (dragStart != null) dragCur = change.position
-                                },
-                                onDragEnd = {
-                                    val s = dragStart; val e = dragCur
-                                    dragStart = null; dragCur = null
-                                    if (s != null && e != null && !latestMoving && !latestWon) {
-                                        val dx = (s.x - e.x) / size.width
-                                        val dy = (s.y - e.y) / size.height
-                                        val power = hypot(dx, dy).coerceAtMost(0.42f)
-                                        if (power > 0.02f) {
-                                            val scale = 0.095f
-                                            balls = balls.map { b ->
-                                                if (b.id == 0) b.copy(vx = dx * scale, vy = dy * scale) else b
-                                            }
-                                            shots++
-                                            store.playClack()
+                Surface(
+                    modifier = Modifier.size(w, h),
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color(0xFF5C280B),
+                    border = BorderStroke(5.dp, Color(0xFF3A1604)),
+                    shadowElevation = 8.dp
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(9.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures(
+                                    onDragStart = { pos ->
+                                        if (latestMoving || latestWon) return@detectDragGestures
+                                        val cx = latestCue.x * size.width
+                                        val cy = latestCue.y * size.height
+                                        aimAngle = atan2(pos.y - cy, pos.x - cx)
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        if (latestMoving || latestWon) return@detectDragGestures
+                                        val cx = latestCue.x * size.width
+                                        val cy = latestCue.y * size.height
+                                        aimAngle = atan2(change.position.y - cy, change.position.x - cx)
+                                    }
+                                )
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures { pos ->
+                                    if (latestMoving || latestWon) return@detectTapGestures
+                                    val cx = latestCue.x * size.width
+                                    val cy = latestCue.y * size.height
+                                    aimAngle = atan2(pos.y - cy, pos.x - cx)
+                                    store.playTap()
+                                }
+                            }
+                    ) {
+                        val tw = size.width; val th = size.height
+                        val ballR = tw * 0.032f
+
+                        // Rich emerald championship baize + overhead spotlight gradient
+                        drawRoundRect(
+                            brush = Brush.radialGradient(
+                                listOf(Color(0xFF168A45), Color(0xFF0E6230), Color(0xFF094220)),
+                                center = Offset(tw * 0.5f, th * 0.45f),
+                                radius = th * 0.72f
+                            ),
+                            cornerRadius = CornerRadius(14f, 14f)
+                        )
+                        // Baulk kitchen line & foot spot
+                        drawLine(Color.White.copy(alpha = 0.22f), Offset(tw * 0.08f, th * 0.78f), Offset(tw * 0.92f, th * 0.78f), strokeWidth = 1.8f)
+                        drawCircle(Color.White.copy(alpha = 0.35f), radius = 3.5f, center = Offset(tw * 0.5f, th * 0.30f))
+
+                        // 6 Brass-Trimmed Leather Pockets
+                        pockets.forEach { (px, py) ->
+                            val pc = Offset(px * tw, py * th)
+                            drawCircle(Color(0xFFD97706), radius = tw * 0.068f, center = pc)
+                            drawCircle(Color(0xFF070709), radius = tw * 0.056f, center = pc)
+                        }
+
+                        // ALWAYS-VISIBLE Raycast Ghost-Ball + Deflection Lines + Detailed Maple Cue Stick when idle!
+                        val cue = balls.first()
+                        if (!anyMoving && !won) {
+                            val cuePt = Offset(cue.x * tw, cue.y * th)
+                            val ux = cos(aimAngle)
+                            val uy = sin(aimAngle)
+
+                            // Raycast against all object balls & inner cushions to find exact ghost-ball contact point!
+                            var bestT = min(
+                                if (ux > 0.001f) (tw * 0.92f - cuePt.x) / ux else if (ux < -0.001f) (tw * 0.08f - cuePt.x) / ux else 9999f,
+                                if (uy > 0.001f) (th * 0.94f - cuePt.y) / uy else if (uy < -0.001f) (th * 0.06f - cuePt.y) / uy else 9999f
+                            ).coerceAtLeast(ballR)
+                            var hitBall: PoolBall? = null
+                            val hitR = ballR * 2f
+                            balls.drop(1).forEach { ob ->
+                                if (ob.pocketed) return@forEach
+                                val ox = ob.x * tw - cuePt.x
+                                val oy = ob.y * th - cuePt.y
+                                val proj = ox * ux + oy * uy
+                                if (proj > 0f) {
+                                    val perp2 = ox * ox + oy * oy - proj * proj
+                                    if (perp2 < hitR * hitR) {
+                                        val thit = proj - sqrt((hitR * hitR - perp2).coerceAtLeast(0f))
+                                        if (thit > 1f && thit < bestT) {
+                                            bestT = thit
+                                            hitBall = ob
                                         }
                                     }
-                                },
-                                onDragCancel = { dragStart = null; dragCur = null }
-                            )
-                        }
-                ) {
-                    val tw = size.width; val th = size.height
-                    // Rich emerald billiard baize
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(Color(0xFF15803D), Color(0xFF0B4F27))),
-                        cornerRadius = CornerRadius(14f, 14f)
-                    )
-                    drawLine(Color.White.copy(alpha = 0.25f), Offset(tw * 0.08f, th * 0.78f), Offset(tw * 0.92f, th * 0.78f), strokeWidth = 2f)
+                                }
+                            }
 
-                    // 6 Corner & Side Pockets
-                    pockets.forEach { (px, py) ->
-                        drawCircle(Color(0xFF0A0A0A), radius = tw * 0.068f, center = Offset(px * tw, py * th))
-                        drawCircle(Color(0xFFD97706).copy(alpha = 0.6f), radius = tw * 0.068f, center = Offset(px * tw, py * th), style = Stroke(2.5f))
-                    }
-
-                    // Dotted Aim Line + Cue Stick when pulling back
-                    val s = dragStart; val e = dragCur
-                    val cue = balls.first()
-                    if (s != null && e != null && !anyMoving) {
-                        val cuePt = Offset(cue.x * tw, cue.y * th)
-                        val vx = s.x - e.x; val vy = s.y - e.y
-                        val len = hypot(vx, vy)
-                        if (len > 8f) {
-                            val ux = vx / len; val uy = vy / len
+                            val ghostPt = Offset(cuePt.x + ux * bestT, cuePt.y + uy * bestT)
+                            // Main dotted aim line from cue ball to ghost ball
                             drawLine(
-                                color = Color.White.copy(alpha = 0.82f),
+                                color = Color.White.copy(alpha = 0.85f),
                                 start = cuePt,
-                                end = Offset(cuePt.x + ux * tw * 0.72f, cuePt.y + uy * tw * 0.72f),
-                                strokeWidth = 3f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
+                                end = ghostPt,
+                                strokeWidth = 2.4f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
                             )
-                            // Wooden Cue Stick behind cue ball
-                            val pull = min(len * 0.55f, tw * 0.35f)
-                            val stickStart = Offset(cuePt.x - ux * (tw * 0.055f + pull), cuePt.y - uy * (tw * 0.055f + pull))
-                            val stickEnd = Offset(stickStart.x - ux * tw * 0.42f, stickStart.y - uy * tw * 0.42f)
-                            drawLine(Color(0xFFD97706), stickStart, stickEnd, strokeWidth = 8f, cap = StrokeCap.Round)
-                            drawLine(Color(0xFFFEF3C7), stickStart, Offset(stickStart.x - ux * 16f, stickStart.y - uy * 16f), strokeWidth = 8f, cap = StrokeCap.Round)
-                        }
-                    }
+                            // Translucent Ghost Ball target ring!
+                            drawCircle(Color.White.copy(alpha = 0.20f), radius = ballR, center = ghostPt)
+                            drawCircle(Color.White.copy(alpha = 0.85f), radius = ballR, center = ghostPt, style = Stroke(2f))
 
-                    // Draw Glossy Billiard Balls
-                    balls.forEach { b ->
-                        if (b.pocketed) return@forEach
-                        val pt = Offset(b.x * tw, b.y * th)
-                        val r = tw * 0.044f
-                        drawCircle(Color.Black.copy(alpha = 0.35f), radius = r, center = Offset(pt.x + 2f, pt.y + 3f))
-                        drawCircle(b.color, radius = r, center = pt)
-                        if (b.id == 8) {
-                            drawCircle(Color.White, radius = r * 0.42f, center = pt)
+                            // Object-ball deflection ray (gold) when aiming at a ball!
+                            hitBall?.let { ob ->
+                                val obPt = Offset(ob.x * tw, ob.y * th)
+                                val ddx = obPt.x - ghostPt.x
+                                val ddy = obPt.y - ghostPt.y
+                                val dlen = hypot(ddx, ddy).coerceAtLeast(1f)
+                                val dux = ddx / dlen; val duy = ddy / dlen
+                                drawLine(
+                                    color = VaultPalette.Gold.copy(alpha = 0.92f),
+                                    start = obPt,
+                                    end = Offset(obPt.x + dux * tw * 0.34f, obPt.y + duy * tw * 0.34f),
+                                    strokeWidth = 3f,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+
+                            // ALWAYS-VISIBLE Detailed Tapered Maple Cue Stick behind cue ball!
+                            val pullbackPx = ballR * 1.45f + pullPower * tw * 0.28f
+                            val tipStart = Offset(cuePt.x - ux * pullbackPx, cuePt.y - uy * pullbackPx)
+                            val ferruleEnd = Offset(tipStart.x - ux * 10f, tipStart.y - uy * 10f)
+                            val shaftEnd = Offset(tipStart.x - ux * (tw * 0.40f), tipStart.y - uy * (tw * 0.40f))
+                            val buttEnd = Offset(tipStart.x - ux * (tw * 0.72f), tipStart.y - uy * (tw * 0.72f))
+
+                            // Cue drop shadow on green baize
+                            drawLine(Color.Black.copy(alpha = 0.35f), Offset(tipStart.x + 3f, tipStart.y + 5f), Offset(buttEnd.x + 3f, buttEnd.y + 5f), strokeWidth = 9f, cap = StrokeCap.Round)
+                            // Rosewood grip butt
+                            drawLine(Color(0xFF451A03), shaftEnd, buttEnd, strokeWidth = 10f, cap = StrokeCap.Round)
+                            // Brass joint ring
+                            drawLine(VaultPalette.Gold, Offset(shaftEnd.x + ux * 4f, shaftEnd.y + uy * 4f), Offset(shaftEnd.x - ux * 5f, shaftEnd.y - uy * 5f), strokeWidth = 9f)
+                            // Honey maple tapered shaft
+                            drawLine(Color(0xFFF3D5A5), ferruleEnd, shaftEnd, strokeWidth = 6.5f, cap = StrokeCap.Round)
+                            // White ivory ferrule
+                            drawLine(Color(0xFFF8FAFC), tipStart, ferruleEnd, strokeWidth = 6f, cap = StrokeCap.Round)
+                            // Blue chalked leather tip
+                            drawCircle(Color(0xFF38BDF8), radius = 3.5f, center = tipStart)
                         }
-                        drawCircle(Color.White.copy(alpha = 0.5f), radius = r * 0.25f, center = Offset(pt.x - r * 0.28f, pt.y - r * 0.28f))
+
+                        // Draw all 15 3D Shaded Glossy Solid & Striped Billiard Balls + Cue Ball!
+                        balls.forEach { b ->
+                            if (b.pocketed) return@forEach
+                            val pt = Offset(b.x * tw, b.y * th)
+                            // Ground shadow
+                            drawCircle(Color.Black.copy(alpha = 0.38f), radius = ballR * 1.04f, center = Offset(pt.x + 2f, pt.y + 3f))
+                            if (b.striped) {
+                                // White pearl base + colorful horizontal stripe band
+                                drawCircle(Color(0xFFFAF8F5), radius = ballR, center = pt)
+                                drawRoundRect(
+                                    color = b.color,
+                                    topLeft = Offset(pt.x - ballR * 0.92f, pt.y - ballR * 0.48f),
+                                    size = Size(ballR * 1.84f, ballR * 0.96f),
+                                    cornerRadius = CornerRadius(ballR * 0.35f, ballR * 0.35f)
+                                )
+                            } else {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        listOf(Color.White.copy(alpha = 0.42f), b.color, b.color.copy(alpha = 0.78f)),
+                                        center = Offset(pt.x - ballR * 0.32f, pt.y - ballR * 0.32f),
+                                        radius = ballR * 1.35f
+                                    ),
+                                    radius = ballR,
+                                    center = pt
+                                )
+                            }
+                            if (b.id > 0) {
+                                drawCircle(Color.White, radius = ballR * 0.36f, center = pt)
+                                drawCircle(Color(0xFF0F172A), radius = ballR * 0.14f, center = pt)
+                            }
+                            // Specular studio lamp highlight
+                            drawCircle(Color.White.copy(alpha = 0.65f), radius = ballR * 0.24f, center = Offset(pt.x - ballR * 0.30f, pt.y - ballR * 0.30f))
+                        }
+
+                        drawJuiceParticles(particles)
+                    }
+                }
+            }
+
+            // Dedicated Right-Side Tactile Power Pull-Back Meter (just like Miniclip 8 Ball Pool!)
+            val latestMovingBar by rememberUpdatedState(anyMoving)
+            val latestWonBar by rememberUpdatedState(won)
+            val latestFireBar by rememberUpdatedState(::fireShot)
+            Surface(
+                modifier = Modifier
+                    .width(46.dp)
+                    .fillMaxHeight(0.76f)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { if (!latestMovingBar && !latestWonBar) pullPower = 0.12f },
+                            onDrag = { ch, amt ->
+                                ch.consume()
+                                if (!latestMovingBar && !latestWonBar) {
+                                    pullPower = (pullPower + amt.y / (size.height * 0.75f)).coerceIn(0f, 1f)
+                                }
+                            },
+                            onDragEnd = { latestFireBar(pullPower) },
+                            onDragCancel = { pullPower = 0f }
+                        )
+                    },
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.5.dp, if (pullPower > 0.05f) VaultPalette.Gold else MaterialTheme.colorScheme.outline)
+            ) {
+                Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.TopCenter) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        // Power gradient gauge track
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Coral)),
+                            topLeft = Offset(size.width * 0.28f, 8f),
+                            size = Size(size.width * 0.44f, size.height - 16f),
+                            cornerRadius = CornerRadius(10f, 10f),
+                            alpha = 0.28f
+                        )
+                        // Filled charge bar
+                        val fillH = ((size.height - 16f) * pullPower).coerceAtLeast(10f)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(listOf(VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Coral)),
+                            topLeft = Offset(size.width * 0.28f, 8f),
+                            size = Size(size.width * 0.44f, fillH),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                        // Mini cue handle knob pulled down
+                        val knobY = 14f + (size.height - 28f) * pullPower
+                        drawRoundRect(
+                            color = Color(0xFFF3D5A5),
+                            topLeft = Offset(2f, knobY - 9f),
+                            size = Size(size.width - 4f, 18f),
+                            cornerRadius = CornerRadius(8f, 8f)
+                        )
+                        drawRoundRect(
+                            color = Color(0xFF451A03),
+                            topLeft = Offset(2f, knobY - 9f),
+                            size = Size(size.width - 4f, 18f),
+                            cornerRadius = CornerRadius(8f, 8f),
+                            style = Stroke(2f)
+                        )
                     }
                 }
             }
         }
 
-        Button(
-            onClick = { balls = initialRack(); shots = 0; won = false; store.clearOutcome(); store.playTap() },
-            modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)
-        ) { Text("Re-Rack 8-Ball Table", fontSize = 12.sp, fontWeight = FontWeight.Black) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { fireShot(0.75f) },
+                enabled = !anyMoving && !won,
+                modifier = Modifier.weight(1.2f).height(40.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Quick Shoot", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1) }
+            OutlinedButton(
+                onClick = { balls = initialRack15(); shots = 0; won = false; pullPower = 0f; aimAngle = (-PI / 2.0).toFloat(); store.clearOutcome(); store.playTap() },
+                modifier = Modifier.weight(1f).height(40.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text("Re-Rack 15", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        }
     }
 }
 

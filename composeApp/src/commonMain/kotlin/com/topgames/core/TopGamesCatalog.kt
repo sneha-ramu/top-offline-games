@@ -125,8 +125,8 @@ enum class GameId(
         GameCategory.DAILY_VIRAL, 0xFF6366F1, "VIRAL"
     ),
     GEM_CRUSH(
-        "gem_crush", 2, "Gem Crush Match-3",
-        "Swap sparkling gems for cascades, bombs & endless level targets",
+        "gem_crush", 2, "Sugar Pop Match-3",
+        "Swap 3D glossy candies for Striped, Wrapped & Color-Bomb cascades",
         GameCategory.DAILY_VIRAL, 0xFFEC4899, "HIT"
     ),
     LIQUID_SORT(
@@ -135,8 +135,8 @@ enum class GameId(
         GameCategory.DAILY_VIRAL, 0xFF06B6D4, "CALM"
     ),
     TILE_2048(
-        "tile_2048", 4, "2048 Tile Merge",
-        "Slide and fuse powers of 2 with unlimited undo & best score",
+        "tile_2048", 4, "2048 Ceramic Slide",
+        "Smooth cell-to-cell gliding tiles with spring merges & undo",
         GameCategory.DAILY_VIRAL, 0xFFF59E0B, "CLASSIC"
     ),
     CROWN_QUEENS(

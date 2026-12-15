@@ -1,5 +1,6 @@
 package com.sneha.topofflinegames
 
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -14,9 +15,28 @@ import com.topgames.ui.TopOfflineGamesApp
 class MainActivity : ComponentActivity() {
     private lateinit var store: TopGamesStore
 
+    private fun unlock120HzRefreshRate() {
+        runCatching {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+            val bestMode = activeDisplay?.supportedModes?.maxByOrNull { it.refreshRate } ?: return
+            if (bestMode.refreshRate >= 90f) {
+                val lp = window.attributes
+                lp.preferredDisplayModeId = bestMode.modeId
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    lp.preferredRefreshRate = bestMode.refreshRate
+                }
+                window.attributes = lp
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        unlock120HzRefreshRate()
         AndroidVaultContext.appContext = applicationContext
         store = TopGamesStore()
 
@@ -28,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 override fun handleOnBackPressed() {
                     val st = store.state.value
                     when (st.currentScreen) {
-                        VaultScreen.GAME, VaultScreen.SETTINGS, VaultScreen.PAYWALL -> {
+                        VaultScreen.GAME, VaultScreen.SETTINGS, VaultScreen.PAYWALL, VaultScreen.TROPHY_VAULT -> {
                             store.openHome()
                         }
                         VaultScreen.HOME -> {

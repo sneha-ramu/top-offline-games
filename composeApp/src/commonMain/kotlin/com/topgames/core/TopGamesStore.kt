@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.pow
 
 expect class LocalVaultStorage() {
     fun loadConfigJson(): String?
@@ -15,6 +16,7 @@ expect class VaultSoundEngine() {
     fun playTone(freqHz: Double, durationMs: Int = 95)
     fun playMelody(freqsHz: List<Double>, stepMs: Int = 85)
     fun playWin()
+    fun playSamples(samples: ShortArray)
     fun startAmbientMusic()
     fun startGameMusic(profile: GameMusicProfile)
     fun stopAmbientMusic()
@@ -24,7 +26,7 @@ expect fun currentEpochDay(): Long
 expect fun currentEpochMillis(): Long
 
 enum class VaultScreen {
-    SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL
+    SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL, TROPHY_VAULT
 }
 
 enum class OutcomeKind {
@@ -54,7 +56,7 @@ class TopGamesStore(
     private val sound: VaultSoundEngine = VaultSoundEngine()
 ) {
     companion object {
-        const val LIFETIME_PRICE = "£4.99"
+        const val LIFETIME_PRICE = "£9.99"
         const val PRODUCT_ID = "topofflinegames_pro_lifetime"
     }
 
@@ -113,6 +115,11 @@ class TopGamesStore(
     fun openPaywall() {
         sound.stopAmbientMusic()
         _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL, activeOutcome = null)
+    }
+
+    fun openTrophyVault() {
+        sound.stopAmbientMusic()
+        _state.value = _state.value.copy(currentScreen = VaultScreen.TROPHY_VAULT, activeOutcome = null)
     }
 
     fun openGame(game: GameId, dailyChallenge: Boolean = false) {
@@ -292,25 +299,120 @@ class TopGamesStore(
         showToast(if (enabled) "Kids Safe Mode Active (Parent Lock On)" else "Full ${GameCatalog500.allGames.size}-Game Vault Unlocked")
     }
 
+    // Pre-synthesized zero-latency acoustic foley cache
+    private val sfxSoftTick by lazy { SharedGameSoundSynth.synthesizeSoftTick() }
+    private val sfxWoodThud by lazy { SharedGameSoundSynth.synthesizeWoodPieceThud() }
+    private val sfxDiceRoll by lazy { SharedGameSoundSynth.synthesizeWoodenDiceRoll() }
+    private val sfxCardSnap by lazy { SharedGameSoundSynth.synthesizeCardSnap() }
+    private val sfxBubblePop by lazy { SharedGameSoundSynth.synthesizeBubblePop() }
+    private val sfxLiquidPour by lazy { SharedGameSoundSynth.synthesizeLiquidPour() }
+    private val sfxCushion by lazy { SharedGameSoundSynth.synthesizeCushionThud() }
+    private val sfxPocket by lazy { SharedGameSoundSynth.synthesizePocketDrop() }
+    private val sfxBilliardSoft by lazy { SharedGameSoundSynth.synthesizeBilliardClack(0.45) }
+    private val sfxBilliardMid by lazy { SharedGameSoundSynth.synthesizeBilliardClack(0.75) }
+    private val sfxBilliardHard by lazy { SharedGameSoundSynth.synthesizeBilliardClack(1.0) }
+    private val sfxCandySteps by lazy { List(8) { SharedGameSoundSynth.synthesizeCandyCascade(it) } }
+
+    fun recentAndTopStudioHits(limit: Int = 12): List<VaultGame> {
+        val recents = _state.value.config.recentGameIds.mapNotNull { id ->
+            GameCatalog500.byId(id)
+        }
+        val flagshipIds = listOf(
+            "gem_crush",
+            "pool_8_ball",
+            "ludo_race",
+            "snakes_ladders",
+            "tile_2048",
+            "color_match_4p_classic",
+            "gravity_fruit_mix",
+            "neon_cube_jump",
+            "sky_tower_stack",
+            "block_clear",
+            "liquid_sort",
+            "chess_bot",
+            "klondike_solitaire",
+            "air_hockey_2p",
+            "fruit_slice"
+        )
+        val flagshipFallback = flagshipIds.mapNotNull { GameCatalog500.byId(it) }
+        return (recents + flagshipFallback).distinctBy { it.id }.take(limit)
+    }
+
+    private var foleyRngState = 0x5A17C321L
+    private fun nextUnit(): Double {
+        foleyRngState = foleyRngState * 6364136223846793005L + 1442695040888963407L
+        return ((foleyRngState ushr 33) and 0x7FFFFFFFL).toDouble() / 0x7FFFFFFFL.toDouble()
+    }
+
+    /**
+     * Plays a cached acoustic foley clip with organic ±6% pitch randomization,
+     * ±10% volume variation, and optional +1 semitone escalation per consecutive combo step.
+     */
+    private fun playVariedFoley(base: ShortArray, comboStreak: Int = 0) {
+        if (!_state.value.config.soundEnabled) return
+        val jitterPitch = 0.94 + nextUnit() * 0.12          // ±6% organic pitch
+        val gainJitter = 0.90 + nextUnit() * 0.20           // ±10% dynamic velocity
+        val semitoneMul = if (comboStreak > 0) {
+            2.0.pow(comboStreak.coerceIn(0, 14) / 12.0)
+        } else 1.0
+        val processed = SharedGameSoundSynth.resamplePitchAndGain(
+            samples = base,
+            pitchMultiplier = jitterPitch * semitoneMul,
+            gainMultiplier = gainJitter
+        )
+        sound.playSamples(processed)
+    }
+
     fun playChime(freqHz: Double) {
         if (_state.value.config.soundEnabled) sound.playTone(freqHz, 165)
     }
 
     fun playTap() {
-        // Soft, quiet tactile cue only when used inside games (never on tabs/navigation)
-        if (_state.value.config.soundEnabled) sound.playTone(460.0, 32)
+        playVariedFoley(sfxSoftTick)
     }
 
     fun playClack() {
-        if (_state.value.config.soundEnabled) sound.playTone(310.0, 50)
+        playVariedFoley(sfxWoodThud)
+    }
+
+    fun playWoodPieceThud() {
+        playVariedFoley(sfxWoodThud)
+    }
+
+    fun playBilliardClack(intensity: Double = 0.85) {
+        if (!_state.value.config.soundEnabled) return
+        val clip = when {
+            intensity < 0.55 -> sfxBilliardSoft
+            intensity < 0.85 -> sfxBilliardMid
+            else -> sfxBilliardHard
+        }
+        playVariedFoley(clip)
+    }
+
+    fun playCushionThud() {
+        playVariedFoley(sfxCushion)
+    }
+
+    fun playPocketDrop() {
+        playVariedFoley(sfxPocket)
     }
 
     fun playDiceRattle() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(520.0, 390.0, 610.0, 440.0, 560.0), 40)
+        playVariedFoley(sfxDiceRoll)
     }
 
     fun playCardSlide() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(340.0, 620.0), 34)
+        playVariedFoley(sfxCardSnap)
+    }
+
+    fun playLiquidPour() {
+        playVariedFoley(sfxLiquidPour)
+    }
+
+    fun playCandyCascade(comboStep: Int = 0) {
+        if (!_state.value.config.soundEnabled) return
+        val base = sfxCandySteps[comboStep.coerceIn(0, sfxCandySteps.lastIndex)]
+        playVariedFoley(base, comboStreak = comboStep)
     }
 
     fun playLadderClimb() {
@@ -321,12 +423,12 @@ class TopGamesStore(
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
     }
 
-    fun playBubblePop() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(480.0, 880.0), 42)
+    fun playBubblePop(comboStreak: Int = 0) {
+        playVariedFoley(sfxBubblePop, comboStreak = comboStreak)
     }
 
-    fun playGood() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(523.25, 659.25), 70)
+    fun playGood(comboStreak: Int = 1) {
+        playVariedFoley(sfxCandySteps[2], comboStreak = comboStreak)
     }
 
     fun playSad() {
@@ -334,7 +436,7 @@ class TopGamesStore(
     }
 
     fun playError() {
-        if (_state.value.config.soundEnabled) sound.playTone(195.0, 100)
+        playVariedFoley(sfxCushion)
     }
 
     fun showToast(msg: String) {

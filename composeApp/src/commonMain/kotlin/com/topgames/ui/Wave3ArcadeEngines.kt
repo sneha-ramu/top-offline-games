@@ -77,17 +77,21 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
         ballVy = -speed
     }
 
+    var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var ballTrail by remember(game.id, level) { mutableStateOf<List<Offset>>(emptyList()) }
+
     LaunchedEffect(running, level, game.id) {
         while (running) {
             delay(16L)
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.001f)
             var nx = ballX + ballVx
             var ny = ballY + ballVy
             var vx = ballVx
             var vy = ballVy
 
-            if (nx < 0.03f) { nx = 0.03f; vx = abs(vx); store.playTap() }
-            if (nx > 0.97f) { nx = 0.97f; vx = -abs(vx); store.playTap() }
-            if (ny < 0.03f) { ny = 0.03f; vy = abs(vy); store.playTap() }
+            if (nx < 0.03f) { nx = 0.03f; vx = abs(vx); store.playCushionThud() }
+            if (nx > 0.97f) { nx = 0.97f; vx = -abs(vx); store.playCushionThud() }
+            if (ny < 0.03f) { ny = 0.03f; vy = abs(vy); store.playCushionThud() }
 
             // Paddle collision
             if (vy > 0f && ny in 0.84f..0.89f && abs(nx - paddleX) <= paddleW * 0.56f) {
@@ -96,7 +100,8 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
                 val spd = hypot(vx, vy).coerceIn(0.013f, 0.024f)
                 vx = hitOffset * spd * 0.88f
                 vy = -sqrt((spd * spd - vx * vx).coerceAtLeast(0.00008f))
-                store.playClack()
+                particles = (particles + spawnJuiceBurst(nx, ny, accent, count = 6, speed = 0.012f, seed = score + 3)).takeLast(70)
+                store.playBilliardClack(0.65)
             }
 
             // Brick collision
@@ -120,7 +125,8 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
                 if (b.hp > 1) nextBricks[hitIdx] = b.copy(hp = b.hp - 1) else nextBricks.removeAt(hitIdx)
                 bricks = nextBricks
                 score += 20
-                store.playBubblePop()
+                particles = (particles + spawnJuiceBurst((b.col + 0.5f) * bw, topMargin + (b.row + 0.5f) * bh, b.color, count = 12, speed = 0.016f, seed = score + hitIdx * 11)).takeLast(90)
+                store.playCandyCascade((score / 40) % 7)
                 if (nextBricks.isEmpty()) {
                     running = false
                     store.recordVaultWin(game, score + 100, "${game.title} Lv.$level Cleared!")
@@ -139,8 +145,10 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
                     store.recordVaultLoss(game, "Out of Balls! Score: $score", "Tap Launch to try again.")
                     lives = 3; score = 0; bricks = makeBricks(level)
                 }
+                ballTrail = emptyList()
                 resetBall()
             } else {
+                ballTrail = (ballTrail + Offset(nx, ny)).takeLast(9)
                 ballX = nx; ballY = ny; ballVx = vx; ballVy = vy
             }
         }
@@ -171,19 +179,29 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
                 val bw = w / 7f; val bh = h * 0.062f; val topM = h * 0.08f
                 bricks.forEach { b ->
                     val bx = b.col * bw + 4f; val by = topM + b.row * bh + 3f
-                    drawRoundRect(b.color, Offset(bx, by), Size(bw - 8f, bh - 6f), CornerRadius(7f, 7f))
+                    val brickW = bw - 8f; val brickH = bh - 6f
+                    drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(bx + 2f, by + 3f), Size(brickW, brickH), CornerRadius(7f, 7f))
+                    drawRoundRect(b.color, Offset(bx, by), Size(brickW, brickH), CornerRadius(7f, 7f))
+                    // Glossy 3D top specular highlight on every brick
+                    drawRoundRect(Color.White.copy(alpha = 0.36f), Offset(bx + 3f, by + 2f), Size(brickW - 6f, brickH * 0.32f), CornerRadius(4f, 4f))
                     if (b.hp > 1) {
-                        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(bx, by), Size(bw - 8f, bh - 6f), CornerRadius(7f, 7f), style = Stroke(2.5f))
+                        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(bx, by), Size(brickW, brickH), CornerRadius(7f, 7f), style = Stroke(2.5f))
                     }
+                }
+                // Glowing motion trail behind ball!
+                ballTrail.forEachIndexed { idx, pt ->
+                    val frac = (idx + 1).toFloat() / (ballTrail.size + 1)
+                    drawCircle(accent.copy(alpha = frac * 0.40f), radius = 8.5f * frac, center = Offset(pt.x * w, pt.y * h))
                 }
                 // Paddle
                 val pw = w * paddleW; val px = paddleX * w - pw / 2f; val py = h * 0.86f
                 drawRoundRect(accent.copy(alpha = 0.3f), Offset(px - 4f, py - 3f), Size(pw + 8f, 20f), CornerRadius(12f, 12f))
                 drawRoundRect(accent, Offset(px, py), Size(pw, 14f), CornerRadius(9f, 9f))
-                drawRoundRect(Color.White.copy(alpha = 0.55f), Offset(px + 6f, py + 2f), Size(pw - 12f, 4f), CornerRadius(4f, 4f))
+                drawRoundRect(Color.White.copy(alpha = 0.62f), Offset(px + 6f, py + 2f), Size(pw - 12f, 4f), CornerRadius(4f, 4f))
                 // Ball
-                drawCircle(VaultPalette.Gold.copy(alpha = 0.35f), radius = 15f, center = Offset(ballX * w, ballY * h))
+                drawCircle(VaultPalette.Gold.copy(alpha = 0.38f), radius = 15f, center = Offset(ballX * w, ballY * h))
                 drawCircle(Color.White, radius = 9.5f, center = Offset(ballX * w, ballY * h))
+                drawJuiceParticles(particles)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

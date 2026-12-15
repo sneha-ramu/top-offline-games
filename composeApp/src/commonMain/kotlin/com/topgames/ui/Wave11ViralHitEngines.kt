@@ -1,0 +1,860 @@
+package com.topgames.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.topgames.core.TopGamesStore
+import com.topgames.core.VaultGame
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+// ==================== WAVE 11 ENGINE 28: 4-PLAYER COLOR MATCH CARDS (SKIP / REVERSE / +2 / WILD / +4) ====================
+private data class ColorCard(
+    val uid: Int,
+    val colorIdx: Int, // 0=Red, 1=Blue, 2=Green, 3=Gold, 4=Wild
+    val kind: String   // "0".."9", "SKIP", "REV", "+2", "WILD", "+4"
+)
+
+@Composable
+fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
+    val cardColors = remember {
+        listOf(Color(0xFFDC2626), Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFEAB308), Color(0xFF1E293B))
+    }
+    val colorNames = remember { listOf("Red", "Blue", "Green", "Gold", "Wild") }
+    val seatNames = remember { listOf("You", "West Bot", "North Bot", "East Bot") }
+
+    var roundSeed by remember(game.id) { mutableStateOf(1) }
+
+    fun freshDeck(seed: Int): MutableList<ColorCard> {
+        val list = mutableListOf<ColorCard>()
+        var id = 1
+        for (c in 0..3) {
+            for (n in 0..9) list += ColorCard(id++, c, "$n")
+            list += ColorCard(id++, c, "SKIP")
+            list += ColorCard(id++, c, "REV")
+            list += ColorCard(id++, c, "+2")
+        }
+        repeat(4) { list += ColorCard(id++, 4, "WILD") }
+        repeat(3) { list += ColorCard(id++, 4, "+4") }
+        list.shuffle(Random(game.number * 97 + seed * 53))
+        return list
+    }
+
+    var deck by remember(game.id, roundSeed) { mutableStateOf(freshDeck(roundSeed).drop(29)) }
+    var hands by remember(game.id, roundSeed) {
+        val d = freshDeck(roundSeed)
+        mutableStateOf(listOf(d.subList(0, 7).toList(), d.subList(7, 14).toList(), d.subList(14, 21).toList(), d.subList(21, 28).toList()))
+    }
+    var topCard by remember(game.id, roundSeed) {
+        val first = freshDeck(roundSeed)[28]
+        mutableStateOf(if (first.colorIdx == 4) first.copy(colorIdx = 0, kind = "5") else first)
+    }
+    var activeColor by remember(game.id, roundSeed) { mutableStateOf(topCard.colorIdx.coerceIn(0, 3)) }
+    var turn by remember(game.id, roundSeed) { mutableStateOf(0) }
+    var direction by remember(game.id, roundSeed) { mutableStateOf(1) } // 1=CW, -1=CCW
+    var pendingWildCard by remember(game.id, roundSeed) { mutableStateOf<ColorCard?>(null) }
+    var finished by remember(game.id, roundSeed) { mutableStateOf(false) }
+    var status by remember(game.id, roundSeed) { mutableStateOf("Match color, number, or drop a Wild card to empty your hand first!") }
+
+    fun canPlay(card: ColorCard): Boolean =
+        card.colorIdx == 4 || card.colorIdx == activeColor || card.kind == topCard.kind
+
+    fun drawCards(seat: Int, count: Int) {
+        var curDeck = deck.toMutableList()
+        if (curDeck.size < count) curDeck.addAll(freshDeck(roundSeed + seat * 11 + curDeck.size))
+        val drawn = curDeck.take(count)
+        deck = curDeck.drop(count)
+        hands = hands.mapIndexed { idx, h -> if (idx == seat) h + drawn else h }
+    }
+
+    fun commitCard(seat: Int, card: ColorCard, chosenColor: Int) {
+        val nextHands = hands.mapIndexed { idx, h -> if (idx == seat) h.filterNot { it.uid == card.uid } else h }
+        hands = nextHands
+        topCard = card
+        activeColor = chosenColor
+        store.playCardSlide()
+
+        if (nextHands[seat].isEmpty()) {
+            finished = true
+            if (seat == 0) {
+                status = "🎉 You Emptied Your Hand — 4P Color Match Champion!"
+                store.recordVaultWin(game, 340, "${game.title} Victory!")
+            } else {
+                status = "😔 ${seatNames[seat]} cleared their hand first!"
+                store.recordVaultLoss(game, "${seatNames[seat]} Won!")
+            }
+            return
+        }
+
+        var nextDir = direction
+        var step = 1
+        val nextSeatRaw = (seat + nextDir + 4) % 4
+        when (card.kind) {
+            "REV" -> {
+                nextDir = -direction
+                direction = nextDir
+                status = "${seatNames[seat]} played REVERSE! Direction flipped."
+            }
+            "SKIP" -> {
+                step = 2
+                status = "${seatNames[seat]} SKIPPED ${seatNames[nextSeatRaw]}!"
+            }
+            "+2" -> {
+                drawCards(nextSeatRaw, 2)
+                step = 2
+                status = "${seatNames[seat]} hit ${seatNames[nextSeatRaw]} with +2!"
+            }
+            "+4" -> {
+                drawCards(nextSeatRaw, 4)
+                step = 2
+                status = "${seatNames[seat]} dropped WILD +4 (${colorNames[chosenColor]})!"
+            }
+            "WILD" -> status = "${seatNames[seat]} switched color to ${colorNames[chosenColor]}!"
+            else -> status = "${seatNames[seat]} played ${colorNames[chosenColor]} ${card.kind}"
+        }
+        if (nextHands[seat].size == 1) status += " • LAST CARD!"
+        turn = (seat + nextDir * step + 8) % 4
+    }
+
+    // Smart 3-Bot Turn Loop
+    LaunchedEffect(turn, finished, roundSeed) {
+        if (!finished && turn != 0) {
+            delay(560L)
+            val botHand = hands[turn]
+            val playable = botHand.filter { canPlay(it) }
+            if (playable.isNotEmpty()) {
+                val pick = playable.firstOrNull { it.kind in listOf("+4", "+2", "SKIP", "REV") } ?: playable.first()
+                val preferredColor = if (pick.colorIdx == 4) {
+                    (0..3).maxByOrNull { c -> botHand.count { it.colorIdx == c } } ?: 0
+                } else pick.colorIdx
+                commitCard(turn, pick, preferredColor)
+            } else {
+                drawCards(turn, 1)
+                store.playTap()
+                status = "${seatNames[turn]} drew a card."
+                turn = (turn + direction + 4) % 4
+            }
+        }
+    }
+
+    val myHand = hands[0]
+
+    Column(
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(
+            listOf(
+                "You" to "${hands[0].size} cards",
+                "Bots" to "${hands[1].size} / ${hands[2].size} / ${hands[3].size}",
+                "Color" to colorNames[activeColor]
+            )
+        )
+        Text(
+            status,
+            fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+            color = if (turn == 0 && !finished) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center, maxLines = 2
+        )
+
+        // Velvet Green 4-Player Card Table
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF0A3823),
+            border = BorderStroke(3.dp, cardColors[activeColor].copy(alpha = 0.85f)),
+            shadowElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(14.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Opponent (North Bot)
+                Surface(
+                    shape = CircleShape,
+                    color = if (turn == 2) VaultPalette.Gold.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, if (turn == 2) VaultPalette.Gold else Color.White.copy(alpha = 0.2f))
+                ) {
+                    Text(
+                        "North Bot • ${hands[2].size} cards",
+                        fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+
+                // Middle Row: West Bot — Center Draw + Discard Pile — East Bot
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (turn == 1) VaultPalette.Gold.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, if (turn == 1) VaultPalette.Gold else Color.White.copy(alpha = 0.2f))
+                    ) {
+                        Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("West", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
+                            Text("${hands[1].size}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        }
+                    }
+
+                    // Draw Deck + Active Discard Card
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            onClick = {
+                                if (turn == 0 && !finished && pendingWildCard == null) {
+                                    drawCards(0, 1)
+                                    store.playCardSlide()
+                                    status = "Drew 1 card — passing turn."
+                                    turn = (turn + direction + 4) % 4
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFF1E293B),
+                            border = BorderStroke(2.dp, Color.White.copy(alpha = 0.7f)),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.width(68.dp).height(98.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("DRAW", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                    Text("${deck.size}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+                                }
+                            }
+                        }
+
+                        val discardBg = cardColors[activeColor]
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = discardBg,
+                            border = BorderStroke(3.dp, Color.White),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.width(74.dp).height(106.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+                                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(46.dp)) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(topCard.kind, fontSize = if (topCard.kind.length > 2) 13.sp else 20.sp, fontWeight = FontWeight.Black, color = discardBg)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (turn == 3) VaultPalette.Gold.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, if (turn == 3) VaultPalette.Gold else Color.White.copy(alpha = 0.2f))
+                    ) {
+                        Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("East", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
+                            Text("${hands[3].size}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        }
+                    }
+                }
+
+                // Active Turn & Direction Badge
+                Text(
+                    "${if (direction == 1) "↻ Clockwise" else "↺ Counter-Clockwise"} • Active: ${colorNames[activeColor]}",
+                    fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.85f)
+                )
+            }
+        }
+
+        // Wild Color Picker Strip when player taps a Wild / +4
+        pendingWildCard?.let { wc ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (0..3).forEach { cIdx ->
+                    Button(
+                        onClick = { pendingWildCard = null; commitCard(0, wc, cIdx) },
+                        colors = ButtonDefaults.buttonColors(containerColor = cardColors[cIdx], contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(40.dp)
+                    ) { Text(colorNames[cIdx], fontSize = 11.5.sp, fontWeight = FontWeight.Black) }
+                }
+            }
+        }
+
+        // Player's Interactive Scrollable Card Fan
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            myHand.forEach { card ->
+                val playable = turn == 0 && !finished && pendingWildCard == null && canPlay(card)
+                val bg = cardColors[card.colorIdx]
+                Surface(
+                    onClick = {
+                        if (!playable) { store.playError(); return@Surface }
+                        if (card.colorIdx == 4) pendingWildCard = card else commitCard(0, card, card.colorIdx)
+                    },
+                    shape = RoundedCornerShape(13.dp),
+                    color = if (playable) bg else bg.copy(alpha = 0.45f),
+                    border = BorderStroke(if (playable) 2.5.dp else 1.dp, if (playable) Color.White else Color.White.copy(alpha = 0.25f)),
+                    shadowElevation = if (playable) 6.dp else 1.dp,
+                    modifier = Modifier.width(60.dp).height(88.dp)
+                ) {
+                    Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
+                        Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(38.dp)) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    card.kind,
+                                    fontSize = if (card.kind.length > 2) 11.sp else 17.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (card.colorIdx == 4) Color(0xFF0F172A) else bg
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        OutlinedButton(
+            onClick = { roundSeed++ },
+            modifier = Modifier.fillMaxWidth().height(38.dp),
+            shape = RoundedCornerShape(12.dp)
+        ) { Text("Deal Fresh 4-Player Match", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+// ==================== WAVE 11 ENGINE 29: GRAVITY FRUIT MERGE (REAL 2D CIRCLE GRAVITY + SUIKA MERGE PHYSICS) ====================
+private data class FruitOrb(
+    val uid: Long,
+    val tier: Int, // 0=Cherry .. 9=Giant Watermelon
+    val x: Float,
+    val y: Float,
+    val vx: Float,
+    val vy: Float
+)
+
+@Composable
+fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
+    val fruitRadii = remember { listOf(0.040f, 0.052f, 0.064f, 0.078f, 0.092f, 0.108f, 0.124f, 0.140f, 0.158f, 0.178f) }
+    val fruitColors = remember {
+        listOf(
+            Color(0xFFEF4444), // 0 Cherry
+            Color(0xFFF43F5E), // 1 Strawberry
+            Color(0xFFA855F7), // 2 Grape
+            Color(0xFFF97316), // 3 Tangerine
+            Color(0xFFF59E0B), // 4 Orange
+            Color(0xFFDC2626), // 5 Apple
+            Color(0xFF84CC16), // 6 Pear
+            Color(0xFFFB7185), // 7 Peach
+            Color(0xFFEAB308), // 8 Pineapple
+            Color(0xFF16A34A)  // 9 Giant Watermelon
+        )
+    }
+    val fruitNames = remember { listOf("Cherry", "Berry", "Grape", "Citrus", "Orange", "Apple", "Pear", "Peach", "Pine", "Melon") }
+
+    var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
+    val targetScore = 400 + level * 220
+    var fruits by remember(game.id, level) { mutableStateOf<List<FruitOrb>>(emptyList()) }
+    var aimX by remember(game.id, level) { mutableStateOf(0.50f) }
+    var nextTier by remember(game.id, level) { mutableStateOf(0) }
+    var score by remember(game.id, level) { mutableStateOf(0) }
+    var uidSeq by remember(game.id, level) { mutableStateOf(1L) }
+    var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var dropCount by remember(game.id, level) { mutableStateOf(0) }
+    var overflowed by remember(game.id, level) { mutableStateOf(false) }
+
+    fun dropFruitAt(xNorm: Float) {
+        if (overflowed) return
+        val r = fruitRadii[nextTier]
+        val clampedX = xNorm.coerceIn(r + 0.03f, 1f - r - 0.03f)
+        fruits = fruits + FruitOrb(uidSeq++, nextTier, clampedX, 0.12f, 0f, 0.004f)
+        dropCount++
+        nextTier = Random(game.number * 41 + level * 19 + dropCount * 29).nextInt(0, 4)
+        store.playTap()
+    }
+
+    // 60fps Real 2D Circle Gravity + Rolling + Same-Tier Merge Physics!
+    LaunchedEffect(game.id, level, overflowed) {
+        val aspect = 0.72f
+        while (!overflowed) {
+            delay(16L)
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.0012f)
+            if (fruits.isEmpty()) continue
+
+            val list = fruits.toMutableList()
+            var mergedAny = false
+            var highestMergeTier = 0
+
+            repeat(3) {
+                for (i in list.indices) {
+                    val f = list[i]
+                    val r = fruitRadii[f.tier]
+                    var vx = f.vx * 0.985f
+                    var vy = (f.vy + 0.00055f).coerceAtMost(0.028f)
+                    var nx = f.x + vx * 0.33f
+                    var ny = f.y + vy * 0.33f * aspect
+
+                    // Glass jar walls & floor
+                    if (nx < r + 0.02f) { nx = r + 0.02f; vx = abs(vx) * 0.35f }
+                    if (nx > 0.98f - r) { nx = 0.98f - r; vx = -abs(vx) * 0.35f }
+                    val floorY = 0.97f - r * aspect
+                    if (ny > floorY) { ny = floorY; vy = -abs(vy) * 0.20f; vx *= 0.92f }
+                    list[i] = f.copy(x = nx, y = ny, vx = vx, vy = vy)
+                }
+
+                // Circle-circle collisions & same-tier merging
+                val removed = mutableSetOf<Int>()
+                val spawned = mutableListOf<FruitOrb>()
+                for (i in 0 until list.size) {
+                    if (i in removed) continue
+                    for (j in i + 1 until list.size) {
+                        if (j in removed) continue
+                        val a = list[i]; val b = list[j]
+                        val ra = fruitRadii[a.tier]; val rb = fruitRadii[b.tier]
+                        val dx = b.x - a.x
+                        val dy = (b.y - a.y) / aspect
+                        val d = hypot(dx, dy)
+                        val minD = ra + rb
+                        if (d < minD && d > 0.0001f) {
+                            if (a.tier == b.tier && a.tier < fruitRadii.lastIndex) {
+                                // MERGE INTO NEXT BIGGER FRUIT!
+                                removed += i; removed += j
+                                val nt = a.tier + 1
+                                val mx = (a.x + b.x) * 0.5f
+                                val my = (a.y + b.y) * 0.5f
+                                spawned += FruitOrb(uidSeq++, nt, mx, my, (a.vx + b.vx) * 0.3f, -0.005f)
+                                score += (nt + 1) * 20
+                                mergedAny = true
+                                highestMergeTier = max(highestMergeTier, nt)
+                                particles = (particles + spawnJuiceBurst(mx, my, fruitColors[nt], count = 14, speed = 0.017f, seed = score + nt * 17)).takeLast(90)
+                                break
+                            } else {
+                                val nx = dx / d; val ny = dy / d
+                                val overlap = (minD - d) * 0.50f
+                                val rvx = b.vx - a.vx; val rvy = b.vy - a.vy
+                                val velAlong = rvx * nx + rvy * ny
+                                var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
+                                if (velAlong < 0f) {
+                                    val imp = velAlong * 0.55f
+                                    avx += imp * nx; avy += imp * ny
+                                    bvx -= imp * nx; bvy -= imp * ny
+                                }
+                                list[i] = a.copy(x = a.x - nx * overlap, y = a.y - ny * overlap * aspect, vx = avx, vy = avy)
+                                list[j] = b.copy(x = b.x + nx * overlap, y = b.y + ny * overlap * aspect, vx = bvx, vy = bvy)
+                            }
+                        }
+                    }
+                }
+                if (removed.isNotEmpty()) {
+                    val kept = list.filterIndexed { idx, _ -> idx !in removed }
+                    list.clear()
+                    list.addAll(kept)
+                    list.addAll(spawned)
+                }
+            }
+
+            if (mergedAny) {
+                store.playCandyCascade(highestMergeTier.coerceIn(0, 7))
+                store.updateVaultBestScore(game, score)
+                if (score >= targetScore) {
+                    store.recordVaultWin(game, score, "${game.title} Lv.$level Harvest!")
+                    level += 1
+                    continue
+                }
+            }
+
+            // Overflow check (settled fruit above danger line)
+            if (list.any { it.y < 0.16f && abs(it.vy) < 0.002f && dropCount > 5 }) {
+                overflowed = true
+                store.recordVaultLoss(game, "Fruit Jar Overflowed! Score: $score")
+            }
+            fruits = list
+        }
+    }
+
+    val latestDrop by rememberUpdatedState(::dropFruitAt)
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Stage" to "Lv.$level", "Score" to "$score / $targetScore", "Next" to fruitNames[nextTier]))
+        Text("Drag across the glass jar to position your fruit, then release to drop & fuse matching fruits!", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val h = maxHeight
+            val w = minOf(maxWidth, h * 0.72f)
+            Surface(
+                modifier = Modifier.size(w, h),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF1A172B),
+                border = BorderStroke(3.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
+                shadowElevation = 6.dp
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(game.id, level) {
+                            detectDragGestures(
+                                onDragStart = { pos -> aimX = (pos.x / size.width).coerceIn(0.08f, 0.92f) },
+                                onDrag = { ch, _ -> ch.consume(); aimX = (ch.position.x / size.width).coerceIn(0.08f, 0.92f) },
+                                onDragEnd = { latestDrop(aimX) }
+                            )
+                        }
+                        .pointerInput(game.id, level) {
+                            detectTapGestures { pos ->
+                                aimX = (pos.x / size.width).coerceIn(0.08f, 0.92f)
+                                latestDrop(aimX)
+                            }
+                        }
+                ) {
+                    val gw = size.width; val gh = size.height
+                    // Danger overflow line
+                    drawLine(
+                        VaultPalette.Coral.copy(alpha = 0.45f),
+                        Offset(10f, gh * 0.18f), Offset(gw - 10f, gh * 0.18f),
+                        strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                    )
+                    // Aim vertical drop guideline + poised glossy fruit preview!
+                    if (!overflowed) {
+                        val ax = aimX * gw
+                        drawLine(Color.White.copy(alpha = 0.35f), Offset(ax, gh * 0.12f), Offset(ax, gh * 0.95f), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 8f)))
+                        val nr = fruitRadii[nextTier] * gw
+                        val nc = fruitColors[nextTier]
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), nc), center = Offset(ax - nr * 0.3f, gh * 0.10f - nr * 0.3f), radius = nr * 1.4f),
+                            radius = nr, center = Offset(ax, gh * 0.10f)
+                        )
+                    }
+                    // Draw all 3D glossy physics fruit orbs!
+                    fruits.forEach { f ->
+                        val r = fruitRadii[f.tier] * gw
+                        val cx = f.x * gw; val cy = f.y * gh
+                        val col = fruitColors[f.tier]
+                        drawCircle(Color.Black.copy(alpha = 0.30f), radius = r, center = Offset(cx + 2f, cy + 3f))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color.White.copy(alpha = 0.58f), col, col.copy(alpha = 0.72f)),
+                                center = Offset(cx - r * 0.32f, cy - r * 0.32f),
+                                radius = r * 1.35f
+                            ),
+                            radius = r, center = Offset(cx, cy)
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.22f, center = Offset(cx - r * 0.32f, cy - r * 0.32f))
+                        // Cute leaf stem on top of larger fruits
+                        if (f.tier >= 3) {
+                            drawOval(Color(0xFF22C55E), topLeft = Offset(cx - r * 0.12f, cy - r * 1.12f), size = Size(r * 0.35f, r * 0.20f))
+                        }
+                    }
+                    drawJuiceParticles(particles)
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { dropFruitAt(aimX) }, modifier = Modifier.weight(1.2f).height(40.dp), shape = RoundedCornerShape(12.dp)) {
+                Text("Drop ${fruitNames[nextTier]} ↓", fontSize = 12.sp, fontWeight = FontWeight.Black)
+            }
+            OutlinedButton(
+                onClick = { fruits = emptyList(); score = 0; dropCount = 0; overflowed = false },
+                modifier = Modifier.weight(0.8f).height(40.dp), shape = RoundedCornerShape(12.dp)
+            ) { Text("Clear Jar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+// ==================== WAVE 11 ENGINE 30: NEON CUBE JUMP DASH (60FPS RHYTHM PLATFORMER) ====================
+private data class DashObstacle(val x: Float, val isBlock: Boolean, val h: Float)
+
+@Composable
+fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
+    val accent = Color(game.accentHex)
+    var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
+    var running by remember(game.id, level) { mutableStateOf(false) }
+    var cubeY by remember(game.id, level) { mutableStateOf(0f) } // height above ground (0..0.55)
+    var cubeVy by remember(game.id, level) { mutableStateOf(0f) }
+    var cubeRot by remember(game.id, level) { mutableStateOf(0f) }
+    var distance by remember(game.id, level) { mutableStateOf(0) }
+    var obstacles by remember(game.id, level) {
+        mutableStateOf(listOf(DashObstacle(0.85f, false, 0.10f), DashObstacle(1.35f, true, 0.12f), DashObstacle(1.85f, false, 0.10f)))
+    }
+    var trail by remember(game.id, level) { mutableStateOf<List<Offset>>(emptyList()) }
+    var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    val targetDist = 450 + level * 150
+
+    fun jumpNow() {
+        if (!running) running = true
+        if (cubeY <= 0.02f) {
+            cubeVy = 0.032f
+            store.playBubblePop()
+        }
+    }
+
+    LaunchedEffect(running, level, game.id) {
+        var tick = 0
+        while (running) {
+            delay(16L)
+            tick++
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.0012f)
+
+            // Cube gravity & spin in air!
+            var ny = cubeY + cubeVy
+            var nvy = cubeVy - 0.0021f
+            if (ny <= 0f) {
+                ny = 0f; nvy = 0f
+                cubeRot = (kotlin.math.round(cubeRot / 90f) * 90f)
+            } else {
+                cubeRot += 6.2f
+            }
+            cubeY = ny; cubeVy = nvy
+            trail = (trail + Offset(0.22f, 0.76f - ny)).takeLast(12)
+
+            val spd = 0.015f + (level * 0.0012f).coerceAtMost(0.010f)
+            val moved = obstacles.map { it.copy(x = it.x - spd) }.filter { it.x > -0.15f }.toMutableList()
+            if (moved.isEmpty() || moved.last().x < 0.72f) {
+                val rng = Random(game.number * 31 + level * 53 + tick * 17)
+                moved += DashObstacle(1.12f + rng.nextFloat() * 0.25f, isBlock = rng.nextBoolean(), h = 0.095f + rng.nextFloat() * 0.035f)
+            }
+
+            // Collision with spikes / blocks
+            val hit = moved.any { o ->
+                abs(o.x - 0.22f) < 0.055f && ny < o.h * 0.85f
+            }
+            if (hit) {
+                running = false
+                particles = spawnJuiceBurst(0.22f, 0.76f - ny, accent, count = 18, speed = 0.020f, seed = tick)
+                store.updateVaultBestScore(game, distance)
+                store.recordVaultLoss(game, "Crashed at ${distance}m! Tap Jump to retry.")
+                distance = 0; cubeY = 0f; cubeVy = 0f; cubeRot = 0f; trail = emptyList()
+                obstacles = listOf(DashObstacle(0.90f, false, 0.10f), DashObstacle(1.42f, true, 0.12f))
+            } else {
+                obstacles = moved
+                distance += 2
+                if (distance >= targetDist) {
+                    running = false
+                    store.recordVaultWin(game, distance, "${game.title} Lv.$level Completed!")
+                    level += 1
+                }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 540.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Stage" to "Lv.$level", "Run" to "${distance}m / ${targetDist}m", "Speed" to "${100 + level * 8}%"))
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF0A0D1E),
+            border = BorderStroke(2.5.dp, accent.copy(alpha = 0.75f))
+        ) {
+            Canvas(
+                modifier = Modifier.fillMaxSize().pointerInput(game.id, level) {
+                    detectTapGestures { jumpNow() }
+                }
+            ) {
+                val w = size.width; val h = size.height
+                val groundY = h * 0.80f
+                // Neon grid horizon backdrop
+                for (i in 1..6) {
+                    drawLine(accent.copy(alpha = 0.10f), Offset(0f, groundY - i * h * 0.11f), Offset(w, groundY - i * h * 0.11f), strokeWidth = 1.2f)
+                }
+                // Glowing neon floor
+                drawRect(Color(0xFF151C36), Offset(0f, groundY), Size(w, h - groundY))
+                drawLine(accent, Offset(0f, groundY), Offset(w, groundY), strokeWidth = 4f)
+
+                // Spikes & glowing blocks
+                obstacles.forEach { o ->
+                    val ox = o.x * w
+                    val oh = o.h * h
+                    if (o.isBlock) {
+                        drawRoundRect(VaultPalette.Coral, Offset(ox - 18f, groundY - oh), Size(36f, oh), CornerRadius(6f, 6f))
+                        drawRoundRect(Color.White.copy(alpha = 0.65f), Offset(ox - 18f, groundY - oh), Size(36f, oh), CornerRadius(6f, 6f), style = Stroke(2f))
+                    } else {
+                        val spike = Path().apply {
+                            moveTo(ox, groundY - oh)
+                            lineTo(ox + 18f, groundY)
+                            lineTo(ox - 18f, groundY)
+                            close()
+                        }
+                        drawPath(spike, VaultPalette.Coral)
+                        drawPath(spike, Color.White.copy(alpha = 0.8f), style = Stroke(2f))
+                    }
+                }
+
+                // Glowing ribbon trail
+                trail.forEachIndexed { idx, pt ->
+                    val f = (idx + 1).toFloat() / (trail.size + 1)
+                    drawCircle(accent.copy(alpha = f * 0.45f), radius = 12f * f, center = Offset(pt.x * w, pt.y * h))
+                }
+
+                // Rotating 3D-shaded Neon Cube
+                val cubeSize = 36f
+                val cx = w * 0.22f
+                val cy = groundY - cubeSize / 2f - cubeY * h
+                rotate(degrees = cubeRot, pivot = Offset(cx, cy)) {
+                    drawRoundRect(accent, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(7f, 7f))
+                    drawRoundRect(Color.White, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(7f, 7f), style = Stroke(2.5f))
+                    // Cute expressive cube eyes
+                    drawCircle(Color(0xFF0F172A), radius = 4f, center = Offset(cx + 5f, cy - 4f))
+                    drawCircle(Color(0xFF0F172A), radius = 4f, center = Offset(cx - 5f, cy - 4f))
+                }
+                drawJuiceParticles(particles)
+            }
+        }
+        Button(onClick = { jumpNow() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)) {
+            Text(if (running) "TAP ANYWHERE TO JUMP ▲" else "▶ Launch Neon Cube Jump", fontSize = 13.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+// ==================== WAVE 11 ENGINE 31: SKY TOWER STACK (60FPS OSCILLATING SLAB + OVERHANG SLICE) ====================
+private data class StackSlab(val x: Float, val width: Float, val color: Color)
+
+@Composable
+fun SkyTowerStackEngine(game: VaultGame, store: TopGamesStore) {
+    val palette = remember {
+        listOf(
+            Color(0xFF38BDF8), Color(0xFF818CF8), Color(0xFFC084FC),
+            Color(0xFFF472B6), Color(0xFFFB7185), Color(0xFFFB923C),
+            Color(0xFFFACC15), Color(0xFF34D399)
+        )
+    }
+    var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
+    val goalFloors = 12 + level * 3
+    var stack by remember(game.id, level) { mutableStateOf(listOf(StackSlab(0.50f, 0.56f, palette[0]))) }
+    var moverX by remember(game.id, level) { mutableStateOf(0.25f) }
+    var moverDir by remember(game.id, level) { mutableStateOf(1f) }
+    var perfectStreak by remember(game.id, level) { mutableStateOf(0) }
+    var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var failed by remember(game.id, level) { mutableStateOf(false) }
+
+    LaunchedEffect(game.id, level, failed, stack.size) {
+        while (!failed) {
+            delay(16L)
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.001f)
+            val spd = 0.011f + (stack.size * 0.0005f).coerceAtMost(0.012f)
+            var nx = moverX + moverDir * spd
+            if (nx > 0.84f) { nx = 0.84f; moverDir = -1f }
+            if (nx < 0.16f) { nx = 0.16f; moverDir = 1f }
+            moverX = nx
+        }
+    }
+
+    fun dropSlab() {
+        if (failed) {
+            stack = listOf(StackSlab(0.50f, 0.56f, palette[0])); failed = false; perfectStreak = 0
+            return
+        }
+        val top = stack.last()
+        val prevL = top.x - top.width / 2f; val prevR = top.x + top.width / 2f
+        val curL = moverX - top.width / 2f; val curR = moverX + top.width / 2f
+        val ovL = max(prevL, curL); val ovR = min(prevR, curR)
+        val overlapW = ovR - ovL
+        if (overlapW <= 0.025f) {
+            failed = true
+            store.recordVaultLoss(game, "Tower Toppled at Floor ${stack.size}! Tap to rebuild.")
+            return
+        }
+        val isPerfect = abs(moverX - top.x) < 0.028f
+        val finalW = if (isPerfect) (top.width + 0.02f).coerceAtMost(0.56f) else overlapW
+        val finalX = if (isPerfect) top.x else (ovL + ovR) / 2f
+        val col = palette[stack.size % palette.size]
+        stack = stack + StackSlab(finalX, finalW, col)
+        if (isPerfect) {
+            perfectStreak++
+            particles = (particles + spawnJuiceBurst(finalX, 0.36f, VaultPalette.Gold, count = 16, speed = 0.016f, seed = stack.size * 19)).takeLast(80)
+            store.playCandyCascade(perfectStreak.coerceAtMost(7))
+        } else {
+            perfectStreak = 0
+            store.playWoodPieceThud()
+        }
+        if (stack.size >= goalFloors) {
+            store.recordVaultWin(game, stack.size * 30 + perfectStreak * 25, "${game.title} Lv.$level Skyscraper Built!")
+            level += 1
+        }
+    }
+
+    Column(
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        VaultStatBar(listOf("Tower" to "Lv.$level", "Floors" to "${stack.size} / $goalFloors", "Perfect" to if (perfectStreak > 0) "★ ${perfectStreak}×" else "—"))
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF0C1226),
+            border = BorderStroke(2.dp, palette[stack.size % palette.size].copy(alpha = 0.7f))
+        ) {
+            Canvas(
+                modifier = Modifier.fillMaxSize().pointerInput(game.id, level) {
+                    detectTapGestures { dropSlab() }
+                }
+            ) {
+                val w = size.width; val h = size.height
+                val slabH = h * 0.068f
+                val visible = stack.takeLast(10)
+                val baseY = h * 0.90f
+                visible.forEachIndexed { idx, s ->
+                    val y = baseY - (idx + 1) * slabH
+                    val sw = s.width * w
+                    val sx = s.x * w - sw / 2f
+                    drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(sx + 3f, y + 4f), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
+                    drawRoundRect(s.color, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
+                    drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(sx + 4f, y + 2f), Size(sw - 8f, slabH * 0.28f), CornerRadius(4f, 4f))
+                }
+                // Oscillating active slab ready to drop!
+                if (!failed) {
+                    val top = stack.last()
+                    val y = baseY - (visible.size + 1) * slabH
+                    val sw = top.width * w
+                    val sx = moverX * w - sw / 2f
+                    val activeCol = palette[stack.size % palette.size]
+                    drawRoundRect(activeCol, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
+                    drawRoundRect(Color.White, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f), style = Stroke(2.2f))
+                }
+                drawJuiceParticles(particles)
+            }
+        }
+        Button(onClick = { dropSlab() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)) {
+            Text(if (failed) "Rebuild Tower" else "DROP BLOCK ↓", fontSize = 13.5.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}

@@ -436,7 +436,7 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
     }
 }
 
-// ==================== WAVE 4 ENGINE 10: ANIMATED 3D DICE STRATEGY (FARKLE / PIG / SHUTBOX) ====================
+// ==================== WAVE 4 ENGINE 10: TRUE 3D TUMBLING DICE STRATEGY (FARKLE / PIG / SHUTBOX) ====================
 @Composable
 fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
     val scope = rememberCoroutineScope()
@@ -449,19 +449,20 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
     var turnPot by remember(game.id, level) { mutableStateOf(0) }
     var dice by remember(game.id, level) { mutableStateOf(List(diceCount) { (it % 6) + 1 }) }
     var rolling by remember(game.id) { mutableStateOf(false) }
-    var msg by remember(game.id, level) { mutableStateOf("Roll to build turn points — Bank before hitting a Bust!") }
-    val spin = remember { Animatable(0f) }
+    var rollSeq by remember(game.id) { mutableStateOf(0) }
+    var msg by remember(game.id, level) { mutableStateOf("Tap Roll to toss 3D wooden dice — Bank before hitting a Bust!") }
 
     fun rollNow() {
         if (rolling) return
-        rolling = true; store.playDiceRattle()
+        rolling = true
+        val rng = Random(currentEpochMillis().toInt() + banked * 17 + turnPot * 7 + rollSeq * 31)
+        val rolled = List(diceCount) { rng.nextInt(1, 7) }
+        dice = rolled
+        rollSeq++
+        store.playDiceRattle()
         scope.launch {
-            spin.snapTo(0f)
-            launch { spin.animateTo(360f, tween(340, easing = FastOutSlowInEasing)) }
-            val rng = Random(currentEpochMillis().toInt() + banked * 17 + turnPot * 7)
-            repeat(4) { dice = List(diceCount) { rng.nextInt(1, 7) }; delay(70L) }
-            val rolled = List(diceCount) { rng.nextInt(1, 7) }
-            dice = rolled; rolling = false
+            delay(540L)
+            rolling = false
             val sum = rolled.sum()
             val bust = if (diceCount == 2) (1 in rolled && rolled[0] != rolled[1]) else (rolled.count { it == 1 } == 0 && rolled.count { it == 5 } == 0 && rolled.distinct().size == diceCount)
             if (bust) {
@@ -476,7 +477,7 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
 
     fun bankNow() {
         if (turnPot <= 0 || rolling) return
-        banked += turnPot; turnPot = 0; store.playClack()
+        banked += turnPot; turnPot = 0; store.playWoodPieceThud()
         if (banked >= targetGoal) {
             store.recordVaultWin(game, banked, "${game.title} Lv.$level Goal Reached!")
             level += 1; banked = 0; turnPot = 0
@@ -496,35 +497,23 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
                 shape = RoundedCornerShape(24.dp),
                 color = Color(0xFF0E2920),
                 border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth().height(210.dp)
+                modifier = Modifier.fillMaxWidth().height(216.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    dice.forEach { face ->
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFFFFFDF7),
-                            border = BorderStroke(2.dp, accent),
-                            shadowElevation = 6.dp,
-                            modifier = Modifier.size(if (diceCount == 2) 76.dp else 56.dp).graphicsLayer { rotationZ = spin.value }
-                        ) {
-                            Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-                                val w = size.width; val h = size.height; val r = size.minDimension * 0.14f
-                                val col = if (face == 1 || face == 6) Color(0xFFDC2626) else Color(0xFF0F172A)
-                                val pts = when (face) {
-                                    1 -> listOf(Offset(w * .5f, h * .5f))
-                                    2 -> listOf(Offset(w * .22f, h * .22f), Offset(w * .78f, h * .78f))
-                                    3 -> listOf(Offset(w * .22f, h * .22f), Offset(w * .5f, h * .5f), Offset(w * .78f, h * .78f))
-                                    4 -> listOf(Offset(w * .22f, h * .22f), Offset(w * .78f, h * .22f), Offset(w * .22f, h * .78f), Offset(w * .78f, h * .78f))
-                                    5 -> listOf(Offset(w * .22f, h * .22f), Offset(w * .78f, h * .22f), Offset(w * .5f, h * .5f), Offset(w * .22f, h * .78f), Offset(w * .78f, h * .78f))
-                                    else -> listOf(Offset(w * .22f, h * .2f), Offset(w * .78f, h * .2f), Offset(w * .22f, h * .5f), Offset(w * .78f, h * .5f), Offset(w * .22f, h * .8f), Offset(w * .78f, h * .8f))
-                                }
-                                pts.forEach { drawCircle(col, radius = r, center = it) }
-                            }
-                        }
+                    dice.forEachIndexed { idx, face ->
+                        Real3DTumblingDie(
+                            value = face,
+                            rolling = rolling,
+                            rollSeq = rollSeq + idx * 0,
+                            accent = accent,
+                            enabled = !rolling,
+                            size = if (diceCount == 2) 92.dp else 62.dp,
+                            onRoll = { rollNow() }
+                        )
                     }
                 }
             }
@@ -532,7 +521,7 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { rollNow() }, enabled = !rolling, modifier = Modifier.weight(1.3f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
-                Text("🎲 Roll Dice", fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text("🎲 Toss 3D Dice", fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
             OutlinedButton(onClick = { bankNow() }, enabled = turnPot > 0 && !rolling, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Bank +$turnPot", fontSize = 13.sp, fontWeight = FontWeight.Black)

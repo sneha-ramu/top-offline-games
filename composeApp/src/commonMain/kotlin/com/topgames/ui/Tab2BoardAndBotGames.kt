@@ -1534,24 +1534,16 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                     drawPath(Path().apply { moveTo(leftX, botY); lineTo(cx, cy); lineTo(rightX, botY); close() }, ludoRed)
                     drawRect(Color(0xFF1E293B), Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2f))
 
-                    fun drawPin(center: Offset, fill: Color, highlight: Boolean) {
-                        val r = cell * 0.43f
-                        if (highlight) drawCircle(Color(0xFFFACC15).copy(alpha = 0.65f), radius = r * 1.55f, center = center)
-                        drawCircle(Color.Black.copy(alpha = 0.28f), radius = r * 1.04f, center = Offset(center.x, center.y + 2f))
-                        drawCircle(Color.White, radius = r, center = center)
-                        drawCircle(Color(0xFF0F172A), radius = r, center = center, style = Stroke(width = 1.6f))
-                        drawCircle(fill, radius = r * 0.72f, center = center)
-                        drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.24f, center = Offset(center.x - r * 0.24f, center.y - r * 0.24f))
-                    }
-
                     activePlayers.forEach { pIdx ->
                         allTokens[pIdx].forEachIndexed { idx, prog ->
                             val (tr, tc) = ludoTokenCoord4P(pIdx, idx, prog)
                             val jitter = if (prog >= 0) Offset((pIdx - 1.5f) * cell * 0.08f, (idx - 1.5f) * cell * 0.06f) else Offset.Zero
-                            drawPin(
+                            draw3DBoardPawn(
                                 center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
-                                fill = ludoColors[pIdx],
-                                highlight = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves
+                                radius = cell * 0.44f,
+                                color = ludoColors[pIdx],
+                                highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
+                                liftPx = if (animatingHop && curPlayer == pIdx) cell * 0.24f else 0f
                             )
                         }
                     }
@@ -1559,17 +1551,19 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Tactile Spinning Pip Die Dock
+        // True 3D Tumbling Cube Die Dock
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedPipDie(
+            Real3DTumblingDie(
                 value = dieVal,
                 rolling = rolling,
-                accentColor = ludoColors[curPlayer],
+                rollSeq = rollSeq,
+                accent = ludoColors[curPlayer],
                 enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn,
+                size = 76.dp,
                 onRoll = { triggerRoll(isHumanTap = true) }
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1852,12 +1846,6 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                         }
 
                         // 3. Animated 3D Pawns (supports smooth ladder climb & snake slide interpolation)
-                        fun drawToken(pt: Offset, fill: Color) {
-                            drawCircle(Color.Black.copy(alpha = 0.35f), radius = cell * 0.32f, center = Offset(pt.x, pt.y + 2f))
-                            drawCircle(Color.White, radius = cell * 0.30f, center = pt)
-                            drawCircle(fill, radius = cell * 0.22f, center = pt)
-                            drawCircle(Color.White.copy(alpha = 0.48f), radius = cell * 0.08f, center = Offset(pt.x - cell * 0.07f, pt.y - cell * 0.07f))
-                        }
                         val offsets = listOf(Offset(-0.16f, -0.14f), Offset(0.16f, -0.14f), Offset(-0.16f, 0.14f), Offset(0.16f, 0.14f))
                         for (i in 0 until playerCount) {
                             val gl = glideOverlay
@@ -1870,7 +1858,13 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val shared = (0 until playerCount).count { positions[it] == positions[i] } > 1
                                 if (shared) base + Offset(offsets[i].x * cell, offsets[i].y * cell) else base
                             }
-                            drawToken(pt, pawnColors[i])
+                            draw3DBoardPawn(
+                                center = pt,
+                                radius = cell * 0.30f,
+                                color = pawnColors[i],
+                                highlighted = !done && turnIdx % playerCount == i,
+                                liftPx = if (moving && turnIdx % playerCount == i) cell * 0.22f else 0f
+                            )
                         }
                     }
                 }
@@ -1882,11 +1876,13 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AnimatedPipDie(
+            Real3DTumblingDie(
                 value = dieVal,
                 rolling = rolling,
-                accentColor = pawnColors[turnIdx % pawnColors.size],
+                rollSeq = rollSeq,
+                accent = pawnColors[turnIdx % pawnColors.size],
                 enabled = !done && !moving && !isBotTurn,
+                size = 76.dp,
                 onRoll = { triggerRoll(isHumanTap = true) }
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

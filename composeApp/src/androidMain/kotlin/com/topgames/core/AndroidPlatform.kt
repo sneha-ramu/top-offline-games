@@ -45,6 +45,11 @@ actual class VaultSoundEngine actual constructor() {
         playMelody(SharedGameSoundSynth.WIN_FANFARE, 85)
     }
 
+    actual fun playSamples(samples: ShortArray) {
+        if (samples.isEmpty()) return
+        thread(isDaemon = true) { playPcm(samples) }
+    }
+
     @Volatile private var activeProfile: GameMusicProfile? = null
 
     actual fun startAmbientMusic() = startGameMusic(GameMusicProfile.LOGIC_LOFI)

@@ -61,27 +61,34 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
     var dragVec by remember(game.id, level) { mutableStateOf(Offset.Zero) }
     var shotsLeft by remember(game.id, level) { mutableStateOf(4) }
     var score by remember(game.id, level) { mutableStateOf(0) }
+    var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var ballTrail by remember(game.id, level) { mutableStateOf<List<Offset>>(emptyList()) }
     val wind = remember(game.id, level) { ((level + game.variantIndex) % 5 - 2) * 0.00018f }
 
-    LaunchedEffect(flying, game.id, level) {
-        while (flying) {
+    LaunchedEffect(flying, game.id, level, particles.isNotEmpty()) {
+        while (flying || particles.isNotEmpty()) {
             delay(16L)
+            if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.0008f)
+            if (!flying) continue
             ballX += vx; ballY += vy
             vx += wind
             vx *= 0.992f; vy *= 0.992f
-            if (ballX < 0.06f) { ballX = 0.06f; vx = abs(vx) * 0.8f; store.playTap() }
-            if (ballX > 0.94f) { ballX = 0.94f; vx = -abs(vx) * 0.8f; store.playTap() }
+            ballTrail = (ballTrail + Offset(ballX, ballY)).takeLast(10)
+            if (ballX < 0.06f) { ballX = 0.06f; vx = abs(vx) * 0.8f; store.playCushionThud() }
+            if (ballX > 0.94f) { ballX = 0.94f; vx = -abs(vx) * 0.8f; store.playCushionThud() }
 
             var hitNow = false
             targets = targets.map { t ->
                 if (!t.knocked && hypot(t.x - ballX, t.y - ballY) < 0.095f) {
-                    hitNow = true; score += 45; t.copy(knocked = true)
+                    hitNow = true; score += 45
+                    particles = (particles + spawnJuiceBurst(t.x, t.y, VaultPalette.Gold, count = 12, speed = 0.016f, seed = score + 7)).takeLast(80)
+                    t.copy(knocked = true)
                 } else t
             }
-            if (hitNow) store.playBubblePop()
+            if (hitNow) store.playBilliardClack(0.9)
 
             if (ballY < 0.04f || hypot(vx, vy) < 0.0025f) {
-                flying = false; ballX = 0.50f; ballY = 0.84f; vx = 0f; vy = 0f
+                flying = false; ballX = 0.50f; ballY = 0.84f; vx = 0f; vy = 0f; ballTrail = emptyList()
                 if (targets.all { it.knocked }) {
                     store.recordVaultWin(game, score + shotsLeft * 40, "${game.title} Stage $level Strike!")
                     level += 1
@@ -116,7 +123,7 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                             if (!flying && shotsLeft > 0 && hypot(dragVec.x, dragVec.y) > 14f) {
                                 vx = (-dragVec.x / size.width * 0.14f).coerceIn(-0.032f, 0.032f)
                                 vy = (-dragVec.y / size.height * 0.14f).coerceIn(-0.042f, -0.012f)
-                                shotsLeft--; flying = true; store.playClack()
+                                shotsLeft--; flying = true; store.playWoodPieceThud()
                             }
                             dragVec = Offset.Zero
                         },
@@ -125,7 +132,6 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
-                // Bullseye target rings for Archery / Curling
                 if (game.variantTag == "ARCHERY" || game.variantTag == "CURLING") {
                     val tc = Offset(w * 0.5f, h * 0.22f)
                     drawCircle(VaultPalette.Sky, radius = w * 0.22f, center = tc)
@@ -133,28 +139,37 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                     drawCircle(VaultPalette.Coral, radius = w * 0.09f, center = tc)
                     drawCircle(VaultPalette.Gold, radius = w * 0.04f, center = tc)
                 }
-                // Pins / targets
                 targets.forEach { t ->
                     val pt = Offset(t.x * w, t.y * h)
                     if (!t.knocked) {
+                        drawCircle(Color.Black.copy(alpha = 0.32f), radius = 17f, center = Offset(pt.x + 2f, pt.y + 3f))
                         drawCircle(Color.White, radius = 16f, center = pt)
-                        drawCircle(VaultPalette.Coral, radius = 9f, center = pt)
+                        drawCircle(VaultPalette.Coral, radius = 9.5f, center = pt)
+                        drawCircle(Color.White.copy(alpha = 0.6f), radius = 4f, center = Offset(pt.x - 4f, pt.y - 4f))
                     } else {
                         drawCircle(VaultPalette.Emerald.copy(alpha = 0.35f), radius = 14f, center = pt)
                     }
                 }
-                // Aim trajectory dots
-                if (!flying && hypot(dragVec.x, dragVec.y) > 10f) {
+                // Always-visible aim guide (brighter when pulling back!)
+                if (!flying) {
                     val bx = ballX * w; val by = ballY * h
-                    val avx = (-dragVec.x * 0.22f).coerceIn(-60f, 60f)
-                    val avy = (-dragVec.y * 0.22f).coerceIn(-85f, -15f)
-                    for (k in 1..10) {
-                        drawCircle(Color.White.copy(alpha = 0.78f - k * 0.06f), radius = 4f, center = Offset(bx + avx * k * 0.35f, by + avy * k * 0.35f))
+                    val avx = if (hypot(dragVec.x, dragVec.y) > 10f) (-dragVec.x * 0.22f).coerceIn(-60f, 60f) else 0f
+                    val avy = if (hypot(dragVec.x, dragVec.y) > 10f) (-dragVec.y * 0.22f).coerceIn(-85f, -15f) else -42f
+                    val alphaMult = if (hypot(dragVec.x, dragVec.y) > 10f) 0.85f else 0.35f
+                    for (k in 1..9) {
+                        drawCircle(Color.White.copy(alpha = (alphaMult - k * 0.04f).coerceAtLeast(0.08f)), radius = 4f, center = Offset(bx + avx * k * 0.35f, by + avy * k * 0.35f))
                     }
                 }
-                // Ball / projectile
-                drawCircle(accent, radius = 18f, center = Offset(ballX * w, ballY * h))
-                drawCircle(Color.White, radius = 18f, center = Offset(ballX * w, ballY * h), style = Stroke(3f))
+                ballTrail.forEachIndexed { idx, pt ->
+                    val frac = (idx + 1).toFloat() / (ballTrail.size + 1)
+                    drawCircle(accent.copy(alpha = frac * 0.42f), radius = 14f * frac, center = Offset(pt.x * w, pt.y * h))
+                }
+                val bp = Offset(ballX * w, ballY * h)
+                drawCircle(Color.Black.copy(alpha = 0.36f), radius = 19f, center = Offset(bp.x + 2f, bp.y + 3f))
+                drawCircle(accent, radius = 18f, center = bp)
+                drawCircle(Color.White, radius = 18f, center = bp, style = Stroke(3f))
+                drawCircle(Color.White.copy(alpha = 0.65f), radius = 5f, center = Offset(bp.x - 5f, bp.y - 5f))
+                drawJuiceParticles(particles)
             }
         }
         OutlinedButton(onClick = { targets = makeTargets(level); shotsLeft = 4; score = 0; flying = false }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {

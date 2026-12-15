@@ -43,6 +43,18 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         EngineFamily.MATH_BLITZ -> MathBlitzEngine(game, store)
         EngineFamily.MUSIC_INSTRUMENT -> MusicInstrumentEngine(game, store)
         EngineFamily.CREATIVE_ZEN_CANVAS -> CreativeZenCanvasEngine(game, store)
+        EngineFamily.COLOR_MATCH_CARDS -> ColorMatch4PCardsEngine(game, store)
+        EngineFamily.GRAVITY_FRUIT_MERGE -> GravityFruitMergeEngine(game, store)
+        EngineFamily.CUBE_JUMP_DASH -> CubeJumpDashEngine(game, store)
+        EngineFamily.SKY_TOWER_STACK -> SkyTowerStackEngine(game, store)
+        EngineFamily.ASMR_POP_IT_3D -> AsmrPopIt3DEngine(game, store)
+        EngineFamily.ASMR_NEWTON_CHIMES -> AsmrNewtonChimesEngine(game, store)
+        EngineFamily.ASMR_KINETIC_SAND -> AsmrKineticSandEngine(game, store)
+        EngineFamily.KIDS_TAP_COLORING -> KidsTapColoringEngine(game, store)
+        EngineFamily.KIDS_JIGSAW_SNAP -> KidsJigsawSnapEngine(game, store)
+        EngineFamily.KIDS_TRACING_PAD -> KidsTracingPadEngine(game, store)
+        EngineFamily.PARTY_TANK_RICOCHET -> PartyTankRicochetEngine(game, store)
+        EngineFamily.PARTY_SUMO_RING -> PartySumoRingEngine(game, store)
     }
 }
 

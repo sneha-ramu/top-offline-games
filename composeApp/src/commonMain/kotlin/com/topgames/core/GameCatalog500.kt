@@ -35,7 +35,19 @@ enum class EngineFamily {
     COGNITIVE_GYM,
     MATH_BLITZ,
     MUSIC_INSTRUMENT,
-    CREATIVE_ZEN_CANVAS
+    CREATIVE_ZEN_CANVAS,
+    COLOR_MATCH_CARDS,
+    GRAVITY_FRUIT_MERGE,
+    CUBE_JUMP_DASH,
+    SKY_TOWER_STACK,
+    ASMR_POP_IT_3D,
+    ASMR_NEWTON_CHIMES,
+    ASMR_KINETIC_SAND,
+    KIDS_TAP_COLORING,
+    KIDS_JIGSAW_SNAP,
+    KIDS_TRACING_PAD,
+    PARTY_TANK_RICOCHET,
+    PARTY_SUMO_RING
 }
 
 data class VaultGame(
@@ -1024,11 +1036,36 @@ object GameCatalog500 {
             )
         )
 
+        // #501–#1000: Wave 11–18 Viral Hit & Curated Studio Expansion (deduplicated strictly against #1–#500)
+        val seenTitles = list.map { it.title }.toMutableSet()
+        val seenIds = list.map { it.id }.toMutableSet()
+        val next500 = GameCatalogExpansion1000.buildNext500(startNum = list.size + 1).map { g ->
+            var safeTitle = g.title
+            var n = 2
+            while (safeTitle in seenTitles) {
+                safeTitle = "${g.title} Studio"
+                if (safeTitle in seenTitles) safeTitle = "${g.title} Pro $n"
+                n++
+            }
+            seenTitles += safeTitle
+            seenIds += g.id
+            if (safeTitle == g.title) g else g.copy(title = safeTitle)
+        }
+        list += next500
+
+        // #1001–#5000: Wave 19–40 Complete 5,000-Game 10-Pillar Expansion across all 40 Core Engines
+        list += GameCatalogExpansion5000.buildNext4000(
+            startNum = list.size + 1,
+            existingTitles = seenTitles,
+            existingIds = seenIds
+        )
+
         list.toList()
     }
 
     private val byIdMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.id } }
 
+    fun byId(id: String): VaultGame? = byIdMap[id]
     fun fromId(id: String): VaultGame = byIdMap[id] ?: allGames.first()
     fun fromLegacy(gameId: GameId): VaultGame = byIdMap[gameId.id] ?: allGames.first()
     fun byCategory(category: GameCategory): List<VaultGame> = allGames.filter { it.category == category }
