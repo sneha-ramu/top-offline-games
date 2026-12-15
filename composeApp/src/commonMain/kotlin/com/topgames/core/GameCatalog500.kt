@@ -175,14 +175,24 @@ object GameCatalog500 {
         // #71–#100: 30 Standalone Hero Engine Hits
         list += CuratedFlagship100.buildDistinct30(startNum = list.size + 1)
 
-        // #101–#5000: 4,900 Global World Games across 40 Core Engines & 10 Pillars
+        // #101–#105: 5 Brand-New Play Store Top-Charts Flagships (Piano Tiles, Hill Climb, Slingshot, Crosswalk, Crowd Gate)
+        list += PlayStoreExpansion1000.buildPlayStoreTop5Flagships(startNum = list.size + 1)
+
+        // #106–#1155: 1,050 Unique Zero-Duplicate Play-Store-Inspired Offline Games
+        val existingAfterFlagships = list.map { it.title }.toSet()
+        list += PlayStoreExpansion1000.buildUnique1050PlayStoreGames(
+            startNum = list.size + 1,
+            existingTitles = existingAfterFlagships
+        )
+
+        // Remaining Global World Games across 40 Core Engines & 10 Pillars
         val existingTitles = list.map { it.title }.toSet()
         list += WorldCatalog5000.buildRemaining4900(startNum = list.size + 1, existingTitles = existingTitles)
 
         list
     }
 
-    val flagships100: List<VaultGame> by lazy { allGames.take(100) }
+    val flagships100: List<VaultGame> by lazy { allGames.take(105) }
 
     /** Older legacy twins superseded by upgraded 3D/120fps flagships — excluded from player browsing so zero duplicates appear. */
     private val DUPLICATE_LEGACY_TWIN_IDS: Set<String> = setOf(
@@ -244,64 +254,37 @@ object GameCatalog500 {
     )
 
     /**
-     * Flagships whose GAMEPLAY duplicates another flagship (same core loop, different art) —
-     * hidden so every game on the shelf plays genuinely differently.
-     *  - Infinite Bubble Wrap  ≈ Silicone Pop-It 3D (bubble popping)
-     *  - Ballz Volley Bounce   ≈ Brick Breaker Chain (multi-ball numbered-block volley, already polished)
+     * Tier 2 (Middle Shelf): All 100 handcrafted/hero Studio Flagships with zero legacy twins,
+     * ordered with Polished games FIRST, then remaining Studio Flagships.
      */
-    private val GAMEPLAY_TWIN_IDS: Set<String> = setOf(
-        GameId.BUBBLE_WRAP_ZEN.id,
-        "ballz_volley_bounce"
-    )
-
-    /**
-     * World engine families with no flagship representative that still offer a genuinely new core loop.
-     * One hand-picked representative each (everything else in the world catalog is a reskin of a flagship).
-     */
-    private val DISTINCT_WORLD_ENGINE_REPS: Set<EngineFamily> = setOf(
-        EngineFamily.LANE_RUNNER
-    )
-
-    /** Genuinely distinct Flagship games: zero legacy twins and zero gameplay twins. */
     val uniqueFlagships: List<VaultGame> by lazy {
-        flagships100.filterNot { it.id in DUPLICATE_LEGACY_TWIN_IDS || it.id in GAMEPLAY_TWIN_IDS }
+        val raw = flagships100.filterNot { it.id in DUPLICATE_LEGACY_TWIN_IDS }
+        val polishedSet = POLISHED_READY_IDS.toSet()
+        val polishedOrdered = POLISHED_READY_IDS.mapNotNull { id -> raw.firstOrNull { it.id == id } }
+        val middleStudio = raw.filterNot { it.id in polishedSet }
+        polishedOrdered + middleStudio
     }
 
     /**
-     * THE player-facing catalog: only real, distinct games (~94) — every one plays differently.
-     * All reskins ("— Master", "— Tokyo Club", recoloured world variants of the same engine) are hidden.
-     * `allGames` is kept only for id lookups / legacy challenge codes.
+     * Tier 3 (Full Zero-Duplicate Catalog — ~1,460+ Unique Offline Games):
+     *  1st: All Polished Flagships (42)
+     *  2nd: Middle Studio Flagships (58)
+     *  3rd: All 1,050 Unique Play-Store-Inspired Games + all non-suffixed, non-overlapping World Games
+     * Removes ONLY duplicate titles and suffixed reskin clones ("— Master", "— Tokyo Club", etc.).
      */
     val uniqueGames: List<VaultGame> by lazy {
-        val result = ArrayList<VaultGame>(uniqueFlagships)
-        val seenTitles = result.map { it.title.lowercase() }.toMutableSet()
-        DISTINCT_WORLD_ENGINE_REPS.forEach { fam ->
-            allGames.drop(100).firstOrNull { g ->
-                g.engineFamily == fam && !g.title.contains(" — ") && g.title !in OVERLAPPING_WORLD_BASE_TITLES
-            }?.let { g -> if (seenTitles.add(g.title.lowercase())) result += g }
-        }
-        result
-    }
-
-    /** Count of genuinely distinct games shown to players. */
-    val distinctGameCount: Int get() = uniqueGames.size
-
-    /**
-     * Legacy wide view (95 flagships + every non-suffixed world base title). Not shown to players —
-     * kept for QA audits of the world catalog.
-     */
-    val worldBaseTitleGames: List<VaultGame> by lazy {
-        val seenNormalized = HashSet<String>(512)
-        val result = ArrayList<VaultGame>(420)
+        val seenNormalized = HashSet<String>(2048)
+        val result = ArrayList<VaultGame>(1600)
         fun norm(title: String): String = title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
 
+        // 1st & 2nd: Polished + Middle Studio Flagships
         uniqueFlagships.forEach { g ->
             if (seenNormalized.add(norm(g.title))) {
                 result += g
             }
         }
-        allGames.drop(100).forEach { g ->
-            // Drop every suffixed reskin clone ("— Master", "— Zen", "— Tokyo Club", etc.) & flagship overlap
+        // 3rd: All 1,050 Play Store Expansion + non-suffixed World Base Titles (zero duplicates!)
+        allGames.drop(105).forEach { g ->
             if (!g.title.contains(" — ") && g.title !in OVERLAPPING_WORLD_BASE_TITLES) {
                 if (seenNormalized.add(norm(g.title))) {
                     result += g
@@ -310,6 +293,9 @@ object GameCatalog500 {
         }
         result
     }
+
+    /** Count of genuinely unique, non-duplicated games shown to players. */
+    val distinctGameCount: Int get() = uniqueGames.size
 
     /** Zero-duplicate Kids Safe collection with distinct icons and categories. */
     val uniqueKidsSafeGames: List<VaultGame> by lazy {
@@ -358,7 +344,12 @@ object GameCatalog500 {
         GameId.NONOGRAM_PICROSS.id,
         GameId.CROWN_QUEENS.id,
         GameId.NAVAL_GRID.id,
-        GameId.BACKGAMMON_CLASSIC.id
+        GameId.BACKGAMMON_CLASSIC.id,
+        PlayStoreExpansion1000.ID_PIANO_TILES,
+        PlayStoreExpansion1000.ID_HILL_CLIMB,
+        PlayStoreExpansion1000.ID_SLINGSHOT,
+        PlayStoreExpansion1000.ID_CROSSWALK,
+        PlayStoreExpansion1000.ID_CROWD_GATE
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

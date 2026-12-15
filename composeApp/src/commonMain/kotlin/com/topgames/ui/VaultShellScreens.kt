@@ -418,7 +418,7 @@ private fun VaultHomeHubScreen(
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
     val allCatalogGames = remember { GameCatalog500.uniqueGames }
-    val flagship100Games = remember { GameCatalog500.uniqueGames }
+    val flagship100Games = remember { GameCatalog500.uniqueFlagships }
     val polishedReadyGames = remember { GameCatalog500.polishedReadyGames }
     val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
@@ -498,15 +498,7 @@ private fun VaultHomeHubScreen(
         } else null
 
         val sorted = when (sortOrder) {
-            VaultSortOrder.FEATURED -> {
-                if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null &&
-                    (discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 || discoveryFilter == QuickDiscoveryFilter.ALL) && !isKidsLocked
-                ) {
-                    val studioTop = store.recentAndTopStudioHits(limit = 16)
-                    val topIds = studioTop.map { it.id }.toSet()
-                    studioTop + baseList.filterNot { it.id in topIds }
-                } else baseList
-            }
+            VaultSortOrder.FEATURED -> baseList
             VaultSortOrder.A_TO_Z -> baseList.sortedBy { it.title }
             VaultSortOrder.HIGHEST_LEVEL -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.currentLevel ?: 1 }
             VaultSortOrder.MOST_PLAYED -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.playedCount ?: 0 }
@@ -790,10 +782,11 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Clean 2-Way Catalog Scope Segmented Bar: "★ Polished (N)" | "All N Games" (distinct only, zero reskins)
+                            // Clean 3-Way Catalog Scope Bar: "★ Polished (42)" | "Studio (100)" | "All 1,460+"
                             item(span = { GridItemSpan(columns) }) {
                                 val isPolished = discoveryFilter == QuickDiscoveryFilter.POLISHED_READY
-                                val isFlagships = !isPolished
+                                val isWorldAll = discoveryFilter == QuickDiscoveryFilter.ALL
+                                val isFlagships = !isPolished && !isWorldAll
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -811,7 +804,7 @@ private fun VaultHomeHubScreen(
                                             },
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isPolished) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(1.08f).height(36.dp)
+                                            modifier = Modifier.weight(1.12f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
@@ -831,14 +824,34 @@ private fun VaultHomeHubScreen(
                                             },
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isFlagships) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(1f).height(36.dp)
+                                            modifier = Modifier.weight(0.95f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "All ${flagship100Games.size} Games",
+                                                    "Studio (${flagship100Games.size})",
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     color = if (isFlagships) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                mobileCategoryFilter = null
+                                                discoveryFilter = QuickDiscoveryFilter.ALL
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isWorldAll) VaultPalette.Gold else Color.Transparent,
+                                            modifier = Modifier.weight(0.93f).height(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "All $totalGames",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )

@@ -14,6 +14,13 @@ import com.topgames.core.VaultGame
  */
 @Composable
 fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    when (game.variantTag) {
+        "PIANO_TILES" -> { PianoTilesRhythmEngine(game, store); return }
+        "HILL_CLIMB" -> { HillClimbBuggyEngine(game, store); return }
+        "SLINGSHOT" -> { SlingshotFortressEngine(game, store); return }
+        "CROSSWALK" -> { CrosswalkHopEngine(game, store); return }
+        "CROWD_GATE" -> { CrowdGateRushEngine(game, store); return }
+    }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)
         EngineFamily.BRICK_ARKANOID -> BrickArkanoidEngine(game, store)

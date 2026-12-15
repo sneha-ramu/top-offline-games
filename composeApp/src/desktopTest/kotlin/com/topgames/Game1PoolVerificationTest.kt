@@ -228,27 +228,27 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 37 verified Play-Store-grade games
-        assertEquals(37, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 37 polished games")
+        // Verify Home Hub Polished showcase contains all 42 verified Play-Store-grade games
+        assertEquals(42, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 42 polished games")
 
         // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
+        val flagships = GameCatalog500.uniqueFlagships
         val kids = GameCatalog500.uniqueKidsSafeGames
         assertTrue(unique.none { it.title.contains(" — ") }, "uniqueGames must contain ZERO suffixed reskin clones")
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
         assertTrue(kids.count { it.title.contains("Sticker Farm", ignoreCase = true) } <= 1, "Sticker Farm must appear at most once")
-        // Distinct-only catalog: every game shown to players plays genuinely differently
-        assertTrue(unique.size in 85..100, "Player-facing catalog must be ~100 distinct games, was ${unique.size}")
-        val legacyIds = unique.mapNotNull { it.legacyGameId }
-        assertEquals(legacyIds.size, legacyIds.distinct().size, "No two shown games may share the same legacy engine")
-        val worldOnly = unique.filter { it.legacyGameId == null && it.number > 100 }
-        assertEquals(worldOnly.size, worldOnly.map { it.engineFamily }.distinct().size, "At most one world representative per engine family")
-        assertTrue(unique.none { it.id == GameId.BUBBLE_WRAP_ZEN.id || it.id == "ballz_volley_bounce" }, "Gameplay twins must be hidden")
-        assertTrue(GameCatalog500.polishedReadyGames.all { p -> unique.any { it.id == p.id } }, "Every polished game must be in the distinct catalog")
-        assertTrue(kids.size >= 12, "Kids Safe must still offer a healthy shelf, was ${kids.size}")
-        println("CATALOG DEDUP VERIFIED: uniqueFlagships=${GameCatalog500.uniqueFlagships.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
+        // Restored full zero-duplicate catalog with 1,000+ Play Store expansion games
+        assertTrue(unique.size >= 1300, "Player-facing zero-duplicate catalog must contain 1,300+ unique games, was ${unique.size}")
+        assertEquals(100, flagships.size, "Studio Flagships tier must contain 100 zero-twin flagships")
+        // Ordering check: Polished 1st -> Middle Studio Flagships 2nd -> All Expansion Games 3rd
+        val polishedIds = GameCatalog500.POLISHED_READY_IDS
+        assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
+        assertEquals(polishedIds, flagships.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in Studio Flagships")
+        assertTrue(kids.size >= 500, "Kids Safe must offer a huge zero-duplicate shelf, was ${kids.size}")
+        println("CATALOG DEDUP VERIFIED: polished=${GameCatalog500.polishedReadyGames.size}, uniqueFlagships=${flagships.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
 
         // 8. Ludo Classic — Board Up + Raised Bottom-Center 3D Ivory Die + 3D Sculpted Teardrop Pawns
         capture("g4_ludo_3d_polished") { store ->
@@ -436,6 +436,36 @@ class Game1PoolVerificationTest {
         capture("g34_backgammon") { store ->
             store.completeOnboarding()
             store.openGame(GameId.BACKGAMMON_CLASSIC)
+        }
+
+        // 39. Piano Tiles Rhythm — 4-Lane Neon Grand Piano
+        capture("g35_piano_tiles") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_PIANO_TILES)!!)
+        }
+
+        // 40. Hill Climb Buggy — 2D Physics Rolling Hills + Gas/Brake Pedals
+        capture("g36_hill_climb") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_HILL_CLIMB)!!)
+        }
+
+        // 41. Slingshot Fortress — Pull-Back Dotted Arc & Destructible Castle
+        capture("g37_slingshot_fortress") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SLINGSHOT)!!)
+        }
+
+        // 42. Crosswalk Hop — Endless Highway & River Hopper
+        capture("g38_crosswalk_hop") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CROSSWALK)!!)
+        }
+
+        // 43. Crowd Gate Rush — Multiplier Gate Swarm Cannon
+        capture("g39_crowd_gate") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CROWD_GATE)!!)
         }
     }
 }
