@@ -127,12 +127,21 @@ fun BlockClear8x8Game(state: TopGamesUiState, store: TopGamesStore) {
 
 @Composable
 private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, modifier: Modifier = Modifier) {
-    var seed by remember { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 101) }
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.BLOCK_CLEAR).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 1) }
+    val targetScore = remember(currentLevel) {
+        when (levelProfile.tier) {
+            com.topgames.core.DifficultyTier.EASY -> 240 + currentLevel * 120       // Lv.1=360, Lv.2=480, Lv.3=600 (fun & achievable!)
+            com.topgames.core.DifficultyTier.MEDIUM -> 500 + currentLevel * 140     // Lv.4-7: 1060..1480
+            com.topgames.core.DifficultyTier.HARD -> 700 + currentLevel * 165       // Lv.8-12
+            com.topgames.core.DifficultyTier.MASTER -> 1000 + currentLevel * 190    // Endless Master!
+        }
+    }
+    var seed by remember(state.gameSessionKey) { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 100 + currentLevel * 19) }
     fun buildStarterGrid(s: Int): List<List<Long>> {
         val mutable = MutableList(8) { MutableList(8) { 0L } }
         val r = Random(s * 53 + 19)
         val jewelColors = listOf(0xFF38BDF8, 0xFFF59E0B, 0xFF10B981, 0xFFF43F5E, 0xFFA855F7)
-        // Tasteful 10-tile starter jewel mosaic in outer quadrants — leaves wide-open center & edges
         val coords = listOf(
             0 to 0, 0 to 1, 1 to 0,
             0 to 6, 0 to 7,
@@ -144,17 +153,18 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         }
         return mutable.map { it.toList() }
     }
-    var grid by remember(seed) { mutableStateOf(buildStarterGrid(seed)) }
-    var rngCounter by remember(seed) { mutableStateOf(0) }
+    var grid by remember(seed, state.gameSessionKey) { mutableStateOf(buildStarterGrid(seed)) }
+    var rngCounter by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
     fun dealThree(base: Int): List<BlockShape?> {
         val r = Random(seed * 97 + base * 31)
         return List(3) { BLOCK_SHAPES[r.nextInt(BLOCK_SHAPES.size)] }
     }
-    var tray by remember(seed) { mutableStateOf(dealThree(0)) }
-    var selectedSlot by remember(seed) { mutableStateOf(0) }
-    var score by remember(seed) { mutableStateOf(0) }
-    var combo by remember(seed) { mutableStateOf(0) }
-    var gameOver by remember(seed) { mutableStateOf(false) }
+    var tray by remember(seed, state.gameSessionKey) { mutableStateOf(dealThree(0)) }
+    var selectedSlot by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
+    var score by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
+    var combo by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
+    var levelCleared by remember(seed, state.gameSessionKey) { mutableStateOf(false) }
+    var gameOver by remember(seed, state.gameSessionKey) { mutableStateOf(false) }
 
     // Root-space coordinates for buttery smooth drag-and-drop with live ghost cell preview
     var containerRootPos by remember { mutableStateOf(Offset.Zero) }
@@ -193,7 +203,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
     }
 
     fun commitPlacement(slotIdx: Int, r0: Int, c0: Int): Boolean {
-        if (gameOver) return false
+        if (gameOver || levelCleared) return false
         val piece = tray.getOrNull(slotIdx) ?: return false
         if (!canPlace(grid, piece, r0, c0)) {
             store.playError()
@@ -206,15 +216,18 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         fullRows.forEach { rr -> for (cc in 0..7) next[rr][cc] = 0L }
         fullCols.forEach { cc -> for (rr in 0..7) next[rr][cc] = 0L }
         val lines = fullRows.size + fullCols.size
-        val gained = piece.cells.size * 10 + lines * lines * 120
+        val gained = piece.cells.size * 12 + lines * lines * 140
         score += gained
         combo = if (lines > 0) combo + 1 else 0
-        if (lines > 0) store.playGood() else store.playClack()
+        if (lines > 0) store.playCandyCascade(combo.coerceAtMost(6)) else store.playWoodPieceThud()
         store.updateBestScore(GameId.BLOCK_CLEAR, score)
-        if (score >= 1000 && score - gained < 1000) {
-            store.recordWin(GameId.BLOCK_CLEAR, score, "1,000+ Block Clear Milestone!")
-        }
         grid = next
+        if (score >= targetScore && !levelCleared) {
+            levelCleared = true
+            val finalPts = (score * levelProfile.rewardMultiplier).toInt()
+            store.recordWin(GameId.BLOCK_CLEAR, finalPts, "Block Clear Lv.$currentLevel (${levelProfile.tier.label}) Cleared!")
+            return true
+        }
         val nextTray = tray.toMutableList().apply { this[slotIdx] = null }
         val finalTray = if (nextTray.all { it == null }) {
             rngCounter += 1
@@ -225,6 +238,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         if (!anyMoveLeft(next, finalTray)) {
             gameOver = true
             store.updateBestScore(GameId.BLOCK_CLEAR, score)
+            store.recordLoss(GameId.BLOCK_CLEAR, "No Moves Left!", "Reached $score / $targetScore pts — tap Try Again!")
         }
         return true
     }
@@ -250,29 +264,39 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         previewClearCols = emptySet()
     }
 
+    val progressFrac = (score.toFloat() / targetScore.toFloat()).coerceIn(0f, 1f)
+
     Box(
         modifier = modifier.onGloballyPositioned { containerRootPos = it.positionInRoot() }
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             VaultStatBar(
                 listOf(
-                    "Score" to "$score",
+                    "Score / Goal" to "$score / $targetScore",
                     "Combo" to if (combo > 1) "${combo}×" else "1×",
-                    "Best" to "${maxOf(score, store.statsFor(GameId.BLOCK_CLEAR).bestScore)}"
+                    "Tier" to "Lv.$currentLevel ${levelProfile.tier.label}"
                 )
             )
-            Text(
-                if (gameOver) "No moves left! Final Score: $score"
-                else "Drag any block from below straight onto the 8×8 grid — glowing preview shows exact fit!",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (gameOver) VaultPalette.Coral else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            // Sleek Golden Level Goal Progress Bar
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF17223B))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progressFrac.coerceAtLeast(0.03f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(VaultPalette.Gold, Color(0xFF10B981))))
+                )
+            }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
@@ -280,7 +304,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                     modifier = Modifier.size(side).shadow(16.dp, RoundedCornerShape(20.dp)),
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xFF0E162B),
-                    border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.45f))
+                    border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.50f))
                 ) {
                     Column(
                         Modifier
@@ -318,15 +342,15 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                                                         listOf(
                                                             bg.copy(alpha = 1f),
                                                             Color(
-                                                                (bg.red * 0.68f).coerceIn(0f, 1f),
-                                                                (bg.green * 0.68f).coerceIn(0f, 1f),
-                                                                (bg.blue * 0.68f).coerceIn(0f, 1f),
+                                                                (bg.red * 0.62f).coerceIn(0f, 1f),
+                                                                (bg.green * 0.62f).coerceIn(0f, 1f),
+                                                                (bg.blue * 0.62f).coerceIn(0f, 1f),
                                                                 1f
                                                             )
                                                         )
                                                     )
                                                 } else {
-                                                    Brush.verticalGradient(listOf(bg, Color(0xFF111A30)))
+                                                    Brush.verticalGradient(listOf(bg, Color(0xFF10192E)))
                                                 }
                                             )
                                             .border(
@@ -335,24 +359,33 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                                                     willClear -> VaultPalette.Gold
                                                     isGhost && dragValid -> Color.White.copy(alpha = 0.9f)
                                                     isGhost -> VaultPalette.Coral
-                                                    isFilled -> Color.White.copy(alpha = 0.42f)
+                                                    isFilled -> Color.White.copy(alpha = 0.45f)
                                                     else -> Color.White.copy(alpha = 0.08f)
                                                 },
                                                 RoundedCornerShape(7.dp)
                                             )
-                                            .clickable(enabled = !gameOver) {
+                                            .clickable(enabled = !gameOver && !levelCleared) {
                                                 commitPlacement(selectedSlot, r, c)
                                             }
                                     ) {
                                         if (isFilled || willClear) {
-                                            // Crisp 3D faceted jewel inner highlight
+                                            // Top 3D Glass Specular Lip
                                             Box(
                                                 Modifier
+                                                    .align(Alignment.TopCenter)
                                                     .fillMaxWidth()
-                                                    .fillMaxHeight(0.36f)
+                                                    .fillMaxHeight(0.32f)
                                                     .padding(horizontal = 3.dp, vertical = 2.dp)
                                                     .clip(RoundedCornerShape(4.dp))
-                                                    .background(Color.White.copy(alpha = 0.32f))
+                                                    .background(Color.White.copy(alpha = 0.36f))
+                                            )
+                                            // Bottom 3D Extruded Acrylic Bevel Ledge
+                                            Box(
+                                                Modifier
+                                                    .align(Alignment.BottomCenter)
+                                                    .fillMaxWidth()
+                                                    .height(3.5.dp)
+                                                    .background(Color.Black.copy(alpha = 0.32f))
                                             )
                                         }
                                     }
@@ -681,26 +714,41 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
     val swipeThresholdPx = with(density) { 26.dp.toPx() }
     val scope = rememberCoroutineScope()
 
-    var level by remember { mutableStateOf(store.statsFor(GameId.GEM_CRUSH).currentLevel) }
-    val targetScore = 500 + level * 180
-    var movesLeft by remember(level) { mutableStateOf(22) }
-    var score by remember(level) { mutableStateOf(0) }
-    var uidCounter by remember(level) { mutableStateOf(1L) }
-    var selected by remember(level) { mutableStateOf<Pair<Int, Int>?>(null) }
-    var hintPair by remember(level) { mutableStateOf<Pair<Pair<Int, Int>, Pair<Int, Int>>?>(null) }
-    var comboPraise by remember(level) { mutableStateOf<String?>(null) }
-    var animating by remember(level) { mutableStateOf(false) }
+    val sessionKey = state.gameSessionKey
+    val level = remember(sessionKey) { store.statsFor(GameId.GEM_CRUSH).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(level) { com.topgames.core.InfiniteLevelDifficulty.forLevel(level, gameNumber = 2) }
+    val numColors = if (levelProfile.tier == com.topgames.core.DifficultyTier.EASY) 5 else 6
+    val startingMoves = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> 24
+        com.topgames.core.DifficultyTier.MEDIUM -> 22
+        com.topgames.core.DifficultyTier.HARD -> 20
+        com.topgames.core.DifficultyTier.MASTER -> 18
+    }
+    val targetScore = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> 420 + (level - 1) * 160
+        com.topgames.core.DifficultyTier.MEDIUM -> 920 + (level - 4) * 200
+        com.topgames.core.DifficultyTier.HARD -> 1750 + (level - 8) * 260
+        com.topgames.core.DifficultyTier.MASTER -> 3050 + (level - 13) * 320
+    }
+    var movesLeft by remember(sessionKey) { mutableStateOf(startingMoves) }
+    var score by remember(sessionKey) { mutableStateOf(0) }
+    var won by remember(sessionKey) { mutableStateOf(false) }
+    var uidCounter by remember(sessionKey) { mutableStateOf(1L) }
+    var selected by remember(sessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var hintPair by remember(sessionKey) { mutableStateOf<Pair<Pair<Int, Int>, Pair<Int, Int>>?>(null) }
+    var comboPraise by remember(sessionKey) { mutableStateOf<String?>(null) }
+    var animating by remember(sessionKey) { mutableStateOf(false) }
 
     // Smooth visual interpolation states (swap, invalid bounce, gravity drop, popping shrink, 60fps particles)
-    var swapPair by remember(level) { mutableStateOf<Pair<Pair<Int, Int>, Pair<Int, Int>>?>(null) }
-    val swapAnim = remember(level) { Animatable(0f) }
-    var fallMap by remember(level) { mutableStateOf<Map<Long, CandyFallOffset>>(emptyMap()) }
-    val fallAnim = remember(level) { Animatable(1f) }
-    var poppingCells by remember(level) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
-    val popAnim = remember(level) { Animatable(0f) }
-    var particles by remember(level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
-    var beamFlashRow by remember(level) { mutableStateOf<Int?>(null) }
-    var beamFlashCol by remember(level) { mutableStateOf<Int?>(null) }
+    var swapPair by remember(sessionKey) { mutableStateOf<Pair<Pair<Int, Int>, Pair<Int, Int>>?>(null) }
+    val swapAnim = remember(sessionKey) { Animatable(0f) }
+    var fallMap by remember(sessionKey) { mutableStateOf<Map<Long, CandyFallOffset>>(emptyMap()) }
+    val fallAnim = remember(sessionKey) { Animatable(1f) }
+    var poppingCells by remember(sessionKey) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
+    val popAnim = remember(sessionKey) { Animatable(0f) }
+    var particles by remember(sessionKey) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var beamFlashRow by remember(sessionKey) { mutableStateOf<Int?>(null) }
+    var beamFlashCol by remember(sessionKey) { mutableStateOf<Int?>(null) }
 
     fun nextUid(): Long = uidCounter++
 
@@ -773,20 +821,20 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
             val r = Random(seedVal * 131 + 7 + attempt * 59)
             val b = MutableList(7) { MutableList(7) { CandyCell(0L, 0) } }
             for (row in 0..6) for (col in 0..6) {
-                var g = r.nextInt(6)
+                var g = r.nextInt(numColors)
                 while ((col >= 2 && b[row][col - 1].type == g && b[row][col - 2].type == g) ||
                     (row >= 2 && b[row - 1][col].type == g && b[row - 2][col].type == g)
-                ) g = (g + 1) % 6
+                ) g = (g + 1) % numColors
                 b[row][col] = CandyCell(nextUid(), g, 0)
             }
             if (findValidSwap(b) != null) return b
             attempt++
         }
-        return List(7) { row -> List(7) { col -> CandyCell(nextUid(), (row + col) % 6, 0) } }
+        return List(7) { row -> List(7) { col -> CandyCell(nextUid(), (row + col) % numColors, 0) } }
     }
 
-    var board by remember(level) { mutableStateOf(makeBoard(level)) }
-    var cascadeRng by remember(level) { mutableStateOf(level * 913 + 17) }
+    var board by remember(sessionKey) { mutableStateOf(makeBoard(level)) }
+    var cascadeRng by remember(sessionKey) { mutableStateOf(level * 913 + 17) }
 
     // 60fps particle physics ticker whenever particles exist
     LaunchedEffect(particles.isNotEmpty()) {
@@ -819,7 +867,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
     }
 
     fun trySwap(a: Pair<Int, Int>, bPos: Pair<Int, Int>) {
-        if (movesLeft <= 0 || animating) return
+        if (won || movesLeft <= 0 || animating) return
         if (bPos.first !in 0..6 || bPos.second !in 0..6) return
         if (abs(a.first - bPos.first) + abs(a.second - bPos.second) != 1) return
 
@@ -928,7 +976,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                     }
                     var spawnAbove = -1
                     while (writeR >= 0) {
-                        val fresh = CandyCell(nextUid(), rng.nextInt(6), 0)
+                        val fresh = CandyCell(nextUid(), rng.nextInt(numColors), 0)
                         cur[writeR][c] = fresh
                         drops[fresh.uid] = CandyFallOffset(spawnAbove.toFloat(), writeR.toFloat())
                         spawnAbove--
@@ -948,9 +996,12 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
 
             if (findValidSwap(cur) == null) board = makeBoard(level + cascadeRng)
             animating = false
-            if (score >= targetScore) {
-                store.recordWin(GameId.GEM_CRUSH, score, "Sugar Pop Lv.$level Cleared!")
-                level += 1
+            if (!won && score >= targetScore) {
+                won = true
+                val bonus = movesLeft * 25
+                store.recordWin(GameId.GEM_CRUSH, score + bonus, "Sugar Pop Lv.$level Cleared!")
+            } else if (!won && movesLeft <= 0) {
+                store.recordLoss(GameId.GEM_CRUSH, "Out of Moves on Lv.$level")
             }
             delay(850L)
             comboPraise = null
@@ -965,7 +1016,46 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Level" to "$level", "Score" to "$score / $targetScore", "Moves" to "$movesLeft"))
+        VaultStatBar(listOf("Level" to "Lv.$level", "Goal" to "$score / $targetScore", "Moves" to "$movesLeft"))
+        // Sleek Ruby & Gold Goal Progress Bar
+        val goalPct = (score.toFloat() / targetScore.toFloat()).coerceIn(0f, 1f)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "${levelProfile.tier.label} • ${numColors} Flavors",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VaultPalette.Gold
+                )
+                Text(
+                    "${(goalPct * 100f).toInt()}% to Clear",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (goalPct >= 1f) Color(0xFF34D399) else Color(0xFFE2E8F0)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(9.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1A1432))
+                    .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(goalPct.coerceAtLeast(0.03f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                if (goalPct >= 1f) listOf(Color(0xFF10B981), Color(0xFF34D399))
+                                else listOf(Color(0xFFEC4899), Color(0xFFF5B041))
+                            )
+                        )
+                )
+            }
+        }
         if (comboPraise != null) {
             Surface(
                 shape = CircleShape,
@@ -981,11 +1071,6 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 )
             }
         }
-        LinearProgressIndicator(
-            progress = { (score.toFloat() / targetScore).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
-            color = VaultPalette.Pink
-        )
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
@@ -993,8 +1078,8 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(22.dp),
                 color = Color(0xFF1A1432),
-                border = BorderStroke(2.dp, VaultPalette.Pink.copy(alpha = 0.55f)),
-                shadowElevation = 6.dp
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+                shadowElevation = 10.dp
             ) {
                 Canvas(
                     modifier = Modifier
@@ -1166,7 +1251,8 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 Text("Hint", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             OutlinedButton(
-                onClick = { board = makeBoard(level + movesLeft + 1); movesLeft = 22; score = 0; selected = null; hintPair = null },
+                onClick = { board = makeBoard(level + movesLeft + cascadeRng++); selected = null; hintPair = null; store.playCandyCascade(0) },
+                enabled = !won && !animating && movesLeft > 0,
                 modifier = Modifier.weight(1f).height(40.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
@@ -1177,7 +1263,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
             }
             if (movesLeft <= 0 && score < targetScore) {
                 Button(
-                    onClick = { movesLeft = 22; score = 0; board = makeBoard(level + 99); hintPair = null },
+                    onClick = { movesLeft = startingMoves; score = 0; won = false; board = makeBoard(level + 99); hintPair = null; store.playTap() },
                     modifier = Modifier.weight(1f).height(40.dp),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)

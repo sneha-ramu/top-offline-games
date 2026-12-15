@@ -1773,24 +1773,40 @@ private fun ludoTokenCoord4P(playerIdx: Int, tokenIdx: Int, progress: Int): Pair
 @Composable
 fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
     val scope = rememberCoroutineScope()
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.LUDO_RACE).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 18) }
+    // Achievable progressive win goal: Lv.1-3 Quick 2-Pin Sprint, Lv.4-7 3-Pin Pro, Lv.8+ Full 4-Pin Championship!
+    val targetPinsHome = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> 2
+        com.topgames.core.DifficultyTier.MEDIUM -> 3
+        com.topgames.core.DifficultyTier.HARD, com.topgames.core.DifficultyTier.MASTER -> 4
+    }
+    fun initialTokensForTier(): List<List<Int>> = when (levelProfile.tier) {
+        // Start with 2 pins active on Easy so players can immediately race, capture, and win!
+        com.topgames.core.DifficultyTier.EASY -> List(4) { listOf(0, 6, -1, -1) }
+        else -> List(4) { listOf(0, -1, -1, -1) }
+    }
+
     // 0 = vs 3 Bots (4P), 1 = 2P Pass & Play, 2 = 4P Pass & Play
-    var mode by remember { mutableStateOf(0) }
+    var mode by remember(state.gameSessionKey) { mutableStateOf(0) }
     val activePlayers = remember(mode) { if (mode == 1) listOf(0, 2) else listOf(0, 1, 2, 3) }
     val playerNames = remember { listOf("Red", "Green", "Yellow", "Blue") }
     val ludoColors = remember { listOf(Color(0xFFDC2626), Color(0xFF16A34A), Color(0xFFFACC15), Color(0xFF2563EB)) }
 
-    var allTokens by remember { mutableStateOf(List(4) { listOf(0, -1, -1, -1) }) }
-    var turnIdx by remember { mutableStateOf(0) } // index inside activePlayers
+    var allTokens by remember(state.gameSessionKey) { mutableStateOf(initialTokensForTier()) }
+    var turnIdx by remember(state.gameSessionKey) { mutableStateOf(0) } // index inside activePlayers
     val curPlayer = activePlayers[turnIdx % activePlayers.size]
     val isBotTurn = mode == 0 && curPlayer != 0
 
-    var dieVal by remember { mutableStateOf(6) }
-    var rolling by remember { mutableStateOf(false) }
-    var animatingHop by remember { mutableStateOf(false) }
-    var awaitingMove by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
-    var rollSeq by remember { mutableStateOf(0) }
-    var status by remember { mutableStateOf("4-Player Ludo! Tap the spinning die to race all 4 pins home.") }
+    var dieVal by remember(state.gameSessionKey) { mutableStateOf(6) }
+    var rolling by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var animatingHop by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var awaitingMove by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var finished by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var rollSeq by remember(state.gameSessionKey) { mutableStateOf(0) }
+    var status by remember(state.gameSessionKey) {
+        mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • First to get $targetPinsHome pins Home wins!")
+    }
 
     fun legalMoves(tokens: List<Int>, roll: Int): List<Int> =
         tokens.indices.filter { idx ->
@@ -1812,16 +1828,16 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 allTokens = allTokens.mapIndexed { pi, list ->
                     if (pi == player) list.toMutableList().apply { this[tokenIdx] = 0 } else list
                 }
-                store.playClack()
+                store.playWoodPieceThud()
                 delay(120L)
             } else {
-                // Step-by-step animated token hop along the Ludo track!
+                // Step-by-step animated 3D pawn hop along the Ludo track!
                 for (step in (startP + 1)..targetP) {
                     allTokens = allTokens.mapIndexed { pi, list ->
                         if (pi == player) list.toMutableList().apply { this[tokenIdx] = step } else list
                     }
-                    store.playTap()
-                    delay(90L)
+                    store.playWoodPieceThud()
+                    delay(88L)
                 }
             }
 
@@ -1847,14 +1863,15 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
 
             animatingHop = false
             val homeNow = allTokens[player].count { it == 56 }
-            if (homeNow == 4) {
+            if (homeNow >= targetPinsHome) {
                 finished = true
                 if (player == 0 || mode != 0) {
-                    val label = if (mode == 0) "You Win 4-Player Ludo!" else "${playerNames[player]} Wins Ludo!"
-                    status = "🎉 $label"
-                    store.recordWin(GameId.LUDO_RACE, 360, label)
+                    val label = if (mode == 0) "Ludo Lv.$currentLevel (${levelProfile.tier.label}) Won!" else "${playerNames[player]} Wins Ludo!"
+                    status = label
+                    val reward = (420 * levelProfile.rewardMultiplier).toInt()
+                    store.recordWin(GameId.LUDO_RACE, reward, label)
                 } else {
-                    status = "😔 ${playerNames[player]} Bot reached Home first!"
+                    status = "${playerNames[player]} Bot reached Home first!"
                     store.recordLoss(GameId.LUDO_RACE, "${playerNames[player]} Bot Wins Ludo!")
                 }
                 return@launch
@@ -1867,9 +1884,9 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             val who = if (mode == 0 && nextPlayer == 0) "Your" else "${playerNames[nextPlayer]}'s"
             status = when {
                 capturedName != null -> "Sent $capturedName pin back to yard! Bonus roll — $who turn!"
-                targetP == 56 -> "Pin reached Home! Bonus roll — $who turn!"
+                targetP == 56 -> "Pin reached Home ($homeNow/$targetPinsHome)! Bonus roll — $who turn!"
                 roll == 6 -> "Rolled a 6! Bonus roll — $who turn!"
-                else -> "$who turn — tap the die!"
+                else -> "$who turn — tap the top die!"
             }
         }
     }
@@ -1895,7 +1912,9 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                     if (np in 0..50) {
                         val tr = (LUDO_START_OFFSETS[curPlayer] + np) % 52
                         if (tr in LUDO_STAR_INDICES) score += 35
-                        else if (activePlayers.any { op -> op != curPlayer && allTokens[op].any { it in 0..50 && (LUDO_START_OFFSETS[op] + it) % 52 == tr } }) score += 175
+                        else if (activePlayers.any { op -> op != curPlayer && allTokens[op].any { it in 0..50 && (LUDO_START_OFFSETS[op] + it) % 52 == tr } }) {
+                            score += (115 + (levelProfile.aiStrength * 120).toInt())
+                        }
                     }
                     score
                 } ?: moves.first()
@@ -1930,7 +1949,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
 
     fun resetLudo(newMode: Int = mode) {
         mode = newMode
-        allTokens = List(4) { listOf(0, -1, -1, -1) }
+        allTokens = initialTokensForTier()
         turnIdx = 0
         dieVal = 6
         rolling = false
@@ -1938,9 +1957,9 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         awaitingMove = false
         finished = false
         status = when (newMode) {
-            0 -> "4-Player Ludo vs 3 AI Opponents — Tap the top die to roll."
-            1 -> "2-Player Classic Ludo (Red vs Yellow) — Pass & Play!"
-            else -> "4-Player Pass & Play (Red • Green • Yellow • Blue)!"
+            0 -> "Lv.$currentLevel (${levelProfile.tier.label}) • First to $targetPinsHome pins Home wins!"
+            1 -> "2-Player Classic Ludo (Red vs Yellow) • Goal: $targetPinsHome pins Home!"
+            else -> "4-Player Pass & Play • Goal: $targetPinsHome pins Home!"
         }
         store.clearOutcome()
     }
@@ -1984,7 +2003,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         )
         VaultStatBar(
             activePlayers.map { pi ->
-                playerNames[pi] to "${allTokens[pi].count { it == 56 }}/4"
+                playerNames[pi] to "${allTokens[pi].count { it == 56 }}/$targetPinsHome"
             }
         )
 
@@ -2186,11 +2205,34 @@ private fun snakeBoardCenter(tile: Int, cell: Float): Offset {
 @Composable
 fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
     val scope = rememberCoroutineScope()
-    val ladders = remember {
-        mapOf(4 to 25, 13 to 46, 22 to 42, 33 to 49, 50 to 69, 62 to 81, 74 to 92)
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.SNAKES_LADDERS).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 19) }
+
+    val ladders = remember(currentLevel) {
+        when (levelProfile.tier) {
+            com.topgames.core.DifficultyTier.EASY -> mapOf(
+                3 to 24, 9 to 31, 16 to 45, 22 to 42, 33 to 52, 50 to 71, 63 to 82, 74 to 94
+            )
+            com.topgames.core.DifficultyTier.MEDIUM -> mapOf(
+                4 to 25, 13 to 46, 22 to 42, 33 to 49, 50 to 69, 62 to 81, 74 to 92
+            )
+            com.topgames.core.DifficultyTier.HARD, com.topgames.core.DifficultyTier.MASTER -> mapOf(
+                5 to 26, 15 to 44, 28 to 51, 47 to 68, 61 to 80, 72 to 91
+            )
+        }
     }
-    val snakes = remember {
-        mapOf(27 to 5, 40 to 3, 43 to 18, 54 to 31, 66 to 45, 89 to 53, 97 to 78)
+    val snakes = remember(currentLevel) {
+        when (levelProfile.tier) {
+            com.topgames.core.DifficultyTier.EASY -> mapOf(
+                38 to 19, 56 to 34, 67 to 48, 88 to 65, 96 to 79
+            )
+            com.topgames.core.DifficultyTier.MEDIUM -> mapOf(
+                27 to 5, 40 to 3, 43 to 18, 54 to 31, 66 to 45, 89 to 53, 97 to 78
+            )
+            com.topgames.core.DifficultyTier.HARD, com.topgames.core.DifficultyTier.MASTER -> mapOf(
+                24 to 6, 39 to 12, 46 to 19, 58 to 32, 69 to 41, 77 to 53, 86 to 55, 94 to 63, 98 to 74
+            )
+        }
     }
     val snakePalettes = remember {
         listOf(
@@ -2210,18 +2252,20 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
     val pawnNames = remember { listOf("Blue", "Red", "Green", "Gold") }
 
     // 0 = vs AI (2P), 1 = 2P Pass, 2 = 4P Pass
-    var mode by remember { mutableStateOf(0) }
+    var mode by remember(state.gameSessionKey) { mutableStateOf(0) }
     val playerCount = if (mode == 2) 4 else 2
-    var positions by remember { mutableStateOf(listOf(1, 1, 1, 1)) }
-    var turnIdx by remember { mutableStateOf(0) }
-    var dieVal by remember { mutableStateOf(6) }
-    var rolling by remember { mutableStateOf(false) }
-    var moving by remember { mutableStateOf(false) }
-    var done by remember { mutableStateOf(false) }
-    var rollSeq by remember { mutableStateOf(0) }
-    var glideOverlay by remember { mutableStateOf<Pair<Int, Pair<Offset, Offset>>?>(null) }
-    val glideAnim = remember { Animatable(0f) }
-    var log by remember { mutableStateOf("Tap the top die to roll, climb wooden ladders & dodge striped snakes!") }
+    var positions by remember(state.gameSessionKey) { mutableStateOf(listOf(1, 1, 1, 1)) }
+    var turnIdx by remember(state.gameSessionKey) { mutableStateOf(0) }
+    var dieVal by remember(state.gameSessionKey) { mutableStateOf(6) }
+    var rolling by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var moving by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var done by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var rollSeq by remember(state.gameSessionKey) { mutableStateOf(0) }
+    var glideOverlay by remember(state.gameSessionKey) { mutableStateOf<Pair<Int, Pair<Offset, Offset>>?>(null) }
+    val glideAnim = remember(state.gameSessionKey) { Animatable(0f) }
+    var log by remember(state.gameSessionKey) {
+        mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • ${ladders.size} ladders, ${snakes.size} snakes — tap top die!")
+    }
 
     val isBotTurn = mode == 0 && turnIdx == 1
 
@@ -2236,8 +2280,8 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
 
             for (step in (start + 1)..target) {
                 positions = positions.toMutableList().apply { this[pIdx] = step }
-                store.playTap()
-                delay(90L)
+                store.playWoodPieceThud()
+                delay(88L)
             }
 
             var finalPos = target
@@ -2268,9 +2312,10 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             if (finalPos == 100) {
                 done = true
                 if (pIdx == 0 || mode != 0) {
-                    val label = if (mode == 0) "Snakes & Ladders Champion!" else "${pawnNames[pIdx]} Reached 100!"
+                    val label = if (mode == 0) "Snakes & Ladders Lv.$currentLevel Champion!" else "${pawnNames[pIdx]} Reached 100!"
                     log = label
-                    store.recordWin(GameId.SNAKES_LADDERS, 280, label)
+                    val reward = (340 * levelProfile.rewardMultiplier).toInt()
+                    store.recordWin(GameId.SNAKES_LADDERS, reward, label)
                 } else {
                     log = "AI Opponent reached 100 first!"
                     store.recordLoss(GameId.SNAKES_LADDERS, "AI Opponent Reached 100!")
@@ -2310,7 +2355,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
         moving = false
         done = false
         glideOverlay = null
-        log = "Tap the top die to roll, climb wooden ladders & dodge striped snakes!"
+        log = "Lv.$currentLevel (${levelProfile.tier.label}) • Tap top die to race to 100!"
         store.clearOutcome()
     }
 
@@ -2360,29 +2405,35 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFE7CA94),
-                shadowElevation = 6.dp,
-                border = BorderStroke(3.dp, Color(0xFFB48544))
+                color = Color(0xFF5C2E1E),
+                shadowElevation = 12.dp,
+                border = BorderStroke(3.dp, VaultPalette.Gold.copy(alpha = 0.72f))
             ) {
                 Box(Modifier.fillMaxSize().padding(8.dp)) {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))) {
                         for (r in 9 downTo 0) {
                             Row(Modifier.fillMaxWidth().weight(1f)) {
                                 for (col in 0..9) {
                                     val c = if (r % 2 == 0) col else 9 - col
                                     val num = r * 10 + c + 1
-                                    val bg = tileColors[(r * 3 + col) % tileColors.size]
-                                    val darkTile = bg == Color(0xFF2563EB) || bg == Color(0xFFEF4444)
+                                    val isFinish = num == 100
+                                    val bg = if (isFinish) Color(0xFFF5B041) else tileColors[(r * 3 + col) % tileColors.size]
+                                    val darkTile = !isFinish && (bg == Color(0xFF2563EB) || bg == Color(0xFFEF4444))
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .background(bg)
-                                            .border(0.5.dp, Color.White.copy(alpha = 0.55f))
+                                            .border(0.6.dp, if (isFinish) Color(0xFFFFFBEB) else Color.White.copy(alpha = 0.55f))
                                             .padding(2.dp),
                                         contentAlignment = Alignment.TopEnd
                                     ) {
-                                        Text("$num", fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = if (darkTile) Color.White.copy(alpha = 0.92f) else Color(0xFF1E293B))
+                                        Text(
+                                            if (isFinish) "★100" else "$num",
+                                            fontSize = if (isFinish) 7.5.sp else 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (darkTile) Color.White.copy(alpha = 0.92f) else Color(0xFF1E293B)
+                                        )
                                     }
                                 }
                             }
@@ -2392,27 +2443,33 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                     Canvas(Modifier.fillMaxSize()) {
                         val cell = size.width / 10f
 
-                        // 1. Wooden Ladders
+                        // 1. 3D Wooden Ladders with Cast Board Shadows & Warm Wood Grain Highlights
                         ladders.forEach { (fromTile, toTile) ->
                             val a = snakeBoardCenter(fromTile, cell); val b = snakeBoardCenter(toTile, cell)
                             val dx = b.x - a.x; val dy = b.y - a.y
                             val dist = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
                             val nx = -dy / dist * (cell * 0.24f); val ny = dx / dist * (cell * 0.24f)
-                            val railOuter = Color(0xFF451A03); val railInner = Color(0xFFB45309)
+                            val sh = Offset(3.5f, 4.5f)
+                            val railOuter = Color(0xFF3E1805); val railInner = Color(0xFFD97706); val railSpec = Color(0xFFFDE68A).copy(alpha = 0.55f)
                             val steps = (dist / (cell * 0.52f)).toInt().coerceIn(3, 9)
+                            drawLine(Color.Black.copy(alpha = 0.28f), Offset(a.x - nx, a.y - ny) + sh, Offset(b.x - nx, b.y - ny) + sh, strokeWidth = 7.5f, cap = StrokeCap.Round)
+                            drawLine(Color.Black.copy(alpha = 0.28f), Offset(a.x + nx, a.y + ny) + sh, Offset(b.x + nx, b.y + ny) + sh, strokeWidth = 7.5f, cap = StrokeCap.Round)
                             for (i in 1 until steps) {
                                 val t = i.toFloat() / steps
                                 val rx = a.x + dx * t; val ry = a.y + dy * t
+                                drawLine(Color.Black.copy(alpha = 0.24f), Offset(rx - nx, ry - ny) + sh, Offset(rx + nx, ry + ny) + sh, strokeWidth = 6f, cap = StrokeCap.Round)
                                 drawLine(railOuter, Offset(rx - nx, ry - ny), Offset(rx + nx, ry + ny), strokeWidth = 6f, cap = StrokeCap.Round)
                                 drawLine(railInner, Offset(rx - nx, ry - ny), Offset(rx + nx, ry + ny), strokeWidth = 3f, cap = StrokeCap.Round)
                             }
                             drawLine(railOuter, Offset(a.x - nx, a.y - ny), Offset(b.x - nx, b.y - ny), strokeWidth = 7f, cap = StrokeCap.Round)
                             drawLine(railInner, Offset(a.x - nx, a.y - ny), Offset(b.x - nx, b.y - ny), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                            drawLine(railSpec, Offset(a.x - nx, a.y - ny), Offset(b.x - nx, b.y - ny), strokeWidth = 1.2f, cap = StrokeCap.Round)
                             drawLine(railOuter, Offset(a.x + nx, a.y + ny), Offset(b.x + nx, b.y + ny), strokeWidth = 7f, cap = StrokeCap.Round)
                             drawLine(railInner, Offset(a.x + nx, a.y + ny), Offset(b.x + nx, b.y + ny), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                            drawLine(railSpec, Offset(a.x + nx, a.y + ny), Offset(b.x + nx, b.y + ny), strokeWidth = 1.2f, cap = StrokeCap.Round)
                         }
 
-                        // 2. S-Curved Striped Snakes
+                        // 2. 3D Glossy S-Curved Striped Snakes with Cast Drop Shadows & Specular Ridge
                         snakes.entries.forEachIndexed { idx, (headTile, tailTile) ->
                             val head = snakeBoardCenter(headTile, cell); val tail = snakeBoardCenter(tailTile, cell)
                             val (primary, stripe) = snakePalettes[idx % snakePalettes.size]
@@ -2422,9 +2479,15 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                             val wave = cell * 0.85f * (if (idx % 2 == 0) 1f else -1f)
                             val ctrl1 = Offset(head.x + dx * 0.30f + perpX * wave, head.y + dy * 0.30f + perpY * wave)
                             val ctrl2 = Offset(head.x + dx * 0.70f - perpX * wave, head.y + dy * 0.70f - perpY * wave)
+                            val shadowPath = Path().apply {
+                                moveTo(head.x + 3.5f, head.y + 4.5f)
+                                cubicTo(ctrl1.x + 3.5f, ctrl1.y + 4.5f, ctrl2.x + 3.5f, ctrl2.y + 4.5f, tail.x + 3.5f, tail.y + 4.5f)
+                            }
                             val bodyPath = Path().apply { moveTo(head.x, head.y); cubicTo(ctrl1.x, ctrl1.y, ctrl2.x, ctrl2.y, tail.x, tail.y) }
-                            drawPath(bodyPath, Color(0xFF1E293B), style = Stroke(width = cell * 0.38f, cap = StrokeCap.Round))
+                            drawPath(shadowPath, Color.Black.copy(alpha = 0.32f), style = Stroke(width = cell * 0.40f, cap = StrokeCap.Round))
+                            drawPath(bodyPath, Color(0xFF0F172A), style = Stroke(width = cell * 0.38f, cap = StrokeCap.Round))
                             drawPath(bodyPath, primary, style = Stroke(width = cell * 0.28f, cap = StrokeCap.Round))
+                            drawPath(bodyPath, Color.White.copy(alpha = 0.24f), style = Stroke(width = cell * 0.08f, cap = StrokeCap.Round))
                             for (s in 1 until 9) {
                                 val t = s.toFloat() / 9f; val u = 1f - t
                                 val sx = u * u * u * head.x + 3 * u * u * t * ctrl1.x + 3 * u * t * t * ctrl2.x + t * t * t * tail.x
@@ -2432,7 +2495,8 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                                 drawCircle(stripe, radius = cell * 0.11f, center = Offset(sx, sy))
                             }
                             drawLine(Color(0xFFEF4444), head, Offset(head.x - dx / dist * cell * 0.36f, head.y - dy / dist * cell * 0.36f), strokeWidth = 2.5f, cap = StrokeCap.Round)
-                            drawCircle(Color(0xFF1E293B), radius = cell * 0.25f, center = head)
+                            drawCircle(Color.Black.copy(alpha = 0.35f), radius = cell * 0.26f, center = head + Offset(2.5f, 3.5f))
+                            drawCircle(Color(0xFF0F172A), radius = cell * 0.25f, center = head)
                             drawCircle(primary, radius = cell * 0.20f, center = head)
                             drawCircle(Color.White, radius = cell * 0.075f, center = Offset(head.x - cell * 0.08f, head.y - cell * 0.05f))
                             drawCircle(Color.White, radius = cell * 0.075f, center = Offset(head.x + cell * 0.08f, head.y - cell * 0.05f))

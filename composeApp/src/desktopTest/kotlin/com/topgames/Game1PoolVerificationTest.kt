@@ -227,5 +227,38 @@ class Game1PoolVerificationTest {
             store.recordWin(GameId.CARROM_FLICK, score = 400)
             store.advanceToNextLevel(carrom)
         }
+
+        // Verify Home Hub Polished showcase contains all 12 verified Play-Store-grade games
+        assertEquals(12, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 12 polished games")
+
+        // 8. Ludo Classic 3D Ivory Die + Lv.1 Easy (2 pins Home)
+        capture("g4_ludo_3d_polished") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.LUDO_RACE)
+        }
+
+        // 9. Snakes & Ladders 3D Shadows under Wooden Ladders & Glossy Snakes + Mahogany Frame
+        capture("g5_snakes_3d_shadows") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.SNAKES_LADDERS)
+        }
+
+        // 10. Block Clear 8x8 with 3D Extruded Acrylic Tiles + Golden Level Target Progress Bar
+        capture("g6_block_clear_3d_goal") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.BLOCK_CLEAR)
+        }
+
+        // 11. Sugar Pop Match-3 with 3D Sculpted Candies + Golden Goal Bar + 5-Flavor Easy Tier
+        capture("g7_sugar_pop_match3_goal") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.GEM_CRUSH)
+        }
+
+        // 12. Klondike Solitaire with Emerald Baize Gold Watermark + Friendly Easy Deal + Hint/Auto-Finish
+        capture("g8_klondike_solitaire_3d") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.KLONDIKE_SOLITAIRE)
+        }
     }
 }

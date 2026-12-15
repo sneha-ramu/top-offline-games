@@ -196,7 +196,12 @@ object GameCatalog500 {
         GameId.CHESS_BOT.id,
         GameId.SUDOKU_CLASSIC.id,
         GameId.LIQUID_SORT.id,
-        "star_blaster_wing"
+        "star_blaster_wing",
+        GameId.LUDO_RACE.id,
+        GameId.SNAKES_LADDERS.id,
+        GameId.BLOCK_CLEAR.id,
+        GameId.GEM_CRUSH.id,
+        GameId.KLONDIKE_SOLITAIRE.id
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
