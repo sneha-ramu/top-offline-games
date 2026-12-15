@@ -190,7 +190,7 @@ private fun VaultSplashScreen(autoAdvance: Boolean, onFinished: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Top Offline Games", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color.White, letterSpacing = (-0.5).sp)
-                Text("${GameCatalog500.allGames.size} Ad-Free Classics • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
+                Text("${GameCatalog500.distinctGameCount} Distinct Ad-Free Games • Thinking AI Bot • 0% Wi-Fi", fontSize = 14.sp, color = Color(0xFF94A3B8), textAlign = TextAlign.Center)
             }
             Surface(
                 shape = CircleShape,
@@ -220,7 +220,7 @@ private data class VaultOnboardSlide(
 
 @Composable
 private fun VaultOnboardingScreen(initialPage: Int = 0, onFinish: () -> Unit) {
-    val totalCount = GameCatalog500.allGames.size
+    val totalCount = GameCatalog500.distinctGameCount
     val slides = remember(totalCount) {
         listOf(
             VaultOnboardSlide(
@@ -418,7 +418,7 @@ private fun VaultHomeHubScreen(
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
     val allCatalogGames = remember { GameCatalog500.uniqueGames }
-    val flagship100Games = remember { GameCatalog500.uniqueFlagships }
+    val flagship100Games = remember { GameCatalog500.uniqueGames }
     val polishedReadyGames = remember { GameCatalog500.polishedReadyGames }
     val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
@@ -576,7 +576,7 @@ private fun VaultHomeHubScreen(
                                         state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.POLISHED_READY ->
                                             "${polishedReadyGames.size} Polished • Ready to Test • ${state.config.dailyStreak}d"
                                         state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 ->
-                                            "100 Flagships • 5,000 Games • ${state.config.dailyStreak}d"
+                                            "${flagship100Games.size} Distinct Games • ${state.config.dailyStreak}d"
                                         state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.ALL ->
                                             "${allCatalogGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts"
                                         else -> "${filteredGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts"
@@ -648,7 +648,7 @@ private fun VaultHomeHubScreen(
                             )
                             Text(
                                 if (isKidsLocked) "Calm, ad-free & toddler-safe activities • Adult settings locked behind Parent Math Gate"
-                                else "100 Handcrafted Flagships • $totalGames World Variants • AI Opponent (${botSkill.label}) • ${state.config.dailyStreak}-Day Streak",
+                                else "$totalGames Distinct Games • Zero Reskins • AI Opponent (${botSkill.label}) • ${state.config.dailyStreak}-Day Streak",
                                 fontSize = 12.5.sp,
                                 color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -767,7 +767,7 @@ private fun VaultHomeHubScreen(
                             }
                         }
 
-                        // Level Mastery Hero & 3-Way Catalog Scope Bar (Polished Ready | 100 Flagships | All 5,000)
+                        // Level Mastery Hero & 2-Way Catalog Scope Bar (Polished Ready | All distinct games)
                         if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
                             item(span = { GridItemSpan(columns) }) {
                                 val heroGame = activeHeroGame
@@ -790,11 +790,10 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Clean 3-Way Catalog Scope Segmented Bar: "★ Polished (7)" | "100 Flagships" | "All 5000"
+                            // Clean 2-Way Catalog Scope Segmented Bar: "★ Polished (N)" | "All N Games" (distinct only, zero reskins)
                             item(span = { GridItemSpan(columns) }) {
                                 val isPolished = discoveryFilter == QuickDiscoveryFilter.POLISHED_READY
-                                val isWorldAll = discoveryFilter == QuickDiscoveryFilter.ALL
-                                val isFlagships = !isPolished && !isWorldAll
+                                val isFlagships = !isPolished
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -836,30 +835,10 @@ private fun VaultHomeHubScreen(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "${flagship100Games.size} Flagships",
+                                                    "All ${flagship100Games.size} Games",
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     color = if (isFlagships) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-                                        Surface(
-                                            onClick = {
-                                                mobileCategoryFilter = null
-                                                discoveryFilter = QuickDiscoveryFilter.ALL
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isWorldAll) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(0.92f).height(36.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    "All $totalGames",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = if (isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )
@@ -869,7 +848,7 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Sort Pill + Mood Filter Pills + Category Pills (shown when browsing 100 Flagships or All 5000)
+                            // Sort Pill + Mood Filter Pills + Category Pills (shown when browsing All Games)
                             if (discoveryFilter != QuickDiscoveryFilter.POLISHED_READY) {
                                 item(span = { GridItemSpan(columns) }) {
                                     Row(
@@ -945,7 +924,7 @@ private fun VaultHomeHubScreen(
                                     )
                                     Text(
                                         if (discoveryFilter == QuickDiscoveryFilter.FAVORITES) "Tap the ★ star on any game card to pin your go-to flight favorites here."
-                                        else "Try clearing your search or switching back to the 100 Flagships shelf.",
+                                        else "Try clearing your search or switching back to the All Games shelf.",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -958,7 +937,7 @@ private fun VaultHomeHubScreen(
                                         },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Show 100 Flagships", fontWeight = FontWeight.Bold)
+                                        Text("Show All Games", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -2646,7 +2625,7 @@ private fun VaultTrophyAndSkinScreen(state: TopGamesUiState, store: TopGamesStor
 
 @Composable
 private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
-    val totalGames = GameCatalog500.allGames.size
+    val totalGames = GameCatalog500.distinctGameCount
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { store.openHome() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
@@ -2665,9 +2644,9 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
             Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.size(88.dp)) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
-            Text("Own All $totalGames Global Offline Games", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text("Own All $totalGames Distinct Offline Games", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
-                "30 complete games are 100% free & ad-free forever. Unlock the full 5,000-game World Catalog across 10 Global Pillars, 40 Core Engines, 3D/2.5D shaders, and 120fps physics with one lifetime pass.",
+                "30 complete games are 100% free & ad-free forever. Unlock every one of the $totalGames hand-built, genuinely different games — no reskins, no filler — with one lifetime pass.",
                 fontSize = 13.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -2679,7 +2658,7 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("• 5,000 Global Offline Games (40 Core Engines • 10 World Pillars)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• $totalGames Distinct Games • Zero Duplicates • Infinite Levels", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     Text("• 30 Free Ad-Free Starters + 4-Layer GameFeelDNA & 3D Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     Text("• Zero Ads, Zero Tracking SDKs, Zero Internet Permission", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald)
                 }

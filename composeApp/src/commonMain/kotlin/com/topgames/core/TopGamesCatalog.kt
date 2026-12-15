@@ -33,8 +33,8 @@ enum class GameCategory(val tab: VaultTab, val label: String, val accentHex: Lon
 
 enum class QuickDiscoveryFilter(val label: String) {
     POLISHED_READY("★ Polished"),
-    FLAGSHIPS_100("100 Flagships"),
-    ALL("All 5,000 World"),
+    FLAGSHIPS_100("All Games"),
+    ALL("All Games"),
     QUICK_2MIN("Quick 2-Min"),
     TWO_PLAYER("2P Pass & Play"),
     ANTISTRESS("Zen & Music"),

@@ -239,6 +239,15 @@ class Game1PoolVerificationTest {
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
         assertTrue(kids.count { it.title.contains("Sticker Farm", ignoreCase = true) } <= 1, "Sticker Farm must appear at most once")
+        // Distinct-only catalog: every game shown to players plays genuinely differently
+        assertTrue(unique.size in 85..100, "Player-facing catalog must be ~100 distinct games, was ${unique.size}")
+        val legacyIds = unique.mapNotNull { it.legacyGameId }
+        assertEquals(legacyIds.size, legacyIds.distinct().size, "No two shown games may share the same legacy engine")
+        val worldOnly = unique.filter { it.legacyGameId == null && it.number > 100 }
+        assertEquals(worldOnly.size, worldOnly.map { it.engineFamily }.distinct().size, "At most one world representative per engine family")
+        assertTrue(unique.none { it.id == GameId.BUBBLE_WRAP_ZEN.id || it.id == "ballz_volley_bounce" }, "Gameplay twins must be hidden")
+        assertTrue(GameCatalog500.polishedReadyGames.all { p -> unique.any { it.id == p.id } }, "Every polished game must be in the distinct catalog")
+        assertTrue(kids.size >= 12, "Kids Safe must still offer a healthy shelf, was ${kids.size}")
         println("CATALOG DEDUP VERIFIED: uniqueFlagships=${GameCatalog500.uniqueFlagships.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
 
         // 8. Ludo Classic — Board Up + Raised Bottom-Center 3D Ivory Die + 3D Sculpted Teardrop Pawns

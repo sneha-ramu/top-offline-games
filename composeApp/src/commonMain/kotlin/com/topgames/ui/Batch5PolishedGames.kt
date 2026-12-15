@@ -61,7 +61,7 @@ import kotlin.random.Random
 // =====================================================================================
 
 @Composable
-private fun B5ModePills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun B5ModePills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEachIndexed { idx, label ->
             val on = idx == selected
@@ -87,7 +87,7 @@ private fun B5ModePills(options: List<String>, selected: Int, onSelect: (Int) ->
 }
 
 @Composable
-private fun B5TierProgress(left: String, right: String, progress: Float) {
+internal fun B5TierProgress(left: String, right: String, progress: Float) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -112,7 +112,7 @@ private fun B5TierProgress(left: String, right: String, progress: Float) {
 }
 
 @Composable
-private fun B5TurnPill(text: String, accent: Color) {
+internal fun B5TurnPill(text: String, accent: Color) {
     Surface(
         shape = CircleShape,
         color = Color(0xFF151B26),
@@ -135,7 +135,7 @@ private fun B5TurnPill(text: String, accent: Color) {
 }
 
 @Composable
-private fun B5ToolButton(
+internal fun B5ToolButton(
     label: String,
     icon: ImageVector,
     modifier: Modifier,
@@ -179,7 +179,7 @@ private fun B5ToolButton(
 }
 
 @Composable
-private fun B5PrimaryButton(label: String, icon: ImageVector, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun B5PrimaryButton(label: String, icon: ImageVector, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -199,7 +199,7 @@ private fun B5PrimaryButton(label: String, icon: ImageVector, modifier: Modifier
     }
 }
 
-private fun b5TierIndex(level: Int): Int = when {
+internal fun b5TierIndex(level: Int): Int = when {
     level <= 2 -> 0
     level <= 6 -> 1
     else -> 2
