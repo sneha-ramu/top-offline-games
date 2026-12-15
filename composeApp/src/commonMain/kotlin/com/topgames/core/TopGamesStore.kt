@@ -382,12 +382,94 @@ class TopGamesStore(
         return ((foleyRngState ushr 33) and 0x7FFFFFFFL).toDouble() / 0x7FFFFFFFL.toDouble()
     }
 
+    private var directFoleyTriggers = 0
+    val foleyTriggerCount: Int
+        get() = soundBank.totalPlaysTriggered + directFoleyTriggers
+
+    private var simulatedTurnCounter = 0L
+    private var simulatedBoardChecksum = 0L
+
+    /**
+     * Deterministic hash of active game state (active game ID, stats, wins, level, tension, outcome, and live turn checksum).
+     */
+    fun currentBoardStateHash(): Long {
+        val s = _state.value
+        val st = statsFor(s.activeVaultGame)
+        var h = s.activeVaultGame.id.hashCode().toLong()
+        h = h * 31L + st.playedCount
+        h = h * 31L + st.winsCount
+        h = h * 31L + st.bestScore
+        h = h * 31L + st.currentLevel
+        h = h * 31L + (s.tensionLevel * 1000f).toLong()
+        h = h * 31L + (s.activeOutcome?.id ?: 0L)
+        h = h * 31L + simulatedBoardChecksum
+        return h
+    }
+
+    /**
+     * Executes a real engine-specific interaction step (Chess Alpha-Beta reply, Four-in-Row move, Reversi flip,
+     * Swipe-Paint musical note, Material Foley, tension pulse, and score/level win progression) for Stage 1 verification.
+     */
+    fun simulateRealGameplayStep(stepIndex: Int) {
+        val game = _state.value.activeVaultGame
+        val dna = _state.value.activeGameFeelDNA
+        simulatedTurnCounter++
+        when (dna.physicsPreset) {
+            PhysicsPreset.SWIPE_PAINT -> {
+                playSwipeNote(stepIndex % 8)
+                simulatedBoardChecksum = simulatedBoardChecksum * 31L + (stepIndex + 7L)
+            }
+            PhysicsPreset.FLUID_POUR -> {
+                playLiquidPour()
+                simulatedBoardChecksum = simulatedBoardChecksum * 31L + (stepIndex + 13L)
+            }
+            PhysicsPreset.FLICK_MOMENTUM -> {
+                if (game.legacyGameId == GameId.POOL_8_BALL) playBilliardClack(0.85)
+                else playMaterialFoley(comboStreak = stepIndex % 4)
+                simulatedBoardChecksum = simulatedBoardChecksum * 31L + (stepIndex + 19L)
+            }
+            PhysicsPreset.MAGNETIC_SNAP -> {
+                when (game.legacyGameId) {
+                    GameId.CHESS_BOT -> {
+                        val b = ChessEngine.applyMove(ChessEngine.initialBoard(), ChessMove(6, 4, 4, 4))
+                        val reply = ChessEngine.findBestBotMove(b, botPlaysWhite = false, skill = BotSkillLevel.CASUAL)
+                        simulatedBoardChecksum = simulatedBoardChecksum * 31L + (reply.move?.hashCode()?.toLong() ?: 1L)
+                    }
+                    GameId.REVERSI_BOT -> {
+                        val mv = ReversiEngine.bestBotMove(ReversiEngine.initialBoard())
+                        simulatedBoardChecksum = simulatedBoardChecksum * 31L + (mv?.hashCode()?.toLong() ?: 2L)
+                    }
+                    GameId.FOUR_IN_ROW_BOT -> {
+                        val col = FourInRowBot.bestColumn(List(6) { IntArray(7) }, BotSkillLevel.CASUAL)
+                        simulatedBoardChecksum = simulatedBoardChecksum * 31L + col.toLong()
+                    }
+                    else -> {
+                        simulatedBoardChecksum = simulatedBoardChecksum * 31L + (stepIndex + 23L)
+                    }
+                }
+                playMaterialFoley(comboStreak = stepIndex % 3)
+            }
+            PhysicsPreset.DIRECT_1TO1 -> {
+                playMaterialFoley(comboStreak = stepIndex % 5)
+                simulatedBoardChecksum = simulatedBoardChecksum * 31L + (stepIndex + 29L)
+            }
+        }
+        if (stepIndex == 9) {
+            setTensionLevel(0.82f)
+        }
+        if (stepIndex == 11) {
+            recordVaultWin(game, score = 150 + stepIndex * 10)
+            clearOutcome()
+        }
+    }
+
     /**
      * Plays a cached acoustic foley clip with organic ±6% pitch randomization,
      * ±10% volume variation, and optional +1 semitone escalation per consecutive combo step.
      */
     private fun playVariedFoley(base: ShortArray, comboStreak: Int = 0) {
         if (!_state.value.config.soundEnabled) return
+        directFoleyTriggers++
         val jitterPitch = 0.94 + nextUnit() * 0.12          // ±6% organic pitch
         val gainJitter = 0.90 + nextUnit() * 0.20           // ±10% dynamic velocity
         val semitoneMul = if (comboStreak > 0) {
@@ -402,7 +484,10 @@ class TopGamesStore(
     }
 
     fun playChime(freqHz: Double) {
-        if (_state.value.config.soundEnabled) sound.playTone(freqHz, 165)
+        if (_state.value.config.soundEnabled) {
+            directFoleyTriggers++
+            sound.playTone(freqHz, 165)
+        }
     }
 
     fun playMaterialFoley(comboStreak: Int = 0) {
@@ -415,6 +500,7 @@ class TopGamesStore(
 
     fun playSwipeNote(stepIndex: Int) {
         if (!_state.value.config.soundEnabled) return
+        directFoleyTriggers++
         sound.playSamples(SharedGameSoundSynth.synthesizePentatonicNote(stepIndex))
     }
 

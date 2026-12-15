@@ -333,7 +333,7 @@ object CuratedFlagship100 {
                 subtitle = "Flick-physics 10-pin bowling lane with curve spin & wooden pin clacks",
                 category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "SPORTS",
                 musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BOWLING_PINS,
-                engineFamily = EngineFamily.PHYSICS_LAUNCH, isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "BOWLING", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
                 howToPlay = listOf(
                     "Drag to line up your lane angle and flick forward to roll down the polished wood.",
                     "Hit the pocket cleanly for booming strikes & soaring frame scores!"

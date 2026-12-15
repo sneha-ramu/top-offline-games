@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,9 +43,11 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
 
     fun makeTargets(lv: Int): List<TargetPin> = when (game.variantTag) {
         "BOWLING" -> listOf(
-            TargetPin(0.50f, 0.28f),
-            TargetPin(0.41f, 0.21f), TargetPin(0.59f, 0.21f),
-            TargetPin(0.32f, 0.14f), TargetPin(0.50f, 0.14f), TargetPin(0.68f, 0.14f)
+            // Authentic 10-pin bowling triangle!
+            TargetPin(0.50f, 0.30f),
+            TargetPin(0.42f, 0.24f), TargetPin(0.58f, 0.24f),
+            TargetPin(0.34f, 0.18f), TargetPin(0.50f, 0.18f), TargetPin(0.66f, 0.18f),
+            TargetPin(0.26f, 0.12f), TargetPin(0.42f, 0.12f), TargetPin(0.58f, 0.12f), TargetPin(0.74f, 0.12f)
         )
         "ARCHERY", "CURLING" -> listOf(TargetPin(0.50f, 0.22f))
         else -> {
@@ -111,7 +115,7 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(22.dp),
-            color = if (game.variantTag == "BOWLING") Color(0xFF422813) else if (game.variantTag == "CURLING") Color(0xFF0C2340) else Color(0xFF0E2920),
+            color = if (game.variantTag == "BOWLING") Color(0xFF1F1610) else if (game.variantTag == "CURLING") Color(0xFF0C2340) else Color(0xFF0E2920),
             border = BorderStroke(2.5.dp, accent.copy(alpha = 0.7f))
         ) {
             Canvas(
@@ -132,7 +136,35 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
-                if (game.variantTag == "ARCHERY" || game.variantTag == "CURLING") {
+                if (game.variantTag == "BOWLING") {
+                    // Authentic polished maple hardwood lane + recessed gutters + aiming chevrons!
+                    val laneLeft = w * 0.11f
+                    val laneRight = w * 0.89f
+                    val laneW = laneRight - laneLeft
+                    drawRect(
+                        brush = Brush.verticalGradient(listOf(Color(0xFFB4783A), Color(0xFFD9A05B), Color(0xFFC58943))),
+                        topLeft = Offset(laneLeft, 0f),
+                        size = Size(laneW, h)
+                    )
+                    // Fine vertical maple wood planks
+                    for (p in 1..11) {
+                        val px = laneLeft + (laneW / 12f) * p
+                        drawLine(Color(0xFF78350F).copy(alpha = 0.24f), Offset(px, 0f), Offset(px, h), strokeWidth = 1.4f)
+                    }
+                    // Gutter divider neon bumper rails
+                    drawLine(Color(0xFFEF4444), Offset(laneLeft, 0f), Offset(laneLeft, h), strokeWidth = 4f)
+                    drawLine(Color(0xFFEF4444), Offset(laneRight, 0f), Offset(laneRight, h), strokeWidth = 4f)
+                    // Foul line & aiming chevron triangles
+                    drawLine(Color(0xFF991B1B), Offset(laneLeft, h * 0.74f), Offset(laneRight, h * 0.74f), strokeWidth = 3.5f)
+                    for (a in -2..2) {
+                        val ax = w * 0.5f + a * laneW * 0.14f
+                        val ay = h * 0.56f + abs(a) * 14f
+                        val arrow = Path().apply {
+                            moveTo(ax, ay - 12f); lineTo(ax + 6f, ay + 4f); lineTo(ax - 6f, ay + 4f); close()
+                        }
+                        drawPath(arrow, Color(0xFF78350F).copy(alpha = 0.65f))
+                    }
+                } else if (game.variantTag == "ARCHERY" || game.variantTag == "CURLING") {
                     val tc = Offset(w * 0.5f, h * 0.22f)
                     drawCircle(VaultPalette.Sky, radius = w * 0.22f, center = tc)
                     drawCircle(Color.White, radius = w * 0.15f, center = tc)
@@ -142,12 +174,12 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                 targets.forEach { t ->
                     val pt = Offset(t.x * w, t.y * h)
                     if (!t.knocked) {
-                        drawCircle(Color.Black.copy(alpha = 0.32f), radius = 17f, center = Offset(pt.x + 2f, pt.y + 3f))
-                        drawCircle(Color.White, radius = 16f, center = pt)
-                        drawCircle(VaultPalette.Coral, radius = 9.5f, center = pt)
-                        drawCircle(Color.White.copy(alpha = 0.6f), radius = 4f, center = Offset(pt.x - 4f, pt.y - 4f))
+                        drawCircle(Color.Black.copy(alpha = 0.34f), radius = 15.5f, center = Offset(pt.x + 2f, pt.y + 3f))
+                        drawCircle(Color.White, radius = 14.5f, center = pt)
+                        drawCircle(VaultPalette.Coral, radius = 8.5f, center = pt)
+                        drawCircle(Color.White.copy(alpha = 0.65f), radius = 3.8f, center = Offset(pt.x - 3.5f, pt.y - 3.5f))
                     } else {
-                        drawCircle(VaultPalette.Emerald.copy(alpha = 0.35f), radius = 14f, center = pt)
+                        drawCircle(VaultPalette.Emerald.copy(alpha = 0.35f), radius = 13f, center = pt)
                     }
                 }
                 // Always-visible aim guide (brighter when pulling back!)

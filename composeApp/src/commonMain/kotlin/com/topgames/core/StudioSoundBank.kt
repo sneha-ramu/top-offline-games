@@ -83,8 +83,12 @@ class StudioSoundBank(
         )
     }
 
+    var totalPlaysTriggered: Int = 0
+        private set
+
     fun play(effect: FoleyEffect, comboStreak: Int = 0, enabled: Boolean = true) {
         if (!enabled) return
+        totalPlaysTriggered++
         engine.playSamples(buildVariedClip(effect, comboStreak))
     }
 

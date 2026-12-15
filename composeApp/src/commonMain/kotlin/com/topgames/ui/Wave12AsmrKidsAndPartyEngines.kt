@@ -350,9 +350,9 @@ fun AsmrKineticSandEngine(game: VaultGame, store: TopGamesStore) {
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(24.dp))
-                .agslLiquidWave(timeSec = timeSec, tint = accent, amplitude = 0.018f)
-                .background(Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A))))
-                .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFE7D3B0), Color(0xFFD6BA8D), Color(0xFFC4A16D))))
+                .agslLiquidWave(timeSec = timeSec, tint = accent, amplitude = 0.014f)
+                .border(3.dp, Color(0xFF78350F).copy(alpha = 0.65f), RoundedCornerShape(24.dp))
                 .pointerInput(game.id) {
                     detectDragGestures(
                         onDragStart = { pos ->
@@ -376,20 +376,37 @@ fun AsmrKineticSandEngine(game: VaultGame, store: TopGamesStore) {
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val all = strokes + if (activeStroke.size > 1) listOf(activeStroke) else emptyList()
-                // Subtle Zen sand rake horizontal background texture
-                var y = 18f
+                // Fine tactile sand rake horizontal ripples
+                var y = 16f
                 while (y < size.height) {
-                    drawLine(accent.copy(alpha = 0.06f), Offset(0f, y), Offset(size.width, y), 2f)
-                    y += 18f
+                    drawLine(Color(0xFF92400E).copy(alpha = 0.14f), Offset(0f, y), Offset(size.width, y), 2.2f)
+                    drawLine(Color.White.copy(alpha = 0.22f), Offset(0f, y + 2.5f), Offset(size.width, y + 2.5f), 1.4f)
+                    y += 16f
+                }
+                // Pre-sculpted Zen starter S-wave grooves when fresh so frame 0 looks inviting & 3D!
+                if (all.isEmpty()) {
+                    for (band in 0..2) {
+                        val starter = Path()
+                        val baseY = size.height * (0.28f + band * 0.22f)
+                        for (s in 0..32) {
+                            val fx = s / 32f
+                            val px = size.width * (0.10f + fx * 0.80f)
+                            val py = baseY + sin(fx * PI.toFloat() * 2f + band * 0.9f) * 24f
+                            if (s == 0) starter.moveTo(px, py) else starter.lineTo(px, py)
+                        }
+                        drawPath(starter, color = Color(0xFF78350F).copy(alpha = 0.34f), style = Stroke(20f, cap = StrokeCap.Round))
+                        drawPath(starter, color = accent.copy(alpha = 0.52f), style = Stroke(11f, cap = StrokeCap.Round))
+                        drawPath(starter, color = Color.White.copy(alpha = 0.45f), style = Stroke(3.5f, cap = StrokeCap.Round))
+                    }
                 }
                 all.forEach { pts ->
                     val path = Path().apply {
                         moveTo(pts.first().x, pts.first().y)
                         pts.drop(1).forEach { lineTo(it.x, it.y) }
                     }
-                    drawPath(path, color = Color.Black.copy(alpha = 0.40f), style = Stroke(24f, cap = StrokeCap.Round))
-                    drawPath(path, color = accent.copy(alpha = 0.72f), style = Stroke(14f, cap = StrokeCap.Round))
-                    drawPath(path, color = Color.White.copy(alpha = 0.35f), style = Stroke(4f, cap = StrokeCap.Round))
+                    drawPath(path, color = Color(0xFF78350F).copy(alpha = 0.45f), style = Stroke(24f, cap = StrokeCap.Round))
+                    drawPath(path, color = accent.copy(alpha = 0.78f), style = Stroke(14f, cap = StrokeCap.Round))
+                    drawPath(path, color = Color.White.copy(alpha = 0.48f), style = Stroke(4f, cap = StrokeCap.Round))
                 }
             }
         }
@@ -687,18 +704,19 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0F172A))
-                .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFFEF3C7))))
+                .border(4.dp, Color(0xFFF59E0B), RoundedCornerShape(26.dp))
                 .pointerInput(game.id, glyphIdx) {
                     detectDragGestures(
                         onDragStart = { p ->
                             trail += p
-                            store.playTap()
+                            store.playSwipeNote(0)
                         },
                         onDrag = { change, _ ->
                             change.consume()
                             trail += change.position
+                            if (trail.size % 8 == 0) store.playSwipeNote((trail.size / 8) % 8)
                             if (trail.size == 50) {
                                 store.recordVaultWin(game, score = 120, message = "Great Tracing '${glyphs[glyphIdx]}'!")
                             }
@@ -707,10 +725,27 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
                 },
             contentAlignment = Alignment.Center
         ) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Classic primary-school handwriting guide rules (top sky line, dashed mid line, bottom grass line)
+                val topY = size.height * 0.25f
+                val midY = size.height * 0.50f
+                val botY = size.height * 0.75f
+                drawLine(Color(0xFF38BDF8).copy(alpha = 0.55f), Offset(22f, topY), Offset(size.width - 22f, topY), strokeWidth = 3f)
+                var dx = 22f
+                while (dx < size.width - 26f) {
+                    drawLine(Color(0xFFF43F5E).copy(alpha = 0.55f), Offset(dx, midY), Offset(dx + 14f, midY), strokeWidth = 3f, cap = StrokeCap.Round)
+                    dx += 24f
+                }
+                drawLine(Color(0xFF22C55E).copy(alpha = 0.65f), Offset(22f, botY), Offset(size.width - 22f, botY), strokeWidth = 3.5f)
+                // Friendly glowing start beacon dot at top center
+                drawCircle(Color(0xFFF59E0B).copy(alpha = 0.28f), radius = 24f, center = Offset(size.width * 0.5f, topY + 26f))
+                drawCircle(Color(0xFF10B981), radius = 12f, center = Offset(size.width * 0.5f, topY + 26f))
+                drawCircle(Color.White, radius = 4.5f, center = Offset(size.width * 0.5f - 3f, topY + 23f))
+            }
             Text(
                 glyphs[glyphIdx],
-                color = Color.White.copy(alpha = 0.14f),
-                fontSize = 210.sp,
+                color = accent.copy(alpha = 0.34f),
+                fontSize = 230.sp,
                 fontWeight = FontWeight.Black
             )
             Canvas(Modifier.fillMaxSize()) {
@@ -719,8 +754,9 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
                         moveTo(trail.first().x, trail.first().y)
                         trail.drop(1).forEach { lineTo(it.x, it.y) }
                     }
-                    drawPath(path, accent.copy(alpha = 0.35f), style = Stroke(30f, cap = StrokeCap.Round))
-                    drawPath(path, Color.White, style = Stroke(12f, cap = StrokeCap.Round))
+                    drawPath(path, accent.copy(alpha = 0.45f), style = Stroke(32f, cap = StrokeCap.Round))
+                    drawPath(path, Color(0xFFEC4899), style = Stroke(14f, cap = StrokeCap.Round))
+                    drawPath(path, Color.White, style = Stroke(5f, cap = StrokeCap.Round))
                 }
             }
         }

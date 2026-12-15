@@ -54,8 +54,11 @@ class GameJuiceController {
     var rippleOriginY by mutableFloatStateOf(0.5f)
     var rippleProgress by mutableFloatStateOf(0f)
     var elapsedSec by mutableFloatStateOf(0f)
+    var totalBurstsTriggered: Int = 0
+        private set
 
     fun burst(origin: Offset, color: Color, count: Int = 24, speed: Float = 420f) {
+        totalBurstsTriggered++
         var spawned = 0
         for (p in particles) {
             if (!p.active) {
