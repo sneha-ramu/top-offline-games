@@ -182,6 +182,8 @@ object GameCatalog500 {
         list
     }
 
+    val flagships100: List<VaultGame> by lazy { allGames.take(100) }
+
     private val byIdMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.id } }
     private val byWorldCodeMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.worldCode } }
 

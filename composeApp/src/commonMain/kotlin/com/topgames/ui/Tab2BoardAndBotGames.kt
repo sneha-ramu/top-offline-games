@@ -3,6 +3,7 @@ package com.topgames.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -46,11 +47,207 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-// ==================== #11 CHESS VS THINKING BOT (REAL ALPHA-BETA MINIMAX + 2P) ====================
+// ==================== CRISP VECTOR STAUNTON CHESS PIECE RENDERER (ZERO UNICODE BOXES) ====================
+@Composable
+private fun StauntonChessPiece(
+    pieceChar: Char,
+    isWhite: Boolean,
+    lifted: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val liftScale by animateFloatAsState(
+        targetValue = if (lifted) 1.12f else 1.0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "chessLiftScale"
+    )
+    val liftY by animateFloatAsState(
+        targetValue = if (lifted) -6f else 0f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "chessLiftY"
+    )
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = liftScale
+                scaleY = liftScale
+                translationY = liftY
+            }
+    ) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+        val bodyBrush = if (isWhite) {
+            Brush.linearGradient(
+                listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE0), Color(0xFFD8CCB4)),
+                start = Offset(w * 0.25f, h * 0.10f),
+                end = Offset(w * 0.80f, h * 0.92f)
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(Color(0xFF475569), Color(0xFF1E293B), Color(0xFF090D16)),
+                start = Offset(w * 0.22f, h * 0.10f),
+                end = Offset(w * 0.82f, h * 0.92f)
+            )
+        }
+        val outlineColor = if (isWhite) Color(0xFF1E293B) else Color(0xFFE2E8F0).copy(alpha = 0.55f)
+        val detailColor = if (isWhite) Color(0xFF334155).copy(alpha = 0.72f) else Color(0xFFCBD5E1).copy(alpha = 0.65f)
+        val strokeW = (w * 0.055f).coerceIn(1.4f, 3.0f)
+
+        // Layer 1: Soft cast contact shadow on chessboard
+        drawOval(
+            color = Color.Black.copy(alpha = if (lifted) 0.42f else 0.34f),
+            topLeft = Offset(w * 0.16f, h * (if (lifted) 0.82f else 0.77f)),
+            size = Size(w * 0.68f, h * 0.17f)
+        )
+
+        val p = Path()
+        when (pieceChar.lowercaseChar()) {
+            'p' -> {
+                // Classic Staunton Pawn: turned base + tapered stem + collar + spherical head
+                p.moveTo(w * 0.22f, h * 0.85f)
+                p.lineTo(w * 0.78f, h * 0.85f)
+                p.quadraticTo(w * 0.76f, h * 0.72f, w * 0.64f, h * 0.67f)
+                p.quadraticTo(w * 0.59f, h * 0.54f, w * 0.57f, h * 0.45f)
+                p.lineTo(w * 0.43f, h * 0.45f)
+                p.quadraticTo(w * 0.41f, h * 0.54f, w * 0.36f, h * 0.67f)
+                p.quadraticTo(w * 0.24f, h * 0.72f, w * 0.22f, h * 0.85f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                // Collar ring
+                drawRoundRect(bodyBrush, Offset(w * 0.36f, h * 0.42f), Size(w * 0.28f, h * 0.07f), CornerRadius(6f, 6f))
+                drawRoundRect(outlineColor, Offset(w * 0.36f, h * 0.42f), Size(w * 0.28f, h * 0.07f), CornerRadius(6f, 6f), style = Stroke(strokeW * 0.8f))
+                // Spherical head + specular highlight
+                drawCircle(bodyBrush, radius = w * 0.165f, center = Offset(cx, h * 0.30f))
+                drawCircle(outlineColor, radius = w * 0.165f, center = Offset(cx, h * 0.30f), style = Stroke(strokeW))
+                drawCircle(Color.White.copy(alpha = if (isWhite) 0.70f else 0.28f), radius = w * 0.055f, center = Offset(cx - w * 0.05f, h * 0.25f))
+            }
+            'r' -> {
+                // Staunton Rook: crenellated turret battlements + stout tower + pedestal
+                p.moveTo(w * 0.20f, h * 0.86f)
+                p.lineTo(w * 0.80f, h * 0.86f)
+                p.lineTo(w * 0.76f, h * 0.74f)
+                p.lineTo(w * 0.68f, h * 0.68f)
+                p.lineTo(w * 0.66f, h * 0.36f)
+                p.lineTo(w * 0.76f, h * 0.29f)
+                p.lineTo(w * 0.76f, h * 0.16f)
+                p.lineTo(w * 0.64f, h * 0.16f)
+                p.lineTo(w * 0.64f, h * 0.23f)
+                p.lineTo(w * 0.56f, h * 0.23f)
+                p.lineTo(w * 0.56f, h * 0.16f)
+                p.lineTo(w * 0.44f, h * 0.16f)
+                p.lineTo(w * 0.44f, h * 0.23f)
+                p.lineTo(w * 0.36f, h * 0.23f)
+                p.lineTo(w * 0.36f, h * 0.16f)
+                p.lineTo(w * 0.24f, h * 0.16f)
+                p.lineTo(w * 0.24f, h * 0.29f)
+                p.lineTo(w * 0.34f, h * 0.36f)
+                p.lineTo(w * 0.32f, h * 0.68f)
+                p.lineTo(w * 0.24f, h * 0.74f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                drawLine(detailColor, Offset(w * 0.34f, h * 0.37f), Offset(w * 0.66f, h * 0.37f), strokeW * 0.9f)
+                drawLine(detailColor, Offset(w * 0.31f, h * 0.71f), Offset(w * 0.69f, h * 0.71f), strokeW * 0.9f)
+            }
+            'n' -> {
+                // Sculpted Staunton Knight silhouette (curved mane, ear, muzzle, eye, pedestal)
+                p.moveTo(w * 0.20f, h * 0.86f)
+                p.lineTo(w * 0.80f, h * 0.86f)
+                p.quadraticTo(w * 0.78f, h * 0.72f, w * 0.71f, h * 0.64f)
+                p.quadraticTo(w * 0.79f, h * 0.42f, w * 0.68f, h * 0.24f)
+                p.quadraticTo(w * 0.62f, h * 0.15f, w * 0.48f, h * 0.14f)
+                p.lineTo(w * 0.42f, h * 0.20f)
+                p.quadraticTo(w * 0.28f, h * 0.27f, w * 0.22f, h * 0.42f)
+                p.quadraticTo(w * 0.20f, h * 0.49f, w * 0.28f, h * 0.51f)
+                p.lineTo(w * 0.42f, h * 0.45f)
+                p.quadraticTo(w * 0.35f, h * 0.58f, w * 0.26f, h * 0.71f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                // Eye & bridle accent
+                drawCircle(detailColor, radius = w * 0.042f, center = Offset(w * 0.38f, h * 0.31f))
+                drawLine(detailColor, Offset(w * 0.24f, h * 0.77f), Offset(w * 0.76f, h * 0.77f), strokeW * 0.85f)
+            }
+            'b' -> {
+                // Staunton Bishop: mitered dome with diagonal slit + finial orb + collar + base
+                p.moveTo(w * 0.21f, h * 0.86f)
+                p.lineTo(w * 0.79f, h * 0.86f)
+                p.quadraticTo(w * 0.75f, h * 0.73f, w * 0.62f, h * 0.67f)
+                p.quadraticTo(w * 0.68f, h * 0.44f, cx, h * 0.22f)
+                p.quadraticTo(w * 0.32f, h * 0.44f, w * 0.38f, h * 0.67f)
+                p.quadraticTo(w * 0.25f, h * 0.73f, w * 0.21f, h * 0.86f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                drawCircle(bodyBrush, radius = w * 0.075f, center = Offset(cx, h * 0.16f))
+                drawCircle(outlineColor, radius = w * 0.075f, center = Offset(cx, h * 0.16f), style = Stroke(strokeW * 0.85f))
+                // Diagonal miter slit
+                drawLine(detailColor, Offset(w * 0.43f, h * 0.46f), Offset(w * 0.58f, h * 0.32f), strokeW * 1.15f, cap = StrokeCap.Round)
+                drawLine(detailColor, Offset(w * 0.35f, h * 0.67f), Offset(w * 0.65f, h * 0.67f), strokeW * 0.9f)
+            }
+            'q' -> {
+                // Staunton Queen: 5-point royal coronet + pearled tips + graceful flared base
+                p.moveTo(w * 0.21f, h * 0.86f)
+                p.lineTo(w * 0.79f, h * 0.86f)
+                p.lineTo(w * 0.74f, h * 0.71f)
+                p.lineTo(w * 0.83f, h * 0.30f)
+                p.lineTo(w * 0.65f, h * 0.50f)
+                p.lineTo(w * 0.63f, h * 0.22f)
+                p.lineTo(cx, h * 0.46f)
+                p.lineTo(w * 0.37f, h * 0.22f)
+                p.lineTo(w * 0.35f, h * 0.50f)
+                p.lineTo(w * 0.17f, h * 0.30f)
+                p.lineTo(w * 0.26f, h * 0.71f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                listOf(
+                    Offset(w * 0.17f, h * 0.27f),
+                    Offset(w * 0.37f, h * 0.19f),
+                    Offset(cx, h * 0.16f),
+                    Offset(w * 0.63f, h * 0.19f),
+                    Offset(w * 0.83f, h * 0.27f)
+                ).forEach { tip ->
+                    drawCircle(bodyBrush, radius = w * 0.052f, center = tip)
+                    drawCircle(outlineColor, radius = w * 0.052f, center = tip, style = Stroke(strokeW * 0.75f))
+                }
+                drawLine(detailColor, Offset(w * 0.27f, h * 0.73f), Offset(w * 0.73f, h * 0.73f), strokeW * 0.9f)
+            }
+            else -> {
+                // Staunton King: regal cross finial + arched twin crown lobes + broad base
+                // Cross finial
+                drawLine(outlineColor, Offset(cx, h * 0.08f), Offset(cx, h * 0.28f), strokeW * 1.8f, cap = StrokeCap.Round)
+                drawLine(outlineColor, Offset(w * 0.39f, h * 0.15f), Offset(w * 0.61f, h * 0.15f), strokeW * 1.6f, cap = StrokeCap.Round)
+                drawLine(if (isWhite) Color.White else VaultPalette.Gold, Offset(cx, h * 0.09f), Offset(cx, h * 0.26f), strokeW * 0.9f, cap = StrokeCap.Round)
+                drawLine(if (isWhite) Color.White else VaultPalette.Gold, Offset(w * 0.40f, h * 0.15f), Offset(w * 0.60f, h * 0.15f), strokeW * 0.85f, cap = StrokeCap.Round)
+
+                p.moveTo(w * 0.20f, h * 0.86f)
+                p.lineTo(w * 0.80f, h * 0.86f)
+                p.lineTo(w * 0.74f, h * 0.68f)
+                p.quadraticTo(w * 0.84f, h * 0.42f, w * 0.67f, h * 0.31f)
+                p.quadraticTo(w * 0.56f, h * 0.25f, cx, h * 0.35f)
+                p.quadraticTo(w * 0.44f, h * 0.25f, w * 0.33f, h * 0.31f)
+                p.quadraticTo(w * 0.16f, h * 0.42f, w * 0.26f, h * 0.68f)
+                p.close()
+                drawPath(p, bodyBrush)
+                drawPath(p, outlineColor, style = Stroke(strokeW))
+                drawLine(detailColor, Offset(w * 0.27f, h * 0.72f), Offset(w * 0.73f, h * 0.72f), strokeW * 0.95f)
+                drawLine(detailColor, Offset(w * 0.30f, h * 0.64f), Offset(w * 0.70f, h * 0.64f), strokeW * 0.8f)
+            }
+        }
+    }
+}
+
+// ==================== #11 GRANDMASTER CHESS (VECTOR STAUNTON + WHITE/BLACK/2P + AI OPPONENT) ====================
 @Composable
 fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
-    var vsBot by remember { mutableStateOf(true) }
+    // 0 = Play White vs AI, 1 = Play Black vs AI, 2 = 2P Pass & Play
+    var playMode by remember { mutableStateOf(0) }
+    val vsBot = playMode != 2
+    val humanIsWhite = playMode != 1
     var board by remember { mutableStateOf(ChessEngine.initialBoard()) }
     var history by remember { mutableStateOf<List<Array<CharArray>>>(emptyList()) }
     var whiteTurn by remember { mutableStateOf(true) }
@@ -66,44 +263,62 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
         legalAll.filter { it.fromR == sel.first && it.fromC == sel.second }
     }
     val inCheck = remember(board, whiteTurn) { ChessEngine.isInCheck(board, whiteTurn) }
+    val isBotTurn = vsBot && (whiteTurn != humanIsWhite)
 
-    LaunchedEffect(board, whiteTurn, vsBot) {
+    fun resetChess(newMode: Int) {
+        playMode = newMode
+        board = ChessEngine.initialBoard()
+        history = emptyList()
+        whiteTurn = true
+        selected = null
+        lastMove = null
+        botThinking = false
+        gameEnded = false
+        botNote = when (newMode) {
+            0 -> "Your move (White) vs ${botSkill.label} AI."
+            1 -> "Playing Black — ${botSkill.label} AI opening with White…"
+            else -> "2-Player Pass & Play • White to move."
+        }
+        store.clearOutcome()
+        store.playTap()
+    }
+
+    LaunchedEffect(board, whiteTurn, playMode) {
         if (legalAll.isEmpty() && !gameEnded) {
             gameEnded = true
             if (inCheck) {
-                if (!whiteTurn) {
-                    botNote = if (vsBot) "Checkmate! You Win!" else "Checkmate! White Wins!"
-                    store.recordWin(GameId.CHESS_BOT, 500 + botSkill.depth * 150, if (vsBot) "Checkmate vs ${botSkill.label} Bot!" else "White Wins by Checkmate!")
+                val winnerIsWhite = !whiteTurn
+                val humanWon = !vsBot || (winnerIsWhite == humanIsWhite)
+                if (humanWon) {
+                    val msg = if (vsBot) "Checkmate vs ${botSkill.label} AI!" else if (winnerIsWhite) "White Wins by Checkmate!" else "Black Wins by Checkmate!"
+                    botNote = msg
+                    store.recordWin(GameId.CHESS_BOT, 500 + botSkill.depth * 150, msg)
                 } else {
-                    botNote = if (vsBot) "Checkmate! Thinking Bot Wins!" else "Checkmate! Black Wins!"
-                    if (vsBot) {
-                        store.recordLoss(GameId.CHESS_BOT, "Thinking Bot Wins!", "Checkmate by ${botSkill.label} Bot — ready for a rematch?")
-                    } else {
-                        store.recordWin(GameId.CHESS_BOT, 350, "Black Wins by Checkmate!")
-                    }
+                    botNote = "Checkmate — ${botSkill.label} AI Wins!"
+                    store.recordLoss(GameId.CHESS_BOT, "${botSkill.label} AI Wins!", "Checkmate — ready for a rematch?")
                 }
             } else {
                 botNote = "Stalemate — Draw!"
-                store.recordDraw(GameId.CHESS_BOT, "Stalemate — It's a Draw!", "No legal moves left — evenly matched!")
+                store.recordDraw(GameId.CHESS_BOT, "Stalemate — Draw!", "No legal moves left — evenly matched!")
             }
             return@LaunchedEffect
         }
-        if (vsBot && !whiteTurn && !gameEnded) {
+        if (isBotTurn && !gameEnded) {
             botThinking = true
-            botNote = "Thinking Bot (${botSkill.label}) calculating…"
+            botNote = "${botSkill.label} AI thinking…"
             delay(260L)
-            val res = ChessEngine.findBestBotMove(board, botPlaysWhite = false, skill = botSkill)
+            val res = ChessEngine.findBestBotMove(board, botPlaysWhite = !humanIsWhite, skill = botSkill)
             botThinking = false
             val m = res.move
             if (m != null) {
                 history = history + listOf(ChessEngine.copyBoard(board))
                 board = ChessEngine.applyMove(board, m)
                 lastMove = m
-                whiteTurn = true
-                store.playClack()
+                whiteTurn = !whiteTurn
+                store.playWoodPieceThud()
                 val files = "abcdefgh"
                 val notation = "${files[m.fromC]}${8 - m.fromR}→${files[m.toC]}${8 - m.toR}"
-                botNote = "Bot played $notation (${res.nodesEvaluated} positions analyzed)"
+                botNote = "${botSkill.label} AI played $notation • Your turn!"
             }
         }
     }
@@ -113,35 +328,45 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                onClick = { vsBot = true; store.playTap() },
-                shape = CircleShape,
-                color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.weight(1f).height(34.dp)
-            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Thinking Bot (${botSkill.label})", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface) } }
-            Surface(
-                onClick = { vsBot = false; store.playTap() },
-                shape = CircleShape,
-                color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.weight(1f).height(34.dp)
-            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Pass & Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface) } }
+        // Clean Side & Mode Selector: Play White | Play Black | 2P Pass
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("Play White", "Play Black", "2P Pass").forEachIndexed { idx, lbl ->
+                val sel = playMode == idx
+                Surface(
+                    onClick = { resetChess(idx) },
+                    shape = CircleShape,
+                    color = if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.weight(1f).height(34.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            lbl,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (sel) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
         }
 
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            color = if (inCheck) VaultPalette.Coral.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+            color = if (inCheck) VaultPalette.Coral.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, if (inCheck) VaultPalette.Coral else MaterialTheme.colorScheme.outline)
         ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     if (inCheck && !gameEnded) "CHECK! $botNote" else botNote,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (inCheck) VaultPalette.Coral else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (botThinking) {
@@ -150,7 +375,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Classic 8×8 Tournament Chessboard with Carved Mahogany Frame & Algebraic Coordinates (a-h / 1-8)
+        // Classic 8×8 Tournament Chessboard with Carved Mahogany Frame & Vector Staunton Pieces
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
             Surface(
@@ -162,21 +387,26 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
             ) {
                 Column(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(10.dp))) {
                     val files = "abcdefgh"
-                    for (r in 0..7) {
+                    for (vr in 0..7) {
                         Row(Modifier.fillMaxWidth().weight(1f)) {
-                            for (c in 0..7) {
+                            for (vc in 0..7) {
+                                // Flip board smoothly when playing as Black
+                                val r = if (humanIsWhite) vr else 7 - vr
+                                val c = if (humanIsWhite) vc else 7 - vc
                                 val piece = board[r][c]
                                 val isDark = (r + c) % 2 == 1
                                 val isSel = selected == (r to c)
                                 val targetMove = selectedMoves.firstOrNull { it.toR == r && it.toC == c }
                                 val isLast = lastMove != null && ((lastMove!!.fromR == r && lastMove!!.fromC == c) || (lastMove!!.toR == r && lastMove!!.toC == c))
+                                val isKingInCheck = inCheck && piece.lowercaseChar() == 'k' && ChessEngine.isWhite(piece) == whiteTurn
                                 val bg = when {
-                                    isSel -> VaultPalette.Gold.copy(alpha = 0.88f)
-                                    isLast -> Color(0xFF84CC16).copy(alpha = 0.48f)
-                                    isDark -> Color(0xFF4B6D55)
-                                    else -> Color(0xFFF0ECDC)
+                                    isKingInCheck -> Color(0xFFDC2626).copy(alpha = 0.78f)
+                                    isSel -> VaultPalette.Gold.copy(alpha = 0.85f)
+                                    isLast -> Color(0xFFEAB308).copy(alpha = 0.42f)
+                                    isDark -> Color(0xFF537A5A)
+                                    else -> Color(0xFFEEEBD2)
                                 }
-                                val coordCol = if (isDark) Color(0xFFF0ECDC).copy(alpha = 0.75f) else Color(0xFF4B6D55).copy(alpha = 0.82f)
+                                val coordCol = if (isDark) Color(0xFFEEEBD2).copy(alpha = 0.78f) else Color(0xFF537A5A).copy(alpha = 0.82f)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -190,7 +420,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                                 lastMove = targetMove
                                                 selected = null
                                                 whiteTurn = !whiteTurn
-                                                store.playClack()
+                                                store.playWoodPieceThud()
                                                 if (!vsBot) botNote = if (whiteTurn) "White to move" else "Black to move"
                                             } else if (ChessEngine.belongsTo(piece, whiteTurn)) {
                                                 selected = r to c
@@ -201,8 +431,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    // Algebraic rank (8..1) along left edge & file (a..h) along bottom edge
-                                    if (c == 0) {
+                                    if (vc == 0) {
                                         Text(
                                             "${8 - r}",
                                             fontSize = 8.5.sp,
@@ -211,7 +440,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 1.dp)
                                         )
                                     }
-                                    if (r == 7) {
+                                    if (vr == 7) {
                                         Text(
                                             "${files[c]}",
                                             fontSize = 8.5.sp,
@@ -221,20 +450,11 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         )
                                     }
                                     if (piece != '.') {
-                                        val isW = ChessEngine.isWhite(piece)
-                                        Text(
-                                            ChessEngine.unicodePiece(piece.lowercaseChar()),
-                                            modifier = Modifier.weightedBoardPiece(lifted = isSel, dampingRatio = 0.65f),
-                                            fontSize = 28.sp,
-                                            color = if (isW) Color(0xFFFFFDF7) else Color(0xFF0F172A),
-                                            fontWeight = FontWeight.Black,
-                                            style = androidx.compose.ui.text.TextStyle(
-                                                shadow = androidx.compose.ui.graphics.Shadow(
-                                                    color = if (isW) Color(0xF00F172A) else Color(0x99FFFDF7),
-                                                    offset = androidx.compose.ui.geometry.Offset(0f, if (isSel) 5f else 1.5f),
-                                                    blurRadius = if (isSel) 8f else if (isW) 4.5f else 2.5f
-                                                )
-                                            )
+                                        StauntonChessPiece(
+                                            pieceChar = piece,
+                                            isWhite = ChessEngine.isWhite(piece),
+                                            lifted = isSel,
+                                            modifier = Modifier.padding(2.dp)
                                         )
                                     }
                                     if (targetMove != null) {
@@ -242,7 +462,10 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             modifier = Modifier
                                                 .size(if (piece != '.') 34.dp else 13.dp)
                                                 .clip(CircleShape)
-                                                .background(if (piece != '.') VaultPalette.Coral.copy(alpha = 0.35f) else Color(0xFF0F172A).copy(alpha = 0.35f))
+                                                .then(
+                                                    if (piece != '.') Modifier.border(3.dp, VaultPalette.Gold.copy(alpha = 0.85f), CircleShape)
+                                                    else Modifier.background(Color(0xFF0F172A).copy(alpha = 0.34f))
+                                                )
                                         )
                                     }
                                 }
@@ -260,7 +483,8 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                     if (history.size >= stepsBack) {
                         board = history[history.size - stepsBack]
                         history = history.dropLast(stepsBack)
-                        selected = null; lastMove = null; gameEnded = false; whiteTurn = true
+                        selected = null; lastMove = null; gameEnded = false
+                        whiteTurn = if (vsBot) humanIsWhite else !whiteTurn
                         botNote = "Move undone. Your turn!"
                     }
                 },
@@ -287,7 +511,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.weight(1f).height(40.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) { Text("Bot Hint", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            ) { Text("Hint", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             Button(
                 onClick = {
                     board = ChessEngine.initialBoard(); history = emptyList(); whiteTurn = true
@@ -1422,8 +1646,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         if (isHumanTap && isBotTurn) return
         rolling = true
         rollSeq++
-        val rng = Random(currentEpochMillis().toInt() + rollSeq * 43 + allTokens[curPlayer].sum() * 7)
-        val rolled = rng.nextInt(1, 7)
+        val rolled = Random.Default.nextInt(1, 7)
         dieVal = rolled
         store.playDiceRattle()
         scope.launch {
@@ -1496,7 +1719,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("vs 3 Bots (4P)", "2P Pass", "4P Pass").forEachIndexed { idx, lbl ->
+            listOf("vs 3 AI (4P)", "2P Pass", "4P Pass").forEachIndexed { idx, lbl ->
                 val sel = mode == idx
                 Surface(
                     onClick = { resetLudo(idx) },
@@ -1526,150 +1749,211 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             val awaitState by rememberUpdatedState(awaitingMove)
             val dieState by rememberUpdatedState(dieVal)
 
+            // Warm Walnut Parlor Frame + Brushed Gold Inner Trim
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(16.dp),
-                color = Color.White,
-                shadowElevation = 6.dp,
-                border = BorderStroke(3.dp, ludoColors[curPlayer])
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF3E2311),
+                shadowElevation = 10.dp,
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.78f))
             ) {
-                Canvas(
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
-                            detectTapGestures { offset ->
-                                if (!awaitState) return@detectTapGestures
-                                val cell = size.width / 15f
-                                val tokens = tokensState[playerState]
-                                var bestIdx = -1
-                                var bestDist = Float.MAX_VALUE
-                                legalState.forEach { idx ->
-                                    val (tr, tc) = ludoTokenCoord4P(playerState, idx, tokens[idx])
-                                    val dx = offset.x - tc * cell
-                                    val dy = offset.y - tr * cell
-                                    val d = dx * dx + dy * dy
-                                    if (d < bestDist) { bestDist = d; bestIdx = idx }
-                                }
-                                if (bestIdx >= 0 && bestDist <= (cell * 2.4f) * (cell * 2.4f)) {
-                                    applyMoveAnimated(playerState, bestIdx, dieState)
+                        .padding(5.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .border(2.dp, ludoColors[curPlayer].copy(alpha = 0.85f), RoundedCornerShape(13.dp))
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                detectTapGestures { offset ->
+                                    if (!awaitState) return@detectTapGestures
+                                    val cell = size.width / 15f
+                                    val tokens = tokensState[playerState]
+                                    var bestIdx = -1
+                                    var bestDist = Float.MAX_VALUE
+                                    legalState.forEach { idx ->
+                                        val (tr, tc) = ludoTokenCoord4P(playerState, idx, tokens[idx])
+                                        val dx = offset.x - tc * cell
+                                        val dy = offset.y - tr * cell
+                                        val d = dx * dx + dy * dy
+                                        if (d < bestDist) { bestDist = d; bestIdx = idx }
+                                    }
+                                    if (bestIdx >= 0 && bestDist <= (cell * 2.4f) * (cell * 2.4f)) {
+                                        applyMoveAnimated(playerState, bestIdx, dieState)
+                                    }
                                 }
                             }
-                        }
-                ) {
-                    val cell = size.width / 15f
-                    val gridBorder = Color(0xFF94A3B8)
-                    val ludoRed = ludoColors[0]; val ludoGreen = ludoColors[1]
-                    val ludoYellow = ludoColors[2]; val ludoBlue = ludoColors[3]
+                    ) {
+                        val cell = size.width / 15f
+                        val gridBorder = Color(0xFFCBBBA0)
+                        val ludoRed = ludoColors[0]; val ludoGreen = ludoColors[1]
+                        val ludoYellow = ludoColors[2]; val ludoBlue = ludoColors[3]
 
-                    drawRect(Color.White)
+                        // Warm Parchment Board Surface
+                        drawRect(Color(0xFFFAF6EE))
 
-                    fun drawYard(startRow: Int, startCol: Int, yardColor: Color, isTurnYard: Boolean) {
-                        drawRect(yardColor, Offset(startCol * cell, startRow * cell), Size(6f * cell, 6f * cell))
-                        if (isTurnYard) {
-                            drawRect(Color.White, Offset((startCol + 0.25f) * cell, (startRow + 0.25f) * cell), Size(5.5f * cell, 5.5f * cell), style = Stroke(3.5f))
-                        }
-                        drawRect(Color.White, Offset((startCol + 0.9f) * cell, (startRow + 0.9f) * cell), Size(4.2f * cell, 4.2f * cell))
-                        listOf(1.9f to 1.9f, 1.9f to 4.1f, 4.1f to 1.9f, 4.1f to 4.1f).forEach { (dr, dc) ->
-                            drawCircle(yardColor, radius = cell * 0.68f, center = Offset((startCol + dc) * cell, (startRow + dr) * cell))
-                        }
-                    }
-                    drawYard(0, 0, ludoGreen, curPlayer == 1)
-                    drawYard(0, 9, ludoYellow, curPlayer == 2)
-                    drawYard(9, 0, ludoRed, curPlayer == 0)
-                    drawYard(9, 9, ludoBlue, curPlayer == 3)
-
-                    for (c in 1..5) drawRect(ludoGreen, Offset(c * cell, 7 * cell), Size(cell, cell))
-                    drawRect(ludoGreen, Offset(1 * cell, 6 * cell), Size(cell, cell))
-                    for (r in 1..5) drawRect(ludoYellow, Offset(7 * cell, r * cell), Size(cell, cell))
-                    drawRect(ludoYellow, Offset(8 * cell, 1 * cell), Size(cell, cell))
-                    for (c in 9..13) drawRect(ludoBlue, Offset(c * cell, 7 * cell), Size(cell, cell))
-                    drawRect(ludoBlue, Offset(13 * cell, 8 * cell), Size(cell, cell))
-                    for (r in 9..13) drawRect(ludoRed, Offset(7 * cell, r * cell), Size(cell, cell))
-                    drawRect(ludoRed, Offset(6 * cell, 13 * cell), Size(cell, cell))
-
-                    for (r in 0..14) for (c in 0..14) {
-                        val inCross = (r in 6..8 || c in 6..8) && !(r in 6..8 && c in 6..8)
-                        if (inCross) {
-                            drawRect(gridBorder, Offset(c * cell, r * cell), Size(cell, cell), style = Stroke(width = 1.2f))
-                        }
-                    }
-
-                    fun drawStar(r: Int, c: Int) {
-                        val cx = (c + 0.5f) * cell; val cy = (r + 0.5f) * cell
-                        val path = Path()
-                        for (i in 0 until 10) {
-                            val angle = (-90.0 + i * 36.0) * PI / 180.0
-                            val rad = if (i % 2 == 0) cell * 0.36f else cell * 0.16f
-                            val px = cx + (rad * cos(angle)).toFloat()
-                            val py = cy + (rad * sin(angle)).toFloat()
-                            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-                        }
-                        path.close()
-                        drawPath(path, Color(0xFF94A3B8), style = Stroke(width = 1.8f))
-                    }
-                    drawStar(2, 6); drawStar(6, 12); drawStar(12, 8); drawStar(8, 2)
-
-                    val cx = 7.5f * cell; val cy = 7.5f * cell
-                    val leftX = 6f * cell; val rightX = 9f * cell; val topY = 6f * cell; val botY = 9f * cell
-                    drawPath(Path().apply { moveTo(leftX, topY); lineTo(cx, cy); lineTo(leftX, botY); close() }, ludoGreen)
-                    drawPath(Path().apply { moveTo(leftX, topY); lineTo(rightX, topY); lineTo(cx, cy); close() }, ludoYellow)
-                    drawPath(Path().apply { moveTo(rightX, topY); lineTo(rightX, botY); lineTo(cx, cy); close() }, ludoBlue)
-                    drawPath(Path().apply { moveTo(leftX, botY); lineTo(cx, cy); lineTo(rightX, botY); close() }, ludoRed)
-                    drawRect(Color(0xFF1E293B), Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2f))
-
-                    activePlayers.forEach { pIdx ->
-                        allTokens[pIdx].forEachIndexed { idx, prog ->
-                            val (tr, tc) = ludoTokenCoord4P(pIdx, idx, prog)
-                            val jitter = if (prog >= 0) Offset((pIdx - 1.5f) * cell * 0.08f, (idx - 1.5f) * cell * 0.06f) else Offset.Zero
-                            draw3DBoardPawn(
-                                center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
-                                radius = cell * 0.44f,
-                                color = ludoColors[pIdx],
-                                highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
-                                liftPx = if (animatingHop && curPlayer == pIdx) cell * 0.24f else 0f
+                        fun drawYard(startRow: Int, startCol: Int, yardColor: Color, isTurnYard: Boolean) {
+                            val ox = startCol * cell; val oy = startRow * cell
+                            drawRect(yardColor, Offset(ox, oy), Size(6f * cell, 6f * cell))
+                            drawRect(
+                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.16f))),
+                                Offset(ox, oy),
+                                Size(6f * cell, 6f * cell)
                             )
+                            if (isTurnYard) {
+                                drawRoundRect(
+                                    VaultPalette.Gold,
+                                    Offset(ox + 0.22f * cell, oy + 0.22f * cell),
+                                    Size(5.56f * cell, 5.56f * cell),
+                                    CornerRadius(cell * 0.45f, cell * 0.45f),
+                                    style = Stroke(3.6f)
+                                )
+                            }
+                            drawRoundRect(
+                                Color(0xFFFFFDF8),
+                                Offset(ox + 0.85f * cell, oy + 0.85f * cell),
+                                Size(4.3f * cell, 4.3f * cell),
+                                CornerRadius(cell * 0.45f, cell * 0.45f)
+                            )
+                            drawRoundRect(
+                                Color(0xFFD9CBB3),
+                                Offset(ox + 0.85f * cell, oy + 0.85f * cell),
+                                Size(4.3f * cell, 4.3f * cell),
+                                CornerRadius(cell * 0.45f, cell * 0.45f),
+                                style = Stroke(1.4f)
+                            )
+                            listOf(1.9f to 1.9f, 1.9f to 4.1f, 4.1f to 1.9f, 4.1f to 4.1f).forEach { (dr, dc) ->
+                                val sc = Offset((startCol + dc) * cell, (startRow + dr) * cell)
+                                drawCircle(Color.Black.copy(alpha = 0.12f), radius = cell * 0.70f, center = Offset(sc.x + 1.5f, sc.y + 2f))
+                                drawCircle(yardColor.copy(alpha = 0.85f), radius = cell * 0.66f, center = sc)
+                                drawCircle(Color.White.copy(alpha = 0.28f), radius = cell * 0.50f, center = sc, style = Stroke(1.4f))
+                            }
+                        }
+                        drawYard(0, 0, ludoGreen, curPlayer == 1)
+                        drawYard(0, 9, ludoYellow, curPlayer == 2)
+                        drawYard(9, 0, ludoRed, curPlayer == 0)
+                        drawYard(9, 9, ludoBlue, curPlayer == 3)
+
+                        for (c in 1..5) drawRect(ludoGreen, Offset(c * cell, 7 * cell), Size(cell, cell))
+                        drawRect(ludoGreen, Offset(1 * cell, 6 * cell), Size(cell, cell))
+                        for (r in 1..5) drawRect(ludoYellow, Offset(7 * cell, r * cell), Size(cell, cell))
+                        drawRect(ludoYellow, Offset(8 * cell, 1 * cell), Size(cell, cell))
+                        for (c in 9..13) drawRect(ludoBlue, Offset(c * cell, 7 * cell), Size(cell, cell))
+                        drawRect(ludoBlue, Offset(13 * cell, 8 * cell), Size(cell, cell))
+                        for (r in 9..13) drawRect(ludoRed, Offset(7 * cell, r * cell), Size(cell, cell))
+                        drawRect(ludoRed, Offset(6 * cell, 13 * cell), Size(cell, cell))
+
+                        for (r in 0..14) for (c in 0..14) {
+                            val inCross = (r in 6..8 || c in 6..8) && !(r in 6..8 && c in 6..8)
+                            if (inCross) {
+                                drawRect(gridBorder, Offset(c * cell, r * cell), Size(cell, cell), style = Stroke(width = 1.1f))
+                            }
+                        }
+
+                        fun drawStar(r: Int, c: Int) {
+                            val cx = (c + 0.5f) * cell; val cy = (r + 0.5f) * cell
+                            val path = Path()
+                            for (i in 0 until 10) {
+                                val angle = (-90.0 + i * 36.0) * PI / 180.0
+                                val rad = if (i % 2 == 0) cell * 0.36f else cell * 0.16f
+                                val px = cx + (rad * cos(angle)).toFloat()
+                                val py = cy + (rad * sin(angle)).toFloat()
+                                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                            }
+                            path.close()
+                            drawPath(path, VaultPalette.Gold.copy(alpha = 0.88f))
+                            drawPath(path, Color(0xFF92400E), style = Stroke(width = 1.2f))
+                        }
+                        drawStar(2, 6); drawStar(6, 12); drawStar(12, 8); drawStar(8, 2)
+
+                        val cx = 7.5f * cell; val cy = 7.5f * cell
+                        val leftX = 6f * cell; val rightX = 9f * cell; val topY = 6f * cell; val botY = 9f * cell
+                        drawPath(Path().apply { moveTo(leftX, topY); lineTo(cx, cy); lineTo(leftX, botY); close() }, ludoGreen)
+                        drawPath(Path().apply { moveTo(leftX, topY); lineTo(rightX, topY); lineTo(cx, cy); close() }, ludoYellow)
+                        drawPath(Path().apply { moveTo(rightX, topY); lineTo(rightX, botY); lineTo(cx, cy); close() }, ludoBlue)
+                        drawPath(Path().apply { moveTo(leftX, botY); lineTo(cx, cy); lineTo(rightX, botY); close() }, ludoRed)
+                        drawRect(VaultPalette.Gold, Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2.4f))
+                        // Central Brushed Gold Home Medallion
+                        drawCircle(Color(0xFF1E293B), radius = cell * 0.56f, center = Offset(cx, cy))
+                        drawCircle(VaultPalette.Gold, radius = cell * 0.52f, center = Offset(cx, cy), style = Stroke(2.2f))
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.90f), radius = cell * 0.24f, center = Offset(cx, cy))
+
+                        activePlayers.forEach { pIdx ->
+                            allTokens[pIdx].forEachIndexed { idx, prog ->
+                                val (tr, tc) = ludoTokenCoord4P(pIdx, idx, prog)
+                                val jitter = if (prog >= 0) Offset((pIdx - 1.5f) * cell * 0.08f, (idx - 1.5f) * cell * 0.06f) else Offset.Zero
+                                draw3DBoardPawn(
+                                    center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
+                                    radius = cell * 0.44f,
+                                    color = ludoColors[pIdx],
+                                    highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
+                                    liftPx = if (animatingHop && curPlayer == pIdx) cell * 0.24f else 0f
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // True 3D Tumbling Cube Die Dock
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
+        // Centered Rounded 3D Ivory Cube Die Tray (Turn Pill | Centered 3D Die | Restart)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            border = BorderStroke(1.2.dp, ludoColors[curPlayer].copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Real3DTumblingDie(
-                value = dieVal,
-                rolling = rolling,
-                rollSeq = rollSeq,
-                accent = ludoColors[curPlayer],
-                enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn,
-                size = 76.dp,
-                onRoll = { triggerRoll(isHumanTap = true) }
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    when {
-                        awaitingMove -> "Tap a glowing ${playerNames[curPlayer]} pin!"
-                        isBotTurn -> "${playerNames[curPlayer]} Bot Playing…"
-                        else -> "${playerNames[curPlayer]}'s Turn — Tap Die"
-                    },
-                    fontSize = 13.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, maxLines = 1
-                )
-                Text(
-                    "4-Color Ludo • Roll 6 for bonus • Safe ★ tiles",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
-                onClick = { resetLudo(mode) },
-                modifier = Modifier.height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Restart", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = ludoColors[curPlayer].copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, ludoColors[curPlayer].copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            if (isBotTurn) "${playerNames[curPlayer]} AI" else "${playerNames[curPlayer]} Turn",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = ludoColors[curPlayer],
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        if (awaitingMove) "Tap glowing pin" else if (isBotTurn) "Rolling…" else "Tap die to roll",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Real3DTumblingDie(
+                    value = dieVal,
+                    rolling = rolling,
+                    rollSeq = rollSeq,
+                    accent = ludoColors[curPlayer],
+                    enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn,
+                    size = 78.dp,
+                    onRoll = { triggerRoll(isHumanTap = true) }
+                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    OutlinedButton(
+                        onClick = { resetLudo(mode) },
+                        modifier = Modifier.height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) {
+                        Text("Restart", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }
@@ -1732,8 +2016,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
         if (isHumanTap && isBotTurn) return
         rolling = true
         rollSeq++
-        val rng = Random(currentEpochMillis().toInt() + rollSeq * 31 + positions.sum() * 13)
-        val rolled = rng.nextInt(1, 7)
+        val rolled = Random.Default.nextInt(1, 7)
         dieVal = rolled
         store.playDiceRattle()
         scope.launch {
@@ -1954,37 +2237,62 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
+        // Centered Rounded 3D Ivory Cube Die Tray (Turn Pill | Centered 3D Die | Reset)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            border = BorderStroke(1.2.dp, pawnColors[turnIdx % pawnColors.size].copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Real3DTumblingDie(
-                value = dieVal,
-                rolling = rolling,
-                rollSeq = rollSeq,
-                accent = pawnColors[turnIdx % pawnColors.size],
-                enabled = !done && !moving && !isBotTurn,
-                size = 76.dp,
-                onRoll = { triggerRoll(isHumanTap = true) }
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    if (done) "Match Finished!" else if (isBotTurn) "Red Bot Rolling…" else "${pawnNames[turnIdx % pawnNames.size]}'s Turn — Tap Die",
-                    fontSize = 13.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, maxLines = 1
-                )
-                Text(
-                    "Animated hops • 7 ladders • 7 snakes",
-                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
-            OutlinedButton(
-                onClick = { resetSnakes(mode) },
-                modifier = Modifier.height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                val activeCol = pawnColors[turnIdx % pawnColors.size]
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = activeCol.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, activeCol.copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            if (done) "Finished" else if (isBotTurn) "Red AI" else "${pawnNames[turnIdx % pawnNames.size]} Turn",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = activeCol,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        if (done) "Match complete!" else if (isBotTurn) "Rolling…" else "Tap die to roll",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Real3DTumblingDie(
+                    value = dieVal,
+                    rolling = rolling,
+                    rollSeq = rollSeq,
+                    accent = activeCol,
+                    enabled = !done && !moving && !isBotTurn,
+                    size = 78.dp,
+                    onRoll = { triggerRoll(isHumanTap = true) }
+                )
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    OutlinedButton(
+                        onClick = { resetSnakes(mode) },
+                        modifier = Modifier.height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) {
+                        Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }

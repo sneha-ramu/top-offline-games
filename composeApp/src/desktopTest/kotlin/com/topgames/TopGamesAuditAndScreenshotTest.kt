@@ -390,11 +390,101 @@ class TopGamesAuditAndScreenshotTest {
             it.openGame(GameId.LIQUID_SORT)
         }
 
+        // Wave A/B/C Flagship Visual & UX Verification Captures
+        capture(phone, "v3_01_blackjack_21_fanned") {
+            it.completeOnboarding()
+            it.openVaultGame(GameCatalog500.fromId("G0094"))
+        }
+        capture(phone, "v3_02_ludo_centered_3d_die") {
+            it.completeOnboarding()
+            it.openGame(GameId.LUDO_RACE)
+        }
+        capture(phone, "v3_03_snakes_centered_3d_die") {
+            it.completeOnboarding()
+            it.openGame(GameId.SNAKES_LADDERS)
+        }
+        capture(phone, "v3_04_sudoku_cream_paper") {
+            it.completeOnboarding()
+            it.openGame(GameId.SUDOKU_CLASSIC)
+        }
+        capture(phone, "v3_05_pool_8ball_diamonds") {
+            it.completeOnboarding()
+            it.openGame(GameId.POOL_8_BALL)
+        }
+        capture(phone, "v3_06_solitaire_live") {
+            it.completeOnboarding()
+            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+        }
+        capture(phone, "v3_07_match3_live") {
+            it.completeOnboarding()
+            it.openGame(GameId.GEM_CRUSH)
+        }
+
         // Accessibility 150% font scale verification
         capture(large150, "home_hub_a11y_150") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("chess_bot"))
             it.openHome()
         }
+    }
+
+    // ==================== 5. WAVE A + B + C STUDIO AUDIO PACK & ZERO DEV-STRING AUDIT ====================
+    @Test
+    fun test05_WaveABCStudioAudioPackAndZeroDevStrings() {
+        // 1. Verify all 8 warm music stems load directly from bundled studio WAV files
+        GameMusicProfile.entries.forEach { profile ->
+            val fname = StudioAudioAssets.musicFileFor(profile)
+            val pcm = BundledAudioLoader.loadWavPcm(fname)
+            assertNotNull(pcm, "Bundled music stem $fname must load cleanly from composeResources/files/audio/")
+            assertTrue(pcm.size >= SharedGameSoundSynth.SAMPLE_RATE * 10, "Stem $fname must be >= 10s seamless loop")
+        }
+
+        // 2. Verify key studio foley WAV assets load cleanly & StudioSoundBank plays all effects
+        val requiredFoleyFiles = listOf(
+            "wood_piece_place_heavy.wav",
+            "dice_roll_wood_01.wav",
+            "pool_ball_clack_hard.wav",
+            "pool_pocket_drop.wav",
+            "carrom_striker_flick.wav",
+            "card_deal_slide_01.wav",
+            "card_flip_snap.wav",
+            "card_shuffle_riffle.wav",
+            "chip_stack_clink.wav",
+            "liquid_pour_start.wav",
+            "candy_pop_01.wav",
+            "paper_pencil_tap.wav",
+            "air_hockey_puck_wall.wav"
+        )
+        requiredFoleyFiles.forEach { f ->
+            val pcm = BundledAudioLoader.loadWavPcm(f)
+            assertNotNull(pcm, "Bundled foley WAV $f must load cleanly")
+            assertTrue(pcm.size > 400, "Bundled foley WAV $f must contain valid PCM audio")
+        }
+
+        // 3. Verify 100 Flagships list & zero leaked developer strings in player-facing subtitles/howToPlay
+        assertEquals(100, GameCatalog500.flagships100.size)
+        val forbiddenDevCopy = listOf("felt bet hud", "2.5D_Tilt", "3D_PBR", "2D_Paper", "2.5D_Felt", "2.5D_Arena")
+        GameCatalog500.allGames.forEach { g ->
+            forbiddenDevCopy.forEach { raw ->
+                assertFalse(g.subtitle.contains(raw), "Subtitle of ${g.title} must not leak '$raw'")
+                assertFalse(g.badge.contains(raw), "Badge of ${g.title} must not leak '$raw'")
+                g.howToPlay.forEach { step ->
+                    assertFalse(step.contains(raw), "HowToPlay of ${g.title} must not leak '$raw'")
+                }
+            }
+        }
+
+        // 4. Verify Next Level & Replay increment gameSessionKey without switching away from active game
+        val store = freshStore()
+        store.completeOnboarding()
+        val chess = GameCatalog500.fromLegacy(GameId.CHESS_BOT)
+        store.openVaultGame(chess)
+        val k1 = store.state.value.gameSessionKey
+        store.recordVaultWin(chess, score = 500)
+        assertNotNull(store.state.value.activeOutcome)
+        store.advanceToNextLevel(chess)
+        assertEquals(chess.id, store.state.value.activeVaultGame.id, "Next Level must stay in the same game")
+        assertTrue(store.state.value.gameSessionKey > k1, "Next Level must bump gameSessionKey for fresh board")
+        assertEquals(null, store.state.value.activeOutcome)
     }
 }

@@ -5,11 +5,54 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 object AndroidVaultContext {
     @Volatile
     var appContext: Context? = null
+}
+
+actual object BundledAudioLoader {
+    @Volatile
+    private var cachedAudioDir: String? = null
+
+    private fun resolveAudioAssetDir(ctx: Context): String? {
+        cachedAudioDir?.let { return it }
+        val candidates = listOf(
+            "composeResources/topofflinegames.composeapp.generated.resources/files/audio",
+            "composeResources/top_offline_games.composeapp.generated.resources/files/audio",
+            "files/audio"
+        )
+        for (dir in candidates) {
+            val list = runCatching { ctx.assets.list(dir) }.getOrNull()
+            if (!list.isNullOrEmpty()) {
+                cachedAudioDir = dir
+                return dir
+            }
+        }
+        // Dynamic scan under composeResources/
+        val roots = runCatching { ctx.assets.list("composeResources") }.getOrNull().orEmpty()
+        for (pkg in roots) {
+            val dir = "composeResources/$pkg/files/audio"
+            val list = runCatching { ctx.assets.list(dir) }.getOrNull()
+            if (!list.isNullOrEmpty()) {
+                cachedAudioDir = dir
+                return dir
+            }
+        }
+        return null
+    }
+
+    actual fun loadWavPcm(assetFileName: String): ShortArray? {
+        val ctx = AndroidVaultContext.appContext ?: return null
+        val dir = resolveAudioAssetDir(ctx) ?: return null
+        return runCatching {
+            ctx.assets.open("$dir/$assetFileName").use { stream ->
+                WavPcmDecoder.decode16BitMono(stream.readBytes())
+            }
+        }.getOrNull()
+    }
 }
 
 actual class LocalVaultStorage actual constructor() {
@@ -32,12 +75,35 @@ actual class LocalVaultStorage actual constructor() {
 actual class VaultSoundEngine actual constructor() {
     @Volatile private var musicTrack: AudioTrack? = null
     private val musicLock = Any()
+    private val duckSeq = AtomicLong(0L)
+
+    /**
+     * Automatically ducks active background music by -6dB (0.50x gain) for 250ms
+     * whenever foley SFX trigger, then smoothly restores full warmth.
+     */
+    private fun duckMusicTemporarily() {
+        val track = musicTrack ?: return
+        val token = duckSeq.incrementAndGet()
+        runCatching { track.setVolume(0.50f) }
+        thread(isDaemon = true, name = "VaultMusicDuckRestore") {
+            runCatching {
+                Thread.sleep(210L)
+                if (duckSeq.get() != token) return@thread
+                musicTrack?.setVolume(0.76f)
+                Thread.sleep(55L)
+                if (duckSeq.get() != token) return@thread
+                musicTrack?.setVolume(1.0f)
+            }
+        }
+    }
 
     actual fun playTone(freqHz: Double, durationMs: Int) {
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)) }
     }
 
     actual fun playMelody(freqsHz: List<Double>, stepMs: Int) {
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeMelody(freqsHz, stepMs)) }
     }
 
@@ -47,6 +113,7 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playSamples(samples: ShortArray) {
         if (samples.isEmpty()) return
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(samples) }
     }
 
@@ -65,7 +132,7 @@ actual class VaultSoundEngine actual constructor() {
                 musicTrack = null
                 activeProfile = profile
                 runCatching {
-                    val samples = SharedGameSoundSynth.synthesizeGameTheme(profile)
+                    val samples = StudioAudioAssets.loadMusicStem(profile)
                     val sr = SharedGameSoundSynth.SAMPLE_RATE
                     val bytesLen = samples.size * 2
                     val track = AudioTrack.Builder()
@@ -87,6 +154,7 @@ actual class VaultSoundEngine actual constructor() {
                         .build()
                     track.write(samples, 0, samples.size)
                     track.setLoopPoints(0, samples.size, -1)
+                    track.setVolume(1.0f)
                     track.play()
                     musicTrack = track
                 }

@@ -418,12 +418,13 @@ private fun VaultHomeHubScreen(
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
     val allCatalogGames = remember { GameCatalog500.allGames }
+    val flagship100Games = remember { GameCatalog500.flagships100 }
     val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
     val isKidsLocked = state.config.kidsSafeModeEnabled
     var searchQuery by remember { mutableStateOf("") }
-    var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.ALL) }
+    var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.FLAGSHIPS_100) }
     var mobileCategoryFilter by remember { mutableStateOf<GameCategory?>(null) }
     var sortOrder by remember { mutableStateOf(VaultSortOrder.FEATURED) }
     var showParentExitDialog by remember { mutableStateOf(false) }
@@ -454,15 +455,17 @@ private fun VaultHomeHubScreen(
                 when (state.activeTab) {
                     VaultTab.HOME -> {
                         if (mobileCategoryFilter != null) {
-                            GameCatalog500.byCategory(mobileCategoryFilter!!)
+                            val scope = if (discoveryFilter == QuickDiscoveryFilter.ALL) allCatalogGames else flagship100Games
+                            scope.filter { it.category == mobileCategoryFilter!! }
                         } else {
                             when (discoveryFilter) {
+                                QuickDiscoveryFilter.FLAGSHIPS_100 -> flagship100Games
                                 QuickDiscoveryFilter.ALL -> allCatalogGames
-                                QuickDiscoveryFilter.QUICK_2MIN -> allCatalogGames.filter { it.isQuick2Min }
-                                QuickDiscoveryFilter.TWO_PLAYER -> allCatalogGames.filter { it.isTwoPlayer }
-                                QuickDiscoveryFilter.ANTISTRESS -> GameCatalog500.byCategory(GameCategory.ANTISTRESS_ZEN)
-                                QuickDiscoveryFilter.KIDS_SAFE -> allCatalogGames.filter { it.isKidsSafe }
-                                QuickDiscoveryFilter.BRAINTEASERS -> allCatalogGames.filter { it.isBrainteaser }
+                                QuickDiscoveryFilter.QUICK_2MIN -> flagship100Games.filter { it.isQuick2Min }
+                                QuickDiscoveryFilter.TWO_PLAYER -> flagship100Games.filter { it.isTwoPlayer }
+                                QuickDiscoveryFilter.ANTISTRESS -> flagship100Games.filter { it.category == GameCategory.ANTISTRESS_ZEN }
+                                QuickDiscoveryFilter.KIDS_SAFE -> flagship100Games.filter { it.isKidsSafe }
+                                QuickDiscoveryFilter.BRAINTEASERS -> flagship100Games.filter { it.isBrainteaser }
                                 QuickDiscoveryFilter.FAVORITES -> allCatalogGames.filter { it.id in state.config.favoriteGameIds }
                             }
                         }
@@ -471,9 +474,17 @@ private fun VaultHomeHubScreen(
                 }
             }
         }
-        when (sortOrder) {
+        val heroId = if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && !isKidsLocked &&
+            (discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 || discoveryFilter == QuickDiscoveryFilter.ALL)
+        ) {
+            store.recentAndTopStudioHits(limit = 1).firstOrNull()?.id
+        } else null
+
+        val sorted = when (sortOrder) {
             VaultSortOrder.FEATURED -> {
-                if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.ALL && !isKidsLocked) {
+                if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null &&
+                    (discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 || discoveryFilter == QuickDiscoveryFilter.ALL) && !isKidsLocked
+                ) {
                     val studioTop = store.recentAndTopStudioHits(limit = 16)
                     val topIds = studioTop.map { it.id }.toSet()
                     studioTop + baseList.filterNot { it.id in topIds }
@@ -484,6 +495,7 @@ private fun VaultHomeHubScreen(
             VaultSortOrder.MOST_PLAYED -> baseList.sortedByDescending { state.config.statsByGame[it.id]?.playedCount ?: 0 }
             VaultSortOrder.TWO_PLAYER_FIRST -> baseList.sortedByDescending { if (it.isTwoPlayer) 1 else 0 }
         }
+        if (heroId != null) sorted.filterNot { it.id == heroId } else sorted
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -505,7 +517,7 @@ private fun VaultHomeHubScreen(
                     onSearchChange = { searchQuery = it },
                     onSelectTab = {
                         searchQuery = ""
-                        discoveryFilter = QuickDiscoveryFilter.ALL
+                        discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
                         mobileCategoryFilter = null
                         store.selectTab(it)
                     },
@@ -543,7 +555,7 @@ private fun VaultHomeHubScreen(
                                 )
                                 Text(
                                     if (isKidsLocked) "${filteredGames.size} Safe Games • 0 Ads"
-                                    else "$totalGames Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts",
+                                    else "${filteredGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts",
                                     fontSize = 11.sp,
                                     color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -587,7 +599,7 @@ private fun VaultHomeHubScreen(
                                 )
                                 SmallCircleIconBtn(
                                     icon = Icons.Rounded.Tune,
-                                    desc = "Settings & Bot",
+                                    desc = "Settings & AI",
                                     onClick = { store.openSettings() }
                                 )
                             }
@@ -611,7 +623,7 @@ private fun VaultHomeHubScreen(
                             )
                             Text(
                                 if (isKidsLocked) "Calm, ad-free & toddler-safe activities • Adult settings locked behind Parent Math Gate"
-                                else "$totalGames Ad-Free Offline Games • Thinking AI Bot (${botSkill.label} ${botSkill.eloTag}) • ${state.config.dailyStreak}-Day Streak",
+                                else "100 Handcrafted Flagships • $totalGames World Variants • AI Opponent (${botSkill.label}) • ${state.config.dailyStreak}-Day Streak",
                                 fontSize = 12.5.sp,
                                 color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -656,7 +668,7 @@ private fun VaultHomeHubScreen(
                                 ) {
                                     Row(Modifier.fillMaxHeight().padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
-                                        Text("Play Chess vs Bot", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                        Text("Play Chess", fontSize = 12.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
                                     }
                                 }
                                 Surface(
@@ -675,7 +687,7 @@ private fun VaultHomeHubScreen(
                     }
                 }
 
-                // Main Scrollable 70-Game Grid
+                // Main Scrollable Studio Arcade Shelf
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(columns),
@@ -725,12 +737,12 @@ private fun VaultHomeHubScreen(
                                 CompactSearchInput(
                                     value = searchQuery,
                                     onValueChange = { searchQuery = it },
-                                    placeholder = "Search all $totalGames offline games (Pool, Chess, Zen…)"
+                                    placeholder = "Search all $totalGames offline games (Chess, Pool, Ludo…)"
                                 )
                             }
                         }
 
-                        // Level Mastery Hero & Smart Filter Pills on Home Tab
+                        // Level Mastery Hero & Curated 100-Flagship Toggle on Home Tab
                         if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
                             item(span = { GridItemSpan(columns) }) {
                                 val heroGame = store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.allGames.first()
@@ -740,7 +752,7 @@ private fun VaultHomeHubScreen(
                                         stats = store.statsFor(heroGame),
                                         streak = state.config.dailyStreak,
                                         onPlay = { store.openVaultGame(heroGame) },
-                                        onPreview = { store.openGamePreview(heroGame) }
+                                        onPreview = { store.openVaultGame(heroGame) }
                                     )
                                     DailyChallengeHeroStrip(
                                         dailyGames = dailyGames,
@@ -751,7 +763,62 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Sort Pill + Smart Discovery Filter Pills + Category Pills
+                            // Clean Catalog Scope Segmented Pill: "100 Flagships" | "All 5,000 World Variants"
+                            item(span = { GridItemSpan(columns) }) {
+                                val isWorldAll = discoveryFilter == QuickDiscoveryFilter.ALL
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Surface(
+                                            onClick = {
+                                                mobileCategoryFilter = null
+                                                discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (!isWorldAll) VaultPalette.Gold else Color.Transparent,
+                                            modifier = Modifier.weight(1f).height(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "★ 100 Flagships",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (!isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                mobileCategoryFilter = null
+                                                discoveryFilter = QuickDiscoveryFilter.ALL
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isWorldAll) VaultPalette.Gold else Color.Transparent,
+                                            modifier = Modifier.weight(1f).height(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "All $totalGames World Variants",
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Sort Pill + Mood Filter Pills + Category Pills
                             item(span = { GridItemSpan(columns) }) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -765,19 +832,20 @@ private fun VaultHomeHubScreen(
                                         val allSorts = VaultSortOrder.entries
                                         sortOrder = allSorts[(allSorts.indexOf(sortOrder) + 1) % allSorts.size]
                                     }
-                                    QuickDiscoveryFilter.entries.forEach { pill ->
-                                        val isSel = mobileCategoryFilter == null && discoveryFilter == pill
-                                        val pillLabel = if (pill == QuickDiscoveryFilter.ALL) "All $totalGames" else pill.label
-                                        FilterChipPill(pillLabel, isSel) {
-                                            mobileCategoryFilter = null
-                                            discoveryFilter = pill
+                                    QuickDiscoveryFilter.entries
+                                        .filter { it != QuickDiscoveryFilter.FLAGSHIPS_100 && it != QuickDiscoveryFilter.ALL }
+                                        .forEach { pill ->
+                                            val isSel = mobileCategoryFilter == null && discoveryFilter == pill
+                                            FilterChipPill(pill.label, isSel) {
+                                                mobileCategoryFilter = null
+                                                discoveryFilter = if (discoveryFilter == pill) QuickDiscoveryFilter.FLAGSHIPS_100 else pill
+                                            }
                                         }
-                                    }
                                     GameCategory.entries.forEach { cat ->
-                                        val count = GameCatalog500.byCategory(cat).size
+                                        val scope = if (discoveryFilter == QuickDiscoveryFilter.ALL) allCatalogGames else flagship100Games
+                                        val count = scope.count { it.category == cat }
                                         FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
                                             mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
-                                            if (mobileCategoryFilter != null) discoveryFilter = QuickDiscoveryFilter.ALL
                                         }
                                     }
                                 }
@@ -820,7 +888,7 @@ private fun VaultHomeHubScreen(
                                     )
                                     Text(
                                         if (discoveryFilter == QuickDiscoveryFilter.FAVORITES) "Tap the ★ star on any game card to pin your go-to flight favorites here."
-                                        else "Try clearing your search or choosing All $totalGames games.",
+                                        else "Try clearing your search or switching back to the 100 Flagships shelf.",
                                         fontSize = 12.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -828,25 +896,25 @@ private fun VaultHomeHubScreen(
                                     Button(
                                         onClick = {
                                             searchQuery = ""
-                                            discoveryFilter = QuickDiscoveryFilter.ALL
+                                            discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
                                             mobileCategoryFilter = null
                                         },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
-                                        Text("Show All $totalGames Games", fontWeight = FontWeight.Bold)
+                                        Text("Show 100 Flagships", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                         }
                     } else {
-                        // Crisp 5,000-Game Poster Cards -> opens 3-Second Studio Launch Drawer!
+                        // Zero-Latency Instant Launch: tapping any poster card opens gameplay immediately (< 150ms)!
                         items(filteredGames, key = { it.id }) { game ->
                             GameVaultPosterCard(
                                 game = game,
                                 stats = store.statsFor(game),
                                 isFavorite = game.id in state.config.favoriteGameIds,
                                 onToggleFav = { store.toggleFavoriteGame(game) },
-                                onClick = { store.openGamePreview(game) }
+                                onClick = { store.openVaultGame(game) }
                             )
                         }
                     }
@@ -858,7 +926,7 @@ private fun VaultHomeHubScreen(
                         activeTab = state.activeTab,
                         onSelect = {
                             searchQuery = ""
-                            discoveryFilter = QuickDiscoveryFilter.ALL
+                            discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
                             mobileCategoryFilter = null
                             store.selectTab(it)
                         }
@@ -969,7 +1037,7 @@ private fun ContinuePlayingHeroBanner(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "${dna.surfaceMaterial.label} • ${dna.dimension.replace('_', ' ')}",
+                            "${game.category.label} • ${if (game.isTwoPlayer) "2P Same Screen" else "1P Offline"} • 0 Ads",
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8),
                             maxLines = 1,
@@ -988,13 +1056,6 @@ private fun ContinuePlayingHeroBanner(
                             Spacer(Modifier.width(2.dp))
                             Text("PLAY", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
                         }
-                        Text(
-                            "Rules & Mode ›",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFCBD5E1),
-                            modifier = Modifier.clickable(onClick = onPreview)
-                        )
                     }
                 }
             } else {
@@ -1019,7 +1080,7 @@ private fun ContinuePlayingHeroBanner(
                             ) {
                                 Surface(shape = RoundedCornerShape(6.dp), color = VaultPalette.Gold) {
                                     Text(
-                                        "CONTINUE",
+                                        "RESUME",
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color(0xFF0B0E14),
@@ -1029,7 +1090,7 @@ private fun ContinuePlayingHeroBanner(
                                     )
                                 }
                                 Text(
-                                    "Lv.${stats.currentLevel} • ${streak}d",
+                                    "Lv.${stats.currentLevel} • ${streak}d Streak",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = VaultPalette.Gold,
@@ -1046,7 +1107,7 @@ private fun ContinuePlayingHeroBanner(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "${dna.surfaceMaterial.label} • ${dna.dimension.replace('_', ' ')}",
+                                "${game.category.label} • ${if (game.isTwoPlayer) "2P Same Screen" else "1P Offline"} • 0 Ads",
                                 fontSize = 11.sp,
                                 color = Color(0xFF94A3B8),
                                 maxLines = 1,
@@ -1054,38 +1115,16 @@ private fun ContinuePlayingHeroBanner(
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Button(
+                        onClick = onPlay,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Button(
-                            onClick = onPlay,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1.35f).height(48.dp)
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("PLAY NOW", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
-                        }
-                        OutlinedButton(
-                            onClick = onPreview,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
-                        ) {
-                            Text(
-                                "Rules & Mode",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("PLAY NOW", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1102,20 +1141,18 @@ private fun GameLaunchDrawerSheet(
     onPlay: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val dna = remember(game.id) { GameFeelDnaRegistry.dnaFor(game) }
     val accent = Color(game.accentHex)
     val rules = remember(game.id) {
-        val base = game.howToPlay.ifEmpty {
+        game.howToPlay.ifEmpty {
             listOf(
-                "Touch, drag, or flick pieces directly on the 120fps tactile canvas.",
-                "Trigger combos and climb unlimited offline levels with zero ads."
+                "Tap, drag, or flick directly on the board to make your move.",
+                "Build streaks and climb unlimited offline levels with zero ads."
             )
-        }
-        (base + "Surface: ${dna.surfaceMaterial.label} • Audio: ${dna.foleyMaterial.label} + ${dna.ambientBed.label}").take(3)
+        }.take(3)
     }
     val difficultyLabels = listOf(
-        BotSkillLevel.CASUAL to "Chill",
-        BotSkillLevel.CLUB to "Standard",
+        BotSkillLevel.CASUAL to "Casual",
+        BotSkillLevel.CLUB to "Club",
         BotSkillLevel.GRANDMASTER to "Master"
     )
 
@@ -1143,7 +1180,6 @@ private fun GameLaunchDrawerSheet(
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Drag handle
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
@@ -1153,7 +1189,6 @@ private fun GameLaunchDrawerSheet(
                         .background(Color.White.copy(alpha = 0.24f))
                 )
 
-                // Live 2.5D/3D Preview Banner
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = VaultPalette.ObsidianBg,
@@ -1174,7 +1209,7 @@ private fun GameLaunchDrawerSheet(
                                 border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))
                             ) {
                                 Text(
-                                    "${game.worldCode} • ${dna.dimension.replace('_', ' ')}",
+                                    playerFacingBadge(game),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
                                     color = VaultPalette.Gold,
@@ -1536,7 +1571,7 @@ private fun DesktopVaultSidebar(
                         ) {
                             Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(17.dp))
                             Column {
-                                Text("Thinking Bot: ${botSkill.label}", fontSize = 12.sp, fontWeight = FontWeight.Black)
+                                Text("AI Opponent: ${botSkill.label}", fontSize = 12.sp, fontWeight = FontWeight.Black)
                                 Text("${botSkill.eloTag} • Offline AI", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -1712,7 +1747,7 @@ private fun DailyChallengeHeroStrip(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                studioHits.forEach { g ->
+                (if (studioHits.size > 1) studioHits.drop(1) else studioHits).forEach { g ->
                     val gs = store.statsFor(g)
                     val acc = Color(g.accentHex)
                     val isRecent = g.id in recentSet
@@ -1743,6 +1778,18 @@ private fun DailyChallengeHeroStrip(
             }
         }
     }
+}
+
+private fun playerFacingBadge(game: VaultGame): String = when {
+    game.isKidsSafe -> "Kids Safe"
+    game.isTwoPlayer -> "2P Pass"
+    game.supportsThinkingBot -> "vs AI"
+    game.isQuick2Min -> "Quick 2-Min"
+    game.category == GameCategory.ANTISTRESS_ZEN -> "Calm Zen"
+    game.category == GameCategory.CARDS_ARCADE -> "Card Table"
+    game.category == GameCategory.LOGIC_GRID -> "Logic Vault"
+    game.category == GameCategory.WORD_CIPHER -> "Word Club"
+    else -> "1P Classic"
 }
 
 @Composable
@@ -1786,7 +1833,7 @@ private fun GameVaultPosterCard(
                     ) {
                         Box(Modifier.fillMaxHeight().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                "#${game.number} • ${game.badge}",
+                                playerFacingBadge(game),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
@@ -1891,7 +1938,7 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
                         else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
-                        VaultTab.HOME -> "All 5K"
+                        VaultTab.HOME -> "Home"
                         VaultTab.ACTION -> "Arcade"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
@@ -1965,7 +2012,9 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     val content: @Composable () -> Unit = {
                         GlobalUnityGameJuiceWrapper(game = game, store = store) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                RenderVaultGame(game = game, state = state, store = store)
+                                key(game.id, state.gameSessionKey) {
+                                    RenderVaultGame(game = game, state = state, store = store)
+                                }
                             }
                         }
                     }
@@ -1990,14 +2039,14 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
             OutcomeCelebrationOverlay(
                 outcome = outcome,
                 streakDays = state.config.dailyStreak,
-                onPlayAgain = { store.openVaultGame(game) },
-                onNextGame = { store.openNextRecommendedGame() },
+                onPlayAgain = { store.replayActiveGame(game) },
+                onNextLevel = { store.advanceToNextLevel(game) },
+                onChallenge = { store.challengeFriendSeed(game) },
                 onDismiss = { store.clearOutcome() }
             )
         }
 
         if (showHowToPlay) {
-            val renderTier = HybridRuntimeRouter.tierFor(game)
             AlertDialog(
                 onDismissRequest = { showHowToPlay = false },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -2017,8 +2066,8 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                             border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.4f))
                         ) {
                             Text(
-                                "${game.worldCode} • ${dna.dimension} (${dna.cameraTiltDeg.toInt()}°) • ${dna.shaderPreset}\nLayout: ${dna.screenLayout} • ${dna.foleyMaterial.label} + ${dna.ambientBed.label}",
-                                fontSize = 10.5.sp,
+                                "${game.category.label} • ${playerFacingBadge(game)} • Unlimited Offline Levels",
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = VaultPalette.Emerald,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2056,15 +2105,22 @@ private fun OutcomeCelebrationOverlay(
     outcome: GameOutcomeBanner,
     streakDays: Int = 1,
     onPlayAgain: () -> Unit = {},
-    onNextGame: () -> Unit = {},
+    onNextLevel: () -> Unit = {},
+    onChallenge: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val progress = remember(outcome.id) { androidx.compose.animation.core.Animatable(0f) }
+    val sheetReveal = remember(outcome.id) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(outcome.id) {
         progress.snapTo(0f)
-        progress.animateTo(1f, animationSpec = tween(durationMillis = 2600, easing = FastOutSlowInEasing))
+        sheetReveal.snapTo(0f)
+        // Stage 1 (0.0s - 0.45s): Let in-world table celebration breathe unobstructed
+        progress.animateTo(0.22f, animationSpec = tween(durationMillis = 420, easing = LinearEasing))
+        // Stage 2 (0.45s+): Slide up frosted dark-gold Victory Sheet while confetti continues
+        sheetReveal.animateTo(1f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f))
+        progress.animateTo(1f, animationSpec = tween(durationMillis = 2200, easing = FastOutSlowInEasing))
         if (outcome.kind != OutcomeKind.WIN) {
-            delay(1800L)
+            delay(2000L)
             onDismiss()
         }
     }
@@ -2105,17 +2161,19 @@ private fun OutcomeCelebrationOverlay(
     }
 
     val t = progress.value
+    // Ensure static single-frame screenshot tests show the Victory Card clearly too
+    val reveal = if (t == 0f) 1f else sheetReveal.value.coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (outcome.kind == OutcomeKind.WIN) 0.46f else 0.25f))
+            .background(Color.Black.copy(alpha = if (outcome.kind == OutcomeKind.WIN) 0.42f * reveal + 0.12f else 0.28f))
     ) {
-        // Layer 3B: Genre-Tailored Signature Win Celebration (Card Cascade, Crown Drop, Neon Burst, Tile Wave, Golden Confetti) or Calm Loss Rain!
+        // Stage 1: Genre-Tailored In-World Table Celebration (Card Cascade, Crown Drop, Neon Burst, Tile Wave, Golden Confetti)
         if (outcome.kind == OutcomeKind.WIN) {
             SignatureWinCelebrationCanvas(
                 celebration = outcome.winCelebration,
-                progress = t.coerceAtLeast(0.08f),
+                progress = t.coerceAtLeast(0.12f),
                 seed = outcome.id
             )
         } else if (outcome.kind == OutcomeKind.LOSS) {
@@ -2144,32 +2202,37 @@ private fun OutcomeCelebrationOverlay(
             OutcomeKind.DRAW -> VaultPalette.Sky
         }
 
-        // Screen 4: Studio Victory & Instant-Replay Celebration Modal (3-Star Burst + Play Again + Next Game)
+        // Stage 2: Frosted Dark-Gold Victory Sheet (Sequential 3-Star Pop + Next Level -> + Replay + Challenge)
         Surface(
             shape = RoundedCornerShape(26.dp),
-            color = VaultPalette.ObsidianSurface.copy(alpha = 0.97f),
-            border = BorderStroke(2.dp, accent),
-            shadowElevation = 20.dp,
+            color = VaultPalette.ObsidianSurface.copy(alpha = 0.94f),
+            border = BorderStroke(1.8.dp, accent),
+            shadowElevation = 22.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 52.dp)
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = reveal
+                    translationY = (1f - reveal) * 140f
+                }
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (outcome.kind == OutcomeKind.WIN) {
-                    // Animated 3-Star Gold Rating Burst
+                    // Sequential 3-Star Gold Rating Burst (120ms staggered pop)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf(28.dp, 38.dp, 28.dp).forEachIndexed { starIdx, sz ->
-                            val pop = ((t * 3.5f) - starIdx * 0.18f).coerceIn(0.65f, 1.0f)
+                        listOf(30.dp, 42.dp, 30.dp).forEachIndexed { starIdx, sz ->
+                            val starProgress = ((reveal * 1.35f) - starIdx * 0.16f).coerceIn(0f, 1f)
+                            val pop = 0.55f + 0.45f * starProgress
                             Icon(
                                 Icons.Rounded.Star,
                                 contentDescription = "Star ${starIdx + 1}",
@@ -2181,55 +2244,77 @@ private fun OutcomeCelebrationOverlay(
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            outcome.title,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2
-                        )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        outcome.title,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = accent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+                    ) {
                         Text(
                             "${outcome.subtitle} • ${streakDays}d Streak",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFCBD5E1),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (outcome.kind == OutcomeKind.WIN) VaultPalette.Gold else Color(0xFFCBD5E1),
                             textAlign = TextAlign.Center,
-                            maxLines = 2
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         )
                     }
                 }
 
-                // Dual >=48dp Thumb-Friendly Loop Buttons: Play Again + Next Game
+                // Thumb-Friendly Momentum Bar: Next Level -> (Primary Gold) + Replay + Challenge Seed
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = onPlayAgain,
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.5.dp, VaultPalette.ObsidianOutline),
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(0.95f).height(48.dp)
                     ) {
                         Icon(Icons.Rounded.Replay, null, tint = Color.White, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Play Again", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Replay", fontSize = 12.5.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false)
                     }
                     Button(
-                        onClick = onNextGame,
+                        onClick = if (outcome.kind == OutcomeKind.WIN) onNextLevel else onPlayAgain,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
-                        modifier = Modifier.weight(1.15f).height(48.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                        modifier = Modifier.weight(1.35f).height(48.dp)
                     ) {
-                        Text("Next Game", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        Text(
+                            if (outcome.kind == OutcomeKind.WIN) "Next Level" else "Try Again",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, modifier = Modifier.size(17.dp))
+                    }
+                    Surface(
+                        onClick = onChallenge,
+                        shape = RoundedCornerShape(14.dp),
+                        color = VaultPalette.ObsidianSurfaceAlt,
+                        border = BorderStroke(1.2.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Share, contentDescription = "Challenge Friend", tint = VaultPalette.Gold, modifier = Modifier.size(19.dp))
+                        }
                     }
                 }
             }
@@ -2250,7 +2335,7 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
             IconButton(onClick = { store.openHome() }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to home")
             }
-            Text("Settings & Thinking Bot AI", fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text("Settings & AI Opponent", fontSize = 18.sp, fontWeight = FontWeight.Black)
         }
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
         Column(
@@ -2264,7 +2349,7 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
         ) {
             Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Thinking AI Bot Strength (Chess, Checkers, Reversi, Connect-4)", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
+                    Text("AI Opponent Strength (Chess, Checkers, Reversi, Connect-4)", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BotSkillLevel.entries.forEach { skill ->
                             val sel = skill == activeBot

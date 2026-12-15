@@ -3,10 +3,32 @@ package com.topgames.core
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.create
+import platform.Foundation.dataWithContentsOfFile
+import platform.posix.memcpy
+
+@OptIn(ExperimentalForeignApi::class)
+actual object BundledAudioLoader {
+    actual fun loadWavPcm(assetFileName: String): ShortArray? {
+        val baseName = assetFileName.substringBeforeLast('.')
+        val ext = assetFileName.substringAfterLast('.', "wav")
+        val path = NSBundle.mainBundle.pathForResource(baseName, ofType = ext, inDirectory = "compose-resources/files/audio")
+            ?: NSBundle.mainBundle.pathForResource(baseName, ofType = ext)
+            ?: return null
+        val nsData = NSData.dataWithContentsOfFile(path) ?: return null
+        val len = nsData.length.toInt()
+        if (len < 44) return null
+        val bytes = ByteArray(len)
+        bytes.usePinned { pinned ->
+            memcpy(pinned.addressOf(0), nsData.bytes, nsData.length)
+        }
+        return WavPcmDecoder.decode16BitMono(bytes)
+    }
+}
 
 actual class LocalVaultStorage actual constructor() {
     private val key = "top_offline_games_config_json"
@@ -21,11 +43,23 @@ actual class VaultSoundEngine actual constructor() {
     private var activePlayer: platform.AVFAudio.AVAudioPlayer? = null
     private var musicPlayer: platform.AVFAudio.AVAudioPlayer? = null
 
+    private fun duckMusicTemporarily() {
+        musicPlayer?.setVolume(0.32f, fadeDuration = 0.04)
+        platform.darwin.dispatch_after(
+            platform.darwin.dispatch_time(platform.darwin.DISPATCH_TIME_NOW, 250_000_000L),
+            platform.darwin.dispatch_get_main_queue()
+        ) {
+            musicPlayer?.setVolume(0.65f, fadeDuration = 0.08)
+        }
+    }
+
     actual fun playTone(freqHz: Double, durationMs: Int) {
+        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)))
     }
 
     actual fun playMelody(freqsHz: List<Double>, stepMs: Int) {
+        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeMelody(freqsHz, stepMs)))
     }
 
@@ -35,6 +69,7 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playSamples(samples: ShortArray) {
         if (samples.isEmpty()) return
+        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(samples))
     }
 
@@ -47,7 +82,7 @@ actual class VaultSoundEngine actual constructor() {
         runCatching { musicPlayer?.stop() }
         musicPlayer = null
         activeProfile = profile
-        val wav = SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeGameTheme(profile))
+        val wav = SharedGameSoundSynth.encodeWavBytes(StudioAudioAssets.loadMusicStem(profile))
         runCatching {
             wav.usePinned { pinned ->
                 val data = NSData.create(bytes = pinned.addressOf(0), length = wav.size.toULong())

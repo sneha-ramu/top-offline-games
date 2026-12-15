@@ -3,12 +3,90 @@ package com.topgames.core
 import kotlin.math.pow
 
 /**
- * Standardized Zero-Bloat Foley SoundBank for Top Offline Games (4-Layer Audio Identity):
- * - Pre-caches all physical-modeling acoustic foley clips at startup (0 KB external audio assets).
- * - Maps every `FoleyMaterial` (WOOD_CLACK, CARD_SNAP, WATER_GLUG, SYNTH_HIT, PENCIL_SCRATCH, MARBLE_STONE, CRYSTAL_POP).
+ * Cross-platform loader for bundled studio-mastered WAV audio assets inside
+ * `composeApp/src/commonMain/composeResources/files/audio/`.
+ */
+expect object BundledAudioLoader {
+    fun loadWavPcm(assetFileName: String): ShortArray?
+}
+
+/**
+ * Parses standard 16-bit little-endian PCM WAV bytes into a ShortArray,
+ * scanning cleanly for the `data` chunk so metadata chunks never corrupt playback.
+ */
+object WavPcmDecoder {
+    fun decode16BitMono(bytes: ByteArray): ShortArray? {
+        if (bytes.size < 44) return null
+        if (bytes[0] != 'R'.code.toByte() || bytes[1] != 'I'.code.toByte() ||
+            bytes[2] != 'F'.code.toByte() || bytes[3] != 'F'.code.toByte()
+        ) return null
+        var offset = 12
+        while (offset + 8 <= bytes.size) {
+            val c0 = bytes[offset].toInt() and 0xFF
+            val c1 = bytes[offset + 1].toInt() and 0xFF
+            val c2 = bytes[offset + 2].toInt() and 0xFF
+            val c3 = bytes[offset + 3].toInt() and 0xFF
+            val chunkSize = (bytes[offset + 4].toInt() and 0xFF) or
+                ((bytes[offset + 5].toInt() and 0xFF) shl 8) or
+                ((bytes[offset + 6].toInt() and 0xFF) shl 16) or
+                ((bytes[offset + 7].toInt() and 0xFF) shl 24)
+            offset += 8
+            if (c0 == 'd'.code && c1 == 'a'.code && c2 == 't'.code && c3 == 'a'.code) {
+                val safeBytes = minOf(chunkSize, bytes.size - offset).coerceAtLeast(0)
+                val count = safeBytes / 2
+                val out = ShortArray(count)
+                for (i in 0 until count) {
+                    val lo = bytes[offset + i * 2].toInt() and 0xFF
+                    val hi = bytes[offset + i * 2 + 1].toInt()
+                    out[i] = ((hi shl 8) or lo).toShort()
+                }
+                return out
+            }
+            offset += chunkSize + (chunkSize and 1)
+        }
+        return null
+    }
+}
+
+/**
+ * Resolves bundled warm acoustic/lo-fi music stems (`stem_*.wav`) with graceful fallback
+ * to `SharedGameSoundSynth` if an asset is absent on a test target.
+ */
+object StudioAudioAssets {
+    private val stemFileMap = mapOf(
+        GameMusicProfile.ROYAL_TABLETOP to "stem_royal_tabletop.wav",
+        GameMusicProfile.CASINO_VELVET to "stem_casino_velvet.wav",
+        GameMusicProfile.LOGIC_LOFI to "stem_logic_lofi.wav",
+        GameMusicProfile.WORD_CAFE to "stem_word_cafe.wav",
+        GameMusicProfile.CANDY_SPARKLE to "stem_candy_sparkle.wav",
+        GameMusicProfile.ARCADE_PULSE to "stem_arcade_pulse.wav",
+        GameMusicProfile.BRAIN_FOCUS to "stem_brain_focus.wav",
+        GameMusicProfile.ZEN_SPA to "stem_zen_spa.wav"
+    )
+
+    private val musicCache = HashMap<GameMusicProfile, ShortArray>()
+
+    fun musicFileFor(profile: GameMusicProfile): String =
+        stemFileMap[profile] ?: "stem_logic_lofi.wav"
+
+    fun loadMusicStem(profile: GameMusicProfile): ShortArray {
+        musicCache[profile]?.let { return it }
+        val loaded = BundledAudioLoader.loadWavPcm(musicFileFor(profile))
+            ?: SharedGameSoundSynth.synthesizeGameTheme(profile)
+        musicCache[profile] = loaded
+        return loaded
+    }
+}
+
+/**
+ * Studio Foley SoundBank for Top Offline Games (Wave B Real Audio Engine):
+ * - Loads bundled studio-mastered WAV foley variants from `composeResources/files/audio/`
+ *   with automatic graceful fallback to physical-modeling synthesis.
+ * - Randomizes across multi-sample variations (e.g., `dice_roll_wood_01..03.wav`,
+ *   `card_deal_slide_01..03.wav`, `carrom_coin_clack_01..03.wav`, `candy_pop_01..04.wav`).
  * - Applies organic ±6% pitch randomization (0.94..1.06) and ±10% velocity variation.
  * - Escalates pitch by +1 semitone per consecutive combo step (2^(streak / 12.0)).
- * - Supports 12 concurrent audio stream slots (matching Android SoundPool maxStreams = 12).
+ * - Platform sound engines automatically duck active music by -6dB for 250ms on every trigger.
  */
 enum class FoleyEffect {
     SOFT_TICK,
@@ -25,31 +103,59 @@ enum class FoleyEffect {
     CANDY_CHIME,
     PENCIL_SCRATCH,
     MARBLE_STONE,
-    SYNTH_HIT
+    SYNTH_HIT,
+    CHIP_CLINK,
+    CARD_RIFFLE
 }
 
 class StudioSoundBank(
     private val engine: VaultSoundEngine,
     val maxConcurrentStreams: Int = 12
 ) {
-    private val clips: Map<FoleyEffect, ShortArray> by lazy {
-        mapOf(
-            FoleyEffect.SOFT_TICK to SharedGameSoundSynth.synthesizeSoftTick(),
-            FoleyEffect.WOOD_THUD to SharedGameSoundSynth.synthesizeWoodPieceThud(),
-            FoleyEffect.DICE_ROLL to SharedGameSoundSynth.synthesizeWoodenDiceRoll(),
-            FoleyEffect.CARD_SNAP to SharedGameSoundSynth.synthesizeCardSnap(),
-            FoleyEffect.BUBBLE_POP to SharedGameSoundSynth.synthesizeBubblePop(),
-            FoleyEffect.LIQUID_POUR to SharedGameSoundSynth.synthesizeLiquidPour(),
-            FoleyEffect.CUSHION_THUD to SharedGameSoundSynth.synthesizeCushionThud(),
-            FoleyEffect.POCKET_DROP to SharedGameSoundSynth.synthesizePocketDrop(),
-            FoleyEffect.BILLIARD_SOFT to SharedGameSoundSynth.synthesizeBilliardClack(0.45),
-            FoleyEffect.BILLIARD_MID to SharedGameSoundSynth.synthesizeBilliardClack(0.75),
-            FoleyEffect.BILLIARD_HARD to SharedGameSoundSynth.synthesizeBilliardClack(1.0),
-            FoleyEffect.CANDY_CHIME to SharedGameSoundSynth.synthesizeCandyCascade(2),
-            FoleyEffect.PENCIL_SCRATCH to SharedGameSoundSynth.synthesizePencilScratch(),
-            FoleyEffect.MARBLE_STONE to SharedGameSoundSynth.synthesizeMarbleStone(),
-            FoleyEffect.SYNTH_HIT to SharedGameSoundSynth.synthesizeSynthHit()
-        )
+    private val variantAssetNames: Map<FoleyEffect, List<String>> = mapOf(
+        FoleyEffect.SOFT_TICK to listOf("wood_piece_lift.wav", "typewriter_key_soft.wav"),
+        FoleyEffect.WOOD_THUD to listOf("wood_piece_place_heavy.wav", "wood_capture_thock.wav"),
+        FoleyEffect.DICE_ROLL to listOf("dice_roll_wood_01.wav", "dice_roll_wood_02.wav", "dice_roll_wood_03.wav"),
+        FoleyEffect.CARD_SNAP to listOf("card_deal_slide_01.wav", "card_deal_slide_02.wav", "card_deal_slide_03.wav", "card_flip_snap.wav"),
+        FoleyEffect.BUBBLE_POP to listOf("bubble_pop_soft.wav", "candy_pop_01.wav"),
+        FoleyEffect.LIQUID_POUR to listOf("liquid_pour_start.wav", "liquid_pour_loop.wav"),
+        FoleyEffect.CUSHION_THUD to listOf("pool_cue_hit.wav", "tank_cannon_thump.wav"),
+        FoleyEffect.POCKET_DROP to listOf("pool_pocket_drop.wav"),
+        FoleyEffect.BILLIARD_SOFT to listOf("carrom_coin_clack_02.wav", "go_stone_slate.wav"),
+        FoleyEffect.BILLIARD_MID to listOf("carrom_striker_flick.wav", "carrom_coin_clack_01.wav"),
+        FoleyEffect.BILLIARD_HARD to listOf("pool_ball_clack_hard.wav"),
+        FoleyEffect.CANDY_CHIME to listOf("candy_pop_01.wav", "candy_pop_02.wav", "candy_pop_03.wav", "candy_pop_04.wav"),
+        FoleyEffect.PENCIL_SCRATCH to listOf("paper_pencil_tap.wav", "paper_swipe_brush.wav"),
+        FoleyEffect.MARBLE_STONE to listOf("carrom_coin_clack_01.wav", "carrom_coin_clack_02.wav", "carrom_coin_clack_03.wav", "go_stone_slate.wav"),
+        FoleyEffect.SYNTH_HIT to listOf("air_hockey_puck_wall.wav", "brick_laser_ping.wav"),
+        FoleyEffect.CHIP_CLINK to listOf("chip_stack_clink.wav"),
+        FoleyEffect.CARD_RIFFLE to listOf("card_shuffle_riffle.wav")
+    )
+
+    private val loadedVariantClips: Map<FoleyEffect, List<ShortArray>> by lazy {
+        FoleyEffect.entries.associateWith { eff ->
+            val files = variantAssetNames[eff].orEmpty()
+            val bundled = files.mapNotNull { BundledAudioLoader.loadWavPcm(it) }
+            if (bundled.isNotEmpty()) bundled else listOf(synthesizeFallback(eff))
+        }
+    }
+
+    private fun synthesizeFallback(eff: FoleyEffect): ShortArray = when (eff) {
+        FoleyEffect.SOFT_TICK -> SharedGameSoundSynth.synthesizeSoftTick()
+        FoleyEffect.WOOD_THUD -> SharedGameSoundSynth.synthesizeWoodPieceThud()
+        FoleyEffect.DICE_ROLL -> SharedGameSoundSynth.synthesizeWoodenDiceRoll()
+        FoleyEffect.CARD_SNAP, FoleyEffect.CARD_RIFFLE -> SharedGameSoundSynth.synthesizeCardSnap()
+        FoleyEffect.BUBBLE_POP -> SharedGameSoundSynth.synthesizeBubblePop()
+        FoleyEffect.LIQUID_POUR -> SharedGameSoundSynth.synthesizeLiquidPour()
+        FoleyEffect.CUSHION_THUD -> SharedGameSoundSynth.synthesizeCushionThud()
+        FoleyEffect.POCKET_DROP -> SharedGameSoundSynth.synthesizePocketDrop()
+        FoleyEffect.BILLIARD_SOFT -> SharedGameSoundSynth.synthesizeBilliardClack(0.45)
+        FoleyEffect.BILLIARD_MID -> SharedGameSoundSynth.synthesizeBilliardClack(0.75)
+        FoleyEffect.BILLIARD_HARD -> SharedGameSoundSynth.synthesizeBilliardClack(1.0)
+        FoleyEffect.CANDY_CHIME -> SharedGameSoundSynth.synthesizeCandyCascade(2)
+        FoleyEffect.PENCIL_SCRATCH -> SharedGameSoundSynth.synthesizePencilScratch()
+        FoleyEffect.MARBLE_STONE, FoleyEffect.CHIP_CLINK -> SharedGameSoundSynth.synthesizeMarbleStone()
+        FoleyEffect.SYNTH_HIT -> SharedGameSoundSynth.synthesizeSynthHit()
     }
 
     private var rng = 0x7F4A7C15L
@@ -69,10 +175,16 @@ class StudioSoundBank(
     }
 
     /**
-     * Synthesizes a pitch-varied (±6%) + combo-escalated (+1 semitone/streak) buffer ready for playback.
+     * Picks a multi-sample studio variant and applies ±6% organic pitch jitter, ±10% gain jitter,
+     * and +1 semitone/streak escalation for crisp combo cascades.
      */
     fun buildVariedClip(effect: FoleyEffect, comboStreak: Int = 0): ShortArray {
-        val base = clips.getValue(effect)
+        val variants = loadedVariantClips.getValue(effect)
+        val pickIdx = if (variants.size > 1) {
+            if (effect == FoleyEffect.CANDY_CHIME) comboStreak.coerceIn(0, variants.lastIndex)
+            else (nextUnit() * variants.size).toInt().coerceIn(0, variants.lastIndex)
+        } else 0
+        val base = variants[pickIdx]
         val pitchJitter = 0.94 + nextUnit() * 0.12 // 0.94..1.06 (±6%)
         val gainJitter = 0.90 + nextUnit() * 0.20  // 0.90..1.10 (±10%)
         val semitoneBoost = if (comboStreak > 0) 2.0.pow(comboStreak.coerceIn(0, 14) / 12.0) else 1.0

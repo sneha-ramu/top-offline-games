@@ -1,8 +1,10 @@
 package com.topgames.core
 
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.FloatControl
 import kotlin.concurrent.thread
 
 object DesktopVaultTestControl {
@@ -13,6 +15,35 @@ object DesktopVaultTestControl {
     fun clearMemory() { cache = null }
     internal fun read(): String? = cache
     internal fun write(v: String) { cache = v }
+}
+
+actual object BundledAudioLoader {
+    actual fun loadWavPcm(assetFileName: String): ShortArray? {
+        val cl = Thread.currentThread().contextClassLoader ?: BundledAudioLoader::class.java.classLoader
+        val cpPaths = listOf(
+            "composeResources/topofflinegames.composeapp.generated.resources/files/audio/$assetFileName",
+            "composeResources/top_offline_games.composeapp.generated.resources/files/audio/$assetFileName",
+            "files/audio/$assetFileName"
+        )
+        for (p in cpPaths) {
+            val stream = cl?.getResourceAsStream(p)
+            if (stream != null) {
+                val decoded = runCatching { stream.use { WavPcmDecoder.decode16BitMono(it.readBytes()) } }.getOrNull()
+                if (decoded != null) return decoded
+            }
+        }
+        val fsCandidates = listOf(
+            File("src/commonMain/composeResources/files/audio/$assetFileName"),
+            File("composeApp/src/commonMain/composeResources/files/audio/$assetFileName")
+        )
+        for (f in fsCandidates) {
+            if (f.exists()) {
+                val decoded = runCatching { WavPcmDecoder.decode16BitMono(f.readBytes()) }.getOrNull()
+                if (decoded != null) return decoded
+            }
+        }
+        return null
+    }
 }
 
 actual class LocalVaultStorage actual constructor() {
@@ -39,14 +70,46 @@ actual class LocalVaultStorage actual constructor() {
 actual class VaultSoundEngine actual constructor() {
     @Volatile private var musicClip: javax.sound.sampled.Clip? = null
     private val musicLock = Any()
+    private val duckSeq = AtomicLong(0L)
+
+    private fun setClipGainDb(clip: javax.sound.sampled.Clip?, db: Float) {
+        if (clip == null) return
+        runCatching {
+            if (clip.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
+                val ctrl = clip.getControl(FloatControl.Type.MASTER_GAIN) as FloatControl
+                ctrl.value = db.coerceIn(ctrl.minimum, ctrl.maximum)
+            }
+        }
+    }
+
+    /**
+     * Smoothly ducks background music by -6dB for 250ms whenever foley SFX trigger.
+     */
+    private fun duckMusicTemporarily() {
+        val clip = musicClip ?: return
+        val token = duckSeq.incrementAndGet()
+        setClipGainDb(clip, -6.0f)
+        thread(isDaemon = true, name = "DesktopMusicDuckRestore") {
+            runCatching {
+                Thread.sleep(210L)
+                if (duckSeq.get() != token) return@thread
+                setClipGainDb(musicClip, -2.5f)
+                Thread.sleep(55L)
+                if (duckSeq.get() != token) return@thread
+                setClipGainDb(musicClip, 0.0f)
+            }
+        }
+    }
 
     actual fun playTone(freqHz: Double, durationMs: Int) {
         if (DesktopVaultTestControl.muteAudioForTests) return
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)) }
     }
 
     actual fun playMelody(freqsHz: List<Double>, stepMs: Int) {
         if (DesktopVaultTestControl.muteAudioForTests) return
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(SharedGameSoundSynth.synthesizeMelody(freqsHz, stepMs)) }
     }
 
@@ -56,6 +119,7 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playSamples(samples: ShortArray) {
         if (DesktopVaultTestControl.muteAudioForTests || samples.isEmpty()) return
+        duckMusicTemporarily()
         thread(isDaemon = true) { playPcm(samples) }
     }
 
@@ -75,11 +139,12 @@ actual class VaultSoundEngine actual constructor() {
                 musicClip = null
                 activeProfile = profile
                 runCatching {
-                    val samples = SharedGameSoundSynth.synthesizeGameTheme(profile)
+                    val samples = StudioAudioAssets.loadMusicStem(profile)
                     val bytes = SharedGameSoundSynth.shortsToLittleEndianBytes(samples)
                     val fmt = AudioFormat(SharedGameSoundSynth.SAMPLE_RATE.toFloat(), 16, 1, true, false)
                     val clip = AudioSystem.getClip()
                     clip.open(fmt, bytes, 0, bytes.size)
+                    setClipGainDb(clip, 0.0f)
                     clip.loop(javax.sound.sampled.Clip.LOOP_CONTINUOUSLY)
                     musicClip = clip
                 }

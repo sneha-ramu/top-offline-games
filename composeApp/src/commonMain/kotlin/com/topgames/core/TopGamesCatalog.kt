@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 enum class VaultTab(val id: String, val label: String, val title: String) {
     HOME("home", "Home", "Top Offline Games"),
     DAILY("daily", "Daily & Hits", "Daily Brain Shorts & Viral Hits"),
-    BOARD("board", "Board & Bot", "Classic Tabletop vs Thinking Bot"),
+    BOARD("board", "Board & AI", "Classic Tabletop & AI Strategy"),
     LOGIC("logic", "Logic Grids", "Deep Logic & Grid Puzzles"),
     WORDS("words", "Words & Quiz", "Word, Crossword, Cipher & Trivia"),
     ARCADE("arcade", "Cards & Casino", "Solitaire, Mahjong, Blackjack & Dice"),
@@ -21,7 +21,7 @@ enum class VaultTab(val id: String, val label: String, val title: String) {
 
 enum class GameCategory(val tab: VaultTab, val label: String, val accentHex: Long) {
     DAILY_VIRAL(VaultTab.DAILY, "Daily & Viral", 0xFF6366F1),
-    BOARD_BOT(VaultTab.BOARD, "Board & Bot", 0xFFD97706),
+    BOARD_BOT(VaultTab.BOARD, "Board & AI", 0xFFD97706),
     LOGIC_GRID(VaultTab.LOGIC, "Logic Grids", 0xFF0EA5E9),
     WORD_CIPHER(VaultTab.WORDS, "Word & Trivia", 0xFF10B981),
     CARDS_ARCADE(VaultTab.ARCADE, "Cards & Mahjong", 0xFFEC4899),
@@ -32,7 +32,8 @@ enum class GameCategory(val tab: VaultTab, val label: String, val accentHex: Lon
 }
 
 enum class QuickDiscoveryFilter(val label: String) {
-    ALL("All 500"),
+    FLAGSHIPS_100("100 Flagships"),
+    ALL("All 5,000 World"),
     QUICK_2MIN("Quick 2-Min"),
     TWO_PLAYER("2P Pass & Play"),
     ANTISTRESS("Zen & Music"),
@@ -172,14 +173,14 @@ enum class GameId(
 
     // ==================== TAB 2: CLASSIC BOARD & THINKING AI BOT (11–22) ====================
     CHESS_BOT(
-        "chess_bot", 11, "Chess vs Thinking Bot",
-        "Full 8×8 legal Chess with Alpha-Beta Minimax AI & 2-Player mode",
-        GameCategory.BOARD_BOT, 0xFFD97706, "AI BOT", supportsThinkingBot = true
+        "chess_bot", 11, "Grandmaster Chess",
+        "Play White, Black, or 2-Player Pass against Casual, Club & Master AI",
+        GameCategory.BOARD_BOT, 0xFFD97706, "vs AI", supportsThinkingBot = true
     ),
     CHECKERS_BOT(
         "checkers_bot", 12, "Checkers / Draughts",
-        "8×8 jumps, multi-captures & King promotion vs Thinking Bot",
-        GameCategory.BOARD_BOT, 0xFFEF4444, "AI BOT", supportsThinkingBot = true
+        "8×8 jumps, multi-captures & King promotion vs AI or 2-Player",
+        GameCategory.BOARD_BOT, 0xFFEF4444, "vs AI", supportsThinkingBot = true
     ),
     REVERSI_BOT(
         "reversi_bot", 13, "Reversi / Othello",

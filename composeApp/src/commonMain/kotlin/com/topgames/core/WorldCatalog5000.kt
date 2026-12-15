@@ -489,10 +489,10 @@ object WorldCatalog5000 {
                     id = "w_${code.lowercase()}",
                     number = num,
                     title = title,
-                    subtitle = "${bp.pillar} • $modeDesc (${bp.dimension})",
+                    subtitle = "${bp.pillar} • $modeDesc",
                     category = bp.category,
                     accentHex = bp.accentHex,
-                    badge = bp.dimension.replace("_", " "),
+                    badge = if (bp.isTwoPlayer || modeName == "2-Player") "2P Pass" else if (bp.isKidsSafe) "Kids Safe" else modeName,
                     musicProfile = bp.musicProfile,
                     artworkKind = bp.artworkKind,
                     engineFamily = eng,
@@ -505,8 +505,8 @@ object WorldCatalog5000 {
                     isKidsSafe = bp.isKidsSafe,
                     isBrainteaser = bp.isBrainteaser,
                     howToPlay = listOf(
-                        "Play $title offline in ${bp.dimension} (${bp.screenLayout.replace('_', ' ').lowercase()}).",
-                        "Controls: ${bp.gesturePhysics.replace('_', ' ').lowercase()} • $modeDesc with unlimited procedural seeds!"
+                        "Play $title offline — $modeDesc with instant restart and unlimited levels.",
+                        "Tap, drag, or flick pieces directly on the board. Beat your personal best to advance."
                     ),
                     worldCode = code,
                     worldEngineId = bp.worldEngineId,

@@ -152,23 +152,62 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
 
         when (game) {
             GameId.CHESS_BOT, GameId.CHECKERS_BOT, GameId.REVERSI_BOT -> {
-                val side = minOf(w, h) * 0.74f
+                val side = minOf(w, h) * 0.76f
                 val left = (w - side) / 2f
                 val top = (h - side) / 2f
                 val cell = side / 4f
-                // Warm mahogany board frame
-                drawRoundRect(Color(0xFF451A03), Offset(left - 5f, top - 5f), Size(side + 10f, side + 10f), CornerRadius(9f, 9f))
+                // Warm Walnut & Brushed Gold Board Frame
+                drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(left - 4f, top - 2f), Size(side + 10f, side + 10f), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFF3E2311), Offset(left - 5f, top - 5f), Size(side + 10f, side + 10f), CornerRadius(10f, 10f))
+                drawRoundRect(VaultPalette.Gold.copy(alpha = 0.78f), Offset(left - 5f, top - 5f), Size(side + 10f, side + 10f), CornerRadius(10f, 10f), style = Stroke(1.8f))
                 for (r in 0 until 4) for (c in 0 until 4) {
                     val dark = (r + c) % 2 == 1
                     drawRect(
-                        color = if (dark) Color(0xFF92400E) else Color(0xFFFEF3C7),
+                        color = if (dark) Color(0xFF5D7A56) else Color(0xFFF3EBD6),
                         topLeft = Offset(left + c * cell, top + r * cell),
                         size = Size(cell, cell)
                     )
                 }
-                // 3D Shaded Pieces + Gold King Crown
-                draw3DBoardPawn(Offset(left + cell * 1.5f, top + cell * 1.5f), cell * 0.36f, if (game == GameId.CHESS_BOT) VaultPalette.Gold else Color(0xFF1E293B), highlighted = game == GameId.CHESS_BOT)
-                draw3DBoardPawn(Offset(left + cell * 2.5f, top + cell * 2.5f), cell * 0.36f, Color(0xFFF8FAFC))
+                if (game == GameId.CHESS_BOT) {
+                    // Crisp Vector Staunton Knight Emblem with soft shadow & gold highlight
+                    val kx = w * 0.50f
+                    val ky = h * 0.50f
+                    val ks = side * 0.74f
+                    val shadowKnight = Path().apply {
+                        moveTo(kx - ks * 0.30f + 2.5f, ky + ks * 0.38f + 3.5f)
+                        lineTo(kx + ks * 0.30f + 2.5f, ky + ks * 0.38f + 3.5f)
+                        lineTo(kx + ks * 0.24f + 2.5f, ky + ks * 0.16f + 3.5f)
+                        cubicTo(kx + ks * 0.28f + 2.5f, ky - ks * 0.14f + 3.5f, kx + ks * 0.14f + 2.5f, ky - ks * 0.34f + 3.5f, kx - ks * 0.04f + 2.5f, ky - ks * 0.38f + 3.5f)
+                        lineTo(kx - ks * 0.12f + 2.5f, ky - ks * 0.44f + 3.5f)
+                        lineTo(kx - ks * 0.14f + 2.5f, ky - ks * 0.28f + 3.5f)
+                        lineTo(kx - ks * 0.32f + 2.5f, ky - ks * 0.10f + 3.5f)
+                        lineTo(kx - ks * 0.24f + 2.5f, ky + ks * 0.02f + 3.5f)
+                        lineTo(kx - ks * 0.06f + 2.5f, ky - ks * 0.04f + 3.5f)
+                        lineTo(kx - ks * 0.20f + 2.5f, ky + ks * 0.18f + 3.5f)
+                        close()
+                    }
+                    drawPath(shadowKnight, Color.Black.copy(alpha = 0.42f))
+                    val knight = Path().apply {
+                        moveTo(kx - ks * 0.30f, ky + ks * 0.38f)
+                        lineTo(kx + ks * 0.30f, ky + ks * 0.38f)
+                        lineTo(kx + ks * 0.24f, ky + ks * 0.16f)
+                        cubicTo(kx + ks * 0.28f, ky - ks * 0.14f, kx + ks * 0.14f, ky - ks * 0.34f, kx - ks * 0.04f, ky - ks * 0.38f)
+                        lineTo(kx - ks * 0.12f, ky - ks * 0.44f)
+                        lineTo(kx - ks * 0.14f, ky - ks * 0.28f)
+                        lineTo(kx - ks * 0.32f, ky - ks * 0.10f)
+                        lineTo(kx - ks * 0.24f, ky + ks * 0.02f)
+                        lineTo(kx - ks * 0.06f, ky - ks * 0.04f)
+                        lineTo(kx - ks * 0.20f, ky + ks * 0.18f)
+                        close()
+                    }
+                    drawPath(knight, Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE0), Color(0xFFD8C6A0))))
+                    drawPath(knight, Color(0xFF1E293B), style = Stroke(2.2f))
+                    drawCircle(Color(0xFF1E293B), radius = ks * 0.04f, center = Offset(kx - ks * 0.14f, ky - ks * 0.18f))
+                    drawRoundRect(VaultPalette.Gold, Offset(kx - ks * 0.32f, ky + ks * 0.34f), Size(ks * 0.64f, ks * 0.09f), CornerRadius(4f, 4f))
+                } else {
+                    draw3DBoardPawn(Offset(left + cell * 1.5f, top + cell * 1.5f), cell * 0.36f, Color(0xFF1E293B), highlighted = false)
+                    draw3DBoardPawn(Offset(left + cell * 2.5f, top + cell * 2.5f), cell * 0.36f, Color(0xFFF8FAFC))
+                }
             }
             GameId.BLOCK_CLEAR, GameId.TANGRAM_FIT -> {
                 val cell = minOf(w, h) * 0.20f
@@ -318,16 +357,44 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
                 }
             }
             GameId.KLONDIKE_SOLITAIRE, GameId.SPIDER_SOLITAIRE, GameId.FREECELL_SOLITAIRE, GameId.TRIPEAKS_SOLITAIRE -> {
-                val cw = minOf(w, h) * 0.36f; val ch = cw * 1.38f
+                val cw = minOf(w, h) * 0.36f; val ch = cw * 1.40f
                 val cx = w / 2f; val cy = h / 2f
-                val cardOffsets = listOf(-cw * 0.55f to Color(0xFFDC2626), 0f to Color(0xFF0F172A), cw * 0.55f to Color(0xFF16A34A))
-                cardOffsets.forEachIndexed { idx, (dx, pipCol) ->
-                    val x = cx + dx - cw / 2f; val y = cy - ch / 2f + (idx - 1) * 4f
-                    drawRoundRect(Color.Black.copy(alpha = 0.32f), Offset(x + 2f, y + 4f), Size(cw, ch), CornerRadius(8f, 8f))
-                    drawRoundRect(Color(0xFFFFFBEB), Offset(x, y), Size(cw, ch), CornerRadius(8f, 8f))
-                    drawRoundRect(Color(0xFFE2E8F0), Offset(x, y), Size(cw, ch), CornerRadius(8f, 8f), style = Stroke(1.8f))
-                    drawCircle(pipCol, cw * 0.22f, Offset(x + cw / 2f, y + ch / 2f))
+                // Left card: Studio Burgundy & Brushed Gold Ornate Back
+                val lx = cx - cw * 0.92f; val ly = cy - ch * 0.46f
+                drawRoundRect(Color.Black.copy(alpha = 0.36f), Offset(lx + 2.5f, ly + 4f), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(Color(0xFF4A1222), Offset(lx, ly), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(VaultPalette.Gold.copy(alpha = 0.85f), Offset(lx, ly), Size(cw, ch), CornerRadius(8f, 8f), style = Stroke(1.8f))
+                drawRoundRect(VaultPalette.Gold.copy(alpha = 0.45f), Offset(lx + 4f, ly + 4f), Size(cw - 8f, ch - 8f), CornerRadius(5f, 5f), style = Stroke(1.2f))
+                // Center card: Ivory Linen Ace of Spades
+                val mx = cx - cw * 0.46f; val my = cy - ch * 0.54f
+                drawRoundRect(Color.Black.copy(alpha = 0.38f), Offset(mx + 2.5f, my + 4.5f), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE1))), Offset(mx, my), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(Color(0xFFD5CCBC), Offset(mx, my), Size(cw, ch), CornerRadius(8f, 8f), style = Stroke(1.4f))
+                val spx = mx + cw * 0.5f; val spy = my + ch * 0.50f; val sr = cw * 0.24f
+                val spade = Path().apply {
+                    moveTo(spx, spy - sr * 1.2f)
+                    cubicTo(spx + sr * 1.3f, spy - sr * 0.1f, spx + sr * 1.1f, spy + sr * 0.85f, spx, spy + sr * 0.45f)
+                    cubicTo(spx - sr * 1.1f, spy + sr * 0.85f, spx - sr * 1.3f, spy - sr * 0.1f, spx, spy - sr * 1.2f)
+                    close()
                 }
+                drawPath(spade, Color(0xFF0F172A))
+                drawRoundRect(Color(0xFF0F172A), Offset(spx - sr * 0.18f, spy + sr * 0.30f), Size(sr * 0.36f, sr * 0.72f), CornerRadius(2f, 2f))
+                drawCircle(Color(0xFF0F172A), radius = cw * 0.08f, center = Offset(mx + cw * 0.22f, my + ch * 0.18f))
+                // Right card: Ivory Linen Crimson Diamond
+                val rx = cx + cw * 0.04f; val ry = cy - ch * 0.44f
+                drawRoundRect(Color.Black.copy(alpha = 0.38f), Offset(rx + 2.5f, ry + 4.5f), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE1))), Offset(rx, ry), Size(cw, ch), CornerRadius(8f, 8f))
+                drawRoundRect(VaultPalette.Gold.copy(alpha = 0.72f), Offset(rx, ry), Size(cw, ch), CornerRadius(8f, 8f), style = Stroke(1.6f))
+                val dx = rx + cw * 0.5f; val dy = ry + ch * 0.50f; val dr = cw * 0.27f
+                val diamond = Path().apply {
+                    moveTo(dx, dy - dr * 1.25f)
+                    lineTo(dx + dr * 0.92f, dy)
+                    lineTo(dx, dy + dr * 1.25f)
+                    lineTo(dx - dr * 0.92f, dy)
+                    close()
+                }
+                drawPath(diamond, Color(0xFFDC2626))
+                drawCircle(Color(0xFFDC2626), radius = cw * 0.08f, center = Offset(rx + cw * 0.22f, ry + ch * 0.18f))
             }
             GameId.AIR_HOCKEY_2P -> {
                 val rw = w * 0.72f; val rh = h * 0.74f
@@ -665,11 +732,28 @@ fun VaultGameCardArtwork(game: VaultGame, modifier: Modifier = Modifier) {
                 drawLine(Color.White, Offset(cx, cy - r * 0.55f), Offset(cx + r * 1.05f, cy - r * 0.95f), strokeWidth = 4f, cap = StrokeCap.Round)
             }
             GameArtworkKind.DICE_PAIR -> {
-                drawRoundRect(Color(0xFFFFFDF7), Offset(cx - r * 1.05f, cy - r * 0.6f), Size(r * 0.95f, r * 0.95f), CornerRadius(9f, 9f))
-                drawRoundRect(Color(0xFFFFFDF7), Offset(cx + r * 0.10f, cy - r * 0.35f), Size(r * 0.95f, r * 0.95f), CornerRadius(9f, 9f))
-                drawCircle(Color(0xFFDC2626), radius = r * 0.14f, center = Offset(cx - r * 0.58f, cy - r * 0.12f))
-                drawCircle(Color(0xFF0F172A), radius = r * 0.12f, center = Offset(cx + r * 0.38f, cy - r * 0.08f))
-                drawCircle(Color(0xFF0F172A), radius = r * 0.12f, center = Offset(cx + r * 0.78f, cy + r * 0.32f))
+                // Glossy 3D ruby & ivory beveled dice with drop shadows and recessed pips
+                val dSize = r * 0.96f
+                // Left ivory 3D die
+                val lx = cx - r * 1.06f; val ly = cy - r * 0.62f
+                drawRoundRect(Color.Black.copy(alpha = 0.42f), Offset(lx + 4f, ly + 6f), Size(dSize, dSize), CornerRadius(11f, 11f))
+                drawRoundRect(
+                    brush = Brush.linearGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE7E2D4)), Offset(lx, ly), Offset(lx + dSize, ly + dSize)),
+                    topLeft = Offset(lx, ly), size = Size(dSize, dSize), cornerRadius = CornerRadius(11f, 11f)
+                )
+                drawRoundRect(Color.White.copy(alpha = 0.7f), Offset(lx + 1.5f, ly + 1.5f), Size(dSize - 3f, dSize - 3f), CornerRadius(10f, 10f), style = Stroke(1.6f))
+                drawCircle(Color(0xFFDC2626), radius = r * 0.16f, center = Offset(lx + dSize * 0.5f, ly + dSize * 0.5f))
+                // Right crimson-gold 3D die
+                val rx = cx + r * 0.08f; val ry = cy - r * 0.34f
+                drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(rx + 4f, ry + 6f), Size(dSize, dSize), CornerRadius(11f, 11f))
+                drawRoundRect(
+                    brush = Brush.linearGradient(listOf(Color(0xFFEF4444), Color(0xFF991B1B)), Offset(rx, ry), Offset(rx + dSize, ry + dSize)),
+                    topLeft = Offset(rx, ry), size = Size(dSize, dSize), cornerRadius = CornerRadius(11f, 11f)
+                )
+                drawRoundRect(VaultPalette.Gold.copy(alpha = 0.6f), Offset(rx + 1.5f, ry + 1.5f), Size(dSize - 3f, dSize - 3f), CornerRadius(10f, 10f), style = Stroke(1.6f))
+                listOf(0.28f to 0.28f, 0.72f to 0.28f, 0.50f to 0.50f, 0.28f to 0.72f, 0.72f to 0.72f).forEach { (px, py) ->
+                    drawCircle(Color(0xFFFFFDF7), radius = r * 0.105f, center = Offset(rx + dSize * px, ry + dSize * py))
+                }
             }
             GameArtworkKind.LASER_MIRROR -> {
                 drawLine(accent, Offset(cx - r * 1.2f, cy + r * 0.4f), Offset(cx, cy + r * 0.4f), strokeWidth = 5f, cap = StrokeCap.Round)
@@ -706,9 +790,37 @@ fun VaultGameCardArtwork(game: VaultGame, modifier: Modifier = Modifier) {
                 drawCircle(VaultPalette.Gold, radius = r * 0.25f, center = Offset(cx, cy))
             }
             GameArtworkKind.BLACKJACK_CARDS, GameArtworkKind.SOLITAIRE_FAN -> {
-                drawRoundRect(Color(0xFFFFFDF7), Offset(cx - r * 0.82f, cy - r * 0.68f), Size(r * 0.92f, r * 1.36f), CornerRadius(10f, 10f))
-                drawRoundRect(accent, Offset(cx - r * 0.08f, cy - r * 0.56f), Size(r * 0.92f, r * 1.36f), CornerRadius(10f, 10f))
-                drawCircle(Color.White, radius = r * 0.22f, center = Offset(cx + r * 0.38f, cy + r * 0.12f))
+                // Emerald felt backdrop glow + fanned ivory Ace of Spades + gold casino chip
+                drawCircle(Color(0xFF065F46).copy(alpha = 0.65f), radius = r * 1.45f, center = Offset(cx, cy))
+                // Back card (royal crimson/gold card back)
+                val bx = cx - r * 0.92f; val by = cy - r * 0.74f; val cw = r * 0.94f; val ch = r * 1.38f
+                drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(bx + 3f, by + 5f), Size(cw, ch), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFF991B1B), Offset(bx, by), Size(cw, ch), CornerRadius(10f, 10f))
+                drawRoundRect(VaultPalette.Gold, Offset(bx + 4f, by + 4f), Size(cw - 8f, ch - 8f), CornerRadius(7f, 7f), style = Stroke(2f))
+                // Front ivory Ace card with drop shadow & center spade emblem
+                val fx = cx - r * 0.18f; val fy = cy - r * 0.62f
+                drawRoundRect(Color.Black.copy(alpha = 0.48f), Offset(fx + 4f, fy + 6f), Size(cw, ch), CornerRadius(10f, 10f))
+                drawRoundRect(
+                    brush = Brush.linearGradient(listOf(Color(0xFFFFFDF7), Color(0xFFECE6D8)), Offset(fx, fy), Offset(fx + cw, fy + ch)),
+                    topLeft = Offset(fx, fy), size = Size(cw, ch), cornerRadius = CornerRadius(10f, 10f)
+                )
+                drawRoundRect(Color(0xFFD6CEBE), Offset(fx, fy), Size(cw, ch), CornerRadius(10f, 10f), style = Stroke(1.6f))
+                // Crisp vector Spade silhouette in center of front card
+                val sx = fx + cw * 0.5f; val sy = fy + ch * 0.5f; val sr = cw * 0.28f
+                val spade = Path().apply {
+                    moveTo(sx, sy - sr * 1.15f)
+                    cubicTo(sx + sr * 1.25f, sy - sr * 0.1f, sx + sr * 0.9f, sy + sr * 0.85f, sx, sy + sr * 0.35f)
+                    cubicTo(sx - sr * 0.9f, sy + sr * 0.85f, sx - sr * 1.25f, sy - sr * 0.1f, sx, sy - sr * 1.15f)
+                    close()
+                }
+                drawPath(spade, Color(0xFF0F172A))
+                drawLine(Color(0xFF0F172A), Offset(sx, sy + sr * 0.25f), Offset(sx, sy + sr * 0.95f), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                // Gold striped casino chip in bottom-right corner
+                val chipCenter = Offset(cx + r * 0.88f, cy + r * 0.46f)
+                drawCircle(Color.Black.copy(alpha = 0.45f), radius = r * 0.42f, center = chipCenter + Offset(2f, 4f))
+                drawCircle(VaultPalette.Gold, radius = r * 0.42f, center = chipCenter)
+                drawCircle(Color(0xFF92400E), radius = r * 0.30f, center = chipCenter, style = Stroke(2.2f))
+                drawCircle(Color(0xFFFFFDF7), radius = r * 0.14f, center = chipCenter)
             }
             GameArtworkKind.MAHJONG_STACK -> {
                 drawRoundRect(Color(0xFFCBD5E1), Offset(cx - r * 0.75f, cy - r * 0.62f), Size(r * 1.2f, r * 1.35f), CornerRadius(10f, 10f))

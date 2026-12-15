@@ -83,7 +83,11 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
     var notes by remember(seed, difficulty) { mutableStateOf(List(9) { List(9) { emptySet<Int>() } }) }
     var undoStack by remember(seed, difficulty) { mutableStateOf<List<Pair<List<List<Int>>, List<List<Set<Int>>>>>>(emptyList()) }
     var noteMode by remember(seed, difficulty) { mutableStateOf(false) }
-    var selected by remember(seed, difficulty) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var paperCreamMode by remember { mutableStateOf(true) }
+    var selected by remember(seed, difficulty) {
+        val firstOpen = (0..8).firstNotNullOfOrNull { r -> (0..8).firstOrNull { c -> fixed[r][c] == 0 }?.let { c -> r to c } } ?: (4 to 4)
+        mutableStateOf<Pair<Int, Int>?>(firstOpen)
+    }
     var mistakes by remember(seed, difficulty) { mutableStateOf(0) }
     var won by remember(seed, difficulty) { mutableStateOf(false) }
 
@@ -98,6 +102,14 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
         undoStack = (undoStack + (board to notes)).takeLast(40)
     }
 
+    val paperBg = if (paperCreamMode) Color(0xFF1E2430) else Color(0xFF090D16)
+    val paperCellBg = if (paperCreamMode) Color(0xFFFFFDF8) else Color(0xFF151B26)
+    val paperCrosshair = if (paperCreamMode) Color(0xFFEEE5D2) else Color(0xFF212B3E)
+    val paperInk = if (paperCreamMode) Color(0xFF1E2430) else Color(0xFFF8FAFC)
+    val paperUserInk = if (paperCreamMode) Color(0xFF1D4ED8) else Color(0xFF60A5FA)
+    val paperGridLine = if (paperCreamMode) Color(0xFFCBBFA8) else Color(0xFF2D3A4F)
+    val paperBoxLine = if (paperCreamMode) Color(0xFF1E2430) else VaultPalette.Gold.copy(alpha = 0.82f)
+
     Column(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -110,18 +122,23 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                 "Left" to "${board.sumOf { row -> row.count { it == 0 } }}"
             )
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Easy", "Medium", "Hard").forEachIndexed { idx, label ->
                 FilterChip(
                     selected = difficulty == idx,
                     onClick = { store.playTap(); difficulty = idx },
-                    label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                    label = { Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 )
             }
             FilterChip(
                 selected = noteMode,
                 onClick = { store.playTap(); noteMode = !noteMode },
-                label = { Text(if (noteMode) "Notes ON" else "Notes", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                label = { Text(if (noteMode) "Pencil ON" else "Pencil", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+            )
+            FilterChip(
+                selected = paperCreamMode,
+                onClick = { store.playTap(); paperCreamMode = !paperCreamMode },
+                label = { Text(if (paperCreamMode) "Paper" else "OLED", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
         }
 
@@ -130,18 +147,20 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                color = paperBg,
+                border = BorderStroke(2.4.dp, paperBoxLine),
+                shadowElevation = 10.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(4.dp)) {
+                // Dark ink/gold 3×3 structural backdrop shows crisp thick dividers between the nine 3×3 blocks!
+                Column(Modifier.fillMaxSize().padding(3.dp)) {
                     for (r in 0..8) {
-                        val bottomGap = if (r == 2 || r == 5) 3.dp else 1.dp
+                        val bottomGap = if (r == 2 || r == 5) 3.dp else 0.7.dp
                         Row(
                             modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = if (r < 8) bottomGap else 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             for (c in 0..8) {
-                                val rightGap = if (c == 2 || c == 5) 3.dp else 1.dp
+                                val rightGap = if (c == 2 || c == 5) 3.dp else 0.7.dp
                                 val v = board[r][c]
                                 val isFixed = fixed[r][c] != 0
                                 val isSel = selected == (r to c)
@@ -149,23 +168,21 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                                 val sameDigit = selected?.let { (sr, sc) -> board[sr][sc] != 0 && board[sr][sc] == v } == true
                                 val isWrong = v != 0 && v != solution[r][c]
                                 val bg = when {
-                                    isSel -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                    isWrong -> VaultPalette.Coral.copy(alpha = 0.22f)
-                                    sameDigit -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                                    sameRowOrCol -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)
-                                    else -> MaterialTheme.colorScheme.background
+                                    isSel -> VaultPalette.Gold.copy(alpha = if (paperCreamMode) 0.45f else 0.36f)
+                                    isWrong -> VaultPalette.Coral.copy(alpha = 0.28f)
+                                    sameDigit -> VaultPalette.Sky.copy(alpha = if (paperCreamMode) 0.30f else 0.25f)
+                                    sameRowOrCol -> paperCrosshair
+                                    else -> paperCellBg
                                 }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .padding(end = if (c < 8) rightGap else 0.dp)
-                                        .clip(RoundedCornerShape(4.dp))
                                         .background(bg)
                                         .border(
-                                            if (isSel) 1.5.dp else 0.5.dp,
-                                            if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                                            RoundedCornerShape(4.dp)
+                                            if (isSel) 2.dp else 0.4.dp,
+                                            if (isSel) VaultPalette.Gold else paperGridLine.copy(alpha = 0.55f)
                                         )
                                         .clickable(enabled = !won) {
                                             store.playTap()
@@ -176,22 +193,36 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                                     if (v != 0) {
                                         Text(
                                             "$v",
-                                            fontSize = 15.sp,
+                                            fontSize = 16.sp,
                                             fontWeight = if (isFixed) FontWeight.Black else FontWeight.Bold,
                                             color = when {
                                                 isWrong -> VaultPalette.Coral
-                                                isFixed -> MaterialTheme.colorScheme.onSurface
-                                                else -> MaterialTheme.colorScheme.primary
+                                                isFixed -> paperInk
+                                                else -> paperUserInk
                                             }
                                         )
                                     } else if (notes[r][c].isNotEmpty()) {
-                                        Text(
-                                            notes[r][c].sorted().joinToString(""),
-                                            fontSize = 8.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 2
-                                        )
+                                        // Crisp 3×3 Pencil-Notes Sub-Grid (NYT / Good Sudoku style)
+                                        Column(Modifier.fillMaxSize().padding(1.5.dp)) {
+                                            for (nr in 0..2) {
+                                                Row(Modifier.fillMaxWidth().weight(1f)) {
+                                                    for (nc in 0..2) {
+                                                        val d = nr * 3 + nc + 1
+                                                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                                            if (d in notes[r][c]) {
+                                                                Text(
+                                                                    "$d",
+                                                                    fontSize = 7.sp,
+                                                                    lineHeight = 7.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = paperInk.copy(alpha = 0.65f)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

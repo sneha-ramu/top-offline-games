@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -174,7 +175,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(onClick = { resetHockey(true) }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("vs Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                    Text("vs AI", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
                 }
             }
             Surface(onClick = { resetHockey(false) }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
@@ -186,7 +187,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
         VaultStatBar(
             listOf(
                 (if (vsBot) "Blue (You)" else "Blue (P1)") to "$p1Score / 7",
-                (if (vsBot) "Red (Bot)" else "Red (P2)") to "$p2Score / 7",
+                (if (vsBot) "Red (AI)" else "Red (P2)") to "$p2Score / 7",
                 "Mode" to if (vsBot) "AI" else "2P Touch"
             )
         )
@@ -202,82 +203,116 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                 color = Color(0xFF081122),
                 border = BorderStroke(3.dp, if (goalFlash > 0) VaultPalette.Gold else Color(0xFF38BDF8))
             ) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            // Supports simultaneous dual-finger touch for 2P Split-Screen!
-                            awaitEachGesture {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    event.changes.forEach { change ->
-                                        if (change.pressed) {
-                                            val nx = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
-                                            val ny = (change.position.y / size.height).coerceIn(0.08f, 0.92f)
-                                            if (ny >= 0.5f) {
-                                                p1X = nx
-                                                p1Y = ny.coerceIn(0.54f, 0.92f)
-                                            } else if (!latestBot) {
-                                                p2X = nx
-                                                p2Y = ny.coerceIn(0.08f, 0.46f)
+                Box(Modifier.fillMaxSize()) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                // Independent simultaneous dual-finger touch for 2P Split-Screen!
+                                awaitEachGesture {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        event.changes.forEach { change ->
+                                            if (change.pressed) {
+                                                val nx = (change.position.x / size.width).coerceIn(0.08f, 0.92f)
+                                                val ny = (change.position.y / size.height).coerceIn(0.08f, 0.92f)
+                                                if (ny >= 0.5f) {
+                                                    p1X = nx
+                                                    p1Y = ny.coerceIn(0.54f, 0.92f)
+                                                } else if (!latestBot) {
+                                                    p2X = nx
+                                                    p2Y = ny.coerceIn(0.08f, 0.46f)
+                                                }
+                                                change.consume()
                                             }
-                                            change.consume()
                                         }
+                                        if (event.changes.none { it.pressed }) break
                                     }
-                                    if (event.changes.none { it.pressed }) break
                                 }
                             }
-                        }
-                ) {
-                    val rw = size.width
-                    val rh = size.height
-                    // Ice/glass rink directional overhead sheen + neon center line & faceoff rings
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF162544), Color(0xFF0B1224), Color(0xFF060A16)),
-                            center = Offset(rw * 0.5f, rh * 0.5f),
-                            radius = maxOf(rw, rh) * 0.72f
+                    ) {
+                        val rw = size.width
+                        val rh = size.height
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color(0xFF162544), Color(0xFF0B1224), Color(0xFF060A16)),
+                                center = Offset(rw * 0.5f, rh * 0.5f),
+                                radius = maxOf(rw, rh) * 0.72f
+                            )
                         )
-                    )
-                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.16f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 10f)
-                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.55f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 2.5f)
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.14f), radius = rw * 0.23f, center = Offset(rw / 2f, rh / 2f), style = Stroke(8f))
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.42f), radius = rw * 0.22f, center = Offset(rw / 2f, rh / 2f), style = Stroke(2.2f))
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), radius = 6f, center = Offset(rw / 2f, rh / 2f))
-                    // Glowing goal creases & mouths
-                    drawArc(Color(0xFFEF4444).copy(alpha = 0.55f), 0f, 180f, false, Offset(rw * 0.30f, -rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
-                    drawArc(Color(0xFF38BDF8).copy(alpha = 0.55f), 180f, 180f, false, Offset(rw * 0.30f, rh - rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
-                    drawLine(Color(0xFFEF4444).copy(alpha = 0.35f), Offset(rw * 0.32f, 4f), Offset(rw * 0.68f, 4f), strokeWidth = 14f, cap = StrokeCap.Round)
-                    drawLine(Color(0xFFEF4444), Offset(rw * 0.33f, 2f), Offset(rw * 0.67f, 2f), strokeWidth = 6f, cap = StrokeCap.Round)
-                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.35f), Offset(rw * 0.32f, rh - 4f), Offset(rw * 0.68f, rh - 4f), strokeWidth = 14f, cap = StrokeCap.Round)
-                    drawLine(Color(0xFF38BDF8), Offset(rw * 0.33f, rh - 2f), Offset(rw * 0.67f, rh - 2f), strokeWidth = 6f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFF38BDF8).copy(alpha = 0.16f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 10f)
+                        drawLine(Color(0xFF38BDF8).copy(alpha = 0.55f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 2.5f)
+                        drawCircle(Color(0xFF38BDF8).copy(alpha = 0.14f), radius = rw * 0.23f, center = Offset(rw / 2f, rh / 2f), style = Stroke(8f))
+                        drawCircle(Color(0xFF38BDF8).copy(alpha = 0.42f), radius = rw * 0.22f, center = Offset(rw / 2f, rh / 2f), style = Stroke(2.2f))
+                        drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), radius = 6f, center = Offset(rw / 2f, rh / 2f))
+                        drawArc(Color(0xFFEF4444).copy(alpha = 0.55f), 0f, 180f, false, Offset(rw * 0.30f, -rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                        drawArc(Color(0xFF38BDF8).copy(alpha = 0.55f), 180f, 180f, false, Offset(rw * 0.30f, rh - rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                        drawLine(Color(0xFFEF4444).copy(alpha = 0.35f), Offset(rw * 0.32f, 4f), Offset(rw * 0.68f, 4f), strokeWidth = 14f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFFEF4444), Offset(rw * 0.33f, 2f), Offset(rw * 0.67f, 2f), strokeWidth = 6f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFF38BDF8).copy(alpha = 0.35f), Offset(rw * 0.32f, rh - 4f), Offset(rw * 0.68f, rh - 4f), strokeWidth = 14f, cap = StrokeCap.Round)
+                        drawLine(Color(0xFF38BDF8), Offset(rw * 0.33f, rh - 2f), Offset(rw * 0.67f, rh - 2f), strokeWidth = 6f, cap = StrokeCap.Round)
 
-                    // Helper for 4-layer 3D beveled neon striker mallet
-                    fun drawMallet(center: Offset, glow: Color, bodyHi: Color, bodyLo: Color, cap: Color) {
-                        val r = rw * 0.085f
-                        drawCircle(Color.Black.copy(alpha = 0.45f), radius = r * 1.08f, center = Offset(center.x + 3f, center.y + 6f))
-                        drawCircle(glow.copy(alpha = 0.34f), radius = r * 1.42f, center = center)
-                        drawCircle(Brush.radialGradient(listOf(bodyHi, bodyLo), center = Offset(center.x - r * 0.25f, center.y - r * 0.25f), radius = r * 1.2f), radius = r, center = center)
-                        drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = center, style = Stroke(2.4f))
-                        drawCircle(Color.Black.copy(alpha = 0.30f), radius = r * 0.52f, center = center, style = Stroke(3f))
-                        drawCircle(cap, radius = r * 0.40f, center = center)
-                        drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.16f, center = Offset(center.x - r * 0.14f, center.y - r * 0.14f))
+                        fun drawMallet(center: Offset, glow: Color, bodyHi: Color, bodyLo: Color, cap: Color) {
+                            val r = rw * 0.085f
+                            drawCircle(Color.Black.copy(alpha = 0.45f), radius = r * 1.08f, center = Offset(center.x + 3f, center.y + 6f))
+                            drawCircle(glow.copy(alpha = 0.34f), radius = r * 1.42f, center = center)
+                            drawCircle(Brush.radialGradient(listOf(bodyHi, bodyLo), center = Offset(center.x - r * 0.25f, center.y - r * 0.25f), radius = r * 1.2f), radius = r, center = center)
+                            drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = center, style = Stroke(2.4f))
+                            drawCircle(Color.Black.copy(alpha = 0.30f), radius = r * 0.52f, center = center, style = Stroke(3f))
+                            drawCircle(cap, radius = r * 0.40f, center = center)
+                            drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.16f, center = Offset(center.x - r * 0.14f, center.y - r * 0.14f))
+                        }
+
+                        drawMallet(Offset(p2X * rw, p2Y * rh), Color(0xFFEF4444), Color(0xFFF87171), Color(0xFF991B1B), Color(0xFFFECACA))
+                        drawMallet(Offset(p1X * rw, p1Y * rh), Color(0xFF38BDF8), Color(0xFF7DD3FC), Color(0xFF0369A1), Color(0xFFBAE6FD))
+
+                        // Glowing 3D Neon Puck with 6-step velocity light trail
+                        val pk = Offset(puckX * rw, puckY * rh)
+                        for (t in 1..6) {
+                            val trailPt = Offset((puckX - puckVx * t * 1.6f) * rw, (puckY - puckVy * t * 1.6f) * rh)
+                            drawCircle(VaultPalette.Gold.copy(alpha = (0.30f - t * 0.045f).coerceAtLeast(0.02f)), radius = rw * (0.044f - t * 0.004f), center = trailPt)
+                        }
+                        drawCircle(Color.Black.copy(alpha = 0.42f), radius = rw * 0.048f, center = Offset(pk.x + 2f, pk.y + 4f))
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.48f), radius = rw * 0.078f, center = pk)
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(pk.x - 3f, pk.y - 3f), radius = rw * 0.055f), radius = rw * 0.046f, center = pk)
+                        drawCircle(Color.White.copy(alpha = 0.90f), radius = rw * 0.046f, center = pk, style = Stroke(2f))
+                        drawCircle(Color.White.copy(alpha = 0.72f), radius = rw * 0.014f, center = Offset(pk.x - 4f, pk.y - 4f))
                     }
 
-                    drawMallet(Offset(p2X * rw, p2Y * rh), Color(0xFFEF4444), Color(0xFFF87171), Color(0xFF991B1B), Color(0xFFFECACA))
-                    drawMallet(Offset(p1X * rw, p1Y * rh), Color(0xFF38BDF8), Color(0xFF7DD3FC), Color(0xFF0369A1), Color(0xFFBAE6FD))
-
-                    // Glowing 3D Neon Puck with velocity motion trail
-                    val pk = Offset(puckX * rw, puckY * rh)
-                    for (t in 1..4) {
-                        val trailPt = Offset((puckX - puckVx * t * 1.8f) * rw, (puckY - puckVy * t * 1.8f) * rh)
-                        drawCircle(VaultPalette.Gold.copy(alpha = (0.28f - t * 0.06f).coerceAtLeast(0.02f)), radius = rw * (0.044f - t * 0.006f), center = trailPt)
+                    // Mirrored 180° Top Scoreboard for Player 2 in 2P Split-Screen mode!
+                    if (!vsBot) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xAA0B0E14),
+                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp)
+                                .graphicsLayer { rotationZ = 180f }
+                        ) {
+                            Text(
+                                "RED $p2Score – $p1Score BLUE",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
                     }
-                    drawCircle(Color.Black.copy(alpha = 0.42f), radius = rw * 0.048f, center = Offset(pk.x + 2f, pk.y + 4f))
-                    drawCircle(VaultPalette.Gold.copy(alpha = 0.46f), radius = rw * 0.076f, center = pk)
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(pk.x - 3f, pk.y - 3f), radius = rw * 0.055f), radius = rw * 0.046f, center = pk)
-                    drawCircle(Color.White.copy(alpha = 0.90f), radius = rw * 0.046f, center = pk, style = Stroke(2f))
-                    drawCircle(Color.White.copy(alpha = 0.72f), radius = rw * 0.014f, center = Offset(pk.x - 4f, pk.y - 4f))
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xAA0B0E14),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)
+                    ) {
+                        Text(
+                            "BLUE $p1Score – $p2Score RED",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF7DD3FC),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }
@@ -546,14 +581,23 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             ),
                             cornerRadius = CornerRadius(14f, 14f)
                         )
-                        // Baulk kitchen line & foot spot
+                        // Baulk kitchen line, foot spot & inlaid mahogany diamond rail sights
                         drawLine(Color.White.copy(alpha = 0.22f), Offset(tw * 0.08f, th * 0.78f), Offset(tw * 0.92f, th * 0.78f), strokeWidth = 1.8f)
                         drawCircle(Color.White.copy(alpha = 0.35f), radius = 3.5f, center = Offset(tw * 0.5f, th * 0.30f))
+                        listOf(0.25f, 0.50f, 0.75f).forEach { frac ->
+                            drawCircle(Color(0xFFFDE68A).copy(alpha = 0.75f), radius = 2.6f, center = Offset(tw * frac, 4f))
+                            drawCircle(Color(0xFFFDE68A).copy(alpha = 0.75f), radius = 2.6f, center = Offset(tw * frac, th - 4f))
+                        }
+                        listOf(0.18f, 0.34f, 0.66f, 0.82f).forEach { frac ->
+                            drawCircle(Color(0xFFFDE68A).copy(alpha = 0.75f), radius = 2.6f, center = Offset(4f, th * frac))
+                            drawCircle(Color(0xFFFDE68A).copy(alpha = 0.75f), radius = 2.6f, center = Offset(tw - 4f, th * frac))
+                        }
 
-                        // 6 Brass-Trimmed Leather Pockets
+                        // 6 Brushed-Gold Leather Pockets with specular bevel
                         pockets.forEach { (px, py) ->
                             val pc = Offset(px * tw, py * th)
-                            drawCircle(Color(0xFFD97706), radius = tw * 0.068f, center = pc)
+                            drawCircle(VaultPalette.Gold, radius = tw * 0.068f, center = pc)
+                            drawCircle(Color(0xFF92400E), radius = tw * 0.064f, center = pc, style = Stroke(1.6f))
                             drawCircle(Color(0xFF070709), radius = tw * 0.056f, center = pc)
                         }
 
@@ -638,38 +682,53 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             drawCircle(Color(0xFF38BDF8), radius = 3.5f, center = tipStart)
                         }
 
-                        // Draw all 15 3D Shaded Glossy Solid & Striped Billiard Balls + Cue Ball!
+                        // Draw all 15 3-Layer Specular Solid & Striped Billiard Balls + Cue Ball!
                         balls.forEach { b ->
                             if (b.pocketed) return@forEach
                             val pt = Offset(b.x * tw, b.y * th)
-                            // Ground shadow
-                            drawCircle(Color.Black.copy(alpha = 0.38f), radius = ballR * 1.04f, center = Offset(pt.x + 2f, pt.y + 3f))
+                            // Layer 1: Soft directional ground shadow
+                            drawCircle(Color.Black.copy(alpha = 0.42f), radius = ballR * 1.06f, center = Offset(pt.x + 2.4f, pt.y + 3.4f))
+                            // Layer 2: Multi-stop 3D sphere shading + crisp stripe band
                             if (b.striped) {
-                                // White pearl base + colorful horizontal stripe band
-                                drawCircle(Color(0xFFFAF8F5), radius = ballR, center = pt)
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        listOf(Color(0xFFFFFFFF), Color(0xFFF6F1E7), Color(0xFFCBD5E1)),
+                                        center = Offset(pt.x - ballR * 0.30f, pt.y - ballR * 0.30f),
+                                        radius = ballR * 1.35f
+                                    ),
+                                    radius = ballR,
+                                    center = pt
+                                )
                                 drawRoundRect(
-                                    color = b.color,
-                                    topLeft = Offset(pt.x - ballR * 0.92f, pt.y - ballR * 0.48f),
-                                    size = Size(ballR * 1.84f, ballR * 0.96f),
-                                    cornerRadius = CornerRadius(ballR * 0.35f, ballR * 0.35f)
+                                    brush = Brush.verticalGradient(listOf(b.color, b.color.copy(alpha = 0.84f))),
+                                    topLeft = Offset(pt.x - ballR * 0.90f, pt.y - ballR * 0.46f),
+                                    size = Size(ballR * 1.80f, ballR * 0.92f),
+                                    cornerRadius = CornerRadius(ballR * 0.38f, ballR * 0.38f)
                                 )
                             } else {
                                 drawCircle(
                                     brush = Brush.radialGradient(
-                                        listOf(Color.White.copy(alpha = 0.42f), b.color, b.color.copy(alpha = 0.78f)),
-                                        center = Offset(pt.x - ballR * 0.32f, pt.y - ballR * 0.32f),
-                                        radius = ballR * 1.35f
+                                        listOf(Color.White.copy(alpha = 0.48f), b.color, Color(0xFF090D16).copy(alpha = 0.55f)),
+                                        center = Offset(pt.x - ballR * 0.34f, pt.y - ballR * 0.34f),
+                                        radius = ballR * 1.45f
                                     ),
                                     radius = ballR,
                                     center = pt
                                 )
                             }
                             if (b.id > 0) {
-                                drawCircle(Color.White, radius = ballR * 0.36f, center = pt)
-                                drawCircle(Color(0xFF0F172A), radius = ballR * 0.14f, center = pt)
+                                // White number disc + dark center dot/ring
+                                drawCircle(Color(0xFFFFFDF8), radius = ballR * 0.40f, center = pt)
+                                drawCircle(
+                                    color = if (b.id == 8) Color(0xFF0F172A) else b.color.copy(alpha = 0.92f),
+                                    radius = ballR * 0.17f,
+                                    center = pt,
+                                    style = Stroke(1.8f)
+                                )
                             }
-                            // Specular studio lamp highlight
-                            drawCircle(Color.White.copy(alpha = 0.65f), radius = ballR * 0.24f, center = Offset(pt.x - ballR * 0.30f, pt.y - ballR * 0.30f))
+                            // Layer 3: Top-edge specular rim & overhead studio lamp catchlight
+                            drawCircle(Color.White.copy(alpha = 0.24f), radius = ballR * 0.95f, center = pt, style = Stroke(1.1f))
+                            drawCircle(Color.White.copy(alpha = 0.72f), radius = ballR * 0.22f, center = Offset(pt.x - ballR * 0.32f, pt.y - ballR * 0.32f))
                         }
 
                         drawJuiceParticles(particles)
@@ -1694,14 +1753,14 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                 var nx = d.x + d.vx; var ny = d.y + d.vy
                 var nvx = d.vx * 0.972f; var nvy = d.vy * 0.972f
                 if (hypot(nvx, nvy) < 0.0005f) { nvx = 0f; nvy = 0f }
-                if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.072f }) {
+                    if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.072f }) {
                     if (d.id == 0) { nx = strikerPos; ny = 0.80f; nvx = 0f; nvy = 0f; store.playError() }
-                    else { list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f); store.playGood(); continue }
+                    else { list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f); store.playPocketDrop(); continue }
                 }
-                if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f }
-                if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f }
-                if (ny < 0.07f) { ny = 0.07f; nvy = abs(nvy) * 0.86f }
-                if (ny > 0.93f) { ny = 0.93f; nvy = -abs(nvy) * 0.86f }
+                if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f; store.playCushionThud() }
+                if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f; store.playCushionThud() }
+                if (ny < 0.07f) { ny = 0.07f; nvy = abs(nvy) * 0.86f; store.playCushionThud() }
+                if (ny > 0.93f) { ny = 0.93f; nvy = -abs(nvy) * 0.86f; store.playCushionThud() }
                 list[i] = d.copy(x = nx, y = ny, vx = nvx, vy = nvy)
             }
             for (i in 0 until list.size) for (j in i + 1 until list.size) {
@@ -1713,7 +1772,11 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     val ov = (rad * 2f - dist) * 0.52f
                     val va = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
                     var avx = a.vx; var avy = a.vy; var bvx = b.vx; var bvy = b.vy
-                    if (va < 0f) { val imp = va * 0.93f; avx += imp * nx; avy += imp * ny; bvx -= imp * nx; bvy -= imp * ny; store.playClack() }
+                    if (va < 0f) {
+                        val imp = va * 0.93f
+                        avx += imp * nx; avy += imp * ny; bvx -= imp * nx; bvy -= imp * ny
+                        store.playBilliardClack((abs(va) * 24.0).coerceIn(0.45, 0.95))
+                    }
                     list[i] = a.copy(x = a.x - nx * ov, y = a.y - ny * ov, vx = avx, vy = avy)
                     list[j] = b.copy(x = b.x + nx * ov, y = b.y + ny * ov, vx = bvx, vy = bvy)
                 }
@@ -1811,30 +1874,70 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     }
 
                     val s = dragStart; val e = dragCur
-                    if (s != null && e != null && !moving) {
+                    if (!moving && !won) {
                         val st = discs.first()
                         val pt = Offset(st.x * w, st.y * h)
-                        drawLine(VaultPalette.Sky, pt, Offset(pt.x + (s.x - e.x) * 1.4f, pt.y + (s.y - e.y) * 1.4f), strokeWidth = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                        val vx = if (s != null && e != null) (s.x - e.x) else 0f
+                        val vy = if (s != null && e != null) (s.y - e.y) else -w * 0.30f
+                        val len = hypot(vx, vy).coerceAtLeast(1f)
+                        val ux = vx / len; val uy = vy / len
+                        val minB = w * 0.07f; val maxB = w * 0.93f
+                        val tx = if (ux > 0.001f) (maxB - pt.x) / ux else if (ux < -0.001f) (minB - pt.x) / ux else 9999f
+                        val ty = if (uy > 0.001f) (maxB - pt.y) / uy else if (uy < -0.001f) (minB - pt.y) / uy else 9999f
+                        val maxReach = if (s != null && e != null) len * 2.2f else w * 0.28f
+                        val tWall = minOf(tx, ty, maxReach).coerceAtLeast(10f)
+                        val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
+                        drawLine(
+                            color = if (s != null) VaultPalette.Sky else VaultPalette.Gold.copy(alpha = 0.65f),
+                            start = pt,
+                            end = hit,
+                            strokeWidth = if (s != null) 3.5f else 2.2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
+                        )
+                        // Wall reflection bounce ray
+                        if (s != null && tWall < len * 2.15f) {
+                            val rux = if (tx <= ty) -ux else ux
+                            val ruy = if (ty < tx) -uy else uy
+                            val reflLen = (w * 0.28f)
+                            drawLine(
+                                VaultPalette.Gold.copy(alpha = 0.90f),
+                                hit,
+                                Offset((hit.x + rux * reflLen).coerceIn(minB, maxB), (hit.y + ruy * reflLen).coerceIn(minB, maxB)),
+                                strokeWidth = 2.6f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
+                            )
+                        }
                     }
 
-                    // 4-Layer 3D Beveled Carrom Coins & Acrylic Striker
+                    // 3-Layer 3D Beveled Carrom Coins & Acrylic Striker
                     discs.forEach { d ->
                         if (d.pocketed) return@forEach
                         val r = if (d.id == 0) w * 0.050f else w * 0.039f
                         val c = Offset(d.x * w, d.y * h)
-                        drawCircle(Color.Black.copy(alpha = 0.34f), radius = r * 1.04f, center = Offset(c.x + 2.5f, c.y + 3.5f))
-                        drawCircle(d.color, radius = r, center = c)
-                        drawCircle(Color(0xFF451A03), radius = r, center = c, style = Stroke(if (d.id == 0) 2.5f else 1.8f))
-                        drawCircle(Color.White.copy(alpha = if (d.id == 0) 0.55f else 0.30f), radius = r * 0.62f, center = c, style = Stroke(1.6f))
-                        drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.22f, center = Offset(c.x - r * 0.28f, c.y - r * 0.28f))
+                        // Layer 1: Soft drop shadow
+                        drawCircle(Color.Black.copy(alpha = 0.36f), radius = r * 1.06f, center = Offset(c.x + 2.5f, c.y + 3.5f))
+                        // Layer 2: Multi-stop 3D bevel radial gradient
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color.White.copy(alpha = 0.45f), d.color, Color(0xFF090D16).copy(alpha = 0.30f)),
+                                center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
+                                radius = r * 1.35f
+                            ),
+                            radius = r,
+                            center = c
+                        )
+                        // Layer 3: Concentric lathe groove + top specular rim highlight
+                        drawCircle(if (d.id == 0) VaultPalette.Gold else Color(0xFF451A03), radius = r, center = c, style = Stroke(if (d.id == 0) 2.6f else 1.8f))
+                        drawCircle(Color.White.copy(alpha = if (d.id == 0) 0.62f else 0.34f), radius = r * 0.64f, center = c, style = Stroke(1.6f))
+                        drawCircle(Color.White.copy(alpha = 0.60f), radius = r * 0.22f, center = Offset(c.x - r * 0.28f, c.y - r * 0.28f))
                     }
                 }
             }
         }
 
-        // Baseline Striker Position Slider + Reset
+        // Baseline Striker Position Slider (Brushed Gold) + Reset
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Striker", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            Text("Striker", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
             Slider(
                 value = strikerPos,
                 onValueChange = { v ->
@@ -1842,6 +1945,11 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     if (!moving) discs = discs.map { if (it.id == 0) it.copy(x = v, y = 0.80f) else it }
                 },
                 valueRange = 0.20f..0.80f,
+                colors = SliderDefaults.colors(
+                    thumbColor = VaultPalette.Gold,
+                    activeTrackColor = VaultPalette.Gold,
+                    inactiveTrackColor = VaultPalette.Gold.copy(alpha = 0.24f)
+                ),
                 modifier = Modifier.weight(1f)
             )
             OutlinedButton(

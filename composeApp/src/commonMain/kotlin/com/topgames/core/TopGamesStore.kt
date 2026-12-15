@@ -60,7 +60,8 @@ data class TopGamesUiState(
     val dailyModeActive: Boolean = false,
     val toastMessage: String? = null,
     val activeOutcome: GameOutcomeBanner? = null,
-    val previewDrawerGame: VaultGame? = null
+    val previewDrawerGame: VaultGame? = null,
+    val gameSessionKey: Long = 1L
 )
 
 class TopGamesStore(
@@ -163,9 +164,39 @@ class TopGamesStore(
 
     fun openNextRecommendedGame() {
         val currentId = _state.value.activeVaultGame.id
-        val picks = recentAndTopStudioHits(limit = 12) + GameCatalog500.allGames.take(30)
+        val picks = recentAndTopStudioHits(limit = 12) + GameCatalog500.flagships100.take(30)
         val next = picks.firstOrNull { it.id != currentId } ?: GameCatalog500.allGames.first()
         openVaultGame(next)
+    }
+
+    fun advanceToNextLevel(game: VaultGame = _state.value.activeVaultGame) {
+        val level = statsFor(game).currentLevel
+        _state.value = _state.value.copy(
+            currentScreen = VaultScreen.GAME,
+            activeVaultGame = game,
+            activeOutcome = null,
+            tensionLevel = 0f,
+            gameSessionKey = _state.value.gameSessionKey + 1L
+        )
+        showToast("Level $level — Ready!")
+    }
+
+    fun replayActiveGame(game: VaultGame = _state.value.activeVaultGame) {
+        _state.value = _state.value.copy(
+            currentScreen = VaultScreen.GAME,
+            activeVaultGame = game,
+            activeOutcome = null,
+            tensionLevel = 0f,
+            gameSessionKey = _state.value.gameSessionKey + 1L
+        )
+    }
+
+    fun challengeFriendSeed(game: VaultGame = _state.value.activeVaultGame): String {
+        val level = statsFor(game).currentLevel
+        val raw = (game.number * 7919 + level * 104729 + currentEpochDay().toInt() * 31) and 0xFFFF
+        val code = "${game.worldCode}-${raw.toString(16).uppercase().padStart(4, '0')}"
+        showToast("Challenge Seed $code — Share with a friend offline!")
+        return code
     }
 
     fun openVaultGame(game: VaultGame, dailyChallenge: Boolean = false) {
@@ -183,7 +214,8 @@ class TopGamesStore(
             tensionLevel = 0f,
             dailyModeActive = dailyChallenge,
             activeOutcome = null,
-            previewDrawerGame = null
+            previewDrawerGame = null,
+            gameSessionKey = _state.value.gameSessionKey + 1L
         )
         if (_state.value.config.musicEnabled) {
             sound.startGameMusic(game.musicProfile)
@@ -244,10 +276,10 @@ class TopGamesStore(
         )
     }
 
-    fun recordLoss(game: GameId, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") =
+    fun recordLoss(game: GameId, title: String = "AI Opponent Wins!", subtitle: String = "Tough match — ready for a rematch?") =
         recordVaultLoss(GameCatalog500.fromLegacy(game), title, subtitle)
 
-    fun recordVaultLoss(game: VaultGame, title: String = "Thinking Bot Wins!", subtitle: String = "Tough match — ready for a rematch?") {
+    fun recordVaultLoss(game: VaultGame, title: String = "AI Opponent Wins!", subtitle: String = "Tough match — ready for a rematch?") {
         playSad()
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
@@ -259,10 +291,10 @@ class TopGamesStore(
         )
     }
 
-    fun recordDraw(game: GameId, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") =
+    fun recordDraw(game: GameId, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap Replay to go again.") =
         recordVaultDraw(GameCatalog500.fromLegacy(game), title, subtitle)
 
-    fun recordVaultDraw(game: VaultGame, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap New Game to play again.") {
+    fun recordVaultDraw(game: VaultGame, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap Replay to go again.") {
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 440.0), 80)
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
@@ -318,7 +350,7 @@ class TopGamesStore(
 
     fun setBotSkill(skill: BotSkillLevel) {
         persist(_state.value.config.copy(botSkillId = skill.id))
-        showToast("Thinking Bot: ${skill.label} (${skill.eloTag})")
+        showToast("AI Opponent: ${skill.label} (${skill.eloTag})")
     }
 
     fun toggleMusic() {
@@ -588,48 +620,56 @@ class TopGamesStore(
     }
 
     fun playWoodPieceThud() {
-        playVariedFoley(sfxWoodThud)
+        soundBank.play(FoleyEffect.WOOD_THUD, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 8, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playBilliardClack(intensity: Double = 0.85) {
-        val clip = when {
-            intensity < 0.55 -> sfxBilliardSoft
-            intensity < 0.85 -> sfxBilliardMid
-            else -> sfxBilliardHard
+        val effect = when {
+            intensity < 0.55 -> FoleyEffect.BILLIARD_SOFT
+            intensity < 0.85 -> FoleyEffect.BILLIARD_MID
+            else -> FoleyEffect.BILLIARD_HARD
         }
-        playVariedFoley(clip)
+        soundBank.play(effect, enabled = _state.value.config.soundEnabled)
         if (intensity >= 0.70) {
-            emitJuice(burstCount = 16, colorHex = 0xFFFDE047, shakePx = (intensity * 7.5).toFloat(), hitStopSec = 0.026f)
+            emitJuice(burstCount = 16, colorHex = 0xFFFDE047, shakePx = (intensity * 7.5).toFloat(), hitStopSec = 0.030f)
         }
     }
 
     fun playCushionThud() {
-        playVariedFoley(sfxCushion)
+        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = _state.value.config.soundEnabled)
     }
 
     fun playPocketDrop() {
-        playVariedFoley(sfxPocket)
+        soundBank.play(FoleyEffect.POCKET_DROP, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 24, colorHex = 0xFF10B981, shakePx = 6f, hitStopSec = 0.032f)
     }
 
     fun playDiceRattle() {
-        playVariedFoley(sfxDiceRoll)
+        soundBank.play(FoleyEffect.DICE_ROLL, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 10, colorHex = 0xFFF59E0B, shakePx = 2.5f, hitStopSec = 0f)
     }
 
     fun playCardSlide() {
-        playVariedFoley(sfxCardSnap)
+        soundBank.play(FoleyEffect.CARD_SNAP, enabled = _state.value.config.soundEnabled)
+    }
+
+    fun playCardRiffle() {
+        soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = _state.value.config.soundEnabled)
+    }
+
+    fun playChipClink() {
+        soundBank.play(FoleyEffect.CHIP_CLINK, enabled = _state.value.config.soundEnabled)
+        emitJuice(burstCount = 10, colorHex = 0xFFF5B041, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playLiquidPour() {
-        playVariedFoley(sfxLiquidPour)
+        soundBank.play(FoleyEffect.LIQUID_POUR, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 12, colorHex = 0xFF38BDF8, shakePx = 1.5f, hitStopSec = 0f)
     }
 
     fun playCandyCascade(comboStep: Int = 0) {
-        val base = sfxCandySteps[comboStep.coerceIn(0, sfxCandySteps.lastIndex)]
-        playVariedFoley(base, comboStreak = comboStep)
+        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = _state.value.config.soundEnabled)
         emitJuice(
             burstCount = 18 + comboStep.coerceAtMost(6) * 4,
             colorHex = _state.value.activeVaultGame.accentHex,
@@ -649,12 +689,12 @@ class TopGamesStore(
     }
 
     fun playBubblePop(comboStreak: Int = 0) {
-        playVariedFoley(sfxBubblePop, comboStreak = comboStreak)
+        soundBank.play(FoleyEffect.BUBBLE_POP, comboStreak = comboStreak, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 10, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.6f, hitStopSec = 0f)
     }
 
     fun playGood(comboStreak: Int = 1) {
-        playVariedFoley(sfxCandySteps[2], comboStreak = comboStreak)
+        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStreak, enabled = _state.value.config.soundEnabled)
         emitJuice(burstCount = 18, colorHex = 0xFF10B981, shakePx = 3.5f, hitStopSec = 0.02f)
     }
 
@@ -663,7 +703,7 @@ class TopGamesStore(
     }
 
     fun playError() {
-        playVariedFoley(sfxCushion)
+        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = _state.value.config.soundEnabled)
     }
 
     fun showToast(msg: String) {

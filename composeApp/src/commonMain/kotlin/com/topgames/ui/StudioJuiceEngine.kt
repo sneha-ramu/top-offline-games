@@ -110,7 +110,7 @@ fun Real3DTumblingDie(
             startAngles = Triple(tx - spinsX, ty - spinsY, tz - spinsZ)
             targetAngles = Triple(tx, ty, tz)
             anim.snapTo(0f)
-            anim.animateTo(1f, tween(durationMillis = 520, easing = FastOutSlowInEasing))
+            anim.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
         }
     }
 
@@ -122,9 +122,9 @@ fun Real3DTumblingDie(
     // Realistic double-bounce vertical arc during roll (high toss -> bounce 1 -> settle)
     val heightLift = if (p < 0.999f) {
         when {
-            p < 0.62f -> sin((p / 0.62f) * PI.toFloat()) * 0.24f
-            p < 0.86f -> sin(((p - 0.62f) / 0.24f) * PI.toFloat()) * 0.09f
-            else -> sin(((p - 0.86f) / 0.14f) * PI.toFloat()) * 0.03f
+            p < 0.60f -> sin((p / 0.60f) * PI.toFloat()) * 0.24f
+            p < 0.85f -> sin(((p - 0.60f) / 0.25f) * PI.toFloat()) * 0.09f
+            else -> sin(((p - 0.85f) / 0.15f) * PI.toFloat()) * 0.03f
         }
     } else 0f
 
@@ -143,25 +143,25 @@ fun Real3DTumblingDie(
             val w = this.size.width
             val h = this.size.height
             val cx = w / 2f
-            val baseCy = h * 0.56f
+            val baseCy = h * 0.54f
             val cy = baseCy - heightLift * h
-            val cubeScale = minOf(w, h) * 0.30f
-            val camDist = 4.2f
+            val cubeScale = minOf(w, h) * 0.305f
+            val camDist = 4.6f
 
-            // Dynamic oval ground shadow (shrinks and softens when cube flies upward)
+            // Dynamic soft oval ground shadow (shrinks and softens when cube flies upward)
             val shadowScale = (1f - heightLift * 1.45f).coerceIn(0.45f, 1f)
             drawOval(
-                color = Color.Black.copy(alpha = 0.36f * shadowScale),
-                topLeft = Offset(cx - cubeScale * 1.15f * shadowScale, h * 0.78f),
-                size = Size(cubeScale * 2.30f * shadowScale, cubeScale * 0.56f * shadowScale)
+                color = Color.Black.copy(alpha = 0.40f * shadowScale),
+                topLeft = Offset(cx - cubeScale * 1.18f * shadowScale, h * 0.77f),
+                size = Size(cubeScale * 2.36f * shadowScale, cubeScale * 0.52f * shadowScale)
             )
-            // Subtle active turn glow ring on table
+            // Subtle active turn glow halo beneath die tray
             if (enabled && !rolling) {
                 drawOval(
-                    color = accent.copy(alpha = 0.28f),
-                    topLeft = Offset(cx - cubeScale * 1.32f, h * 0.74f),
-                    size = Size(cubeScale * 2.64f, cubeScale * 0.72f),
-                    style = Stroke(2.5f)
+                    color = accent.copy(alpha = 0.32f),
+                    topLeft = Offset(cx - cubeScale * 1.38f, h * 0.73f),
+                    size = Size(cubeScale * 2.76f, cubeScale * 0.68f),
+                    style = Stroke(2.4f)
                 )
             }
 
@@ -181,12 +181,34 @@ fun Real3DTumblingDie(
                 return Offset(cx + pt.x * cubeScale * f, cy + pt.y * cubeScale * f)
             }
 
-            // Light source from upper-left-front
-            val light = Vec3(-0.38f, -0.58f, 0.72f)
+            fun roundedQuadPath(pts: List<Offset>, cornerFrac: Float = 0.22f): Path {
+                val path = Path()
+                for (i in 0..3) {
+                    val prev = pts[(i + 3) % 4]
+                    val curr = pts[i]
+                    val next = pts[(i + 1) % 4]
+                    val pIn = Offset(curr.x + (prev.x - curr.x) * cornerFrac, curr.y + (prev.y - curr.y) * cornerFrac)
+                    val pOut = Offset(curr.x + (next.x - curr.x) * cornerFrac, curr.y + (next.y - curr.y) * cornerFrac)
+                    if (i == 0) path.moveTo(pIn.x, pIn.y) else path.lineTo(pIn.x, pIn.y)
+                    path.quadraticTo(curr.x, curr.y, pOut.x, pOut.y)
+                }
+                path.close()
+                return path
+            }
+
+            // Warm overhead studio key light
+            val light = Vec3(-0.36f, -0.58f, 0.73f)
+
+            // Under-chassis dark rounded silhouette so chamfered corners fuse smoothly into a real 3D rounded cube
+            drawCircle(
+                color = Color(0xFFD6CEBE),
+                radius = cubeScale * 1.12f,
+                center = Offset(cx, cy)
+            )
 
             val visibleFaces = faces.mapNotNull { face ->
                 val rn = rotateVec3(face.n, rx, ry, rz)
-                if (rn.z <= -0.04f) null // Backface cull
+                if (rn.z <= -0.02f) null
                 else Triple(face, rn, rn.z)
             }.sortedBy { it.third }
 
@@ -198,29 +220,33 @@ fun Real3DTumblingDie(
                     Vec3(face.n.x - face.u.x + face.v.x, face.n.y - face.u.y + face.v.y, face.n.z - face.u.z + face.v.z)
                 ).map { project(rotateVec3(it, rx, ry, rz)) }
 
-                val path = Path().apply {
-                    moveTo(corners3D[0].x, corners3D[0].y)
-                    lineTo(corners3D[1].x, corners3D[1].y)
-                    lineTo(corners3D[2].x, corners3D[2].y)
-                    lineTo(corners3D[3].x, corners3D[3].y)
-                    close()
-                }
+                val path = roundedQuadPath(corners3D, cornerFrac = 0.24f)
 
-                // Physically-inspired warm ivory shading from directional dot product
+                // Physically-inspired warm polished ivory shading + subtle specular sheen
                 val dot = (rn.x * light.x + rn.y * light.y + rn.z * light.z).coerceIn(0f, 1f)
-                val shade = 0.68f + dot * 0.32f
+                val shade = 0.74f + dot * 0.26f
                 val ivory = Color(
-                    red = (0.99f * shade).coerceIn(0f, 1f),
-                    green = (0.975f * shade).coerceIn(0f, 1f),
-                    blue = (0.935f * shade).coerceIn(0f, 1f),
+                    red = (0.995f * shade).coerceIn(0f, 1f),
+                    green = (0.980f * shade).coerceIn(0f, 1f),
+                    blue = (0.942f * shade).coerceIn(0f, 1f),
                     alpha = 1f
                 )
                 drawPath(path, color = ivory)
-                drawPath(path, color = accent.copy(alpha = 0.55f), style = Stroke(width = 2.2f))
+                drawPath(path, color = Color(0xFFB8AA92).copy(alpha = 0.65f), style = Stroke(width = 1.6f))
 
-                // Recessed glossy 3D pips projected directly onto this cube face!
-                val pipColor = if (face.num == 1 || face.num == 6) Color(0xFFDC2626) else Color(0xFF1E293B)
-                val pipR = (cubeScale * 0.175f * (0.65f + 0.35f * rn.z.coerceIn(0f, 1f))).coerceAtLeast(2.2f)
+                // Subtle recessed circular sheen on front-facing ivory surface
+                val faceCenter = project(rotateVec3(face.n, rx, ry, rz))
+                if (rn.z > 0.35f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.22f * rn.z),
+                        radius = cubeScale * 0.62f * rn.z,
+                        center = Offset(faceCenter.x - cubeScale * 0.14f, faceCenter.y - cubeScale * 0.14f)
+                    )
+                }
+
+                // Recessed glossy 3D pips projected directly onto this rounded cube face
+                val pipColor = if (face.num == 1 || face.num == 6) Color(0xFFDC2626) else Color(0xFF111827)
+                val pipR = (cubeScale * (if (face.num == 1) 0.23f else 0.175f) * (0.68f + 0.32f * rn.z.coerceIn(0f, 1f))).coerceAtLeast(2.3f)
                 pipCoordsForFace(face.num).forEach { (pu, pv) ->
                     val pt3 = Vec3(
                         face.n.x + face.u.x * pu + face.v.x * pv,
@@ -228,9 +254,10 @@ fun Real3DTumblingDie(
                         face.n.z + face.u.z * pu + face.v.z * pv
                     )
                     val pp = project(rotateVec3(pt3, rx, ry, rz))
-                    drawCircle(Color.Black.copy(alpha = 0.22f), radius = pipR * 1.08f, center = Offset(pp.x + 0.8f, pp.y + 1.0f))
+                    // Soft recess shadow rim + glossy pip + white specular pinpoint
+                    drawCircle(Color.Black.copy(alpha = 0.26f), radius = pipR * 1.12f, center = Offset(pp.x + 0.7f, pp.y + 1.0f))
                     drawCircle(pipColor, radius = pipR, center = pp)
-                    drawCircle(Color.White.copy(alpha = 0.45f), radius = pipR * 0.34f, center = Offset(pp.x - pipR * 0.28f, pp.y - pipR * 0.28f))
+                    drawCircle(Color.White.copy(alpha = 0.48f), radius = pipR * 0.34f, center = Offset(pp.x - pipR * 0.28f, pp.y - pipR * 0.28f))
                 }
             }
         }

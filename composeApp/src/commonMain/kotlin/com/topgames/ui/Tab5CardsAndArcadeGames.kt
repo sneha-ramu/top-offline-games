@@ -1,5 +1,8 @@
 package com.topgames.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,58 +75,86 @@ private fun MiniCardChip(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val flipDeg by animateFloatAsState(
+        targetValue = if (card != null && !card.faceUp) 180f else 0f,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "solitaireFlip"
+    )
+    val showBack = card != null && flipDeg > 90f
+
     val bg = when {
         card == null -> Color(0xFF0A2A1B).copy(alpha = 0.65f)
-        !card.faceUp -> Color(0xFF1D4ED8)
+        showBack -> Color(0xFF4A1222)
         else -> Color(0xFFFFFDF8)
     }
     val border = when {
         selected -> VaultPalette.Gold
-        card == null -> Color(0xFF34D399).copy(alpha = 0.35f)
-        !card.faceUp -> Color(0xFF93C5FD).copy(alpha = 0.7f)
-        else -> Color(0xFFCBD5E1)
+        card == null -> VaultPalette.Gold.copy(alpha = 0.35f)
+        showBack -> VaultPalette.Gold.copy(alpha = 0.78f)
+        else -> Color(0xFFD5CCBC)
     }
-    val surfaceMod = if (onClick != null) modifier.clickable { onClick() } else modifier
+    val surfaceMod = (if (onClick != null) modifier.clickable { onClick() } else modifier).graphicsLayer {
+        if (card != null) {
+            rotationY = flipDeg
+            cameraDistance = 14f * density
+        }
+    }
 
     Surface(
         modifier = surfaceMod,
         shape = RoundedCornerShape(8.dp),
         color = bg,
-        shadowElevation = if (card != null) 3.dp else 0.dp,
-        border = BorderStroke(if (selected) 2.2.dp else 1.dp, border)
+        shadowElevation = if (card != null) (if (selected) 9.dp else 5.dp) else 0.dp,
+        border = BorderStroke(if (selected) 2.2.dp else 1.1.dp, border)
     ) {
         if (card == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (placeholder.isNotEmpty()) {
-                    Text(placeholder, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.32f))
+                    Text(placeholder, fontSize = 15.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold.copy(alpha = 0.42f))
                 }
             }
-        } else if (!card.faceUp) {
-            // Classic Casino Navy & Gold Diamond Card Back
+        } else if (showBack) {
+            // Studio Burgundy (#4A1222) & Brushed Gold (#F5B041) Ornate Card Back
             Box(
                 Modifier
                     .fillMaxSize()
+                    .graphicsLayer { rotationY = 180f }
+                    .background(Brush.linearGradient(listOf(Color(0xFF6B1528), Color(0xFF4A1222), Color(0xFF2D0A14))))
                     .padding(3.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    .background(Color(0xFF1E3A8A))
-                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f), RoundedCornerShape(5.dp)),
+                    .border(1.dp, VaultPalette.Gold.copy(alpha = 0.78f), RoundedCornerShape(5.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("❖", fontSize = 14.sp, color = Color(0xFFFDE047).copy(alpha = 0.75f))
+                Text("❖", fontSize = 14.sp, color = VaultPalette.Gold)
             }
         } else {
             val ink = if (card.suit.isRed) Color(0xFFDC2626) else Color(0xFF0F172A)
+            val isCourt = card.rank in 11..13
             if (compact) {
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE1))))
+                        .padding(top = 1.dp)
+                        .border(0.6.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("${card.label}${card.suit.symbol}", fontSize = 11.sp, fontWeight = FontWeight.Black, color = ink, maxLines = 1, softWrap = false)
-                    Text(card.suit.symbol, fontSize = 11.sp, color = ink.copy(alpha = 0.65f))
+                    Text("${card.label}${card.suit.symbol}", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = ink, maxLines = 1, softWrap = false)
+                    Text(card.suit.symbol, fontSize = 11.sp, color = ink.copy(alpha = 0.75f))
                 }
             } else {
-                Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6EFE1))))
+                        .padding(top = 1.dp)
+                        .border(0.8.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(7.dp))
+                        .padding(2.dp)
+                        .border(0.6.dp, Color(0xFFE5DEC9), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 3.dp, vertical = 2.dp)
+                ) {
                     Text(
                         "${card.label}${card.suit.symbol}",
                         fontSize = 10.5.sp,
@@ -132,19 +164,38 @@ private fun MiniCardChip(
                         maxLines = 1,
                         softWrap = false
                     )
+                    if (isCourt) {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = if (card.suit.isRed) Color(0xFFFEE2E2) else Color(0xFFE2E8F0),
+                            border = BorderStroke(0.9.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+                            modifier = Modifier.align(Alignment.Center).size(22.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    when (card.rank) { 13 -> "♚"; 12 -> "♛"; else -> "♞" },
+                                    fontSize = 13.sp,
+                                    color = ink
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            card.suit.symbol,
+                            fontSize = if (card.rank == 1) 21.sp else 17.sp,
+                            fontWeight = FontWeight.Black,
+                            color = ink.copy(alpha = 0.92f),
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
                     Text(
-                        card.suit.symbol,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Black,
-                        color = ink.copy(alpha = 0.88f),
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                    Text(
-                        card.label,
-                        fontSize = 9.sp,
+                        "${card.label}${card.suit.symbol}",
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = ink.copy(alpha = 0.7f),
-                        modifier = Modifier.align(Alignment.BottomEnd),
+                        color = ink.copy(alpha = 0.80f),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .graphicsLayer { rotationZ = 180f },
                         maxLines = 1,
                         softWrap = false
                     )

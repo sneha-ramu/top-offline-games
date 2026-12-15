@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -893,10 +894,11 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 }
                 store.playCandyCascade(mult - 1)
 
-                // Smooth pop-shrink animation
+                // 30ms tactile impact hit-stop followed by squash-and-stretch pop burst!
                 poppingCells = hits
                 popAnim.snapTo(0f)
-                popAnim.animateTo(1f, tween(165, easing = FastOutSlowInEasing))
+                delay(30L)
+                popAnim.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
                 beamFlashRow = null
                 beamFlashCol = null
                 poppingCells = emptySet()
@@ -964,14 +966,21 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Level" to "$level", "Score" to "$score / $targetScore", "Moves" to "$movesLeft"))
-        Text(
-            comboPraise ?: "Swipe 3D candies to match 3+, create Striped / Wrapped / Color Bombs & spark sweet cascades!",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Black,
-            color = if (comboPraise != null) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
+        if (comboPraise != null) {
+            Surface(
+                shape = CircleShape,
+                color = VaultPalette.Gold.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, VaultPalette.Gold)
+            ) {
+                Text(
+                    comboPraise!!,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                )
+            }
+        }
         LinearProgressIndicator(
             progress = { (score.toFloat() / targetScore).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
@@ -1109,22 +1118,34 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                             }
                         }
 
+                        val isFalling = fallMap.containsKey(candy.uid)
                         fallMap[candy.uid]?.let { fall ->
                             drawRow = fall.fromRow + (fall.toRow - fall.fromRow) * fv
                         }
 
                         val isPop = (r to c) in poppingCells
-                        val scale = if (isPop) (1f + 0.28f * sin(pv * PI.toFloat())) * (1f - pv * 0.85f) else if (selected == (r to c)) 1.12f else 1f
+                        val centerPt = Offset((drawCol + 0.5f) * cell, (drawRow + 0.5f) * cell)
+                        val uniformScale = if (isPop) (1f + 0.24f * sin(pv * PI.toFloat())) * (1f - pv * 0.85f) else if (selected == (r to c)) 1.12f else 1f
+                        // Squash-and-stretch impact frames (scaleX 1.2f, scaleY 0.82f) on match pop & gravity landing!
+                        val impactFactor = when {
+                            isPop && pv < 0.38f -> sin((pv / 0.38f) * PI.toFloat())
+                            isFalling && fv > 0.72f -> sin(((fv - 0.72f) / 0.28f) * PI.toFloat())
+                            else -> 0f
+                        }
+                        val sx = 1f + 0.20f * impactFactor
+                        val sy = 1f - 0.18f * impactFactor
                         val alpha = if (isPop) (1f - pv).coerceIn(0f, 1f) else 1f
 
-                        drawSculptedCandy(
-                            type = candy.type,
-                            special = candy.special,
-                            center = Offset((drawCol + 0.5f) * cell, (drawRow + 0.5f) * cell),
-                            cellSize = cell,
-                            scale = scale,
-                            alpha = alpha
-                        )
+                        scale(scaleX = sx, scaleY = sy, pivot = centerPt) {
+                            drawSculptedCandy(
+                                type = candy.type,
+                                special = candy.special,
+                                center = centerPt,
+                                cellSize = cell,
+                                scale = uniformScale,
+                                alpha = alpha
+                            )
+                        }
                     }
 
                     // 60fps Candy Sparkle Explosion Particles!
@@ -1264,18 +1285,15 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Level" to "$level", "Flasks" to "${vials.size}", "Moves" to "$moves"))
-        Text(
-            when {
-                solved -> "All glass flasks pure & corked! Ready for Level ${level + 1}!"
-                activePour != null -> "Pouring liquid..."
-                selectedIdx == null -> "Tap a glass flask to lift it, then tap another flask to tilt & pour!"
-                else -> "Flask #${selectedIdx!! + 1} lifted — tap a matching top color or empty flask to pour."
-            },
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (solved) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        if (solved || activePour != null) {
+            Text(
+                if (solved) "All glass flasks pure & corked!" else "Pouring…",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                color = if (solved) VaultPalette.Emerald else VaultPalette.Sky,
+                textAlign = TextAlign.Center
+            )
+        }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val rows = vials.indices.chunked(if (vials.size <= 4) 4 else if (vials.size <= 6) 3 else 4)
