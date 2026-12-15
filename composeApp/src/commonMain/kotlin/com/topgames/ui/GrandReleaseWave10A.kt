@@ -335,3 +335,492 @@ fun ThreeTilesZenMatchEngine(game: VaultGame, state: TopGamesUiState, store: Top
         }
     }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// #004 ROYAL KINGDOM CASTLE MATCH ("ROYAL_KINGDOM") — Match-3 + Crates + Castle
+// ═══════════════════════════════════════════════════════════════════════════════
+
+private data class RoyalCell(val colorIdx: Int, val crateHp: Int = 0, val booster: Int = 0) // booster: 1=Rocket, 2=TNT, 3=Propeller
+
+private val ROYAL_GEMS = listOf(
+    "👑" to Color(0xFFFACC15),
+    "🛡️" to Color(0xFF38BDF8),
+    "💎" to Color(0xFFA855F7),
+    "🍀" to Color(0xFF22C55E),
+    "❤️" to Color(0xFFEF4444)
+)
+
+@Composable
+fun RoyalKingdomCastleEngine(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    val haptic = LocalHapticFeedback.current
+    val sessionKey = state.gameSessionKey
+    val level = remember(sessionKey) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val diff = remember(level) { InfiniteLevelDifficulty.forLevel(level, gameNumber = game.number) }
+    val rooms = listOf("Royal Courtyard", "Grand Throne Hall", "Emerald Fountain", "Starlight Observatory", "Golden Treasury")
+    val currentRoom = rooms[(level - 1) % rooms.size]
+    val maxMoves = (22 - (level / 5)).coerceIn(15, 22)
+
+    fun makeRoyalBoard(seed: Int): List<List<RoyalCell>> {
+        val rng = Random(seed * 521 + 11)
+        val crateCount = (6 + level * 2).coerceAtMost(14)
+        val crateCoords = mutableSetOf<Pair<Int, Int>>()
+        while (crateCoords.size < crateCount) {
+            crateCoords += (1 + rng.nextInt(4)) to (1 + rng.nextInt(4))
+        }
+        return List(6) { r ->
+            List(6) { c ->
+                if ((r to c) in crateCoords) RoyalCell(colorIdx = -1, crateHp = if (level >= 4 && (r + c) % 2 == 0) 2 else 1)
+                else RoyalCell(colorIdx = rng.nextInt(ROYAL_GEMS.size))
+            }
+        }
+    }
+
+    var grid by remember(sessionKey) { mutableStateOf(makeRoyalBoard(level)) }
+    var selected by remember(sessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var movesLeft by remember(sessionKey) { mutableStateOf(maxMoves) }
+    var score by remember(sessionKey) { mutableStateOf(0) }
+    var rocketsLeft by remember(sessionKey) { mutableStateOf(2) }
+    var tntLeft by remember(sessionKey) { mutableStateOf(1) }
+    var status by remember(sessionKey) { mutableStateOf("Match gems beside wooden crates to restore $currentRoom!") }
+    var finished by remember(sessionKey) { mutableStateOf(false) }
+
+    fun cratesRemaining(g: List<List<RoyalCell>>): Int = g.sumOf { row -> row.count { it.crateHp > 0 } }
+
+    fun resolveBoard(cur: MutableList<MutableList<RoyalCell>>, seedBoost: Int): Int {
+        val rng = Random(level * 997 + seedBoost)
+        var totalCleared = 0
+        var passes = 0
+        while (passes < 6) {
+            passes++
+            val hits = mutableSetOf<Pair<Int, Int>>()
+            for (r in 0..5) {
+                var c = 0
+                while (c < 6) {
+                    val col = cur[r][c].colorIdx
+                    if (col < 0) { c++; continue }
+                    var end = c + 1
+                    while (end < 6 && cur[r][end].colorIdx == col) end++
+                    if (end - c >= 3) for (k in c until end) hits += (r to k)
+                    c = end
+                }
+            }
+            for (c in 0..5) {
+                var r = 0
+                while (r < 6) {
+                    val col = cur[r][c].colorIdx
+                    if (col < 0) { r++; continue }
+                    var end = r + 1
+                    while (end < 6 && cur[end][c].colorIdx == col) end++
+                    if (end - r >= 3) for (k in r until end) hits += (k to c)
+                    r = end
+                }
+            }
+            if (hits.isEmpty()) break
+            totalCleared += hits.size
+            // Damage adjacent crates!
+            val adjCrates = mutableSetOf<Pair<Int, Int>>()
+            hits.forEach { (r, c) ->
+                for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
+                    val nr = r + dr; val nc = c + dc
+                    if (nr in 0..5 && nc in 0..5 && cur[nr][nc].crateHp > 0) adjCrates += (nr to nc)
+                }
+                cur[r][c] = RoyalCell(-2)
+            }
+            adjCrates.forEach { (r, c) ->
+                val hp = cur[r][c].crateHp - 1
+                cur[r][c] = if (hp <= 0) RoyalCell(rng.nextInt(ROYAL_GEMS.size)) else RoyalCell(-1, crateHp = hp)
+                totalCleared += 2
+            }
+            // Gravity drop
+            for (c in 0..5) {
+                for (r in 5 downTo 0) {
+                    if (cur[r][c].colorIdx == -2) {
+                        var above = r - 1
+                        while (above >= 0 && cur[above][c].colorIdx == -2) above--
+                        if (above >= 0 && cur[above][c].crateHp == 0) {
+                            cur[r][c] = cur[above][c]
+                            cur[above][c] = RoyalCell(-2)
+                        } else {
+                            cur[r][c] = RoyalCell(rng.nextInt(ROYAL_GEMS.size))
+                        }
+                    }
+                }
+            }
+        }
+        return totalCleared
+    }
+
+    fun checkOutcome(next: List<List<RoyalCell>>) {
+        val rem = cratesRemaining(next)
+        if (rem == 0 && !finished) {
+            finished = true
+            val bonus = movesLeft * 40
+            store.recordVaultWin(game, score + bonus + 200, "$currentRoom Restored! King's Castle Lv.$level Cleared!")
+        } else if (movesLeft <= 0 && !finished) {
+            finished = true
+            store.playError()
+            store.recordVaultLoss(game, "Out of Moves!", "$rem crates left in $currentRoom. Try TNT or Rocket!")
+        }
+    }
+
+    fun swapCells(a: Pair<Int, Int>, b: Pair<Int, Int>) {
+        if (finished || movesLeft <= 0) return
+        if (grid[a.first][a.second].crateHp > 0 || grid[b.first][b.second].crateHp > 0) return
+        val cur = grid.map { it.toMutableList() }.toMutableList()
+        val tmp = cur[a.first][a.second]; cur[a.first][a.second] = cur[b.first][b.second]; cur[b.first][b.second] = tmp
+        val cleared = resolveBoard(cur, score + movesLeft)
+        if (cleared == 0) {
+            store.playError()
+            status = "Swap adjacent gems to make a 3-in-a-row!"
+            return
+        }
+        movesLeft--
+        score += cleared * 35
+        grid = cur.map { it.toList() }
+        haptic.performHapticFeedback(if (cleared >= 5) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+        store.playCandyCascade((cleared / 3).coerceAtMost(5))
+        status = if (cleared >= 6) "ROYAL BLAST! +${cleared * 35} pts!" else "Crates smashed! +${cleared * 35} pts"
+        checkOutcome(grid)
+    }
+
+    fun fireRoyalRocket() {
+        if (finished || rocketsLeft <= 0) return
+        rocketsLeft--
+        val cur = grid.map { it.toMutableList() }.toMutableList()
+        // Target the row with the most crates!
+        val bestRow = (0..5).maxByOrNull { r -> cur[r].count { it.crateHp > 0 } } ?: 2
+        val rng = Random(level * 19 + score)
+        for (c in 0..5) {
+            cur[bestRow][c] = RoyalCell(rng.nextInt(ROYAL_GEMS.size))
+        }
+        score += 180
+        grid = cur.map { it.toList() }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        store.playCandyCascade(4)
+        status = "ROYAL ROCKET cleared Row ${bestRow + 1}! +180 pts"
+        checkOutcome(grid)
+    }
+
+    fun fireRoyalTnt() {
+        if (finished || tntLeft <= 0) return
+        tntLeft--
+        val cur = grid.map { it.toMutableList() }.toMutableList()
+        val rng = Random(level * 43 + score)
+        val centerR = (1..4).maxByOrNull { r -> (1..4).count { c -> cur[r][c].crateHp > 0 } } ?: 2
+        val centerC = (1..4).maxByOrNull { c -> if (cur[centerR][c].crateHp > 0) 1 else 0 } ?: 2
+        for (dr in -1..1) for (dc in -1..1) {
+            val nr = centerR + dr; val nc = centerC + dc
+            if (nr in 0..5 && nc in 0..5) cur[nr][nc] = RoyalCell(rng.nextInt(ROYAL_GEMS.size))
+        }
+        score += 240
+        grid = cur.map { it.toList() }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        store.playCandyCascade(5)
+        status = "KING'S TNT 3×3 BLAST! +240 pts!"
+        checkOutcome(grid)
+    }
+
+    val remCrates = cratesRemaining(grid)
+    val startCrates = (6 + level * 2).coerceAtMost(14)
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        VaultStatBar(
+            listOf(
+                "CRATES" to "$remCrates left",
+                "MOVES" to "$movesLeft",
+                "SCORE" to "$score"
+            )
+        )
+        B5TierProgress(
+            left = "🏰 $currentRoom (Lv.$level)",
+            right = "${((startCrates - remCrates).coerceAtLeast(0) * 100 / startCrates.coerceAtLeast(1))}% Restored",
+            progress = ((startCrates - remCrates).toFloat() / startCrates.coerceAtLeast(1)).coerceIn(0.05f, 1f)
+        )
+        B5TurnPill(text = status, accent = VaultPalette.Gold)
+
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF151934),
+            border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+            ) {
+                for (r in 0..5) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (c in 0..5) {
+                            val cell = grid[r][c]
+                            val isSel = selected == (r to c)
+                            val isCrate = cell.crateHp > 0
+                            Surface(
+                                onClick = {
+                                    if (finished || isCrate) return@Surface
+                                    val prev = selected
+                                    if (prev == null) {
+                                        selected = r to c; store.playTap()
+                                    } else if (prev == (r to c)) {
+                                        selected = null
+                                    } else if (abs(prev.first - r) + abs(prev.second - c) == 1) {
+                                        selected = null
+                                        swapCells(prev, r to c)
+                                    } else {
+                                        selected = r to c; store.playTap()
+                                    }
+                                },
+                                shape = RoundedCornerShape(11.dp),
+                                color = when {
+                                    isCrate -> if (cell.crateHp == 2) Color(0xFF78350F) else Color(0xFF92400E)
+                                    isSel -> VaultPalette.Gold.copy(alpha = 0.35f)
+                                    else -> Color(0xFF1E294B)
+                                },
+                                border = BorderStroke(
+                                    width = if (isSel) 2.2.dp else 1.2.dp,
+                                    color = when {
+                                        isSel -> VaultPalette.Gold
+                                        isCrate -> Color(0xFFF59E0B)
+                                        else -> ROYAL_GEMS[cell.colorIdx.coerceIn(0, 4)].second.copy(alpha = 0.45f)
+                                    }
+                                ),
+                                modifier = Modifier.weight(1f).aspectRatio(1f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isCrate) {
+                                        Text(if (cell.crateHp == 2) "🧱" else "📦", fontSize = 22.sp)
+                                    } else {
+                                        Text(ROYAL_GEMS[cell.colorIdx.coerceIn(0, 4)].first, fontSize = 22.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            B5ToolButton("ROCKET ($rocketsLeft)", Icons.Rounded.RocketLaunch, Modifier.weight(1f), enabled = rocketsLeft > 0 && !finished) {
+                fireRoyalRocket()
+            }
+            B5PrimaryButton("KING TNT ($tntLeft)", Icons.Rounded.LocalFireDepartment, Modifier.weight(1.1f), enabled = tntLeft > 0 && !finished) {
+                fireRoyalTnt()
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// #005 TOWNSHIP FARM & CITY ("TOWNSHIP_FARM") — Zero-Wait Isometric Farm & Train
+// ═══════════════════════════════════════════════════════════════════════════════
+
+private data class FarmPlot(val cropType: Int = 0, val growthPct: Float = 0f) // 0=Empty, 1=Wheat, 2=Corn, 3=Carrot
+
+@Composable
+fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    val haptic = LocalHapticFeedback.current
+    val sessionKey = state.gameSessionKey
+    val level = remember(sessionKey) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val diff = remember(level) { InfiniteLevelDifficulty.forLevel(level, gameNumber = game.number) }
+    val coinGoal = 320 + (level - 1) * 140
+
+    var plots by remember(sessionKey) {
+        mutableStateOf(
+            List(6) { idx -> if (idx < 2) FarmPlot(cropType = 1, growthPct = 1f) else FarmPlot() }
+        )
+    }
+    var selectedSeed by remember(sessionKey) { mutableStateOf(1) } // 1=Wheat, 2=Corn, 3=Carrot
+    var wheat by remember(sessionKey) { mutableStateOf(2) }
+    var corn by remember(sessionKey) { mutableStateOf(1) }
+    var carrots by remember(sessionKey) { mutableStateOf(0) }
+    var bread by remember(sessionKey) { mutableStateOf(1) }
+    var coins by remember(sessionKey) { mutableStateOf(60) }
+    var ordersDone by remember(sessionKey) { mutableStateOf(0) }
+    var status by remember(sessionKey) { mutableStateOf("Tap plots to plant & harvest in 3s — zero real-time waits!") }
+    var won by remember(sessionKey) { mutableStateOf(false) }
+
+    // Fast offline growth loop (3–4 seconds per crop — zero multi-hour Play Store wait timers!)
+    LaunchedEffect(sessionKey, won) {
+        while (!won) {
+            kotlinx.coroutines.delay(180L)
+            plots = plots.map { p ->
+                if (p.cropType > 0 && p.growthPct < 1f) {
+                    val rate = when (p.cropType) {
+                        1 -> 0.08f // Wheat: ~2.2s
+                        2 -> 0.06f // Corn: ~3.0s
+                        else -> 0.05f // Carrot: ~3.6s
+                    }
+                    p.copy(growthPct = (p.growthPct + rate).coerceAtMost(1f))
+                } else p
+            }
+        }
+    }
+
+    fun checkGoal(newCoins: Int) {
+        if (newCoins >= coinGoal && !won) {
+            won = true
+            store.recordVaultWin(game, newCoins + ordersDone * 50, "Township Lv.$level Thriving! Earned £$newCoins!")
+        }
+    }
+
+    fun tapPlot(idx: Int) {
+        if (won) return
+        val p = plots[idx]
+        if (p.cropType == 0) {
+            plots = plots.toMutableList().apply { this[idx] = FarmPlot(cropType = selectedSeed, growthPct = 0.08f) }
+            store.playTap()
+            status = "Planted ${listOf("", "Wheat", "Corn", "Carrots")[selectedSeed]}! Ready in ~3s."
+        } else if (p.growthPct >= 1f) {
+            when (p.cropType) {
+                1 -> wheat += 2
+                2 -> corn += 2
+                3 -> carrots += 2
+            }
+            plots = plots.toMutableList().apply { this[idx] = FarmPlot() }
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            store.playGood(2)
+            status = "Harvested +2 ${listOf("", "Wheat", "Corn", "Carrots")[p.cropType]}!"
+        }
+    }
+
+    fun bakeBread() {
+        if (won || wheat < 2) {
+            store.playError()
+            status = "Need 2 Wheat to bake Golden Bread!"
+            return
+        }
+        wheat -= 2
+        bread += 1
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        store.playGood(3)
+        status = "Bakery fresh! +1 Golden Bread baked."
+    }
+
+    fun dispatchTrainOrder() {
+        if (won) return
+        if (bread >= 1 && corn >= 1) {
+            bread -= 1
+            corn -= 1
+            coins += 110
+            ordersDone++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            store.playChipClink()
+            status = "🚂 Express Train Dispatched! +£110 Coins!"
+            checkGoal(coins)
+        } else if (wheat >= 2 || carrots >= 2) {
+            if (carrots >= 2) carrots -= 2 else wheat -= 2
+            coins += 75
+            ordersDone++
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            store.playChipClink()
+            status = "🚁 Helicopter Delivery Complete! +£75 Coins!"
+            checkGoal(coins)
+        } else {
+            store.playError()
+            status = "Harvest crops or bake Bread to fill Train/Heli orders!"
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        VaultStatBar(
+            listOf(
+                "COINS" to "£$coins/£$coinGoal",
+                "BARN" to "🌾$wheat 🌽$corn 🥕$carrots",
+                "BAKERY" to "🍞$bread"
+            )
+        )
+        B5TierProgress(
+            left = "🏡 Township Lv.$level (${diff.tier.label})",
+            right = "$ordersDone Orders Shipped",
+            progress = (coins.toFloat() / coinGoal).coerceIn(0.05f, 1f)
+        )
+        B5TurnPill(text = status, accent = Color(0xFF22C55E))
+
+        // 2.5D Green Valley Farm Grid (6 Interactive Soil Plots)
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF14532D),
+            border = BorderStroke(2.dp, Color(0xFF4ADE80).copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF166534), Color(0xFF14532D))))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+            ) {
+                for (r in 0..1) {
+                    Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (c in 0..2) {
+                            val idx = r * 3 + c
+                            val p = plots[idx]
+                            val ready = p.cropType > 0 && p.growthPct >= 1f
+                            Surface(
+                                onClick = { tapPlot(idx) },
+                                shape = RoundedCornerShape(16.dp),
+                                color = when {
+                                    ready -> Color(0xFF713F12)
+                                    p.cropType > 0 -> Color(0xFF451A03)
+                                    else -> Color(0xFF5C3A21)
+                                },
+                                border = BorderStroke(
+                                    width = if (ready) 2.2.dp else 1.2.dp,
+                                    color = if (ready) Color(0xFFFACC15) else Color(0xFF92400E)
+                                ),
+                                modifier = Modifier.weight(1f).fillMaxHeight()
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(6.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        when {
+                                            p.cropType == 0 -> "🌱"
+                                            ready -> listOf("", "🌾", "🌽", "🥕")[p.cropType]
+                                            else -> "🌿"
+                                        },
+                                        fontSize = 28.sp
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        when {
+                                            p.cropType == 0 -> "TAP PLANT"
+                                            ready -> "HARVEST!"
+                                            else -> "${(p.growthPct * 100).toInt()}%"
+                                        },
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (ready) Color(0xFFFDE047) else Color(0xFFE2E8F0)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Seed Selector Pills
+        B5ModePills(
+            options = listOf("🌾 WHEAT", "🌽 CORN", "🥕 CARROT"),
+            selected = selectedSeed - 1,
+            onSelect = { selectedSeed = it + 1; store.playTap() }
+        )
+
+        // Bakery & Train Dispatch Controls
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            B5ToolButton("BAKE BREAD", Icons.Rounded.BakeryDining, Modifier.weight(1f)) { bakeBread() }
+            B5PrimaryButton("SHIP ORDER", Icons.Rounded.Train, Modifier.weight(1.2f)) { dispatchTrainOrder() }
+        }
+    }
+}

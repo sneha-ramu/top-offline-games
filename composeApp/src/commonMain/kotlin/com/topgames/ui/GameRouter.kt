@@ -16,7 +16,7 @@ import com.topgames.core.VaultGame
 fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
     when (game.variantTag) {
         "PIANO_TILES" -> { PianoTilesRhythmEngine(game, store); return }
-        "HILL_CLIMB" -> { HillClimbBuggyEngine(game, store); return }
+        "HILL_CLIMB" -> { HillClimbProAAAEngine(game, state, store); return }
         "SLINGSHOT" -> { SlingshotFortressEngine(game, store); return }
         "CROSSWALK" -> { CrosswalkHopEngine(game, store); return }
         "CROWD_GATE" -> { CrowdGateRushEngine(game, store); return }
@@ -24,7 +24,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "GARDEN_DEFENSE" -> { GardenLaneDefenseEngine(game, store); return }
         "SHADOW_SURVIVAL", "SURVIVAL" -> { ShadowBladeSurvivalEngine(game, store); return }
         "BRAIN_RIDDLES", "BRAIN_TEST" -> { TrickyBrainRiddlesEngine(game, store); return }
-        "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelTycoonEngine(game, store); return }
+        "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelAAAEngine(game, state, store); return }
         "PET_BUDDY" -> { PocketPetBuddyEngine(game, store); return }
         "ROYAL_SLOTS" -> { Royal777SlotsEngine(game, store); return }
         "ROULETTE" -> { EuropeanRouletteEngine(game, store); return }
@@ -36,7 +36,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "HILO_STREAK" -> { HiLoCardStreakEngine(game, store); return }
         "BACCARAT" -> { RoyalBaccaratEngine(game, store); return }
         "SCRATCH_CARDS" -> { GoldenScratchCardsEngine(game, store); return }
-        "SUPER_OVER_CRICKET" -> { SuperOverCricketEngine(game, store); return }
+        "SUPER_OVER_CRICKET" -> { RealCricket360AAAEngine(game, state, store); return }
         "PUB_SNOOKER" -> { PubSnooker147Engine(game, store); return }
         "BINGO_75" -> { Bingo75HallEngine(game, store); return }
         "FOOTBALL_FG" -> { AmericanFootballFgEngine(game, store); return }
@@ -57,6 +57,8 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "DRAGON_TIGER" -> { DragonTigerCasinoEngine(game, state, store); return }
         "TUG_OF_WAR" -> { PartyTugOfWarEngine(game, state, store); return }
         "THREE_TILES_ZEN" -> { ThreeTilesZenMatchEngine(game, state, store); return }
+        "ROYAL_KINGDOM" -> { RoyalKingdomCastleEngine(game, state, store); return }
+        "TOWNSHIP_FARM" -> { TownshipFarmCityEngine(game, state, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

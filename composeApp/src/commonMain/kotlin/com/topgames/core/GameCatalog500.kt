@@ -192,7 +192,7 @@ object GameCatalog500 {
         list
     }
 
-    val flagships100: List<VaultGame> by lazy { allGames.take(142) }
+    val flagships100: List<VaultGame> by lazy { allGames.take(144) }
 
     /** Older legacy twins superseded by upgraded 3D/120fps flagships — excluded from player browsing so zero duplicates appear. */
     private val DUPLICATE_LEGACY_TWIN_IDS: Set<String> = setOf(
@@ -326,7 +326,9 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_LIMBO_MULT,
         PlayStoreExpansion1000.ID_DRAGON_TIGER,
         PlayStoreExpansion1000.ID_TUG_OF_WAR,
-        PlayStoreExpansion1000.ID_THREE_TILES
+        PlayStoreExpansion1000.ID_THREE_TILES,
+        PlayStoreExpansion1000.ID_ROYAL_KINGDOM,
+        PlayStoreExpansion1000.ID_TOWNSHIP_FARM
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

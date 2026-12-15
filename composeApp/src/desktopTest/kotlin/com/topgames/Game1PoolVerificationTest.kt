@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 91 verified Play-Store-grade games
-        assertEquals(91, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 91 polished games")
+        // Verify Home Hub Polished showcase contains all 93 verified Play-Store-grade games
+        assertEquals(93, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 93 polished games")
 
         // Verify Points-to-Chips Free Virtual Bank conversion & free house refill
         val bankStore = freshStore()
@@ -252,8 +252,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(137, unique.size, "Player-facing catalog must contain exactly 137 real, distinct games (zero padding)")
-        assertEquals(137, flagships.size, "Studio Flagships tier must contain 137 zero-twin real games")
+        assertEquals(139, unique.size, "Player-facing catalog must contain exactly 139 real, distinct games (zero padding)")
+        assertEquals(139, flagships.size, "Studio Flagships tier must contain 139 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -758,6 +758,18 @@ class Game1PoolVerificationTest {
         capture("g86_three_tiles_zen") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_THREE_TILES)!!)
+        }
+
+        // 91. Royal Kingdom Castle Match — Crates, Rockets & King's TNT
+        capture("g87_royal_kingdom") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_ROYAL_KINGDOM)!!)
+        }
+
+        // 92. Township Farm & City — Zero-Wait 2.5D Farm & Express Train
+        capture("g88_township_farm") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TOWNSHIP_FARM)!!)
         }
     }
 }

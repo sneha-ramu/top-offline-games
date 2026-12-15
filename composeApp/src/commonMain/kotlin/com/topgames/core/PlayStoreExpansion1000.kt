@@ -51,6 +51,8 @@ object PlayStoreExpansion1000 {
     const val ID_DRAGON_TIGER = "dragon_tiger_duel"
     const val ID_TUG_OF_WAR = "party_tug_of_war"
     const val ID_THREE_TILES = "three_tiles_zen_match"
+    const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
+    const val ID_TOWNSHIP_FARM = "township_farm_city"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -557,6 +559,30 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap bright uncovered tiles on the 3D stack to move them into your 7-slot wooden tray.",
                     "Match 3 identical tiles to burst them! Use Undo, Magnet & Shuffle boosters anytime."
+                )
+            ),
+            VaultGame(
+                id = ID_ROYAL_KINGDOM, number = n++, title = "Royal Kingdom Castle Match",
+                subtitle = "Match royal gems beside wooden crates & fire Rockets and King's TNT to restore the Castle",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFFF59E0B, badge = "ROYAL MATCH",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.PATTERN_CONNECT, variantTag = "ROYAL_KINGDOM",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swap adjacent royal gems to match 3 and smash wooden crates around the board.",
+                    "Fire Royal Rockets & King's TNT to restore every room of the Castle!"
+                )
+            ),
+            VaultGame(
+                id = ID_TOWNSHIP_FARM, number = n++, title = "Township Farm & City",
+                subtitle = "Zero-wait 2.5D farm & town — plant Wheat/Corn/Carrots, bake Bread & ship Express Trains",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFF22C55E, badge = "TOWNSHIP",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "TOWNSHIP_FARM",
+                isQuick2Min = false, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap soil plots to plant Wheat, Corn, or Carrots — crops ripen in 3 seconds with zero wait timers!",
+                    "Bake Golden Bread and dispatch Express Train & Helicopter orders to grow your town!"
                 )
             )
         )

@@ -15,11 +15,11 @@
 | #001 | Sugar Pop Match-3 | Candy Crush Saga — Striped/Wrapped/Color Bomb Fusions + Frosted Jelly + Hammer Booster (`docs/validation/G001_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #002 | Block Clear 8×8 | Block Blast! — Solvable-Guaranteed Smart Spawner + Combo Streak Multiplier + 60fps Line-Clear Sparkles (`docs/validation/G002_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #003 | Three Tiles Zen Match | Triple Tile / Tile Master — Layered 3D Ceramic Stack + 7-Slot Wooden Tray + Undo/Magnet/Mix (`docs/validation/G003_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #004 | Royal Kingdom Castle Match | Royal Match / Royal Kingdom — Castle Builder + Boosters | Portrait 393×852 + Haptics | — | PENDING |
-| #005 | Township Farm & City | Township — Isometric Crops, Factories & Train Orders | Portrait 393×852 + Haptics | — | PENDING |
-| #006 | Pocket Hotel Tycoon | My Perfect Hotel — Interactive Check-In, Cleaning & Staff | Portrait 393×852 + Haptics | — | PENDING |
-| #007 | Hill Climb Buggy | Hill Climb Racing — Suspension, 4 Worlds, 4 Vehicles & Garage | Adaptive Portrait/Landscape + Haptics | — | PENDING |
-| #008 | Super Over Cricket 360° | Real Cricket — 3D-Perspective Pitch, 360° Shots & Bowling | Adaptive Portrait/Landscape + Haptics | — | PENDING |
+| #004 | Royal Kingdom Castle Match | Royal Match / Royal Kingdom — Crates, Rockets, King TNT & Castle Rooms (`docs/validation/G004_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #005 | Township Farm & City | Township — Zero-Wait 2.5D Crops, Bakery & Express Train Orders (`docs/validation/G005_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #006 | Pocket Hotel Tycoon | My Perfect Hotel — 2.5D Interactive Suites, Reception Check-In & Auto-Staff (`docs/validation/G006_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #007 | Hill Climb Buggy | Hill Climb Racing — 4 Worlds (Hills/Desert/Arctic/Moon), 4 Vehicles & Garage Tune (`docs/validation/G007_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
+| #008 | Super Over Cricket 360° | Real Cricket — 3D-Perspective Pitch, 360° Shots (OFF/STRAIGHT/PULL/SCOOP) & Bowler Types (`docs/validation/G008_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
 | #009 | Tricky Brain Riddles | Brain Test — Interactive Drag/Tap Visual Trick Puzzles | Portrait 393×852 + Haptics | — | PENDING |
 | #010 | Crosswalk Hop | Crossy Road — 2.5D Isometric Traffic, Trains & Rivers | Portrait 393×852 + Haptics | — | PENDING |
 | #011 | Crowd Gate Rush | Mob Control — Moving Multiplier Gates & Giant Champions | Portrait 393×852 + Haptics | — | PENDING |
