@@ -771,5 +771,11 @@ class Game1PoolVerificationTest {
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TOWNSHIP_FARM)!!)
         }
+
+        // 93. Neon Cube Jump — Geometry Dash Lite Pads, Portals & Ship Mode
+        capture("g89_neon_cube_jump") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId("neon_cube_jump")!!)
+        }
     }
 }

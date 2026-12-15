@@ -18,12 +18,12 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "PIANO_TILES" -> { PianoTilesRhythmEngine(game, store); return }
         "HILL_CLIMB" -> { HillClimbProAAAEngine(game, state, store); return }
         "SLINGSHOT" -> { SlingshotFortressEngine(game, store); return }
-        "CROSSWALK" -> { CrosswalkHopEngine(game, store); return }
-        "CROWD_GATE" -> { CrowdGateRushEngine(game, store); return }
+        "CROSSWALK" -> { CrosswalkHopAAAEngine(game, state, store); return }
+        "CROWD_GATE" -> { CrowdGateRushAAAEngine(game, state, store); return }
         "METRO_SURFER" -> { MetroLaneSurferEngine(game, store); return }
         "GARDEN_DEFENSE" -> { GardenLaneDefenseEngine(game, store); return }
         "SHADOW_SURVIVAL", "SURVIVAL" -> { ShadowBladeSurvivalEngine(game, store); return }
-        "BRAIN_RIDDLES", "BRAIN_TEST" -> { TrickyBrainRiddlesEngine(game, store); return }
+        "BRAIN_RIDDLES", "BRAIN_TEST" -> { TrickyBrainAAAEngine(game, state, store); return }
         "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelAAAEngine(game, state, store); return }
         "PET_BUDDY" -> { PocketPetBuddyEngine(game, store); return }
         "ROYAL_SLOTS" -> { Royal777SlotsEngine(game, store); return }
@@ -91,7 +91,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         EngineFamily.CREATIVE_ZEN_CANVAS -> CreativeZenCanvasEngine(game, store)
         EngineFamily.COLOR_MATCH_CARDS -> ColorMatch4PCardsEngine(game, store)
         EngineFamily.GRAVITY_FRUIT_MERGE -> GravityFruitMergeEngine(game, store)
-        EngineFamily.CUBE_JUMP_DASH -> CubeJumpDashEngine(game, store)
+        EngineFamily.CUBE_JUMP_DASH -> NeonCubeJumpAAAEngine(game, state, store)
         EngineFamily.SKY_TOWER_STACK -> SkyTowerStackEngine(game, store)
         EngineFamily.ASMR_POP_IT_3D -> AsmrPopIt3DEngine(game, store)
         EngineFamily.ASMR_NEWTON_CHIMES -> AsmrNewtonChimesEngine(game, store)

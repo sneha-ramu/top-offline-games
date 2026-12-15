@@ -20,10 +20,10 @@
 | #006 | Pocket Hotel Tycoon | My Perfect Hotel — 2.5D Interactive Suites, Reception Check-In & Auto-Staff (`docs/validation/G006_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #007 | Hill Climb Buggy | Hill Climb Racing — 4 Worlds (Hills/Desert/Arctic/Moon), 4 Vehicles & Garage Tune (`docs/validation/G007_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
 | #008 | Super Over Cricket 360° | Real Cricket — 3D-Perspective Pitch, 360° Shots (OFF/STRAIGHT/PULL/SCOOP) & Bowler Types (`docs/validation/G008_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
-| #009 | Tricky Brain Riddles | Brain Test — Interactive Drag/Tap Visual Trick Puzzles | Portrait 393×852 + Haptics | — | PENDING |
-| #010 | Crosswalk Hop | Crossy Road — 2.5D Isometric Traffic, Trains & Rivers | Portrait 393×852 + Haptics | — | PENDING |
-| #011 | Crowd Gate Rush | Mob Control — Moving Multiplier Gates & Giant Champions | Portrait 393×852 + Haptics | — | PENDING |
-| #012 | Neon Cube Jump | Geometry Dash Lite — Rhythm Pads, Portals & Ship Mode | Portrait 393×852 + Haptics | — | PENDING |
+| #009 | Tricky Brain Riddles | Brain Test — Interactive Drag/Tap Visual Trick Scenes + Smart Hint (`docs/validation/G009_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #010 | Crosswalk Hop | Crossy Road 2.5D — Highway, Flashing Express Train, River Logs & 4 Chars (`docs/validation/G010_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #011 | Crowd Gate Rush | Mob Control — Draggable Cannon, Moving ×2 Gate & Charge-Up Giant Champion (`docs/validation/G011_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #012 | Neon Cube Jump | Geometry Dash Lite — Neon Spikes, Yellow Jump Pads & Ship-Fly Portal (`docs/validation/G012_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #013 | Metro 3-Lane Surfer | Subway Surfers — Hoverboards, Coins & Powerups | Portrait 393×852 + Haptics | — | PENDING |
 | #014 | Garden Lane Defense | Plants vs. Zombies — 5-Lane Tactical Plant Defense | Portrait 393×852 + Haptics | — | PENDING |
 | #015 | Slingshot Fortress | Angry Birds 2 — Multi-Bird Physics Castle Destruction | Portrait 393×852 + Haptics | — | PENDING |
