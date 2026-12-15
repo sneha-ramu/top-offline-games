@@ -2,6 +2,7 @@ package com.topgames.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -303,25 +304,31 @@ fun SplitParty2PEngine(game: VaultGame, store: TopGamesStore) {
         }
         VaultStatBar(listOf("P1 (Bottom)" to "$p1Score / 5", (if (vsBot) "Bot (Top)" else "P2 (Top)") to "$p2Score / 5", "Mode" to if (vsBot) "AI" else "2P"))
 
-        // Top Player 2 Zone
+        // Top Player 2 Neon Arena Zone
         Surface(
             onClick = { if (!vsBot) scoreFor(false) },
-            shape = RoundedCornerShape(22.dp),
-            color = VaultPalette.Coral.copy(alpha = if (readyGo || mode == "TUG") 0.28f else 0.12f),
-            border = BorderStroke(2.dp, VaultPalette.Coral),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF1A0F14),
+            border = BorderStroke(2.5.dp, VaultPalette.Coral.copy(alpha = if (readyGo || mode == "TUG") 0.95f else 0.55f)),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(listOf(VaultPalette.Coral.copy(alpha = if (readyGo || mode == "TUG") 0.35f else 0.14f), Color(0xFF100A0E)))
+                ),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    if (vsBot) "BOT ZONE" else if (mode == "TUG") "TAP FAST P2! ▲" else if (readyGo) "TAP NOW P2!" else "WAIT…",
-                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = VaultPalette.Coral
+                    if (vsBot) "BOT ARENA" else if (mode == "TUG") "TAP FAST P2! ▲" else if (readyGo) "TAP NOW P2!" else "WAIT…",
+                    fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFFFCA5A5)
                 )
             }
         }
 
-        // Center Status / Tug Meter
-        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.5.dp, if (readyGo) VaultPalette.Emerald else accent), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Center Studio Status & Tug Meter
+        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF151B26), border = BorderStroke(2.dp, if (readyGo) VaultPalette.Emerald else VaultPalette.Gold.copy(alpha = 0.65f)), shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when {
                         mode == "TUG" -> "Tug Meter: ${((1f - tugOffset) * 50).toInt()}% P1"
@@ -329,26 +336,32 @@ fun SplitParty2PEngine(game: VaultGame, store: TopGamesStore) {
                         readyGo -> "⚡ GO! TAP NOW! ⚡"
                         else -> banner
                     },
-                    fontSize = 14.sp, fontWeight = FontWeight.Black, color = if (readyGo) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center
+                    fontSize = 14.5.sp, fontWeight = FontWeight.Black, color = if (readyGo) VaultPalette.Emerald else Color.White, textAlign = TextAlign.Center
                 )
                 if (mode == "TUG") {
-                    LinearProgressIndicator(progress = { ((1f - tugOffset) / 2f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp), color = accent)
+                    LinearProgressIndicator(progress = { ((1f - tugOffset) / 2f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(10.dp), color = VaultPalette.Gold)
                 }
             }
         }
 
-        // Bottom Player 1 Zone
+        // Bottom Player 1 Neon Arena Zone
         Surface(
             onClick = { scoreFor(true) },
-            shape = RoundedCornerShape(22.dp),
-            color = accent.copy(alpha = if (readyGo || mode == "TUG") 0.30f else 0.14f),
-            border = BorderStroke(2.dp, accent),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF0C1829),
+            border = BorderStroke(2.5.dp, accent.copy(alpha = if (readyGo || mode == "TUG") 0.95f else 0.55f)),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(listOf(accent.copy(alpha = if (readyGo || mode == "TUG") 0.38f else 0.16f), Color(0xFF080E18)))
+                ),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     if (mode == "TUG") "TAP FAST P1! ▼" else if (readyGo) "TAP NOW P1!" else "WAIT FOR GO…",
-                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = accent
+                    fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFFBAE6FD)
                 )
             }
         }

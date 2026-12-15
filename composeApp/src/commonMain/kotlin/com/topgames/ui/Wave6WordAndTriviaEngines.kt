@@ -2,6 +2,7 @@ package com.topgames.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,90 +70,113 @@ fun BoggleSwipeEngine(game: VaultGame, store: TopGamesStore) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
             targets.forEach { w ->
                 val done = w in found
-                Surface(shape = CircleShape, color = if (done) VaultPalette.Emerald.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (done) VaultPalette.Emerald else MaterialTheme.colorScheme.outline)) {
-                    Text(if (done) "✓ $w" else w, fontSize = 11.sp, fontWeight = FontWeight.Black, color = if (done) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                Surface(shape = CircleShape, color = if (done) VaultPalette.Emerald.copy(alpha = 0.22f) else Color(0xFF151B26), border = BorderStroke(1.2.dp, if (done) VaultPalette.Emerald else VaultPalette.Gold.copy(alpha = 0.35f))) {
+                    Text(if (done) "✓ $w" else w, fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (done) VaultPalette.Emerald else Color(0xFFFDE68A), modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
                 }
             }
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 360.dp)
-            Box(Modifier.size(side)) {
-                // Interactive 4×4 letter cards
-                Column(
-                    modifier = Modifier.fillMaxSize().pointerInput(game.id, level, found) {
-                        detectDragGestures(
-                            onDragStart = { off ->
-                                val cw = size.width / 4f
-                                val r = (off.y / cw).toInt().coerceIn(0, 3)
-                                val c = (off.x / cw).toInt().coerceIn(0, 3)
-                                trail = listOf(r to c); store.playTap()
-                            },
-                            onDrag = { ch, _ ->
-                                ch.consume()
-                                val cw = size.width / 4f
-                                val r = (ch.position.y / cw).toInt().coerceIn(0, 3)
-                                val c = (ch.position.x / cw).toInt().coerceIn(0, 3)
-                                val cell = r to c
-                                val last = trail.lastOrNull()
-                                if (last != null && cell !in trail && abs(last.first - r) <= 1 && abs(last.second - c) <= 1) {
-                                    trail = trail + cell; store.playTap()
-                                }
-                            },
-                            onDragEnd = {
-                                val word = trail.joinToString("") { (r, c) -> board[r][c].toString() }
-                                if (word in targets && word !in found) {
-                                    val next = found + word
-                                    found = next; store.playGood()
-                                    if (next.size == targets.size) {
-                                        store.recordVaultWin(game, 200, "${game.title} Lv.$level Cleared!")
-                                        level += 1
-                                    }
-                                } else if (trail.size > 1) store.playError()
-                                trail = emptyList()
-                            },
-                            onDragCancel = { trail = emptyList() }
-                        )
-                    },
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            val side = minOf(maxWidth, maxHeight, 376.dp)
+            // Carved Walnut & Brass Boggle Tray
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 14.dp
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.radialGradient(listOf(Color(0xFF533018), Color(0xFF2B170A))))
+                        .padding(12.dp)
                 ) {
-                    for (r in 0..3) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (c in 0..3) {
-                                val inTrail = (r to c) in trail
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (inTrail) accent else MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(if (inTrail) 2.5.dp else 1.dp, if (inTrail) Color.White else MaterialTheme.colorScheme.outline),
-                                    modifier = Modifier.weight(1f).fillMaxHeight()
-                                ) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("${board[r][c]}", fontSize = 26.sp, fontWeight = FontWeight.Black, color = if (inTrail) Color.White else MaterialTheme.colorScheme.onSurface)
+                    // Interactive 4×4 3D Ivory Scrabble-Style Letter Cubes
+                    Column(
+                        modifier = Modifier.fillMaxSize().pointerInput(game.id, level, found) {
+                            detectDragGestures(
+                                onDragStart = { off ->
+                                    val cw = size.width / 4f
+                                    val r = (off.y / cw).toInt().coerceIn(0, 3)
+                                    val c = (off.x / cw).toInt().coerceIn(0, 3)
+                                    trail = listOf(r to c); store.playTap()
+                                },
+                                onDrag = { ch, _ ->
+                                    ch.consume()
+                                    val cw = size.width / 4f
+                                    val r = (ch.position.y / cw).toInt().coerceIn(0, 3)
+                                    val c = (ch.position.x / cw).toInt().coerceIn(0, 3)
+                                    val cell = r to c
+                                    val last = trail.lastOrNull()
+                                    if (last != null && cell !in trail && abs(last.first - r) <= 1 && abs(last.second - c) <= 1) {
+                                        trail = trail + cell; store.playTap()
+                                    }
+                                },
+                                onDragEnd = {
+                                    val word = trail.joinToString("") { (r, c) -> board[r][c].toString() }
+                                    if (word in targets && word !in found) {
+                                        val next = found + word
+                                        found = next; store.playGood()
+                                        if (next.size == targets.size) {
+                                            store.recordVaultWin(game, 200, "${game.title} Lv.$level Cleared!")
+                                            level += 1
+                                        }
+                                    } else if (trail.size > 1) store.playError()
+                                    trail = emptyList()
+                                },
+                                onDragCancel = { trail = emptyList() }
+                            )
+                        },
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        for (r in 0..3) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                for (c in 0..3) {
+                                    val inTrail = (r to c) in trail
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = if (inTrail) VaultPalette.Gold else Color(0xFFFAF3E0),
+                                        border = BorderStroke(if (inTrail) 3.dp else 2.dp, if (inTrail) Color.White else Color(0xFFD4B98C)),
+                                        shadowElevation = if (inTrail) 10.dp else 6.dp,
+                                        modifier = Modifier.weight(1f).fillMaxHeight()
+                                    ) {
+                                        Box(
+                                            Modifier.fillMaxSize().background(
+                                                if (inTrail) Brush.verticalGradient(listOf(Color(0xFFFDE68A), VaultPalette.Gold))
+                                                else Brush.verticalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFEDE0C8)))
+                                            ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                "${board[r][c]}",
+                                                fontSize = 28.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = if (inTrail) Color(0xFF0B0E14) else Color(0xFF291708)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                // Glowing ribbon connecting swiped letters
-                if (trail.size >= 2) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val step = size.width / 4f
-                        for (i in 0 until trail.lastIndex) {
-                            val a = trail[i]; val b = trail[i + 1]
-                            drawLine(
-                                VaultPalette.Gold.copy(alpha = 0.72f),
-                                Offset((a.second + 0.5f) * step, (a.first + 0.5f) * step),
-                                Offset((b.second + 0.5f) * step, (b.first + 0.5f) * step),
-                                strokeWidth = 10f,
-                                cap = StrokeCap.Round
-                            )
+                    // Glowing golden ribbon connecting swiped letters
+                    if (trail.size >= 2) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val step = size.width / 4f
+                            for (i in 0 until trail.lastIndex) {
+                                val a = trail[i]; val b = trail[i + 1]
+                                val p1 = Offset((a.second + 0.5f) * step, (a.first + 0.5f) * step)
+                                val p2 = Offset((b.second + 0.5f) * step, (b.first + 0.5f) * step)
+                                drawLine(VaultPalette.Gold.copy(alpha = 0.45f), p1, p2, strokeWidth = 18f, cap = StrokeCap.Round)
+                                drawLine(Color.White.copy(alpha = 0.9f), p1, p2, strokeWidth = 6f, cap = StrokeCap.Round)
+                            }
                         }
                     }
                 }
             }
         }
-        Text("Drag smoothly across adjacent letters to connect each target word!", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("Drag smoothly across adjacent ivory tiles to connect each target word!", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -216,68 +241,105 @@ fun AnagramScrambleEngine(game: VaultGame, store: TopGamesStore) {
     ) {
         VaultStatBar(listOf("Stage" to "Lv.$level", "Letters" to "${item.word.length}", "Status" to "${built.length}/${item.word.length}"))
 
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f)), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("CLUE", fontSize = 10.sp, fontWeight = FontWeight.Black, color = accent, letterSpacing = 1.sp)
-                Text(item.clue, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
-        }
-
-        // Answer slots
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            for (i in item.word.indices) {
-                val ch = built.getOrNull(i)
+        // Centered Mahogany Word Desk Stage (eliminates dead empty space!)
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF2E1A0D),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 14.dp,
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.radialGradient(listOf(Color(0xFF472814), Color(0xFF1F1108))))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Brass-trimmed Clue Plaque
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (ch != null) accent.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(2.dp, if (ch != null) accent else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(54.dp)
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF151B26),
+                    border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(ch?.toString() ?: "", fontSize = 24.sp, fontWeight = FontWeight.Black)
+                    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(shape = CircleShape, color = VaultPalette.Gold) {
+                            Text("WORD CLUE", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = Color(0xFF0B0E14), modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                        }
+                        Text(item.clue, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
                     }
                 }
-            }
-        }
 
-        Spacer(Modifier.weight(1f))
-
-        // Wooden Letter Tiles
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            scrambled.forEachIndexed { idx, ch ->
-                val used = idx in pickedIndices
-                Surface(
-                    onClick = {
-                        if (used) return@Surface
-                        val next = pickedIndices + idx
-                        pickedIndices = next; store.playClack()
-                        val guess = next.joinToString("") { scrambled[it].toString() }
-                        if (guess.length == item.word.length) {
-                            if (guess == item.word) {
-                                store.recordVaultWin(game, 150, "${item.word} — Brilliant!")
-                                level += 1
-                            } else {
-                                store.playError()
-                                pickedIndices = emptyList()
+                // Sculpted Magnetic Answer Slots
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (i in item.word.indices) {
+                        val ch = built.getOrNull(i)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (ch != null) VaultPalette.Gold.copy(alpha = 0.25f) else Color(0xFF120A05),
+                            border = BorderStroke(2.dp, if (ch != null) VaultPalette.Gold else Color(0xFF785130)),
+                            shadowElevation = if (ch != null) 6.dp else 0.dp,
+                            modifier = Modifier.size(56.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(ch?.toString() ?: "", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color.White)
                             }
                         }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (used) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else Color(0xFFFDE68A),
-                    border = BorderStroke(2.dp, if (used) Color.Transparent else Color(0xFFB45309)),
-                    shadowElevation = if (used) 0.dp else 4.dp,
-                    modifier = Modifier.size(54.dp)
+                    }
+                }
+
+                // 3D Carved Ivory-and-Oak Scrabble Letter Rack
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFF1D1007),
+                    border = BorderStroke(1.5.dp, Color(0xFF785130)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(if (used) "" else "$ch", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF451A03))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        scrambled.forEachIndexed { idx, ch ->
+                            val used = idx in pickedIndices
+                            Surface(
+                                onClick = {
+                                    if (used) return@Surface
+                                    val next = pickedIndices + idx
+                                    pickedIndices = next; store.playClack()
+                                    val guess = next.joinToString("") { scrambled[it].toString() }
+                                    if (guess.length == item.word.length) {
+                                        if (guess == item.word) {
+                                            store.recordVaultWin(game, 150, "${item.word} — Brilliant!")
+                                            level += 1
+                                        } else {
+                                            store.playError()
+                                            pickedIndices = emptyList()
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (used) Color(0xFF2B180B) else Color(0xFFFEF3C7),
+                                border = BorderStroke(2.dp, if (used) Color(0xFF452814) else Color(0xFFB45309)),
+                                shadowElevation = if (used) 0.dp else 8.dp,
+                                modifier = Modifier.size(54.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(if (used) "" else "$ch", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color(0xFF3E1E08))
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pickedIndices = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(42.dp), shape = RoundedCornerShape(12.dp)) {
-                Text("Clear", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { pickedIndices = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
+                Text("Clear", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = {
@@ -289,9 +351,10 @@ fun AnagramScrambleEngine(game: VaultGame, store: TopGamesStore) {
                         if (guess == item.word) { store.recordVaultWin(game, 120, "${item.word} Solved!"); level += 1 }
                     }
                 },
-                modifier = Modifier.weight(1.2f).height(42.dp),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text("Reveal Next Letter", fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
+                colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                modifier = Modifier.weight(1.3f).height(46.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("Reveal Next Letter", fontSize = 13.sp, fontWeight = FontWeight.Black) }
         }
     }
 }
@@ -381,19 +444,33 @@ fun OfflineTriviaEngine(game: VaultGame, store: TopGamesStore) {
     ) {
         VaultStatBar(listOf("Stage" to "Lv.$level", "Round" to "${qIdx + 1} / 4", "Score" to "$score"))
 
-        Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.5.dp, accent.copy(alpha = 0.6f)), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(shape = CircleShape, color = accent.copy(alpha = 0.16f)) {
-                    Text(game.title.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Black, color = accent, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+        // Glowing Studio Game-Show Question Podium
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF151B26),
+            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 12.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color(0xFF151B26))))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(shape = CircleShape, color = VaultPalette.Gold) {
+                    Text(game.title.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF0B0E14), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
-                Text(q.prompt, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                Text(q.prompt, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
                 if (feedback != null) {
-                    Text(feedback!!, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = if (feedback!!.startsWith("✓")) VaultPalette.Emerald else VaultPalette.Coral)
+                    Text(feedback!!, fontSize = 13.sp, fontWeight = FontWeight.Black, color = if (feedback!!.startsWith("✓")) VaultPalette.Emerald else VaultPalette.Coral)
                 }
             }
         }
 
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             q.options.forEachIndexed { idx, opt ->
                 val disabled = idx in hiddenWrong
                 Surface(
@@ -414,17 +491,22 @@ fun OfflineTriviaEngine(game: VaultGame, store: TopGamesStore) {
                         }
                     },
                     shape = RoundedCornerShape(16.dp),
-                    color = if (disabled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.5.dp, if (disabled) Color.Transparent else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                    color = if (disabled) Color(0xFF10141E) else Color(0xFF182235),
+                    border = BorderStroke(1.5.dp, if (disabled) Color.Transparent else VaultPalette.Gold.copy(alpha = 0.40f)),
+                    shadowElevation = if (disabled) 0.dp else 5.dp,
+                    modifier = Modifier.fillMaxWidth().height(56.dp)
                 ) {
-                    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(shape = CircleShape, color = accent.copy(alpha = if (disabled) 0.08f else 0.18f), modifier = Modifier.size(30.dp)) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (disabled) Color(0xFF1E293B) else VaultPalette.Gold,
+                            modifier = Modifier.size(32.dp)
+                        ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("${'A' + idx}", fontSize = 13.sp, fontWeight = FontWeight.Black, color = accent)
+                                Text("${'A' + idx}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = if (disabled) Color(0xFF64748B) else Color(0xFF0B0E14))
                             }
                         }
-                        Text(if (disabled) "Eliminated" else opt, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = if (disabled) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface)
+                        Text(if (disabled) "Eliminated" else opt, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (disabled) Color(0xFF475569) else Color.White)
                     }
                 }
             }
@@ -436,8 +518,9 @@ fun OfflineTriviaEngine(game: VaultGame, store: TopGamesStore) {
                 hiddenWrong = hiddenWrong + wrongs; store.playTap()
             },
             enabled = hiddenWrong.size < 2,
-            modifier = Modifier.fillMaxWidth().height(42.dp),
-            shape = RoundedCornerShape(12.dp)
-        ) { Text("50 / 50 Lifeline", fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
+            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+            modifier = Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("50 / 50 Lifeline", fontSize = 13.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold) }
     }
 }

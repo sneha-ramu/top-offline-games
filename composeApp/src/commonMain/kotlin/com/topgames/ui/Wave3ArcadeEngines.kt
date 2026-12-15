@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -313,34 +314,65 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
-                // Starfield dots
-                for (s in 0 until 26) {
+                // Deep space nebula radial lighting
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF1A103D), Color(0xFF0A0D1E), Color(0xFF04060D)),
+                        center = Offset(w * 0.5f, h * 0.25f),
+                        radius = maxOf(w, h) * 0.85f
+                    )
+                )
+                // Multi-depth twinkling starfield
+                for (s in 0 until 42) {
                     val sx = ((s * 73 + game.variantIndex * 19) % 100) / 100f * w
-                    val sy = ((s * 41 + 17) % 100) / 100f * h
-                    drawCircle(Color.White.copy(alpha = 0.25f), radius = 2f, center = Offset(sx, sy))
+                    val sy = ((s * 41 + s * 7 + 17) % 100) / 100f * h
+                    val rStar = if (s % 5 == 0) 2.6f else 1.4f
+                    drawCircle(Color.White.copy(alpha = if (s % 4 == 0) 0.65f else 0.28f), radius = rStar, center = Offset(sx, sy))
                 }
-                // Enemies
+                // 4-Layer Armored Alien Squadron
                 enemies.forEach { e ->
-                    val cx = e.x * w; val cy = e.y * h; val r = size.minDimension * 0.045f
-                    drawRoundRect(e.color, Offset(cx - r, cy - r * 0.7f), Size(r * 2f, r * 1.4f), CornerRadius(8f, 8f))
-                    drawCircle(Color.White, radius = r * 0.26f, center = Offset(cx - r * 0.35f, cy))
-                    drawCircle(Color.White, radius = r * 0.26f, center = Offset(cx + r * 0.35f, cy))
+                    val cx = e.x * w; val cy = e.y * h; val r = size.minDimension * 0.048f
+                    drawCircle(e.color.copy(alpha = 0.26f), radius = r * 1.45f, center = Offset(cx, cy))
+                    // Wing pods
+                    drawRoundRect(
+                        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), e.color, Color(0xFF0F172A))),
+                        Offset(cx - r * 1.05f, cy - r * 0.55f),
+                        Size(r * 2.1f, r * 1.15f),
+                        CornerRadius(r * 0.55f, r * 0.55f)
+                    )
+                    // Cockpit dome
+                    drawCircle(Color(0xFF0B0E14), radius = r * 0.45f, center = Offset(cx, cy - r * 0.15f))
+                    drawCircle(Color(0xFF38BDF8), radius = r * 0.26f, center = Offset(cx, cy - r * 0.15f))
+                    drawCircle(Color.White.copy(alpha = 0.8f), radius = r * 0.10f, center = Offset(cx - r * 0.08f, cy - r * 0.22f))
+                    if (e.hp > 1) {
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.75f), radius = r * 1.2f, center = Offset(cx, cy), style = Stroke(2f))
+                    }
                 }
-                // Lasers
+                // Twin-Glow Plasma Laser Bolts
                 bolts.forEach { b ->
-                    drawLine(VaultPalette.Gold, Offset(b.x * w, b.y * h), Offset(b.x * w, b.y * h - 18f), strokeWidth = 5f, cap = StrokeCap.Round)
+                    val bx = b.x * w; val by = b.y * h
+                    drawLine(VaultPalette.Gold.copy(alpha = 0.42f), Offset(bx, by + 4f), Offset(bx, by - 22f), strokeWidth = 11f, cap = StrokeCap.Round)
+                    drawLine(Color.White, Offset(bx, by + 2f), Offset(bx, by - 20f), strokeWidth = 4f, cap = StrokeCap.Round)
                 }
-                // Player starfighter triangle
-                val sx = shipX * w; val sy = h * 0.87f; val sr = size.minDimension * 0.062f
+                // 4-Layer Swept-Wing Twin-Thruster Starfighter
+                val sx = shipX * w; val sy = h * 0.87f; val sr = size.minDimension * 0.068f
+                // Twin engine glow flames
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.55f), radius = sr * 0.42f, center = Offset(sx - sr * 0.35f, sy + sr * 0.72f))
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.55f), radius = sr * 0.42f, center = Offset(sx + sr * 0.35f, sy + sr * 0.72f))
                 val ship = Path().apply {
-                    moveTo(sx, sy - sr)
-                    lineTo(sx - sr * 0.9f, sy + sr * 0.75f)
-                    lineTo(sx, sy + sr * 0.35f)
-                    lineTo(sx + sr * 0.9f, sy + sr * 0.75f)
+                    moveTo(sx, sy - sr * 1.15f)
+                    lineTo(sx - sr * 1.05f, sy + sr * 0.72f)
+                    lineTo(sx - sr * 0.32f, sy + sr * 0.45f)
+                    lineTo(sx, sy + sr * 0.70f)
+                    lineTo(sx + sr * 0.32f, sy + sr * 0.45f)
+                    lineTo(sx + sr * 1.05f, sy + sr * 0.72f)
                     close()
                 }
-                drawPath(ship, accent)
-                drawPath(ship, Color.White, style = Stroke(2f))
+                drawPath(ship, Brush.verticalGradient(listOf(Color.White, accent, Color(0xFF1E293B)), startY = sy - sr, endY = sy + sr))
+                drawPath(ship, Color.White.copy(alpha = 0.85f), style = Stroke(2.2f))
+                // Glowing cockpit canopy
+                drawOval(Color(0xFF38BDF8), Offset(sx - sr * 0.18f, sy - sr * 0.45f), Size(sr * 0.36f, sr * 0.62f))
+                drawCircle(Color.White.copy(alpha = 0.85f), radius = sr * 0.08f, center = Offset(sx - sr * 0.05f, sy - sr * 0.25f))
             }
         }
         Button(
@@ -442,23 +474,51 @@ fun LaneRunnerEngine(game: VaultGame, store: TopGamesStore) {
                     }
             ) {
                 val w = size.width; val h = size.height; val lw = w / laneCount
+                // Cyber-asphalt gradient highway
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0A0F1F), Color(0xFF151E34), Color(0xFF0B0E18))))
+                // Neon outer guardrails
+                drawLine(accent.copy(alpha = 0.7f), Offset(6f, 0f), Offset(6f, h), strokeWidth = 4f)
+                drawLine(accent.copy(alpha = 0.7f), Offset(w - 6f, 0f), Offset(w - 6f, h), strokeWidth = 4f)
                 for (i in 1 until laneCount) {
-                    drawLine(Color.White.copy(alpha = 0.16f), Offset(i * lw, 0f), Offset(i * lw, h), strokeWidth = 2.5f)
+                    var dashY = 0f
+                    while (dashY < h) {
+                        drawLine(Color.White.copy(alpha = 0.25f), Offset(i * lw, dashY), Offset(i * lw, dashY + 26f), strokeWidth = 3f, cap = StrokeCap.Round)
+                        dashY += 52f
+                    }
                 }
                 items.forEach { it ->
                     val cx = (it.lane + 0.5f) * lw; val cy = it.y * h
                     if (it.isCoin) {
-                        drawCircle(VaultPalette.Gold, radius = lw * 0.22f, center = Offset(cx, cy))
-                        drawCircle(Color.White.copy(alpha = 0.7f), radius = lw * 0.09f, center = Offset(cx - 4f, cy - 4f))
+                        val cr = lw * 0.24f
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.32f), radius = cr * 1.45f, center = Offset(cx, cy))
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(cx - cr * 0.25f, cy - cr * 0.25f), radius = cr * 1.3f), radius = cr, center = Offset(cx, cy))
+                        drawCircle(Color.White.copy(alpha = 0.85f), radius = cr * 0.28f, center = Offset(cx - cr * 0.28f, cy - cr * 0.28f))
                     } else {
-                        drawRoundRect(VaultPalette.Coral, Offset(cx - lw * 0.34f, cy - 18f), Size(lw * 0.68f, 36f), CornerRadius(10f, 10f))
-                        drawRoundRect(Color.White.copy(alpha = 0.6f), Offset(cx - lw * 0.34f, cy - 18f), Size(lw * 0.68f, 36f), CornerRadius(10f, 10f), style = Stroke(2f))
+                        val bw = lw * 0.72f; val bh = 38f
+                        drawRoundRect(Color.Black.copy(alpha = 0.45f), Offset(cx - bw / 2f + 2f, cy - bh / 2f + 4f), Size(bw, bh), CornerRadius(11f, 11f))
+                        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B))), Offset(cx - bw / 2f, cy - bh / 2f), Size(bw, bh), CornerRadius(11f, 11f))
+                        drawRoundRect(Color.White.copy(alpha = 0.7f), Offset(cx - bw / 2f, cy - bh / 2f), Size(bw, bh), CornerRadius(11f, 11f), style = Stroke(2f))
+                        drawRoundRect(VaultPalette.Gold.copy(alpha = 0.75f), Offset(cx - bw * 0.36f, cy - 4f), Size(bw * 0.72f, 8f), CornerRadius(4f, 4f))
                     }
                 }
-                // Player runner vehicle/craft
+                // 4-Layer Neon Cyber-Racer with headlight cones & thruster flame
                 val px = (playerLane + 0.5f) * lw; val py = h * 0.83f
-                drawRoundRect(accent, Offset(px - lw * 0.30f, py - 24f), Size(lw * 0.60f, 48f), CornerRadius(14f, 14f))
-                drawCircle(Color.White, radius = 8f, center = Offset(px, py - 6f))
+                val rw = lw * 0.56f; val rh = 58f
+                // Headlight beam cone
+                val beam = Path().apply {
+                    moveTo(px - rw * 0.35f, py - rh * 0.5f)
+                    lineTo(px - rw * 0.75f, py - rh * 1.75f)
+                    lineTo(px + rw * 0.75f, py - rh * 1.75f)
+                    lineTo(px + rw * 0.35f, py - rh * 0.5f)
+                    close()
+                }
+                drawPath(beam, Brush.verticalGradient(listOf(Color.Transparent, Color(0x4438BDF8)), startY = py - rh * 1.75f, endY = py - rh * 0.5f))
+                // Exhaust glow
+                drawCircle(VaultPalette.Gold.copy(alpha = 0.6f), radius = 14f, center = Offset(px, py + rh * 0.55f))
+                drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(px - rw / 2f + 3f, py - rh / 2f + 5f), Size(rw, rh), CornerRadius(16f, 16f))
+                drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), accent, Color(0xFF0F172A))), Offset(px - rw / 2f, py - rh / 2f), Size(rw, rh), CornerRadius(16f, 16f))
+                drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(px - rw / 2f, py - rh / 2f), Size(rw, rh), CornerRadius(16f, 16f), style = Stroke(2.2f))
+                drawRoundRect(Color(0xFF0B0E14), Offset(px - rw * 0.32f, py - rh * 0.24f), Size(rw * 0.64f, rh * 0.36f), CornerRadius(8f, 8f))
             }
         }
         Button(
@@ -553,7 +613,8 @@ fun BubbleCannonEngine(game: VaultGame, store: TopGamesStore) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(20.dp),
             color = Color(0xFF0A1328),
-            border = BorderStroke(2.dp, accent.copy(alpha = 0.65f))
+            border = BorderStroke(2.dp, accent.copy(alpha = 0.65f)),
+            shadowElevation = 10.dp
         ) {
             Canvas(
                 modifier = Modifier.fillMaxSize().pointerInput(game.id, level) {
@@ -569,27 +630,47 @@ fun BubbleCannonEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
-                val cw = w / cols; val ch = h * 0.088f; val r = minOf(cw, ch) * 0.44f
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF132245), Color(0xFF0A1124), Color(0xFF070B16))))
+                val cw = w / cols; val ch = h * 0.088f; val r = minOf(cw, ch) * 0.45f
+                fun drawGlassBubble(cx: Float, cy: Float, rad: Float, col: Color) {
+                    drawCircle(Color.Black.copy(alpha = 0.36f), radius = rad * 1.02f, center = Offset(cx + 2f, cy + 3.5f))
+                    drawCircle(
+                        Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.85f), col, col.copy(alpha = 0.72f), Color(0xFF090D18)),
+                            center = Offset(cx - rad * 0.30f, cy - rad * 0.32f),
+                            radius = rad * 1.38f
+                        ),
+                        radius = rad,
+                        center = Offset(cx, cy)
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.45f), radius = rad, center = Offset(cx, cy), style = Stroke(1.6f))
+                    drawCircle(Color.White.copy(alpha = 0.82f), radius = rad * 0.24f, center = Offset(cx - rad * 0.30f, cy - rad * 0.30f))
+                }
                 for (row in 0 until rows) for (col in 0 until cols) {
                     val idx = grid[row][col]
                     if (idx >= 0) {
-                        val cx = (col + 0.5f) * cw; val cy = h * 0.04f + (row + 0.5f) * ch
-                        drawCircle(colors[idx], radius = r, center = Offset(cx, cy))
-                        drawCircle(Color.White.copy(alpha = 0.5f), radius = r * 0.28f, center = Offset(cx - r * 0.28f, cy - r * 0.28f))
+                        val cx = (col + 0.5f) * cw + if (row % 2 == 1) cw * 0.12f else 0f
+                        val cy = h * 0.04f + (row + 0.5f) * ch
+                        drawGlassBubble(cx, cy, r, colors[idx])
                     }
                 }
-                // Dotted laser aim line with bank reflection
+                // Glowing multi-bounce laser sight
                 val sx = w / 2f; val sy = h * 0.90f
                 var lx = sx; var ly = sy; var vx = cos(aimAngle).toFloat() * 18f; val vy = sin(aimAngle).toFloat() * 18f
-                for (step in 1..20) {
+                for (step in 1..22) {
                     lx += vx; ly += vy
                     if (lx < 16f) { lx = 16f; vx = abs(vx) }
                     if (lx > w - 16f) { lx = w - 16f; vx = -abs(vx) }
                     if (ly < 24f) break
-                    drawCircle(Color.White.copy(alpha = 0.72f - step * 0.025f), radius = 3.5f, center = Offset(lx, ly))
+                    val a = (0.85f - step * 0.028f).coerceAtLeast(0.15f)
+                    drawCircle(colors[shooterColor].copy(alpha = a * 0.5f), radius = 7f, center = Offset(lx, ly))
+                    drawCircle(Color.White.copy(alpha = a), radius = 3.2f, center = Offset(lx, ly))
                 }
-                drawCircle(colors[shooterColor], radius = r * 1.15f, center = Offset(sx, sy))
-                drawCircle(Color.White, radius = r * 1.15f, center = Offset(sx, sy), style = Stroke(3f))
+                // Sculpted Brass/Neon Turret Base + Loaded Glass Orb
+                drawCircle(colors[shooterColor].copy(alpha = 0.30f), radius = r * 1.85f, center = Offset(sx, sy))
+                drawCircle(Color(0xFF1E293B), radius = r * 1.52f, center = Offset(sx, sy))
+                drawCircle(VaultPalette.Gold.copy(alpha = 0.78f), radius = r * 1.52f, center = Offset(sx, sy), style = Stroke(3f))
+                drawGlassBubble(sx, sy, r * 1.18f, colors[shooterColor])
             }
         }
         Button(onClick = { fireBubble() }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
@@ -679,7 +760,8 @@ fun BallzBounceEngine(game: VaultGame, store: TopGamesStore) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(20.dp),
             color = Color(0xFF0B1020),
-            border = BorderStroke(2.dp, accent.copy(alpha = 0.65f))
+            border = BorderStroke(2.dp, accent.copy(alpha = 0.65f)),
+            shadowElevation = 10.dp
         ) {
             Canvas(
                 modifier = Modifier.fillMaxSize().pointerInput(game.id, firing) {
@@ -696,22 +778,44 @@ fun BallzBounceEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height; val bw = w / cols; val bh = h * 0.095f; val topM = h * 0.06f
+                drawRect(Brush.radialGradient(listOf(Color(0xFF19223B), Color(0xFF0A0F1D)), center = Offset(w * 0.5f, h * 0.4f), radius = maxOf(w, h) * 0.8f))
                 bricks.forEach { br ->
-                    val ratio = (br.hp / 10f).coerceIn(0.25f, 1f)
                     val col = if (br.hp >= 6) VaultPalette.Coral else if (br.hp >= 3) VaultPalette.Gold else accent
-                    drawRoundRect(col.copy(alpha = 0.88f), Offset(br.col * bw + 4f, topM + br.row * bh + 4f), Size(bw - 8f, bh - 8f), CornerRadius(9f, 9f))
-                    drawCircle(Color.White.copy(alpha = ratio * 0.45f), radius = 6f, center = Offset((br.col + 0.5f) * bw, topM + (br.row + 0.5f) * bh))
+                    val bx = br.col * bw + 4f; val by = topM + br.row * bh + 4f
+                    val brickW = bw - 8f; val brickH = bh - 8f
+                    // 1. Cast shadow
+                    drawRoundRect(Color.Black.copy(alpha = 0.42f), Offset(bx + 2f, by + 4f), Size(brickW, brickH), CornerRadius(11f, 11f))
+                    // 2. Vertical bevel gradient
+                    drawRoundRect(Brush.verticalGradient(listOf(col, col.copy(alpha = 0.7f)), startY = by, endY = by + brickH), Offset(bx, by), Size(brickW, brickH), CornerRadius(11f, 11f))
+                    // 3. Top gloss bar + glowing rim
+                    drawRoundRect(Color.White.copy(alpha = 0.34f), Offset(bx + 4f, by + 3f), Size(brickW - 8f, brickH * 0.28f), CornerRadius(6f, 6f))
+                    drawRoundRect(Color.White.copy(alpha = 0.72f), Offset(bx, by), Size(brickW, brickH), CornerRadius(11f, 11f), style = Stroke(1.8f))
+                    // 4. Tactile HP pip cluster (up to 6 bright gems)
+                    val pips = br.hp.coerceIn(1, 6)
+                    val cx = bx + brickW / 2f; val cy = by + brickH * 0.58f
+                    val spread = (pips - 1) * 7f
+                    for (p in 0 until pips) {
+                        drawCircle(Color.White, radius = 3.2f, center = Offset(cx - spread / 2f + p * 7f, cy))
+                    }
                 }
                 if (!firing) {
                     val sx = w / 2f; val sy = h * 0.88f
-                    for (k in 1..14) {
+                    for (k in 1..15) {
                         val px = sx + cos(aimAngle).toFloat() * k * 18f
                         val py = sy + sin(aimAngle).toFloat() * k * 18f
-                        if (px in 12f..(w - 12f) && py > 18f) drawCircle(Color.White.copy(alpha = 0.7f), radius = 3.5f, center = Offset(px, py))
+                        if (px in 12f..(w - 12f) && py > 18f) {
+                            drawCircle(accent.copy(alpha = 0.45f), radius = 6.5f, center = Offset(px, py))
+                            drawCircle(Color.White.copy(alpha = 0.85f), radius = 3f, center = Offset(px, py))
+                        }
                     }
-                    drawCircle(Color.White, radius = 10f, center = Offset(sx, sy))
+                    drawCircle(accent.copy(alpha = 0.4f), radius = 18f, center = Offset(sx, sy))
+                    drawCircle(Color.White, radius = 10.5f, center = Offset(sx, sy))
                 }
-                balls.forEach { b -> drawCircle(Color.White, radius = 8f, center = Offset(b.x * w, b.y * h)) }
+                balls.forEach { b ->
+                    val bp = Offset(b.x * w, b.y * h)
+                    drawCircle(accent.copy(alpha = 0.45f), radius = 14f, center = bp)
+                    drawCircle(Color.White, radius = 8f, center = bp)
+                }
             }
         }
         Button(onClick = { if (!firing) firing = true }, enabled = !firing, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {

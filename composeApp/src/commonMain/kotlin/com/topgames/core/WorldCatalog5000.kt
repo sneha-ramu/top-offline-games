@@ -431,24 +431,41 @@ object WorldCatalog5000 {
         var num = startNum
         var globalIdx = 0
 
-        // Ensure remaining specialized engines (MUSIC_INSTRUMENT, CREATIVE_ZEN_CANVAS, BALLZ_BOUNCE, STAR_BLASTER, CUBE_JUMP_DASH, LASER_OPTICS) are rotated inside their matching pillars
-        fun engineForVariant(bp: WorldEngineBlueprint, vIdx: Int): EngineFamily = when (bp.worldEngineId) {
-            "E40_ASMR_SPRINT" -> when (vIdx % 5) {
-                0 -> EngineFamily.ASMR_POP_IT_3D
-                1 -> EngineFamily.ASMR_NEWTON_CHIMES
-                2 -> EngineFamily.MUSIC_INSTRUMENT
-                3 -> EngineFamily.CREATIVE_ZEN_CANVAS
-                else -> EngineFamily.COGNITIVE_GYM
+        // Route every world variant to its authentic flagship/core engine while preserving 40/40 EngineFamily coverage
+        fun engineForVariant(bp: WorldEngineBlueprint, vIdx: Int): Pair<EngineFamily, GameId?> = when (bp.worldEngineId) {
+            "E01_CHESS" -> EngineFamily.LEGACY_FLAGSHIP to GameId.CHESS_BOT
+            "E02_DRAUGHTS" -> EngineFamily.LEGACY_FLAGSHIP to GameId.CHECKERS_BOT
+            "E04_REVERSI" -> EngineFamily.LEGACY_FLAGSHIP to GameId.REVERSI_BOT
+            "E05_MANCALA" -> EngineFamily.LEGACY_FLAGSHIP to GameId.MANCALA_KALAH
+            "E40_ASMR_SPRINT" -> when (vIdx % 7) {
+                0 -> EngineFamily.ASMR_POP_IT_3D to null
+                1 -> EngineFamily.ASMR_NEWTON_CHIMES to null
+                2 -> EngineFamily.ASMR_KINETIC_SAND to null
+                3 -> EngineFamily.MUSIC_INSTRUMENT to null
+                4 -> EngineFamily.CREATIVE_ZEN_CANVAS to null
+                5 -> EngineFamily.MATH_BLITZ to null
+                else -> EngineFamily.COGNITIVE_GYM to null
             }
-            "E31_BRICK" -> if (vIdx % 3 == 2) EngineFamily.BALLZ_BOUNCE else EngineFamily.BRICK_ARKANOID
+            "E26_LIQUID_SORT" -> EngineFamily.LEGACY_FLAGSHIP to GameId.LIQUID_SORT
+            "E15_MINESWEEPER" -> EngineFamily.LEGACY_FLAGSHIP to GameId.MINESWEEPER
+            "E16_CAGE_MATH" -> EngineFamily.GRID_DEDUCTION to null
+            "E21_CASINO_DICE" -> if (vIdx % 10 < 5) EngineFamily.DICE_STRATEGY to null else EngineFamily.BLACKJACK_CASINO to null
+            "E09_CARROM" -> if (vIdx % 8 < 5) EngineFamily.LEGACY_FLAGSHIP to GameId.CARROM_FLICK else EngineFamily.PHYSICS_LAUNCH to null
+            "E08_LUDO" -> when (vIdx % 10) {
+                0, 1, 2 -> EngineFamily.LEGACY_FLAGSHIP to GameId.LUDO_RACE
+                3 -> EngineFamily.LEGACY_FLAGSHIP to GameId.SNAKES_LADDERS
+                else -> EngineFamily.DICE_STRATEGY to null
+            }
+            "E35_AIR_HOCKEY" -> if (vIdx % 6 < 2) EngineFamily.LEGACY_FLAGSHIP to GameId.AIR_HOCKEY_2P else EngineFamily.SPLIT_PARTY_2P to null
+            "E31_BRICK" -> if (vIdx % 3 == 2) EngineFamily.BALLZ_BOUNCE to null else EngineFamily.BRICK_ARKANOID to null
             "E34_REFLEX" -> when (vIdx % 3) {
-                0 -> EngineFamily.LANE_RUNNER
-                1 -> EngineFamily.STAR_BLASTER
-                else -> EngineFamily.CUBE_JUMP_DASH
+                0 -> EngineFamily.LANE_RUNNER to null
+                1 -> EngineFamily.STAR_BLASTER to null
+                else -> EngineFamily.CUBE_JUMP_DASH to null
             }
-            "E17_LOOP_BRIDGE" -> if (vIdx % 4 == 3) EngineFamily.LASER_OPTICS else EngineFamily.PATTERN_CONNECT
-            "E38_KIDS_ART" -> if (vIdx % 3 == 2) EngineFamily.KIDS_TRACING_PAD else EngineFamily.KIDS_TAP_COLORING
-            else -> bp.engineFamily
+            "E17_LOOP_BRIDGE" -> if (vIdx % 4 == 3) EngineFamily.LASER_OPTICS to null else EngineFamily.PATTERN_CONNECT to null
+            "E38_KIDS_ART" -> if (vIdx % 3 == 2) EngineFamily.KIDS_TRACING_PAD to null else EngineFamily.KIDS_TAP_COLORING to null
+            else -> bp.engineFamily to null
         }
 
         for (bp in blueprints) {
@@ -466,7 +483,7 @@ object WorldCatalog5000 {
                 }
                 seenTitles += title
 
-                val eng = engineForVariant(bp, vIdx)
+                val (eng, legacyId) = engineForVariant(bp, vIdx)
                 val code = "G${num.toString().padStart(4, '0')}"
                 out += VaultGame(
                     id = "w_${code.lowercase()}",
@@ -479,6 +496,7 @@ object WorldCatalog5000 {
                     musicProfile = bp.musicProfile,
                     artworkKind = bp.artworkKind,
                     engineFamily = eng,
+                    legacyGameId = legacyId,
                     variantIndex = vIdx + 1,
                     variantTag = bp.variantTag,
                     supportsThinkingBot = bp.category == GameCategory.BOARD_BOT,

@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,8 +35,11 @@ import com.topgames.core.VaultGame
 import com.topgames.core.currentEpochMillis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.random.Random
 
 // ==================== WAVE 4 ENGINE 7: GOMOKU / CONNECT-N GOBAN (AI BOT + 2P PASS) ====================
@@ -141,12 +145,20 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
         VaultStatBar(listOf("Goal" to "$winLen in a Row", "Board" to "${gridDim}×${gridDim}", "Turn" to if (p1Turn) "Black" else "White"))
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 390.dp)
-            val boardBg = if (game.variantIndex % 3 == 0) Color(0xFFD9A66C) else if (game.variantIndex % 3 == 1) Color(0xFF0E2920) else Color(0xFF141B30)
-            val lineCol = if (game.variantIndex % 3 == 0) Color(0xFF5C3A16) else Color.White.copy(alpha = 0.25f)
-            Surface(modifier = Modifier.size(side), shape = RoundedCornerShape(16.dp), color = boardBg, border = BorderStroke(2.5.dp, accent)) {
+            val side = minOf(maxWidth, maxHeight, 396.dp)
+            val isWood = game.variantIndex % 3 == 0
+            val boardBg = if (isWood) Color(0xFFD9A66C) else if (game.variantIndex % 3 == 1) Color(0xFF0E2920) else Color(0xFF141B30)
+            val boardEdge = if (isWood) Color(0xFFB37B3E) else if (game.variantIndex % 3 == 1) Color(0xFF071712) else Color(0xFF0B1020)
+            val lineCol = if (isWood) Color(0xFF4A2B0E) else Color.White.copy(alpha = 0.28f)
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+                shadowElevation = 14.dp
+            ) {
                 Canvas(
-                    modifier = Modifier.fillMaxSize().pointerInput(game.id, gridDim, p1Turn, vsBot, done) {
+                    modifier = Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(12.dp)).pointerInput(game.id, gridDim, p1Turn, vsBot, done) {
                         detectTapGestures { off ->
                             if (done || (vsBot && !p1Turn)) return@detectTapGestures
                             val step = size.width / gridDim
@@ -155,32 +167,65 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
                     }
                 ) {
                     val step = size.width / gridDim
+                    // Kaya wood / velvet radial sheen surface
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(boardBg, boardEdge),
+                            center = Offset(size.width * 0.45f, size.height * 0.35f),
+                            radius = size.maxDimension * 0.85f
+                        )
+                    )
+                    // Subtle wood grain lines
+                    if (isWood) {
+                        for (g in 0 until 22) {
+                            val gy = (g + 0.5f) * (size.height / 22f)
+                            drawLine(Color(0x185C3A16), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.4f)
+                        }
+                    }
+                    // Grid lines
                     for (i in 0 until gridDim) {
                         val p = (i + 0.5f) * step
-                        drawLine(lineCol, Offset(step * 0.5f, p), Offset(size.width - step * 0.5f, p), strokeWidth = 1.6f)
-                        drawLine(lineCol, Offset(p, step * 0.5f), Offset(p, size.height - step * 0.5f), strokeWidth = 1.6f)
+                        drawLine(lineCol, Offset(step * 0.5f, p), Offset(size.width - step * 0.5f, p), strokeWidth = 1.7f)
+                        drawLine(lineCol, Offset(p, step * 0.5f), Offset(p, size.height - step * 0.5f), strokeWidth = 1.7f)
                     }
+                    // Traditional Hoshi star points
+                    val mid = gridDim / 2
+                    val hoshi = if (gridDim >= 9) listOf(2 to 2, 2 to (gridDim - 3), (gridDim - 3) to 2, (gridDim - 3) to (gridDim - 3), mid to mid) else listOf(mid to mid)
+                    hoshi.forEach { (hr, hc) ->
+                        drawCircle(lineCol, radius = 3.8f, center = Offset((hc + 0.5f) * step, (hr + 0.5f) * step))
+                    }
+                    // 4-Layer 3D Shaded Go/Gomoku Stones
                     for (r in 0 until gridDim) for (c in 0 until gridDim) {
                         val v = board[r][c]
                         if (v != 0) {
-                            val cx = (c + 0.5f) * step; val cy = (r + 0.5f) * step; val rad = step * 0.42f
-                            drawCircle(Color.Black.copy(alpha = 0.28f), radius = rad, center = Offset(cx + 1.5f, cy + 2f))
-                            drawCircle(if (v == 1) Color(0xFF111827) else Color(0xFFF8FAFC), radius = rad, center = Offset(cx, cy))
+                            val cx = (c + 0.5f) * step; val cy = (r + 0.5f) * step; val rad = step * 0.44f
+                            // 1. Cast shadow
+                            drawCircle(Color.Black.copy(alpha = 0.42f), radius = rad * 1.02f, center = Offset(cx + 2.2f, cy + 3.2f))
+                            // 2. Curved dome radial fill
+                            val stoneBrush = if (v == 1) {
+                                Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF1E293B), Color(0xFF090D16)), center = Offset(cx - rad * 0.3f, cy - rad * 0.3f), radius = rad * 1.35f)
+                            } else {
+                                Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)), center = Offset(cx - rad * 0.3f, cy - rad * 0.3f), radius = rad * 1.35f)
+                            }
+                            drawCircle(stoneBrush, radius = rad, center = Offset(cx, cy))
+                            // 3. Specular reflection crescent
+                            drawCircle(Color.White.copy(alpha = if (v == 1) 0.28f else 0.72f), radius = rad * 0.24f, center = Offset(cx - rad * 0.28f, cy - rad * 0.28f))
+                            // 4. Last move gold halo
                             if (lastMove == (r to c)) {
-                                drawCircle(accent, radius = rad * 0.35f, center = Offset(cx, cy))
+                                drawCircle(VaultPalette.Gold, radius = rad * 0.38f, center = Offset(cx, cy), style = Stroke(2.4f))
                             }
                         }
                     }
                 }
             }
         }
-        OutlinedButton(onClick = { reset(vsBot) }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
+        OutlinedButton(onClick = { reset(vsBot) }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
             Text("New ${game.title} Match", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-// ==================== WAVE 4 ENGINE 8: HEX / TERRITORY CONQUEST (AI + 2P FLIP) ====================
+// ==================== WAVE 4 ENGINE 8: TRUE HONEYCOMB HEX TERRITORY CONQUEST (AI + 2P FLIP) ====================
 @Composable
 fun HexTerritoryEngine(game: VaultGame, store: TopGamesStore) {
     val dim = game.variantTag.toIntOrNull()?.coerceIn(6, 8) ?: 7
@@ -194,7 +239,7 @@ fun HexTerritoryEngine(game: VaultGame, store: TopGamesStore) {
         val next = b.map { it.toMutableList() }
         next[r][c] = who
         val opp = 3 - who
-        // Tactical flank: convert orthogonally adjacent opponent tiles if they touch >=2 of my tiles!
+        // Tactical flank: convert adjacent opponent hex tiles if they touch >=2 of my tiles!
         for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
             val nr = r + dr; val nc = c + dc
             if (nr in 0 until dim && nc in 0 until dim && next[nr][nc] == opp) {
@@ -255,28 +300,97 @@ fun HexTerritoryEngine(game: VaultGame, store: TopGamesStore) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Pass & Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface) }
             }
         }
-        VaultStatBar(listOf("P1 Tiles" to "$p1Cnt", (if (vsBot) "Bot Tiles" else "P2 Tiles") to "$p2Cnt", "Turn" to if (p1Turn) "P1" else if (vsBot) "Bot" else "P2"))
+        VaultStatBar(listOf("P1 Hexes" to "$p1Cnt", (if (vsBot) "Bot Hexes" else "P2 Hexes") to "$p2Cnt", "Turn" to if (p1Turn) "P1" else if (vsBot) "Bot" else "P2"))
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 370.dp)
-            Column(Modifier.size(side), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (r in 0 until dim) {
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (c in 0 until dim) {
-                            val v = board[r][c]
-                            val bg = when (v) { 1 -> accent; 2 -> VaultPalette.Coral; else -> MaterialTheme.colorScheme.surface }
-                            Box(
-                                modifier = Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(9.dp))
-                                    .background(bg)
-                                    .border(1.dp, if (v == 0) MaterialTheme.colorScheme.outline else Color.White.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
-                                    .clickable(enabled = !done && v == 0 && (p1Turn || !vsBot)) { playMove(r, c) }
-                            )
+        // True 3D Beveled Honeycomb Hexagonal Board Canvas
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF0D1422),
+            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp
+        ) {
+            Canvas(
+                modifier = Modifier.fillMaxSize().pointerInput(game.id, dim, board, p1Turn, vsBot, done) {
+                    detectTapGestures { tap ->
+                        if (done || (vsBot && !p1Turn)) return@detectTapGestures
+                        val w = size.width; val h = size.height
+                        val colsSpan = dim + (dim - 1) * 0.5f + 0.6f
+                        val hexW = (w * 0.90f) / colsSpan
+                        val hexR = minOf(hexW / 1.732f, (h * 0.86f) / (dim * 1.5f + 0.6f))
+                        val dxStep = hexR * 1.732f
+                        val dyStep = hexR * 1.50f
+                        val totalW = (dim - 1) * dxStep + (dim - 1) * (dxStep * 0.5f)
+                        val totalH = (dim - 1) * dyStep
+                        val startX = (w - totalW) / 2f
+                        val startY = (h - totalH) / 2f
+                        var bestCell: Pair<Int, Int>? = null
+                        var bestDist = hexR * 0.95f
+                        for (r in 0 until dim) for (c in 0 until dim) {
+                            val cx = startX + c * dxStep + r * (dxStep * 0.5f)
+                            val cy = startY + r * dyStep
+                            val d = hypot(tap.x - cx, tap.y - cy)
+                            if (d < bestDist) { bestDist = d; bestCell = r to c }
                         }
+                        bestCell?.let { (r, c) -> playMove(r, c) }
+                    }
+                }
+            ) {
+                val w = size.width; val h = size.height
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF1A263D), Color(0xFF0B0E14)),
+                        center = Offset(w * 0.5f, h * 0.45f),
+                        radius = maxOf(w, h) * 0.75f
+                    )
+                )
+                val colsSpan = dim + (dim - 1) * 0.5f + 0.6f
+                val hexW = (w * 0.90f) / colsSpan
+                val hexR = minOf(hexW / 1.732f, (h * 0.86f) / (dim * 1.5f + 0.6f))
+                val dxStep = hexR * 1.732f
+                val dyStep = hexR * 1.50f
+                val totalW = (dim - 1) * dxStep + (dim - 1) * (dxStep * 0.5f)
+                val totalH = (dim - 1) * dyStep
+                val startX = (w - totalW) / 2f
+                val startY = (h - totalH) / 2f
+
+                fun hexPath(cx: Float, cy: Float, rad: Float): Path = Path().apply {
+                    for (k in 0 until 6) {
+                        val ang = ((60 * k - 30) * PI / 180.0)
+                        val px = cx + (cos(ang) * rad).toFloat()
+                        val py = cy + (sin(ang) * rad).toFloat()
+                        if (k == 0) moveTo(px, py) else lineTo(px, py)
+                    }
+                    close()
+                }
+
+                // Glowing territory edge bars (P1 Gold Top/Bottom, P2 Coral Left/Right)
+                drawLine(VaultPalette.Gold.copy(alpha = 0.65f), Offset(startX - hexR * 0.5f, startY - hexR * 1.25f), Offset(startX + (dim - 1) * dxStep + hexR * 0.5f, startY - hexR * 1.25f), strokeWidth = 5f, cap = StrokeCap.Round)
+                drawLine(VaultPalette.Gold.copy(alpha = 0.65f), Offset(startX + (dim - 1) * (dxStep * 0.5f) - hexR * 0.5f, startY + totalH + hexR * 1.25f), Offset(startX + totalW + hexR * 0.5f, startY + totalH + hexR * 1.25f), strokeWidth = 5f, cap = StrokeCap.Round)
+
+                for (r in 0 until dim) for (c in 0 until dim) {
+                    val cx = startX + c * dxStep + r * (dxStep * 0.5f)
+                    val cy = startY + r * dyStep
+                    val v = board[r][c]
+                    val rad = hexR * 0.90f
+                    // 1. Cast drop shadow
+                    drawPath(hexPath(cx + 1.5f, cy + 3f, rad), Color.Black.copy(alpha = 0.45f))
+                    // 2. Beveled radial hex fill
+                    val fillBrush = when (v) {
+                        1 -> Brush.radialGradient(listOf(Color(0xFFFDE68A), accent, Color(0xFF0369A1)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
+                        2 -> Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
+                        else -> Brush.radialGradient(listOf(Color(0xFF28354D), Color(0xFF161F31)), center = Offset(cx - rad * 0.2f, cy - rad * 0.2f), radius = rad * 1.3f)
+                    }
+                    drawPath(hexPath(cx, cy, rad), fillBrush)
+                    // 3. Inner bevel stroke + active specular
+                    drawPath(hexPath(cx, cy, rad), if (v == 0) Color(0xFF475569).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.65f), style = Stroke(if (v == 0) 1.6f else 2.2f))
+                    if (v != 0) {
+                        drawCircle(Color.White.copy(alpha = 0.35f), radius = rad * 0.24f, center = Offset(cx - rad * 0.22f, cy - rad * 0.24f))
                     }
                 }
             }
         }
-        Text("Surround an enemy tile on 2+ sides to capture it!", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("Tap any hex to claim territory — surround opponent hexes on 2+ sides to capture!", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -384,7 +498,7 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFF0E1B16), border = BorderStroke(2.dp, accent.copy(alpha = 0.65f))) {
+        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(18.dp), color = Color(0xFF0E1B16), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.55f)), shadowElevation = 10.dp) {
             Canvas(
                 modifier = Modifier.fillMaxSize().pointerInput(game.id, selectedType, gold, towers) {
                     detectTapGestures { off ->
@@ -399,34 +513,86 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
+                // Rich tactical emerald-meadow terrain gradient
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color(0xFF193528), Color(0xFF0C1A14)),
+                        center = Offset(w * 0.5f, h * 0.45f),
+                        radius = maxOf(w, h) * 0.8f
+                    )
+                )
+                // Decorative forest shrubs
+                listOf(Offset(0.12f, 0.34f), Offset(0.88f, 0.66f), Offset(0.14f, 0.07f), Offset(0.86f, 0.92f)).forEach { tree ->
+                    val tp = Offset(tree.x * w, tree.y * h)
+                    drawCircle(Color.Black.copy(alpha = 0.30f), radius = 18f, center = Offset(tp.x + 3f, tp.y + 4f))
+                    drawCircle(Color(0xFF14532D), radius = 16f, center = tp)
+                    drawCircle(Color(0xFF22C55E).copy(alpha = 0.35f), radius = 10f, center = Offset(tp.x - 3f, tp.y - 3f))
+                }
                 val road = Path().apply {
                     pathPts.forEachIndexed { idx, pt -> if (idx == 0) moveTo(pt.x * w, pt.y * h) else lineTo(pt.x * w, pt.y * h) }
                 }
-                drawPath(road, Color(0xFF3F2E21), style = Stroke(32f, cap = StrokeCap.Round))
-                drawPath(road, Color(0xFF785A3A), style = Stroke(22f, cap = StrokeCap.Round))
+                // 3-Layer Stone Curbed Road
+                drawPath(road, Color(0xFF231810), style = Stroke(38f, cap = StrokeCap.Round))
+                drawPath(road, Color(0xFF6B4F35), style = Stroke(30f, cap = StrokeCap.Round))
+                drawPath(road, Color(0xFF9A7856), style = Stroke(22f, cap = StrokeCap.Round))
+                drawPath(road, Color(0x44FDE68A), style = Stroke(2.5f, cap = StrokeCap.Round))
 
-                // Build pads
+                // Spawn Portal & Citadel Gate
+                val startPt = Offset(pathPts.first().x * w, pathPts.first().y * h)
+                val endPt = Offset(pathPts.last().x * w, pathPts.last().y * h)
+                drawCircle(VaultPalette.Coral.copy(alpha = 0.35f), radius = 20f, center = startPt)
+                drawCircle(VaultPalette.Coral, radius = 10f, center = startPt)
+                drawCircle(VaultPalette.Gold.copy(alpha = 0.35f), radius = 22f, center = endPt)
+                drawCircle(VaultPalette.Gold, radius = 12f, center = endPt)
+                drawCircle(Color.White, radius = 5f, center = endPt)
+
+                // Build pads & 4-Layer Sculpted Towers
                 pads.forEachIndexed { idx, p ->
                     val pt = Offset(p.x * w, p.y * h)
                     val built = towers.firstOrNull { it.padIdx == idx }
                     if (built == null) {
-                        drawCircle(Color.White.copy(alpha = 0.14f), radius = 20f, center = pt)
-                        drawCircle(accent.copy(alpha = 0.7f), radius = 20f, center = pt, style = Stroke(2f))
+                        drawCircle(Color.Black.copy(alpha = 0.35f), radius = 22f, center = Offset(pt.x + 2f, pt.y + 3f))
+                        drawCircle(Color(0xFF1E293B), radius = 21f, center = pt)
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.65f), radius = 21f, center = pt, style = Stroke(2f))
+                        drawLine(VaultPalette.Gold.copy(alpha = 0.7f), Offset(pt.x - 7f, pt.y), Offset(pt.x + 7f, pt.y), strokeWidth = 2.5f, cap = StrokeCap.Round)
+                        drawLine(VaultPalette.Gold.copy(alpha = 0.7f), Offset(pt.x, pt.y - 7f), Offset(pt.x, pt.y + 7f), strokeWidth = 2.5f, cap = StrokeCap.Round)
                     } else {
                         val col = when (built.type) { 2 -> VaultPalette.Coral; 1 -> VaultPalette.Sky; else -> VaultPalette.Gold }
-                        drawCircle(col, radius = 20f, center = pt)
-                        drawCircle(Color.White, radius = 7f, center = pt)
+                        // Subtle range ring
+                        drawCircle(col.copy(alpha = 0.12f), radius = w * 0.25f, center = pt, style = Stroke(1.2f))
+                        // Stone tower base shadow + octagon plinth
+                        drawCircle(Color.Black.copy(alpha = 0.45f), radius = 24f, center = Offset(pt.x + 2.5f, pt.y + 3.5f))
+                        drawCircle(Color(0xFF334155), radius = 23f, center = pt)
+                        drawCircle(
+                            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), col, Color(0xFF0F172A)), center = Offset(pt.x - 6f, pt.y - 6f), radius = 24f),
+                            radius = 19f,
+                            center = pt
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.75f), radius = 19f, center = pt, style = Stroke(1.8f))
+                        drawCircle(Color.White, radius = 6.5f, center = pt)
                     }
                 }
-                // Laser / arrow shots
+                // Glowing Plasma / Frost / Cannon Beams
                 beams.forEach { (a, b) ->
-                    drawLine(VaultPalette.Gold, Offset(a.x * w, a.y * h), Offset(b.x * w, b.y * h), strokeWidth = 3.5f, cap = StrokeCap.Round)
+                    val pa = Offset(a.x * w, a.y * h); val pb = Offset(b.x * w, b.y * h)
+                    drawLine(VaultPalette.Gold.copy(alpha = 0.35f), pa, pb, strokeWidth = 9f, cap = StrokeCap.Round)
+                    drawLine(Color.White, pa, pb, strokeWidth = 3f, cap = StrokeCap.Round)
                 }
-                // Creeps
+                // 4-Layer Armored Creeps with live HP bars
                 creeps.forEach { c ->
                     val pt = samplePath(c.progress)
-                    drawCircle(VaultPalette.Coral, radius = 12f, center = Offset(pt.x * w, pt.y * h))
-                    drawCircle(Color.White, radius = 4f, center = Offset(pt.x * w, pt.y * h))
+                    val cp = Offset(pt.x * w, pt.y * h)
+                    drawCircle(Color.Black.copy(alpha = 0.4f), radius = 13f, center = Offset(cp.x + 2f, cp.y + 3f))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF7F1D1D)), center = Offset(cp.x - 4f, cp.y - 4f), radius = 14f),
+                        radius = 12.5f,
+                        center = cp
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.85f), radius = 4f, center = Offset(cp.x - 3f, cp.y - 3f))
+                    // Live HP bar above creep
+                    val frac = (c.hp.toFloat() / c.maxHp.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    drawRect(Color(0xCC0B0E14), Offset(cp.x - 14f, cp.y - 21f), Size(28f, 5f))
+                    drawRect(if (frac > 0.45f) VaultPalette.Emerald else VaultPalette.Gold, Offset(cp.x - 13f, cp.y - 20f), Size(26f * frac, 3f))
                 }
             }
         }
@@ -494,26 +660,40 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
 
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF0E2920),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth().height(216.dp)
+                shape = RoundedCornerShape(26.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 14.dp,
+                modifier = Modifier.fillMaxWidth().height(236.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    dice.forEachIndexed { idx, face ->
-                        Real3DTumblingDie(
-                            value = face,
-                            rolling = rolling,
-                            rollSeq = rollSeq + idx * 0,
-                            accent = accent,
-                            enabled = !rolling,
-                            size = if (diceCount == 2) 92.dp else 62.dp,
-                            onRoll = { rollNow() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(10.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color(0xFF14533A), Color(0xFF0A2E20), Color(0xFF061B12))
+                            )
                         )
+                        .border(1.5.dp, VaultPalette.Gold.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        dice.forEachIndexed { idx, face ->
+                            Real3DTumblingDie(
+                                value = face,
+                                rolling = rolling,
+                                rollSeq = rollSeq + idx * 0,
+                                accent = accent,
+                                enabled = !rolling,
+                                size = if (diceCount == 2) 96.dp else 62.dp,
+                                onRoll = { rollNow() }
+                            )
+                        }
                     }
                 }
             }

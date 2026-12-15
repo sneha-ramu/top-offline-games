@@ -1,6 +1,7 @@
 package com.topgames.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,9 +39,9 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 VaultStatBar(listOf("Focus" to "Lv.$level", "Round" to "${round + 1} / 8", "Score" to "$score"))
                 Text("Tap the INK COLOR — ignore what the word says!", fontSize = 12.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(2.dp, accent), modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(palette[wordIdx].first, fontSize = 48.sp, fontWeight = FontWeight.Black, color = palette[inkIdx].second)
+                Surface(shape = RoundedCornerShape(26.dp), color = Color(0xFF111827), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.65f)), shadowElevation = 12.dp, modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(palette[inkIdx].second.copy(alpha = 0.16f), Color(0xFF0B0E14)))), contentAlignment = Alignment.Center) {
+                        Text(palette[wordIdx].first, fontSize = 54.sp, fontWeight = FontWeight.Black, color = palette[inkIdx].second)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -54,9 +56,9 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = col, contentColor = Color.White),
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f).height(50.dp),
+                            modifier = Modifier.weight(1f).height(52.dp),
                             contentPadding = PaddingValues(0.dp)
-                        ) { Text(lbl, fontSize = 12.sp, fontWeight = FontWeight.Black) }
+                        ) { Text(lbl, fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
                     }
                 }
             }
@@ -74,23 +76,27 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
                 VaultStatBar(listOf("Vision" to "Lv.$level", "Grid" to "${dim}×${dim}", "Target" to "1 Odd Shade"))
                 Text("Spot and tap the single subtly different hue tile!", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    val side = minOf(maxWidth, maxHeight, 360.dp)
-                    Column(Modifier.size(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (r in 0 until dim) {
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (c in 0 until dim) {
-                                    val idx = r * dim + c
-                                    Surface(
-                                        onClick = {
-                                            if (idx == oddIdx) {
-                                                store.recordVaultWin(game, 140 + level * 15, "Eagle Eye Lv.$level!")
-                                                level += 1
-                                            } else store.playError()
-                                        },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (idx == oddIdx) oddCol else baseCol,
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    ) {}
+                    val side = minOf(maxWidth, maxHeight, 370.dp)
+                    Surface(Modifier.size(side), shape = RoundedCornerShape(22.dp), color = Color(0xFF111827), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.5f)), shadowElevation = 12.dp) {
+                        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (r in 0 until dim) {
+                                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (c in 0 until dim) {
+                                        val idx = r * dim + c
+                                        Surface(
+                                            onClick = {
+                                                if (idx == oddIdx) {
+                                                    store.recordVaultWin(game, 140 + level * 15, "Eagle Eye Lv.$level!")
+                                                    level += 1
+                                                } else store.playError()
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (idx == oddIdx) oddCol else baseCol,
+                                            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.28f)),
+                                            shadowElevation = 4.dp,
+                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                        ) {}
+                                    }
                                 }
                             }
                         }
@@ -113,32 +119,35 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
             Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 VaultStatBar(listOf("Recall" to "Lv.$level", "Phase" to if (showing) "Memorize!" else "Tap Tiles", "Found" to "${found.size} / $count"))
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    val side = minOf(maxWidth, maxHeight, 350.dp)
-                    Column(Modifier.size(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (r in 0 until dim) {
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (c in 0 until dim) {
-                                    val idx = r * dim + c
-                                    val lit = (showing && idx in targets) || idx in found
-                                    Surface(
-                                        onClick = {
-                                            if (showing || idx in found) return@Surface
-                                            if (idx in targets) {
-                                                val next = found + idx; found = next; store.playGood()
-                                                if (next.size == targets.size) { store.recordVaultWin(game, 180, "Memory Lv.$level Perfect!"); level += 1 }
-                                            } else { store.playError(); showing = true; found = emptySet() }
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (lit) accent else MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.5.dp, if (lit) Color.White else MaterialTheme.colorScheme.outline),
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    ) {}
+                    val side = minOf(maxWidth, maxHeight, 366.dp)
+                    Surface(Modifier.size(side), shape = RoundedCornerShape(22.dp), color = Color(0xFF111827), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.55f)), shadowElevation = 12.dp) {
+                        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (r in 0 until dim) {
+                                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (c in 0 until dim) {
+                                        val idx = r * dim + c
+                                        val lit = (showing && idx in targets) || idx in found
+                                        Surface(
+                                            onClick = {
+                                                if (showing || idx in found) return@Surface
+                                                if (idx in targets) {
+                                                    val next = found + idx; found = next; store.playGood()
+                                                    if (next.size == targets.size) { store.recordVaultWin(game, 180, "Memory Lv.$level Perfect!"); level += 1 }
+                                                } else { store.playError(); showing = true; found = emptySet() }
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (lit) VaultPalette.Gold else Color(0xFF1E293B),
+                                            border = BorderStroke(2.dp, if (lit) Color.White else Color(0xFF334155)),
+                                            shadowElevation = if (lit) 8.dp else 2.dp,
+                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                        ) {}
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
+                OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
                     Text("Peek Pattern Again", fontWeight = FontWeight.Bold)
                 }
             }
@@ -153,28 +162,37 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
                 VaultStatBar(listOf("Stage" to "Lv.$level", "Next Tap" to "#$nextExpected", "Done" to "${nextExpected - 1} / 16"))
                 Text("Scan and tap numbers 1 → 16 in strict ascending order as fast as possible!", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    val side = minOf(maxWidth, maxHeight, 360.dp)
-                    Column(Modifier.size(side), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (r in 0 until dim) {
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (c in 0 until dim) {
-                                    val n = nums[r * dim + c]
-                                    val cleared = n < nextExpected
-                                    Surface(
-                                        onClick = {
-                                            if (n == nextExpected) {
-                                                store.playChime(440.0 + n * 28.0)
-                                                if (n == 16) { store.recordVaultWin(game, 200, "${game.title} Lv.$level Cleared!"); level += 1 }
-                                                else nextExpected += 1
-                                            } else if (!cleared) store.playError()
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (cleared) VaultPalette.Emerald.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface,
-                                        border = BorderStroke(1.5.dp, if (cleared) VaultPalette.Emerald else accent.copy(alpha = 0.6f)),
-                                        modifier = Modifier.weight(1f).fillMaxHeight()
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Text("$n", fontSize = 22.sp, fontWeight = FontWeight.Black, color = if (cleared) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface)
+                    val side = minOf(maxWidth, maxHeight, 376.dp)
+                    Surface(Modifier.size(side), shape = RoundedCornerShape(24.dp), color = Color(0xFF111827), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.6f)), shadowElevation = 14.dp) {
+                        Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (r in 0 until dim) {
+                                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (c in 0 until dim) {
+                                        val n = nums[r * dim + c]
+                                        val cleared = n < nextExpected
+                                        Surface(
+                                            onClick = {
+                                                if (n == nextExpected) {
+                                                    store.playChime(440.0 + n * 28.0)
+                                                    if (n == 16) { store.recordVaultWin(game, 200, "${game.title} Lv.$level Cleared!"); level += 1 }
+                                                    else nextExpected += 1
+                                                } else if (!cleared) store.playError()
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = if (cleared) VaultPalette.Emerald.copy(alpha = 0.25f) else Color(0xFF1B253A),
+                                            border = BorderStroke(if (cleared) 2.dp else 1.5.dp, if (cleared) VaultPalette.Emerald else accent.copy(alpha = 0.65f)),
+                                            shadowElevation = if (cleared) 1.dp else 6.dp,
+                                            modifier = Modifier.weight(1f).fillMaxHeight()
+                                        ) {
+                                            Box(
+                                                Modifier.fillMaxSize().background(
+                                                    if (cleared) Brush.verticalGradient(listOf(VaultPalette.Emerald.copy(alpha = 0.25f), VaultPalette.Emerald.copy(alpha = 0.12f)))
+                                                    else Brush.verticalGradient(listOf(Color(0xFF24324D), Color(0xFF151E30)))
+                                                ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("$n", fontSize = 24.sp, fontWeight = FontWeight.Black, color = if (cleared) VaultPalette.Emerald else Color.White)
+                                            }
                                         }
                                     }
                                 }
@@ -227,20 +245,45 @@ fun MathBlitzEngine(game: VaultGame, store: TopGamesStore) {
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Stage" to "Lv.$level", "Round" to "${round + 1} / 5", "Score" to "$score"))
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(2.dp, accent), modifier = Modifier.fillMaxWidth().weight(1f)) {
-            Box(Modifier.fillMaxSize().padding(20.dp), contentAlignment = Alignment.Center) {
-                Text(qData.first, fontSize = 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        // Glowing Brain-Lab Console Display
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF111827),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 14.dp,
+            modifier = Modifier.fillMaxWidth().weight(1f)
+        ) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.24f), Color(0xFF0D1322), Color(0xFF080B13))))
+                    .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                // Round Progress Dots
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (r in 0 until 5) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (r < round) VaultPalette.Emerald else if (r == round) VaultPalette.Gold else Color(0xFF334155),
+                            modifier = Modifier.size(if (r == round) 12.dp else 9.dp)
+                        ) {}
+                    }
+                }
+                Text(qData.first, fontSize = 36.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center)
+                Text("Select the exact answer to advance!", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
             }
         }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             qData.third.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { choice ->
-                        Button(
+                        Surface(
                             onClick = {
                                 if (choice == qData.second) {
                                     score += 40; store.playGood()
@@ -248,9 +291,16 @@ fun MathBlitzEngine(game: VaultGame, store: TopGamesStore) {
                                     else round += 1
                                 } else store.playError()
                             },
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.weight(1f).height(58.dp)
-                        ) { Text("$choice", fontSize = 20.sp, fontWeight = FontWeight.Black) }
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF182235),
+                            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.weight(1f).height(62.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("$choice", fontSize = 24.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                            }
+                        }
                     }
                 }
             }

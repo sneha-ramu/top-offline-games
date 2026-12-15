@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -423,8 +424,14 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
-            Surface(modifier = Modifier.size(side), shape = RoundedCornerShape(14.dp), border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)) {
-                Column(Modifier.fillMaxSize()) {
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                shadowElevation = 14.dp
+            ) {
+                Column(Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(12.dp))) {
                     for (r in 0..7) {
                         Row(Modifier.fillMaxWidth().weight(1f)) {
                             for (c in 0..7) {
@@ -436,7 +443,7 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f).fillMaxHeight()
-                                        .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.65f) else if (dark) Color(0xFF78350F) else Color(0xFFFEF3C7))
+                                        .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.65f) else if (dark) Color(0xFF5D3418) else Color(0xFFF3E2C7))
                                         .clickable(enabled = canTap) {
                                             if (moveHit != null) {
                                                 board = applyCMove(board, moveHit)
@@ -456,18 +463,31 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (p != 0) {
+                                        val isIvory = p == 1 || p == 2
+                                        val isKing = p == 2 || p == 4
                                         Surface(
                                             shape = CircleShape,
-                                            color = if (p == 1 || p == 2) Color(0xFFF8FAFC) else Color(0xFFDC2626),
-                                            border = BorderStroke(2.dp, if (p == 2 || p == 4) VaultPalette.Gold else Color(0xFF0F172A).copy(alpha = 0.35f)),
-                                            modifier = Modifier.fillMaxSize(0.76f)
+                                            color = if (isIvory) Color(0xFFF8FAFC) else Color(0xFFDC2626),
+                                            border = BorderStroke(2.dp, if (isKing || isSel) VaultPalette.Gold else Color(0x66000000)),
+                                            shadowElevation = if (isSel) 10.dp else 6.dp,
+                                            modifier = Modifier.fillMaxSize(0.80f).weightedBoardPiece(lifted = isSel)
                                         ) {
-                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                if (p == 2 || p == 4) Text("♛", fontSize = 14.sp, color = VaultPalette.Gold, fontWeight = FontWeight.Black)
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        if (isIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)))
+                                                        else Brush.radialGradient(listOf(Color(0xFFFCA5A5), Color(0xFFDC2626), Color(0xFF7F1D1D)))
+                                                    )
+                                                    .padding(4.dp)
+                                                    .border(1.2.dp, if (isIvory) Color(0x44475569) else Color(0x55FFFFFF), CircleShape),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (isKing) Text("♛", fontSize = 15.sp, color = VaultPalette.Gold, fontWeight = FontWeight.Black)
                                             }
                                         }
                                     } else if (moveHit != null) {
-                                        Box(Modifier.size(14.dp).clip(CircleShape).background(VaultPalette.Emerald))
+                                        Box(Modifier.size(15.dp).clip(CircleShape).background(VaultPalette.Emerald).border(2.dp, Color.White, CircleShape))
                                     }
                                 }
                             }
@@ -575,10 +595,24 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
-            Surface(modifier = Modifier.size(side), shape = RoundedCornerShape(16.dp), color = Color(0xFF065F46), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.6f))) {
-                Column(Modifier.fillMaxSize().padding(5.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Surface(
+                modifier = Modifier.size(side),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                shadowElevation = 14.dp
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF053D2C))
+                        .padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.5.dp)
+                ) {
                     for (r in 0..7) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
                             for (c in 0..7) {
                                 val cell = board[r][c]
                                 val humanCanPlay = !finished && (playerTurn || !vsBot)
@@ -586,8 +620,8 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f).fillMaxHeight()
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(Color(0xFF047857))
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Brush.radialGradient(listOf(Color(0xFF0A8761), Color(0xFF046648))))
                                         .clickable(enabled = isValid) {
                                             val token = if (playerTurn) 1 else 2
                                             board = ReversiEngine.applyMove(board, r, c, token)
@@ -600,9 +634,25 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     when (cell) {
-                                        1 -> Box(Modifier.fillMaxSize(0.78f).clip(CircleShape).background(Color(0xFF0F172A)).border(1.5.dp, Color.White.copy(alpha = 0.25f), CircleShape))
-                                        2 -> Box(Modifier.fillMaxSize(0.78f).clip(CircleShape).background(Color(0xFFF8FAFC)))
-                                        else -> if (isValid) Box(Modifier.size(10.dp).clip(CircleShape).background(VaultPalette.Gold.copy(alpha = 0.78f)))
+                                        1 -> Surface(
+                                            shape = CircleShape,
+                                            color = Color(0xFF0F172A),
+                                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.25f)),
+                                            shadowElevation = 6.dp,
+                                            modifier = Modifier.fillMaxSize(0.82f)
+                                        ) {
+                                            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF111827), Color(0xFF05070C)))))
+                                        }
+                                        2 -> Surface(
+                                            shape = CircleShape,
+                                            color = Color(0xFFF8FAFC),
+                                            border = BorderStroke(1.5.dp, Color(0xFF94A3B8)),
+                                            shadowElevation = 6.dp,
+                                            modifier = Modifier.fillMaxSize(0.82f)
+                                        ) {
+                                            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)))))
+                                        }
+                                        else -> if (isValid) Box(Modifier.size(12.dp).clip(CircleShape).background(VaultPalette.Gold.copy(alpha = 0.85f)).border(1.5.dp, Color.White, CircleShape))
                                     }
                                 }
                             }
@@ -718,10 +768,19 @@ fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         .clip(CircleShape)
                                         .background(
                                             when (cell) {
-                                                1 -> VaultPalette.Gold
-                                                2 -> VaultPalette.Coral
-                                                else -> MaterialTheme.colorScheme.background
+                                                1 -> Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)))
+                                                2 -> Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B)))
+                                                else -> Brush.radialGradient(listOf(Color(0xFF0B0E14), Color(0xFF151C2C)))
                                             }
+                                        )
+                                        .border(
+                                            1.5.dp,
+                                            when (cell) {
+                                                1 -> Color(0xAAFFFFFF)
+                                                2 -> Color(0x99FFFFFF)
+                                                else -> Color(0xFF1E3A8A)
+                                            },
+                                            CircleShape
                                         )
                                 )
                             }

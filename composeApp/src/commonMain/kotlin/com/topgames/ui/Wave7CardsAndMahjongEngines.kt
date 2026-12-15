@@ -1,6 +1,9 @@
 package com.topgames.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -8,7 +11,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,29 +36,59 @@ private data class ClassicCard(val rank: Int, val suit: Int) {
 
 @Composable
 private fun CrispPlayingCard(card: ClassicCard, hidden: Boolean = false, selected: Boolean = false, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val bg = if (hidden) Color(0xFF1E3A8A) else Color(0xFFFFFDF7)
-    val border = if (selected) VaultPalette.Gold else if (hidden) Color(0xFF60A5FA) else Color(0xFFCBD5E1)
+    val border = if (selected) VaultPalette.Gold else if (hidden) Color(0xFFF5B041) else Color(0xFFD6CFC2)
     val textCol = if (card.isRed) Color(0xFFDC2626) else Color(0xFF0F172A)
+
+    @Composable
+    fun CardBody() {
+        if (hidden) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF172554))))
+                    .padding(4.dp)
+                    .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.65f), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("✦", fontSize = 22.sp, color = VaultPalette.Gold)
+            }
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF7F2E7))))
+                    .padding(horizontal = 5.dp, vertical = 4.dp)
+            ) {
+                // Top-left corner index
+                Column(modifier = Modifier.align(Alignment.TopStart), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(card.label, fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Black, color = textCol)
+                    Text(card.suitSym, fontSize = 10.sp, lineHeight = 11.sp, color = textCol)
+                }
+                // Bold center suit pip
+                Text(card.suitSym, fontSize = 24.sp, color = textCol, modifier = Modifier.align(Alignment.Center))
+                // Bottom-right corner index
+                Text(card.label, fontSize = 11.sp, fontWeight = FontWeight.Black, color = textCol, modifier = Modifier.align(Alignment.BottomEnd))
+            }
+        }
+    }
+
     if (onClick != null) {
-        Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = bg, border = BorderStroke(if (selected) 2.5.dp else 1.5.dp, border), shadowElevation = 4.dp, modifier = modifier) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (hidden) Text("✦", fontSize = 22.sp, color = Color.White.copy(alpha = 0.7f))
-                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(card.label, fontSize = 18.sp, fontWeight = FontWeight.Black, color = textCol)
-                    Text(card.suitSym, fontSize = 16.sp, color = textCol)
-                }
-            }
-        }
+        Surface(
+            onClick = onClick,
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFFFFDF7),
+            border = BorderStroke(if (selected) 2.5.dp else 1.5.dp, border),
+            shadowElevation = if (selected) 10.dp else 6.dp,
+            modifier = modifier
+        ) { CardBody() }
     } else {
-        Surface(shape = RoundedCornerShape(12.dp), color = bg, border = BorderStroke(if (selected) 2.5.dp else 1.5.dp, border), shadowElevation = 4.dp, modifier = modifier) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (hidden) Text("✦", fontSize = 22.sp, color = Color.White.copy(alpha = 0.7f))
-                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(card.label, fontSize = 18.sp, fontWeight = FontWeight.Black, color = textCol)
-                    Text(card.suitSym, fontSize = 16.sp, color = textCol)
-                }
-            }
-        }
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFFFFDF7),
+            border = BorderStroke(if (selected) 2.5.dp else 1.5.dp, border),
+            shadowElevation = if (selected) 10.dp else 6.dp,
+            modifier = modifier
+        ) { CardBody() }
     }
 }
 
@@ -107,36 +145,71 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         VaultStatBar(listOf("Table" to "Lv.$level", "Chips" to "$chips / $targetChips", "Hand" to "${handTotal(playerHand)}"))
         Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
+        // Luxury Mahogany-Rimmed Casino Felt Table with Gold Arch Markings
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF0B3B28),
-            border = BorderStroke(3.dp, VaultPalette.Gold.copy(alpha = 0.65f))
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF3E2311),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+            shadowElevation = 14.dp
         ) {
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (roundOver) "DEALER (${handTotal(dealerHand)})" else "DEALER", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dealerHand.forEachIndexed { idx, c ->
-                            CrispPlayingCard(c, hidden = !roundOver && idx == 1 && mode == "BJ21", modifier = Modifier.width(64.dp).height(92.dp))
-                        }
-                    }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                    .border(1.5.dp, VaultPalette.Gold.copy(alpha = 0.42f), RoundedCornerShape(18.dp))
+            ) {
+                // Casino Felt Arc & Betting Ring Canvas
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width; val h = size.height
+                    drawArc(
+                        color = VaultPalette.Gold.copy(alpha = 0.28f),
+                        startAngle = 15f,
+                        sweepAngle = 150f,
+                        useCenter = false,
+                        topLeft = Offset(w * 0.08f, h * 0.14f),
+                        size = Size(w * 0.84f, h * 0.44f),
+                        style = Stroke(2.5f)
+                    )
+                    drawCircle(VaultPalette.Gold.copy(alpha = 0.25f), radius = 32f, center = Offset(w * 0.5f, h * 0.52f), style = Stroke(2.5f))
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        playerHand.forEach { c ->
-                            CrispPlayingCard(c, modifier = Modifier.width(64.dp).height(92.dp))
+                Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(shape = CircleShape, color = Color(0xAA0B0E14), border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))) {
+                            Text(if (roundOver) "DEALER • ${handTotal(dealerHand)}" else "DEALER", fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            dealerHand.forEachIndexed { idx, c ->
+                                CrispPlayingCard(c, hidden = !roundOver && idx == 1 && mode == "BJ21", modifier = Modifier.width(72.dp).height(104.dp))
+                            }
                         }
                     }
-                    Text("YOUR HAND (${handTotal(playerHand)})", fontSize = 11.sp, fontWeight = FontWeight.Black, color = Color.White)
+
+                    // Center casino plaque
+                    Text("BLACKJACK PAYS 3 TO 2 • DEALER STANDS ON 17", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold.copy(alpha = 0.65f), letterSpacing = 0.8.sp)
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            playerHand.forEach { c ->
+                                CrispPlayingCard(c, modifier = Modifier.width(72.dp).height(104.dp))
+                            }
+                        }
+                        Surface(shape = CircleShape, color = Color(0xAA0B0E14), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))) {
+                            Text("YOUR HAND • ${handTotal(playerHand)}", fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        }
+                    }
                 }
             }
         }
 
         if (roundOver) {
-            Button(onClick = { dealSeq++; store.playCardSlide() }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)) {
-                Text("Deal Next Hand", fontSize = 14.sp, fontWeight = FontWeight.Black)
-            }
+            Button(
+                onClick = { dealSeq++; store.playCardSlide() },
+                colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp)
+            ) { Text("Deal Next Hand", fontSize = 14.sp, fontWeight = FontWeight.Black) }
         } else if (mode == "HILO" || mode == "REDBLACK") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -146,7 +219,8 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         val win = if (mode == "HILO") nextC.rank >= playerHand.first().rank else nextC.isRed
                         awardChips(if (win) 80 else -40, if (win) "Correct! +80 chips" else "Missed! -40 chips", win)
                     },
-                    modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                    modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text(if (mode == "HILO") "Higher ↑" else "Red ♥♦", fontWeight = FontWeight.Black) }
                 Button(
                     onClick = {
@@ -155,18 +229,19 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         val win = if (mode == "HILO") nextC.rank <= playerHand.first().rank else !nextC.isRed
                         awardChips(if (win) 80 else -40, if (win) "Correct! +80 chips" else "Missed! -40 chips", win)
                     },
-                    modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text(if (mode == "HILO") "Lower ↓" else "Black ♠♣", fontWeight = FontWeight.Black) }
             }
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = {
                         val next = playerHand + deck[deckPtr % deck.size]
                         deckPtr++; playerHand = next; store.playCardSlide()
                         if (handTotal(next) > 21) awardChips(-50, "Bust (${handTotal(next)})! Dealer wins.", false)
                     },
-                    modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                    modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text("Hit +Card", fontWeight = FontWeight.Black) }
                 Button(
                     onClick = {
@@ -180,7 +255,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             else -> awardChips(0, "Push ($pt–$dt) — Chips returned!", true)
                         }
                     },
-                    modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text("Stand", fontWeight = FontWeight.Black) }
             }
         }
@@ -231,59 +306,74 @@ fun SolitaireVariantsEngine(game: VaultGame, store: TopGamesStore) {
             fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
 
-        Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp), color = Color(0xFF0B3B28), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.5f))) {
-            Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (row in 0..2) {
-                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (col in 0..4) {
-                            val idx = row * 5 + col
-                            val card = board[idx]
-                            if (card == null) {
-                                Spacer(Modifier.weight(1f).fillMaxHeight())
-                            } else {
-                                CrispPlayingCard(
-                                    card = card,
-                                    selected = selectedIdx == idx,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    onClick = {
-                                        when (rule) {
-                                            "GOLF" -> {
-                                                val diff = abs(card.rank - waste.rank)
-                                                if (diff == 1 || diff == 12) { waste = card; clearIndices(listOf(idx)) }
-                                                else store.playError()
-                                            }
-                                            "PYRAMID13" -> {
-                                                if (card.rank == 13) clearIndices(listOf(idx))
-                                                else if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
-                                                else if (selectedIdx == idx) selectedIdx = null
-                                                else {
-                                                    val other = board[selectedIdx!!]
-                                                    if (other != null && other.rank + card.rank == 13) clearIndices(listOf(selectedIdx!!, idx))
-                                                    else { store.playError(); selectedIdx = null }
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF3E2311),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 12.dp
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                    .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.35f), RoundedCornerShape(17.dp))
+            ) {
+                Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (row in 0..2) {
+                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            for (col in 0..4) {
+                                val idx = row * 5 + col
+                                val card = board[idx]
+                                if (card == null) {
+                                    Spacer(Modifier.weight(1f).fillMaxHeight())
+                                } else {
+                                    CrispPlayingCard(
+                                        card = card,
+                                        selected = selectedIdx == idx,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        onClick = {
+                                            when (rule) {
+                                                "GOLF" -> {
+                                                    val diff = abs(card.rank - waste.rank)
+                                                    if (diff == 1 || diff == 12) { waste = card; clearIndices(listOf(idx)) }
+                                                    else store.playError()
                                                 }
-                                            }
-                                            "ELEVENS" -> {
-                                                if (card.rank >= 11) clearIndices(listOf(idx))
-                                                else if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
-                                                else if (selectedIdx == idx) selectedIdx = null
-                                                else {
-                                                    val other = board[selectedIdx!!]
-                                                    if (other != null && other.rank + card.rank == 11) clearIndices(listOf(selectedIdx!!, idx))
-                                                    else { store.playError(); selectedIdx = null }
+                                                "PYRAMID13" -> {
+                                                    if (card.rank == 13) clearIndices(listOf(idx))
+                                                    else if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
+                                                    else if (selectedIdx == idx) selectedIdx = null
+                                                    else {
+                                                        val other = board[selectedIdx!!]
+                                                        if (other != null && other.rank + card.rank == 13) clearIndices(listOf(selectedIdx!!, idx))
+                                                        else { store.playError(); selectedIdx = null }
+                                                    }
                                                 }
-                                            }
-                                            else -> {
-                                                if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
-                                                else if (selectedIdx == idx) selectedIdx = null
-                                                else {
-                                                    val other = board[selectedIdx!!]
-                                                    if (other != null && other.rank == card.rank) clearIndices(listOf(selectedIdx!!, idx))
-                                                    else { store.playError(); selectedIdx = null }
+                                                "ELEVENS" -> {
+                                                    if (card.rank >= 11) clearIndices(listOf(idx))
+                                                    else if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
+                                                    else if (selectedIdx == idx) selectedIdx = null
+                                                    else {
+                                                        val other = board[selectedIdx!!]
+                                                        if (other != null && other.rank + card.rank == 11) clearIndices(listOf(selectedIdx!!, idx))
+                                                        else { store.playError(); selectedIdx = null }
+                                                    }
+                                                }
+                                                else -> {
+                                                    if (selectedIdx == null) { selectedIdx = idx; store.playTap() }
+                                                    else if (selectedIdx == idx) selectedIdx = null
+                                                    else {
+                                                        val other = board[selectedIdx!!]
+                                                        if (other != null && other.rank == card.rank) clearIndices(listOf(selectedIdx!!, idx))
+                                                        else { store.playError(); selectedIdx = null }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }
@@ -300,17 +390,18 @@ fun SolitaireVariantsEngine(game: VaultGame, store: TopGamesStore) {
                         else { store.recordVaultLoss(game, "Stock Empty! Try a Fresh Deal."); level += 0 }
                     },
                     enabled = stock.isNotEmpty(),
-                    modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                    modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text("Draw Stock (${stock.size})", fontWeight = FontWeight.Black) }
             }
-            OutlinedButton(onClick = { level += 1 }, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(12.dp)) {
+            OutlinedButton(onClick = { level += 1 }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Fresh Deal", fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
-// ==================== WAVE 7 ENGINE 21: MAHJONG / TRIPLE-TILE STACK MATCH ====================
+// ==================== WAVE 7 ENGINE 21: MAHJONG / TRIPLE-TILE 3D EXTRUDED STACK MATCH ====================
 @Composable
 fun TileMatch3DEngine(game: VaultGame, store: TopGamesStore) {
     val accent = Color(game.accentHex)
@@ -342,46 +433,70 @@ fun TileMatch3DEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Stage" to "Lv.$level", "Tiles Left" to "${board.count { it != null }}", "Tray" to "${tray.size} / 7"))
-        Text("Tap tiles into the tray — collect 3 identical tiles to clear them cleanly!", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text("Tap 3D bamboo tiles into the dock — match 3 identical tiles to pop!", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in 0..2) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        for (c in 0..5) {
-                            val idx = r * 6 + c
-                            val sym = board[idx]
-                            if (sym == null) {
-                                Spacer(Modifier.weight(1f).height(62.dp))
-                            } else {
-                                Surface(
-                                    onClick = {
-                                        if (tray.size >= 7) return@Surface
-                                        val nextBoard = board.toMutableList().apply { this[idx] = null }
-                                        val nextTray = (tray + sym).sorted().toMutableList()
-                                        // Pop any triple!
-                                        val triple = nextTray.groupingBy { it }.eachCount().entries.firstOrNull { it.value >= 3 }?.key
-                                        if (triple != null) {
-                                            repeat(3) { nextTray.remove(triple) }
-                                            score += 60; store.playBubblePop()
-                                        } else store.playClack()
-                                        board = nextBoard; tray = nextTray
-                                        if (nextBoard.all { it == null } && nextTray.isEmpty()) {
-                                            store.recordVaultWin(game, score + 140, "${game.title} Lv.$level Cleared!")
-                                            level += 1
-                                        } else if (nextTray.size >= 7) {
-                                            store.recordVaultLoss(game, "Collector Tray Full! Try again.")
-                                            board = startTiles; tray = emptyList(); score = 0
+        // Carved Emerald-Baize Parlor Table holding 3D Extruded Mahjong Tiles
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF3E2311),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 12.dp
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF144B37), Color(0xFF0A2B1F), Color(0xFF061912))))
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (r in 0..2) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            for (c in 0..5) {
+                                val idx = r * 6 + c
+                                val sym = board[idx]
+                                if (sym == null) {
+                                    Spacer(Modifier.weight(1f).height(68.dp))
+                                } else {
+                                    // Authentic 3D Bamboo-Backed Extruded Mahjong Tile!
+                                    Surface(
+                                        onClick = {
+                                            if (tray.size >= 7) return@Surface
+                                            val nextBoard = board.toMutableList().apply { this[idx] = null }
+                                            val nextTray = (tray + sym).sorted().toMutableList()
+                                            val triple = nextTray.groupingBy { it }.eachCount().entries.firstOrNull { it.value >= 3 }?.key
+                                            if (triple != null) {
+                                                repeat(3) { nextTray.remove(triple) }
+                                                score += 60; store.playBubblePop()
+                                            } else store.playClack()
+                                            board = nextBoard; tray = nextTray
+                                            if (nextBoard.all { it == null } && nextTray.isEmpty()) {
+                                                store.recordVaultWin(game, score + 140, "${game.title} Lv.$level Cleared!")
+                                                level += 1
+                                            } else if (nextTray.size >= 7) {
+                                                store.recordVaultLoss(game, "Collector Tray Full! Try again.")
+                                                board = startTiles; tray = emptyList(); score = 0
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(13.dp),
+                                        color = Color(0xFF15803D), // 3D emerald bamboo base extrusion!
+                                        shadowElevation = 8.dp,
+                                        modifier = Modifier.weight(1f).height(68.dp)
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(bottom = 5.dp, end = 2.dp)
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3E8D2))))
+                                                .border(1.5.dp, Color(0xFFD6C2A3), RoundedCornerShape(11.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(sym, fontSize = 25.sp)
                                         }
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFFFFFDF7),
-                                    border = BorderStroke(2.dp, accent),
-                                    shadowElevation = 5.dp,
-                                    modifier = Modifier.weight(1f).height(62.dp)
-                                ) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text(sym, fontSize = 24.sp)
                                     }
                                 }
                             }
@@ -391,15 +506,27 @@ fun TileMatch3DEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        // 7-Slot Wooden Collector Tray
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF451A03), border = BorderStroke(2.dp, VaultPalette.Gold), modifier = Modifier.fillMaxWidth().height(64.dp)) {
+        // 7-Slot Brass-Rimmed Mahogany Collector Tray
+        Surface(shape = RoundedCornerShape(18.dp), color = Color(0xFF3E2311), border = BorderStroke(2.dp, VaultPalette.Gold), shadowElevation = 10.dp, modifier = Modifier.fillMaxWidth().height(68.dp)) {
             Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 for (slot in 0 until 7) {
                     val item = tray.getOrNull(slot)
-                    Surface(shape = RoundedCornerShape(10.dp), color = if (item != null) Color(0xFFFFFDF7) else Color(0xFF271206), modifier = Modifier.weight(1f).height(46.dp)) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (item != null) Text(item, fontSize = 20.sp)
-                        }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (item != null) Color(0xFF15803D) else Color(0xFF211006),
+                        border = BorderStroke(1.dp, if (item != null) VaultPalette.Gold else Color(0xFF5C3419)),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        if (item != null) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(bottom = 3.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Color(0xFFFFFDF7)),
+                                contentAlignment = Alignment.Center
+                            ) { Text(item, fontSize = 21.sp) }
+                        } else Box(Modifier.fillMaxSize())
                     }
                 }
             }
