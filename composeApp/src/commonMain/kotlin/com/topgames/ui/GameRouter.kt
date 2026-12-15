@@ -56,6 +56,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "LIMBO_MULT" -> { LimboMultiplierEngine(game, state, store); return }
         "DRAGON_TIGER" -> { DragonTigerCasinoEngine(game, state, store); return }
         "TUG_OF_WAR" -> { PartyTugOfWarEngine(game, state, store); return }
+        "THREE_TILES_ZEN" -> { ThreeTilesZenMatchEngine(game, state, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

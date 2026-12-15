@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -205,16 +206,19 @@ fun StudioVictoryPopup(
     val scaleVal = if (t == 0f && cardScale.value == 0.84f) 1f else cardScale.value
     val shownStars = if (outcome.kind == OutcomeKind.WIN) starsRevealed.intValue.coerceAtLeast(if (t == 0f) 3 else 0) else 0
 
-    // Full-screen dimmed backdrop — finished rounds route cleanly through Next Level, Replay, Home, or Challenge Friend
+    // Full-screen dimmed backdrop — swallows ALL taps, drags & swipes so nothing underneath can ever be clicked
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.56f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {}
-            ),
+            .background(Color.Black.copy(alpha = 0.62f))
+            .pointerInput(outcome.id) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         // Luxury metallic gold confetti foils + warm champagne firework bursts around card edges

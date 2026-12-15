@@ -42,7 +42,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -155,11 +157,36 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
     }
     var grid by remember(seed, state.gameSessionKey) { mutableStateOf(buildStarterGrid(seed)) }
     var rngCounter by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
-    fun dealThree(base: Int): List<BlockShape?> {
-        val r = Random(seed * 97 + base * 31)
-        return List(3) { BLOCK_SHAPES[r.nextInt(BLOCK_SHAPES.size)] }
+    val haptic = LocalHapticFeedback.current
+    var blastParticles by remember(seed, state.gameSessionKey) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var blastPraise by remember(seed, state.gameSessionKey) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(blastParticles.isNotEmpty()) {
+        while (blastParticles.isNotEmpty()) {
+            delay(16L)
+            blastParticles = stepJuiceParticles(blastParticles, gravity = 0.0014f)
+        }
     }
-    var tray by remember(seed, state.gameSessionKey) { mutableStateOf(dealThree(0)) }
+
+    fun canPlace(board: List<List<Long>>, shape: BlockShape, r0: Int, c0: Int): Boolean =
+        shape.cells.all { (dr, dc) ->
+            val r = r0 + dr; val c = c0 + dc
+            r in 0..7 && c in 0..7 && board[r][c] == 0L
+        }
+
+    fun canFitAnywhere(board: List<List<Long>>, shape: BlockShape): Boolean =
+        (0..7).any { r -> (0..7).any { c -> canPlace(board, shape, r, c) } }
+
+    fun dealThreeSmart(base: Int, board: List<List<Long>>): List<BlockShape?> {
+        val r = Random(seed * 97 + base * 31)
+        val fitting = BLOCK_SHAPES.filter { canFitAnywhere(board, it) }
+        return List(3) { idx ->
+            if (fitting.isNotEmpty() && idx < 2) fitting[r.nextInt(fitting.size)]
+            else BLOCK_SHAPES[r.nextInt(BLOCK_SHAPES.size)]
+        }
+    }
+
+    var tray by remember(seed, state.gameSessionKey) { mutableStateOf(dealThreeSmart(0, grid)) }
     var selectedSlot by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
     var score by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
     var combo by remember(seed, state.gameSessionKey) { mutableStateOf(0) }
@@ -176,16 +203,8 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
     val density = LocalDensity.current
     val liftUpPx = with(density) { 56.dp.toPx() }
 
-    fun canPlace(board: List<List<Long>>, shape: BlockShape, r0: Int, c0: Int): Boolean =
-        shape.cells.all { (dr, dc) ->
-            val r = r0 + dr; val c = c0 + dc
-            r in 0..7 && c in 0..7 && board[r][c] == 0L
-        }
-
     fun anyMoveLeft(board: List<List<Long>>, pieces: List<BlockShape?>): Boolean =
-        pieces.filterNotNull().any { sh ->
-            (0..7).any { r -> (0..7).any { c -> canPlace(board, sh, r, c) } }
-        }
+        pieces.filterNotNull().any { sh -> canFitAnywhere(board, sh) }
 
     fun hoverOriginFor(piece: BlockShape, fingerRoot: Offset): Pair<Int, Int>? {
         if (boardSizePx.width <= 1f || boardSizePx.height <= 1f) return null
@@ -213,13 +232,45 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         piece.cells.forEach { (dr, dc) -> next[r0 + dr][c0 + dc] = piece.colorHex }
         val fullRows = (0..7).filter { rr -> next[rr].all { it != 0L } }
         val fullCols = (0..7).filter { cc -> (0..7).all { rr -> next[rr][cc] != 0L } }
+        val lines = fullRows.size + fullCols.size
+        if (lines > 0) {
+            val burst = buildList {
+                fullRows.forEach { rr ->
+                    for (cc in 0..7) {
+                        addAll(spawnJuiceBurst((cc + 0.5f) / 8f, (rr + 0.5f) / 8f, VaultPalette.Gold, count = 4, speed = 0.016f, seed = rr * 19 + cc))
+                    }
+                }
+                fullCols.forEach { cc ->
+                    for (rr in 0..7) {
+                        addAll(spawnJuiceBurst((cc + 0.5f) / 8f, (rr + 0.5f) / 8f, Color(0xFF38BDF8), count = 4, speed = 0.016f, seed = cc * 23 + rr))
+                    }
+                }
+            }
+            blastParticles = (blastParticles + burst).takeLast(140)
+        }
         fullRows.forEach { rr -> for (cc in 0..7) next[rr][cc] = 0L }
         fullCols.forEach { cc -> for (rr in 0..7) next[rr][cc] = 0L }
-        val lines = fullRows.size + fullCols.size
-        val gained = piece.cells.size * 12 + lines * lines * 140
+        val nextCombo = if (lines > 0) combo + 1 else 0
+        val streakMult = nextCombo.coerceAtLeast(1)
+        val gained = piece.cells.size * 12 + lines * lines * 140 * streakMult
         score += gained
-        combo = if (lines > 0) combo + 1 else 0
-        if (lines > 0) store.playCandyCascade(combo.coerceAtMost(6)) else store.playWoodPieceThud()
+        combo = nextCombo
+        if (lines > 0) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            store.playCandyCascade(combo.coerceAtMost(6))
+            val word = when {
+                lines >= 3 || combo >= 4 -> "Unbelievable!"
+                lines == 2 || combo == 3 -> "Excellent!"
+                combo == 2 -> "Great!"
+                else -> "Good!"
+            }
+            blastPraise = "${word.uppercase()} ${if (combo > 1) "${combo}× " else ""}+$gained"
+            store.speakPraise(word)
+        } else {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            blastPraise = null
+            store.playWoodPieceThud()
+        }
         store.updateBestScore(GameId.BLOCK_CLEAR, score)
         grid = next
         if (score >= targetScore && !levelCleared) {
@@ -231,7 +282,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
         val nextTray = tray.toMutableList().apply { this[slotIdx] = null }
         val finalTray = if (nextTray.all { it == null }) {
             rngCounter += 1
-            dealThree(rngCounter)
+            dealThreeSmart(rngCounter, next)
         } else nextTray
         tray = finalTray
         selectedSlot = finalTray.indexOfFirst { it != null }.coerceAtLeast(0)
@@ -300,8 +351,9 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
+                Box(modifier = Modifier.size(side), contentAlignment = Alignment.Center) {
                 Surface(
-                    modifier = Modifier.size(side).shadow(16.dp, RoundedCornerShape(20.dp)),
+                    modifier = Modifier.fillMaxSize().shadow(16.dp, RoundedCornerShape(20.dp)),
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xFF0E162B),
                     border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.50f))
@@ -393,6 +445,28 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                             }
                         }
                     }
+                }
+                if (blastParticles.isNotEmpty()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawJuiceParticles(blastParticles)
+                    }
+                }
+                if (blastPraise != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF0E162B).copy(alpha = 0.90f),
+                        border = BorderStroke(1.6.dp, VaultPalette.Gold),
+                        shadowElevation = 8.dp
+                    ) {
+                        Text(
+                            blastPraise!!,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black,
+                            color = VaultPalette.Gold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                }
                 }
             }
 
@@ -711,6 +785,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         )
     }
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val swipeThresholdPx = with(density) { 26.dp.toPx() }
     val scope = rememberCoroutineScope()
 
@@ -730,6 +805,18 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         com.topgames.core.DifficultyTier.HARD -> 1750 + (level - 8) * 260
         com.topgames.core.DifficultyTier.MASTER -> 3050 + (level - 13) * 320
     }
+    fun buildInitialJelly(lvl: Int): Set<Pair<Int, Int>> {
+        val count = (5 + lvl * 2).coerceAtMost(18)
+        val rng = Random(lvl * 337 + 19)
+        val set = mutableSetOf<Pair<Int, Int>>()
+        while (set.size < count) {
+            set += (1 + rng.nextInt(5)) to (1 + rng.nextInt(5))
+        }
+        return set
+    }
+    var jellyCells by remember(sessionKey) { mutableStateOf(buildInitialJelly(level)) }
+    var hammersLeft by remember(sessionKey) { mutableStateOf(2) }
+    var hammerArmed by remember(sessionKey) { mutableStateOf(false) }
     var movesLeft by remember(sessionKey) { mutableStateOf(startingMoves) }
     var score by remember(sessionKey) { mutableStateOf(0) }
     var won by remember(sessionKey) { mutableStateOf(false) }
@@ -885,11 +972,12 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
             val cellA = cur[a.first][a.second]
             val cellB = cur[bPos.first][bPos.second]
             val isColorBombSwap = cellA.special == 4 || cellB.special == 4
+            val isSpecialFusion = !isColorBombSwap && cellA.special in 1..3 && cellB.special in 1..3
             cur[a.first][a.second] = cellB
             cur[bPos.first][bPos.second] = cellA
 
             val (initHits, _) = findMatchGroups(cur)
-            if (!isColorBombSwap && initHits.isEmpty()) {
+            if (!isColorBombSwap && !isSpecialFusion && initHits.isEmpty()) {
                 // Smooth bounce-back spring on invalid swap (just like real Candy Crush!)
                 store.playError()
                 swapAnim.animateTo(0f, tween(140, easing = FastOutSlowInEasing))
@@ -906,6 +994,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
             var mult = 1
             val rng = Random(cascadeRng++)
             var firstPassColorBomb = isColorBombSwap
+            var firstPassFusion = isSpecialFusion
 
             while (true) {
                 val (rawHits, specialsToSpawn) = if (firstPassColorBomb) {
@@ -916,12 +1005,45 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                         if (cur[r][c].type == targetType) bombHits += (r to c)
                     }
                     bombHits to emptyList<Triple<Int, Int, Int>>()
+                } else if (firstPassFusion) {
+                    firstPassFusion = false
+                    val fusionHits = mutableSetOf(a, bPos)
+                    val (br, bc) = bPos
+                    when {
+                        // Wrapped + Wrapped -> 5x5 Sugar Blast!
+                        cellA.special == 3 && cellB.special == 3 -> {
+                            for (dr in -2..2) for (dc in -2..2) {
+                                if (br + dr in 0..6 && bc + dc in 0..6) fusionHits += (br + dr to bc + dc)
+                            }
+                        }
+                        // Striped + Wrapped -> Mega 3-Row x 3-Column Cross Blast!
+                        cellA.special == 3 || cellB.special == 3 -> {
+                            for (d in -1..1) {
+                                if (br + d in 0..6) for (cc in 0..6) fusionHits += (br + d to cc)
+                                if (bc + d in 0..6) for (rr in 0..6) fusionHits += (rr to bc + d)
+                            }
+                            beamFlashRow = br; beamFlashCol = bc
+                        }
+                        // Striped + Striped -> Full Cross Laser!
+                        else -> {
+                            for (cc in 0..6) fusionHits += (br to cc)
+                            for (rr in 0..6) fusionHits += (rr to bc)
+                            beamFlashRow = br; beamFlashCol = bc
+                        }
+                    }
+                    fusionHits to emptyList<Triple<Int, Int, Int>>()
                 } else {
                     findMatchGroups(cur)
                 }
 
                 if (rawHits.isEmpty()) break
                 val hits = expandSpecialHits(cur, rawHits)
+
+                // Clear any Frosted Jelly under matched tiles for +50 bonus each!
+                val clearedJelly = hits.intersect(jellyCells)
+                if (clearedJelly.isNotEmpty()) {
+                    jellyCells = jellyCells - clearedJelly
+                }
 
                 // Spawn juicy burst particles at every matched candy!
                 val burst = buildList {
@@ -932,8 +1054,9 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 }
                 particles = (particles + burst).takeLast(120)
 
-                val pts = hits.size * 30 * mult
+                val pts = hits.size * 30 * mult + clearedJelly.size * 50
                 score += pts
+                haptic.performHapticFeedback(if (mult >= 2 || hits.size >= 5) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
                 val (praiseWord, praiseLabel) = when {
                     mult >= 4 || hits.size >= 7 -> "Divine!" to "DIVINE! ${mult}×  +$pts"
                     mult == 3 || hits.size >= 5 -> "Delicious!" to "DELICIOUS! ${mult}×  +$pts"
@@ -1018,7 +1141,7 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Level" to "Lv.$level", "Goal" to "$score / $targetScore", "Moves" to "$movesLeft"))
+        VaultStatBar(listOf("Goal" to "$score/$targetScore", "Jelly" to "${jellyCells.size}", "Moves" to "$movesLeft"))
         // Sleek Ruby & Gold Goal Progress Bar
         val goalPct = (score.toFloat() / targetScore.toFloat()).coerceIn(0f, 1f)
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1130,6 +1253,26 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                                 val cell = size.width / 7f
                                 val c = (pos.x / cell).toInt().coerceIn(0, 6)
                                 val r = (pos.y / cell).toInt().coerceIn(0, 6)
+                                if (hammerArmed && hammersLeft > 0) {
+                                    hammerArmed = false
+                                    hammersLeft--
+                                    val cur = board.map { it.toMutableList() }
+                                    val col = candyPalette[cur[r][c].type.coerceIn(0, 5)]
+                                    particles = (particles + spawnJuiceBurst((c + 0.5f) / 7f, (r + 0.5f) / 7f, col, count = 14, speed = 0.02f, seed = r * 19 + c)).takeLast(120)
+                                    jellyCells = jellyCells - (r to c)
+                                    for (rr in r downTo 1) cur[rr][c] = cur[rr - 1][c]
+                                    cur[0][c] = CandyCell(nextUid(), Random(cascadeRng++).nextInt(numColors), 0)
+                                    board = cur.map { it.toList() }
+                                    score += 90
+                                    comboPraise = "SMASH! +90"
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    store.playCandyCascade(2)
+                                    if (!won && score >= targetScore) {
+                                        won = true
+                                        store.recordWin(GameId.GEM_CRUSH, score + movesLeft * 25, "Sugar Pop Lv.$level Cleared!")
+                                    }
+                                    return@detectTapGestures
+                                }
                                 val prev = selected
                                 if (prev == null) {
                                     selected = r to c; store.playTap()
@@ -1144,15 +1287,17 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                         }
                 ) {
                     val cell = size.width / 7f
-                    // Glossy checkerboard candy board cells
+                    // Glossy checkerboard candy board cells + Frosted Jelly glaze
                     for (r in 0..6) for (c in 0..6) {
                         val isAlt = (r + c) % 2 == 0
                         val isSel = selected == (r to c)
                         val isHint = hintPair?.let { it.first == (r to c) || it.second == (r to c) } == true
+                        val hasJelly = (r to c) in jellyCells
                         drawRoundRect(
                             color = when {
                                 isSel -> VaultPalette.Pink.copy(alpha = 0.34f)
                                 isHint -> VaultPalette.Gold.copy(alpha = 0.28f)
+                                hasJelly -> Color(0xFF38BDF8).copy(alpha = 0.30f)
                                 isAlt -> Color(0xFF28204D)
                                 else -> Color(0xFF20193F)
                             },
@@ -1160,6 +1305,15 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                             size = Size(cell - 4f, cell - 4f),
                             cornerRadius = CornerRadius(9f, 9f)
                         )
+                        if (hasJelly) {
+                            drawRoundRect(
+                                color = Color(0xFFBAE6FD).copy(alpha = 0.72f),
+                                topLeft = Offset(c * cell + 3f, r * cell + 3f),
+                                size = Size(cell - 6f, cell - 6f),
+                                cornerRadius = CornerRadius(8f, 8f),
+                                style = Stroke(2.2f)
+                            )
+                        }
                         if (isSel || isHint) {
                             drawRoundRect(
                                 color = if (isHint) VaultPalette.Gold else Color.White,
@@ -1250,25 +1404,43 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { hintPair = findValidSwap(board); store.playGood() },
-                modifier = Modifier.weight(1f).height(40.dp),
+                onClick = {
+                    if (hammersLeft > 0) {
+                        hammerArmed = !hammerArmed
+                        comboPraise = if (hammerArmed) "TAP ANY CANDY TO SMASH!" else null
+                        store.playTap()
+                    }
+                },
+                enabled = !won && !animating && hammersLeft > 0,
+                border = BorderStroke(1.3.dp, if (hammerArmed) VaultPalette.Gold else VaultPalette.Pink.copy(alpha = 0.6f)),
+                modifier = Modifier.weight(1.1f).height(40.dp),
                 shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Hardware, null, tint = if (hammerArmed) VaultPalette.Gold else VaultPalette.Pink, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(if (hammerArmed) "Tap Tile" else "Hammer ($hammersLeft)", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            }
+            OutlinedButton(
+                onClick = { hintPair = findValidSwap(board); store.playGood() },
+                modifier = Modifier.weight(0.95f).height(40.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) {
                 Icon(Icons.Rounded.Lightbulb, null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Hint", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text("Hint", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             OutlinedButton(
                 onClick = { board = makeBoard(level + movesLeft + cascadeRng++); selected = null; hintPair = null; store.playCandyCascade(0) },
                 enabled = !won && !animating && movesLeft > 0,
-                modifier = Modifier.weight(1f).height(40.dp),
+                modifier = Modifier.weight(0.95f).height(40.dp),
                 shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) {
                 Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text("Shuffle", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             if (movesLeft <= 0 && score < targetScore) {
                 Button(

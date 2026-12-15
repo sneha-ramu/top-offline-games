@@ -50,6 +50,7 @@ object PlayStoreExpansion1000 {
     const val ID_LIMBO_MULT = "limbo_target_mult"
     const val ID_DRAGON_TIGER = "dragon_tiger_duel"
     const val ID_TUG_OF_WAR = "party_tug_of_war"
+    const val ID_THREE_TILES = "three_tiles_zen_match"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -544,6 +545,18 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Play solo against the AI Bot or switch to 2P Party Duel on one screen.",
                     "Tap rapidly to pull the golden ribbon across your goal line!"
+                )
+            ),
+            VaultGame(
+                id = ID_THREE_TILES, number = n++, title = "Three Tiles Zen Match",
+                subtitle = "Layered 3D ceramic tiles — collect 3 identical tiles in your 7-slot wooden tray",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFF10B981, badge = "3-TILE ZEN",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.MAHJONG_STACK,
+                engineFamily = EngineFamily.TILE_MATCH_3D, variantTag = "THREE_TILES_ZEN",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap bright uncovered tiles on the 3D stack to move them into your 7-slot wooden tray.",
+                    "Match 3 identical tiles to burst them! Use Undo, Magnet & Shuffle boosters anytime."
                 )
             )
         )

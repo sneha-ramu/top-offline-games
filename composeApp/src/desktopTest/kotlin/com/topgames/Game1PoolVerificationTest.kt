@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 90 verified Play-Store-grade games
-        assertEquals(90, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 90 polished games")
+        // Verify Home Hub Polished showcase contains all 91 verified Play-Store-grade games
+        assertEquals(91, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 91 polished games")
 
         // Verify Points-to-Chips Free Virtual Bank conversion & free house refill
         val bankStore = freshStore()
@@ -252,8 +252,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(136, unique.size, "Player-facing catalog must contain exactly 136 real, distinct games (zero padding)")
-        assertEquals(136, flagships.size, "Studio Flagships tier must contain 136 zero-twin real games")
+        assertEquals(137, unique.size, "Player-facing catalog must contain exactly 137 real, distinct games (zero padding)")
+        assertEquals(137, flagships.size, "Studio Flagships tier must contain 137 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -752,6 +752,12 @@ class Game1PoolVerificationTest {
         capture("g85_tug_of_war") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TUG_OF_WAR)!!)
+        }
+
+        // 90. Three Tiles Zen Match — Layered 3D Ceramic 7-Slot Tray
+        capture("g86_three_tiles_zen") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_THREE_TILES)!!)
         }
     }
 }
