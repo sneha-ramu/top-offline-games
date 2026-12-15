@@ -201,7 +201,12 @@ object GameCatalog500 {
         GameId.SNAKES_LADDERS.id,
         GameId.BLOCK_CLEAR.id,
         GameId.GEM_CRUSH.id,
-        GameId.KLONDIKE_SOLITAIRE.id
+        GameId.KLONDIKE_SOLITAIRE.id,
+        GameId.CHECKERS_BOT.id,
+        GameId.REVERSI_BOT.id,
+        GameId.TILE_2048.id,
+        GameId.FIVE_LETTER_GUESS.id,
+        "club_21_blackjack"
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

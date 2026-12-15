@@ -2106,6 +2106,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 onNextLevel = { store.advanceToNextLevel(game) },
                 onChallenge = { store.challengeFriendSeed(game) },
                 onDismiss = { store.clearOutcome() },
+                onGoHome = { store.clearOutcome(); store.openHome() },
                 onStarChime = { idx -> store.playCandyCascade(idx) }
             )
         }

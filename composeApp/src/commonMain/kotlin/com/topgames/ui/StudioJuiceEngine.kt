@@ -231,57 +231,122 @@ fun DrawScope.drawSculptedCandy(
     val cIdx = ((type % 6) + 6) % 6
     val hi = lightColors[cIdx].copy(alpha = alpha)
     val lo = darkColors[cIdx].copy(alpha = alpha)
-    val grad = Brush.radialGradient(
-        colors = listOf(hi, lo),
-        center = Offset(center.x - r * 0.30f, center.y - r * 0.30f),
-        radius = r * 1.45f
+    val outline = Color(
+        red = (darkColors[cIdx].red * 0.55f).coerceIn(0f, 1f),
+        green = (darkColors[cIdx].green * 0.55f).coerceIn(0f, 1f),
+        blue = (darkColors[cIdx].blue * 0.55f).coerceIn(0f, 1f),
+        alpha = 0.85f * alpha
     )
+    val grad = Brush.radialGradient(
+        colors = listOf(Color.White.copy(alpha = 0.65f * alpha), hi, lo),
+        center = Offset(center.x - r * 0.30f, center.y - r * 0.34f),
+        radius = r * 1.50f
+    )
+    val rimWidth = (r * 0.11f).coerceIn(1.4f, 2.6f)
 
     when (cIdx) {
         0 -> {
-            // Red Glossy Jelly Bean / Heart-Pill
-            drawOval(
-                brush = grad,
-                topLeft = Offset(center.x - r * 1.02f, center.y - r * 0.84f),
-                size = Size(r * 2.04f, r * 1.68f)
-            )
+            // 0: Ruby Glossy Heart Candy (signature Candy Crush / Royal Match red piece!)
+            val heart = Path().apply {
+                moveTo(center.x, center.y + r * 0.96f)
+                cubicTo(center.x - r * 1.18f, center.y + r * 0.25f, center.x - r * 1.15f, center.y - r * 0.85f, center.x - r * 0.45f, center.y - r * 0.88f)
+                cubicTo(center.x - r * 0.12f, center.y - r * 0.90f, center.x, center.y - r * 0.56f, center.x, center.y - r * 0.44f)
+                cubicTo(center.x, center.y - r * 0.56f, center.x + r * 0.12f, center.y - r * 0.90f, center.x + r * 0.45f, center.y - r * 0.88f)
+                cubicTo(center.x + r * 1.15f, center.y - r * 0.85f, center.x + r * 1.18f, center.y + r * 0.25f, center.x, center.y + r * 0.96f)
+                close()
+            }
+            drawPath(heart, brush = grad)
+            drawPath(heart, color = outline, style = Stroke(width = rimWidth))
+            // Inner glowing heart highlight
+            drawOval(Color.White.copy(alpha = 0.42f * alpha), Offset(center.x - r * 0.66f, center.y - r * 0.66f), Size(r * 0.42f, r * 0.26f))
+            drawCircle(Color.White.copy(alpha = 0.30f * alpha), radius = r * 0.15f, center = Offset(center.x + r * 0.42f, center.y - r * 0.48f))
         }
         1 -> {
-            // Orange Tilted Lozenge Drop
-            val path = Path().apply {
-                moveTo(center.x, center.y - r * 1.08f)
-                quadraticTo(center.x + r * 1.08f, center.y - r * 0.1f, center.x, center.y + r * 1.08f)
-                quadraticTo(center.x - r * 1.08f, center.y + r * 0.1f, center.x, center.y - r * 1.08f)
+            // 1: Tangerine Plump 5-Point Star Candy (warm citrus starburst!)
+            val star = Path().apply {
+                for (i in 0 until 10) {
+                    val ang = (-90.0 + i * 36.0) * PI / 180.0
+                    val rad = if (i % 2 == 0) r * 1.06f else r * 0.54f
+                    val px = center.x + (rad * cos(ang)).toFloat()
+                    val py = center.y + (rad * sin(ang)).toFloat()
+                    if (i == 0) moveTo(px, py) else lineTo(px, py)
+                }
                 close()
             }
-            drawPath(path, brush = grad)
+            drawPath(star, brush = grad)
+            drawPath(star, color = outline, style = Stroke(width = rimWidth, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            // Bright faceted inner pentagon glow
+            drawCircle(Color(0xFFFFF3C4).copy(alpha = 0.45f * alpha), radius = r * 0.34f, center = center)
         }
         2 -> {
-            // Yellow Citrus Lemon Drop
-            val path = Path().apply {
-                moveTo(center.x, center.y - r * 1.05f)
-                cubicTo(center.x + r * 1.15f, center.y - r * 0.25f, center.x + r * 1.0f, center.y + r * 0.95f, center.x, center.y + r * 1.02f)
-                cubicTo(center.x - r * 1.0f, center.y + r * 0.95f, center.x - r * 1.15f, center.y - r * 0.25f, center.x, center.y - r * 1.05f)
+            // 2: Golden Lemon Drop Crystal (faceted bright citrus drop!)
+            val drop = Path().apply {
+                moveTo(center.x, center.y - r * 1.04f)
+                cubicTo(center.x + r * 1.12f, center.y - r * 0.12f, center.x + r * 0.98f, center.y + r * 0.98f, center.x, center.y + r * 0.98f)
+                cubicTo(center.x - r * 0.98f, center.y + r * 0.98f, center.x - r * 1.12f, center.y - r * 0.12f, center.x, center.y - r * 1.04f)
                 close()
             }
-            drawPath(path, brush = grad)
+            drawPath(drop, brush = grad)
+            drawPath(drop, color = outline, style = Stroke(width = rimWidth))
+            // Inner crystal facet reflection
+            val innerFacet = Path().apply {
+                moveTo(center.x, center.y - r * 0.58f)
+                lineTo(center.x + r * 0.44f, center.y + r * 0.28f)
+                lineTo(center.x, center.y + r * 0.58f)
+                lineTo(center.x - r * 0.44f, center.y + r * 0.28f)
+                close()
+            }
+            drawPath(innerFacet, Color.White.copy(alpha = 0.28f * alpha))
         }
         3 -> {
-            // Green Emerald Pillow Cushion Mint
+            // 3: Emerald Bevelled Mint Pillow Cushion (with crisp inner bevel + diagonal sugar sheen!)
             drawRoundRect(
                 brush = grad,
-                topLeft = Offset(center.x - r * 0.92f, center.y - r * 0.92f),
-                size = Size(r * 1.84f, r * 1.84f),
-                cornerRadius = CornerRadius(r * 0.55f, r * 0.55f)
+                topLeft = Offset(center.x - r * 0.94f, center.y - r * 0.94f),
+                size = Size(r * 1.88f, r * 1.88f),
+                cornerRadius = CornerRadius(r * 0.52f, r * 0.52f)
+            )
+            drawRoundRect(
+                color = outline,
+                topLeft = Offset(center.x - r * 0.94f, center.y - r * 0.94f),
+                size = Size(r * 1.88f, r * 1.88f),
+                cornerRadius = CornerRadius(r * 0.52f, r * 0.52f),
+                style = Stroke(width = rimWidth)
+            )
+            // Inner bevelled pillow face
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.26f * alpha),
+                topLeft = Offset(center.x - r * 0.56f, center.y - r * 0.56f),
+                size = Size(r * 1.12f, r * 1.12f),
+                cornerRadius = CornerRadius(r * 0.28f, r * 0.28f),
+                style = Stroke(width = rimWidth)
             )
         }
         4 -> {
-            // Blue Sapphire Spherical Lollipop
+            // 4: Sapphire Peppermint Swirl Lollipop (classic swirling hard candy!)
             drawCircle(brush = grad, radius = r * 0.96f, center = center)
-            drawCircle(Color.White.copy(alpha = 0.25f * alpha), radius = r * 0.62f, center = center, style = Stroke(2.2f))
+            drawCircle(color = outline, radius = r * 0.96f, center = center, style = Stroke(width = rimWidth))
+            // 4 crisp white peppermint spiral swirl arcs
+            val swirlColor = Color.White.copy(alpha = 0.65f * alpha)
+            for (k in 0 until 4) {
+                val baseAng = k * 90.0 * PI / 180.0
+                val midAng = (k * 90.0 + 38.0) * PI / 180.0
+                val endAng = (k * 90.0 + 72.0) * PI / 180.0
+                val sp = Path().apply {
+                    moveTo(center.x, center.y)
+                    quadraticTo(
+                        center.x + (r * 0.54f * cos(midAng)).toFloat(),
+                        center.y + (r * 0.54f * sin(midAng)).toFloat(),
+                        center.x + (r * 0.80f * cos(endAng)).toFloat(),
+                        center.y + (r * 0.80f * sin(endAng)).toFloat()
+                    )
+                }
+                drawPath(sp, color = swirlColor, style = Stroke(width = (r * 0.16f).coerceIn(1.8f, 3.4f), cap = StrokeCap.Round))
+            }
+            drawCircle(Color.White.copy(alpha = 0.85f * alpha), radius = r * 0.18f, center = center)
         }
         else -> {
-            // Purple Faceted Hexagon Jewel Candy
+            // 5: Amethyst Royal Faceted Crown Diamond
             val hex = Path().apply {
                 for (k in 0..5) {
                     val a = (k * 60f - 30f) * PI.toFloat() / 180f
@@ -292,19 +357,36 @@ fun DrawScope.drawSculptedCandy(
                 close()
             }
             drawPath(hex, brush = grad)
+            drawPath(hex, color = outline, style = Stroke(width = rimWidth))
+            val innerHex = Path().apply {
+                for (k in 0..5) {
+                    val a = (k * 60f - 30f) * PI.toFloat() / 180f
+                    val px = center.x + cos(a) * r * 0.54f
+                    val py = center.y + sin(a) * r * 0.54f
+                    if (k == 0) moveTo(px, py) else lineTo(px, py)
+                }
+                close()
+            }
+            drawPath(innerHex, Color.White.copy(alpha = 0.25f * alpha))
+            drawPath(innerHex, Color.White.copy(alpha = 0.50f * alpha), style = Stroke(width = 1.2f))
         }
     }
 
-    // Crisp glossy specular crescent highlight on top-left of every candy!
+    // Crisp wet sugar-glaze specular highlight on top-left of every candy!
     drawOval(
-        color = Color.White.copy(alpha = 0.58f * alpha),
-        topLeft = Offset(center.x - r * 0.58f, center.y - r * 0.62f),
-        size = Size(r * 0.58f, r * 0.30f)
+        color = Color.White.copy(alpha = 0.62f * alpha),
+        topLeft = Offset(center.x - r * 0.54f, center.y - r * 0.60f),
+        size = Size(r * 0.48f, r * 0.24f)
+    )
+    drawCircle(
+        color = Color.White.copy(alpha = 0.82f * alpha),
+        radius = r * 0.11f,
+        center = Offset(center.x - r * 0.48f, center.y - r * 0.52f)
     )
 
     // Striped Power-Up overlay (Horizontal = 1, Vertical = 2)
     if (special == 1 || special == 2) {
-        val stripeCol = Color.White.copy(alpha = 0.88f * alpha)
+        val stripeCol = Color.White.copy(alpha = 0.90f * alpha)
         for (off in listOf(-0.42f, 0f, 0.42f)) {
             if (special == 1) {
                 drawLine(
@@ -327,7 +409,7 @@ fun DrawScope.drawSculptedCandy(
     }
 }
 
-// ==================== 4. 3D TEARDROP BOARD PAWN (LUDO & SNAKES) ====================
+// ==================== 4. 3D SCULPTED TEARDROP BOARD PAWN (LUDO & SNAKES — PLAY STORE STANDARD) ====================
 
 fun DrawScope.draw3DBoardPawn(
     center: Offset,
@@ -336,31 +418,123 @@ fun DrawScope.draw3DBoardPawn(
     highlighted: Boolean = false,
     liftPx: Float = 0f
 ) {
-    // Ground contact shadow stays on the board while pawn arcs upward!
+    // 1. Soft elliptical ground contact shadow directly on the square (shrinks gently while airborne)
+    val shadowScale = (1f - liftPx / (radius * 4.5f)).coerceIn(0.68f, 1f)
     drawOval(
-        color = Color.Black.copy(alpha = (0.38f - liftPx * 0.006f).coerceIn(0.14f, 0.38f)),
-        topLeft = Offset(center.x - radius * 0.95f, center.y + radius * 0.35f),
-        size = Size(radius * 1.90f, radius * 0.65f)
+        color = Color.Black.copy(alpha = (0.36f * shadowScale).coerceIn(0.14f, 0.36f)),
+        topLeft = Offset(center.x - radius * 0.92f * shadowScale, center.y + radius * 0.16f),
+        size = Size(radius * 1.84f * shadowScale, radius * 0.62f * shadowScale)
     )
-    val c = Offset(center.x, center.y - liftPx)
+
+    // 2. Pulsing gold base halo under legal movable pawns
     if (highlighted) {
-        drawCircle(VaultPalette.Gold.copy(alpha = 0.45f), radius = radius * 1.48f, center = c)
-        drawCircle(VaultPalette.Gold, radius = radius * 1.28f, center = c, style = Stroke(2.6f))
+        drawOval(
+            color = VaultPalette.Gold.copy(alpha = 0.36f),
+            topLeft = Offset(center.x - radius * 1.38f, center.y - radius * 0.08f),
+            size = Size(radius * 2.76f, radius * 1.06f)
+        )
+        drawOval(
+            color = VaultPalette.Gold,
+            topLeft = Offset(center.x - radius * 1.24f, center.y),
+            size = Size(radius * 2.48f, radius * 0.92f),
+            style = Stroke(width = 2.6f)
+        )
     }
-    // White ceramic base collar
-    drawCircle(Color.White, radius = radius * 1.05f, center = c)
-    // 3D shaded glossy dome
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.85f), color, color.copy(alpha = 0.72f)),
-            center = Offset(c.x - radius * 0.32f, c.y - radius * 0.32f),
-            radius = radius * 1.25f
-        ),
-        radius = radius * 0.86f,
-        center = c
+
+    // 3. Standing 3D Teardrop Pawn Body (point anchored at foot, glossy head rising upward!)
+    val footY = center.y + radius * 0.42f - liftPx
+    val headCy = center.y - radius * 0.78f - liftPx
+    val headR = radius * 0.94f
+
+    val outerPath = Path().apply {
+        moveTo(center.x, footY)
+        cubicTo(
+            center.x - headR * 0.72f, footY - headR * 0.42f,
+            center.x - headR * 1.12f, headCy + headR * 0.52f,
+            center.x - headR, headCy
+        )
+        cubicTo(
+            center.x - headR, headCy - headR * 0.62f,
+            center.x - headR * 0.56f, headCy - headR,
+            center.x, headCy - headR
+        )
+        cubicTo(
+            center.x + headR * 0.56f, headCy - headR,
+            center.x + headR, headCy - headR * 0.62f,
+            center.x + headR, headCy
+        )
+        cubicTo(
+            center.x + headR * 1.12f, headCy + headR * 0.52f,
+            center.x + headR * 0.72f, footY - headR * 0.42f,
+            center.x, footY
+        )
+        close()
+    }
+
+    // Crisp outer dark contour + bright white ceramic shell rim (pops on EVERY square color!)
+    drawPath(outerPath, Color(0xFF0F172A).copy(alpha = 0.62f), style = Stroke(width = (radius * 0.24f).coerceIn(2.2f, 4.0f)))
+    drawPath(outerPath, Color(0xFFFFFDF9))
+
+    // Inner glossy 3D shaded teardrop core
+    val innerHeadR = headR * 0.80f
+    val innerFootY = footY - radius * 0.18f
+    val innerPath = Path().apply {
+        moveTo(center.x, innerFootY)
+        cubicTo(
+            center.x - innerHeadR * 0.68f, innerFootY - innerHeadR * 0.42f,
+            center.x - innerHeadR * 1.08f, headCy + innerHeadR * 0.48f,
+            center.x - innerHeadR, headCy
+        )
+        cubicTo(
+            center.x - innerHeadR, headCy - innerHeadR * 0.60f,
+            center.x - innerHeadR * 0.54f, headCy - innerHeadR,
+            center.x, headCy - innerHeadR
+        )
+        cubicTo(
+            center.x + innerHeadR * 0.54f, headCy - innerHeadR,
+            center.x + innerHeadR, headCy - innerHeadR * 0.60f,
+            center.x + innerHeadR, headCy
+        )
+        cubicTo(
+            center.x + innerHeadR * 1.08f, headCy + innerHeadR * 0.48f,
+            center.x + innerHeadR * 0.68f, innerFootY - innerHeadR * 0.42f,
+            center.x, innerFootY
+        )
+        close()
+    }
+
+    val darkerTone = Color(
+        red = (color.red * 0.64f).coerceIn(0f, 1f),
+        green = (color.green * 0.64f).coerceIn(0f, 1f),
+        blue = (color.blue * 0.64f).coerceIn(0f, 1f),
+        alpha = 1f
     )
-    // Specular crown glint
-    drawCircle(Color.White.copy(alpha = 0.72f), radius = radius * 0.25f, center = Offset(c.x - radius * 0.30f, c.y - radius * 0.32f))
+    drawPath(
+        path = innerPath,
+        brush = Brush.radialGradient(
+            colors = listOf(Color.White.copy(alpha = 0.55f), color, darkerTone),
+            center = Offset(center.x - innerHeadR * 0.30f, headCy - innerHeadR * 0.30f),
+            radius = innerHeadR * 2.15f
+        )
+    )
+
+    // 4. Sculpted inner pearl ring + color jewel center inside teardrop head (classic Ludo King token!)
+    drawCircle(
+        color = Color.White.copy(alpha = 0.94f),
+        radius = innerHeadR * 0.46f,
+        center = Offset(center.x, headCy)
+    )
+    drawCircle(
+        color = color,
+        radius = innerHeadR * 0.28f,
+        center = Offset(center.x, headCy)
+    )
+    // Specular glass highlight glint on top-left crown
+    drawCircle(
+        color = Color.White.copy(alpha = 0.80f),
+        radius = innerHeadR * 0.18f,
+        center = Offset(center.x - innerHeadR * 0.34f, headCy - innerHeadR * 0.42f)
+    )
 }
 
 // ==================== 5. 2.5D / 3D TABLETOP PERSPECTIVE CAMERA RIG ====================

@@ -228,10 +228,10 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 12 verified Play-Store-grade games
-        assertEquals(12, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 12 polished games")
+        // Verify Home Hub Polished showcase contains all 17 verified Play-Store-grade games
+        assertEquals(17, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 17 polished games")
 
-        // 8. Ludo Classic 3D Ivory Die + Lv.1 Easy (2 pins Home)
+        // 8. Ludo Classic — Center 3D Ivory Die + 3D Sculpted Teardrop Pawns + Entry Arrows + Lv.1 Easy (0/2)
         capture("g4_ludo_3d_polished") { store ->
             store.completeOnboarding()
             store.openGame(GameId.LUDO_RACE)
@@ -259,6 +259,37 @@ class Game1PoolVerificationTest {
         capture("g8_klondike_solitaire_3d") { store ->
             store.completeOnboarding()
             store.openGame(GameId.KLONDIKE_SOLITAIRE)
+        }
+
+        // 13. Checkers / Draughts 3D Turned Wood Discs + Cast Shadows + Infinite Level Tier
+        capture("g9_checkers_3d_polished") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.CHECKERS_BOT)
+        }
+
+        // 14. Reversi / Othello 3D Flipping Discs + Live Territory Bar
+        capture("g10_reversi_3d_polished") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.REVERSI_BOT)
+        }
+
+        // 15. 2048 Ceramic Slide 3D Extruded Tiles + Achievable Lv.1 (256) Milestone Bar
+        capture("g11_2048_3d_ceramic") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.TILE_2048)
+        }
+
+        // 16. Five-Letter Word Guess 3D Flip Tiles + Free Hint Bar
+        capture("g12_word_guess_3d") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.FIVE_LETTER_GUESS)
+        }
+
+        // 17. Club 21 Blackjack Luxury Felt + Bankroll Goal Bar + Split/Double/Stepper
+        capture("g13_blackjack_club21") { store ->
+            store.completeOnboarding()
+            val bj = GameCatalog500.byId("club_21_blackjack")!!
+            store.openVaultGame(bj)
         }
     }
 }

@@ -935,10 +935,10 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 val pts = hits.size * 30 * mult
                 score += pts
                 comboPraise = when {
-                    mult >= 4 || hits.size >= 7 -> "✨ DIVINE! ${mult}× (+$pts)"
-                    mult == 3 || hits.size >= 5 -> "🌟 DELICIOUS! ${mult}× (+$pts)"
-                    mult == 2 || hits.size == 4 -> "🍬 TASTY! ${mult}× (+$pts)"
-                    else -> "🍭 SWEET! (+$pts)"
+                    mult >= 4 || hits.size >= 7 -> "DIVINE! ${mult}×  +$pts"
+                    mult == 3 || hits.size >= 5 -> "DELICIOUS! ${mult}×  +$pts"
+                    mult == 2 || hits.size == 4 -> "TASTY! ${mult}×  +$pts"
+                    else -> "SWEET!  +$pts"
                 }
                 store.playCandyCascade(mult - 1)
 
@@ -1671,10 +1671,23 @@ private data class Tile2048(
 @Composable
 fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
     val density = LocalDensity.current
-    val swipeThresholdPx = with(density) { 36.dp.toPx() }
+    val swipeThresholdPx = with(density) { 32.dp.toPx() }
     val scope = rememberCoroutineScope()
 
-    var seed by remember { mutableStateOf(1) }
+    val sessionKey = state.gameSessionKey
+    val currentLevel = remember(sessionKey) { store.statsFor(GameId.TILE_2048).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 4) }
+    // Achievable escalating tile milestones: Lv.1=256 (fun ~90s win!), Lv.2=512, Lv.3=1024, Lv.4-7=2048, Lv.8+=4096!
+    val targetTile = when {
+        currentLevel == 1 -> 256
+        currentLevel == 2 -> 512
+        currentLevel == 3 -> 1024
+        currentLevel <= 7 -> 2048
+        else -> 4096
+    }
+
+    var resetOffset by remember(sessionKey) { mutableStateOf(0) }
+    val seed = currentLevel * 100 + resetOffset + 1
     var uidSeq by remember(seed) { mutableStateOf(1L) }
 
     fun spawnOne(tiles: List<Tile2048>, rngSeed: Int): List<Tile2048> {
@@ -1690,6 +1703,17 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
         return tiles + Tile2048(id, v, er, ec, er, ec, merged = false, spawned = true)
     }
 
+    fun hasAnyMove(list: List<Tile2048>): Boolean {
+        if (list.size < 16) return true
+        val g = Array(4) { IntArray(4) }
+        list.forEach { g[it.r][it.c] = it.value }
+        for (r in 0..3) for (c in 0..3) {
+            if (r + 1 < 4 && g[r][c] == g[r + 1][c]) return true
+            if (c + 1 < 4 && g[r][c] == g[r][c + 1]) return true
+        }
+        return false
+    }
+
     var tiles by remember(seed) {
         val t1 = spawnOne(emptyList(), seed * 17 + 3)
         mutableStateOf(spawnOne(t1, seed * 31 + 11))
@@ -1697,13 +1721,15 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
     var score by remember(seed) { mutableStateOf(0) }
     var undoStack by remember(seed) { mutableStateOf<List<Pair<List<Tile2048>, Int>>>(emptyList()) }
     var step by remember(seed) { mutableStateOf(0) }
-    var won2048 by remember(seed) { mutableStateOf(false) }
+    var wonLevel by remember(seed) { mutableStateOf(false) }
+    var lostLevel by remember(seed) { mutableStateOf(false) }
     var lastGainText by remember(seed) { mutableStateOf<String?>(null) }
 
     val slideAnim = remember(seed) { Animatable(1f) }
     val popAnim = remember(seed) { Animatable(1f) }
 
     fun move(dir: Int) { // 0=L, 1=R, 2=U, 3=D
+        if (wonLevel || lostLevel) return
         val grid = Array(4) { arrayOfNulls<Tile2048>(4) }
         tiles.forEach { grid[it.r][it.c] = it }
 
@@ -1729,7 +1755,6 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                     val mergedVal = a.value * 2
                     pts += mergedVal
                     movedAny = true
-                    // Preserve source coordinates so tile visibly glides from its origin into the merge cell!
                     nextTiles += Tile2048(
                         uid = uidSeq++,
                         value = mergedVal,
@@ -1771,57 +1796,87 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
         tiles = withSpawn
         score += pts
         lastGainText = if (pts > 0) "+$pts Merged!" else null
-        if (pts > 0) store.playCandyCascade((pts / 16).coerceIn(0, 6)) else store.playTap()
+        if (pts > 0) store.playCandyCascade((pts / 16).coerceIn(0, 6)) else store.playWoodPieceThud()
         store.updateBestScore(GameId.TILE_2048, score)
-        if (!won2048 && withSpawn.any { it.value >= 2048 }) {
-            won2048 = true
-            store.recordWin(GameId.TILE_2048, score, "You Reached 2048!")
+        if (!wonLevel && withSpawn.any { it.value >= targetTile }) {
+            wonLevel = true
+            store.recordWin(GameId.TILE_2048, score, "Reached $targetTile Tile on Lv.$currentLevel!")
+        } else if (!wonLevel && !hasAnyMove(withSpawn)) {
+            lostLevel = true
+            store.recordLoss(GameId.TILE_2048, "Board Full on Lv.$currentLevel!", "No merges left — use Undo or tap Retry!")
         }
 
         scope.launch {
             slideAnim.snapTo(0f)
             popAnim.snapTo(0f)
-            slideAnim.animateTo(1f, tween(135, easing = FastOutSlowInEasing))
-            popAnim.animateTo(1f, tween(130, easing = FastOutSlowInEasing))
+            slideAnim.animateTo(1f, tween(130, easing = FastOutSlowInEasing))
+            popAnim.animateTo(1f, tween(125, easing = FastOutSlowInEasing))
         }
     }
 
-    fun tileBg(v: Int): Color = when (v) {
-        2 -> Color(0xFFEEE4DA)
-        4 -> Color(0xFFEDE0C8)
-        8 -> Color(0xFFF2B179)
-        16 -> Color(0xFFF59563)
-        32 -> Color(0xFFF67C5F)
-        64 -> Color(0xFFF65E3B)
-        128 -> Color(0xFFEDCF72)
-        256 -> Color(0xFFEDCC61)
-        512 -> Color(0xFFEDC850)
-        1024 -> Color(0xFF10B981)
-        else -> Color(0xFF6366F1)
+    fun tileColors(v: Int): Pair<Color, Color> = when (v) { // topFace to bottom3DLedge
+        2 -> Color(0xFFF3ECE1) to Color(0xFFCBBFA9)
+        4 -> Color(0xFFEDE0C8) to Color(0xFFC3AF8D)
+        8 -> Color(0xFFF5A962) to Color(0xFFC9732B)
+        16 -> Color(0xFFF5824E) to Color(0xFFC44D1B)
+        32 -> Color(0xFFF6664B) to Color(0xFFB92E18)
+        64 -> Color(0xFFEF4444) to Color(0xFF991B1B)
+        128 -> Color(0xFFF4CE65) to Color(0xFFB88D1D)
+        256 -> Color(0xFFF5B041) to Color(0xFFB4690E)
+        512 -> Color(0xFF10B981) to Color(0xFF047857)
+        1024 -> Color(0xFF38BDF8) to Color(0xFF0369A1)
+        else -> Color(0xFF8B5CF6) to Color(0xFF5B21B6)
     }
 
     val latestMove by rememberUpdatedState(::move)
     val maxTileVal = tiles.maxOfOrNull { it.value } ?: 2
+    val milestonePct = (kotlin.math.ln(maxTileVal.toDouble().coerceAtLeast(2.0)) / kotlin.math.ln(targetTile.toDouble())).toFloat().coerceIn(0f, 1f)
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
             listOf(
+                "Goal Tile" to "$maxTileVal / $targetTile",
                 "Score" to "$score",
-                "Max Tile" to "$maxTileVal",
                 "Best" to "${maxOf(score, store.statsFor(GameId.TILE_2048).bestScore)}"
             )
         )
-        Text(
-            lastGainText ?: "Swipe cleanly Left, Right, Up or Down — ceramic tiles glide smoothly & merge matching numbers!",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (lastGainText != null) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        // Live Ceramic Milestone Progress Bar
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    lastGainText ?: "Lv.$currentLevel (${levelProfile.tier.label}) • Forge a $targetTile Tile",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (lastGainText != null) VaultPalette.Gold else Color(0xFFCBD5E1)
+                )
+                Text(
+                    "${(milestonePct * 100f).toInt()}%",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF141B29))
+                    .border(1.dp, VaultPalette.Gold.copy(alpha = 0.42f), CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(milestonePct.coerceAtLeast(0.05f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFF34D399))))
+                )
+            }
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -1845,15 +1900,15 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                 },
             contentAlignment = Alignment.Center
         ) {
-            val side = minOf(maxWidth, maxHeight, 370.dp)
+            val side = minOf(maxWidth, maxHeight, 376.dp)
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF1E2433),
-                border = BorderStroke(2.dp, Color(0xFF334155)),
-                shadowElevation = 6.dp
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF1C2333),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.62f)),
+                shadowElevation = 12.dp
             ) {
-                BoxWithConstraints(Modifier.fillMaxSize().padding(9.dp)) {
+                BoxWithConstraints(Modifier.fillMaxSize().padding(10.dp)) {
                     val gap = 8.dp
                     val cellDp = (maxWidth - gap * 3) / 4f
                     val stepDp = cellDp + gap
@@ -1867,13 +1922,14 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                                 modifier = Modifier
                                     .offset(x = stepDp * c, y = stepDp * r)
                                     .size(cellDp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF111622))
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(Color(0xFF0E131F))
+                                    .border(0.8.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(13.dp))
                             )
                         }
                     }
 
-                    // Smoothly Gliding Persistent Tiles!
+                    // Smoothly Gliding 3D Extruded Ceramic Tiles!
                     tiles.forEach { t ->
                         key(t.uid) {
                             val drawC = t.fromC + (t.c - t.fromC) * sProg
@@ -1883,30 +1939,46 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                                 t.merged -> 1f + 0.16f * sin(pProg * PI.toFloat())
                                 else -> 1f
                             }
-                            val bg = tileBg(t.value)
-                            Surface(
+                            val (faceCol, ledgeCol) = tileColors(t.value)
+                            Box(
                                 modifier = Modifier
                                     .offset(x = stepDp * drawC, y = stepDp * drawR)
                                     .size(cellDp)
                                     .graphicsLayer {
                                         scaleX = tileScale
                                         scaleY = tileScale
-                                    },
-                                shape = RoundedCornerShape(12.dp),
-                                color = bg,
-                                shadowElevation = if (t.value >= 128) 6.dp else 3.dp,
-                                border = BorderStroke(
-                                    if (t.merged) 2.dp else 1.dp,
-                                    if (t.merged) Color.White else Color.White.copy(alpha = 0.25f)
-                                )
+                                    }
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(ledgeCol)
+                                    .padding(bottom = 4.dp)
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        "${t.value}",
-                                        fontSize = if (t.value >= 1024) 18.sp else if (t.value >= 128) 22.sp else 26.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (t.value <= 4) Color(0xFF1E293B) else Color.White
+                                Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    shape = RoundedCornerShape(11.dp),
+                                    color = faceCol,
+                                    shadowElevation = if (t.value >= 128) 6.dp else 2.dp,
+                                    border = BorderStroke(
+                                        if (t.merged) 2.dp else 1.dp,
+                                        if (t.merged) Color.White else Color.White.copy(alpha = 0.35f)
                                     )
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color.White.copy(alpha = 0.24f), Color.Transparent, Color.Black.copy(alpha = 0.08f))
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            "${t.value}",
+                                            fontSize = if (t.value >= 1024) 18.sp else if (t.value >= 128) 22.sp else 26.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (t.value <= 4) Color(0xFF1E293B) else Color.White
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1922,11 +1994,11 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                     if (undoStack.isNotEmpty()) {
                         val (b, s) = undoStack.last()
                         tiles = b; score = s; undoStack = undoStack.dropLast(1)
-                        lastGainText = null
+                        lostLevel = false; lastGainText = null
                         store.playTap()
                     }
                 },
-                enabled = undoStack.isNotEmpty(),
+                enabled = undoStack.isNotEmpty() && !wonLevel,
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(40.dp)
@@ -1936,7 +2008,7 @@ fun Tile2048Game(state: TopGamesUiState, store: TopGamesStore) {
                 Text("Undo Move", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
             Button(
-                onClick = { seed += 1 },
+                onClick = { resetOffset += 1; store.playTap() },
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(40.dp)
@@ -2741,10 +2813,18 @@ private val FIVE_LETTER_WORDS = listOf(
 
 @Composable
 fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
-    var round by remember { mutableStateOf(if (state.dailyModeActive) abs(currentEpochDay().toInt()) % FIVE_LETTER_WORDS.size else 0) }
-    val secret = FIVE_LETTER_WORDS[round % FIVE_LETTER_WORDS.size]
-    var guesses by remember(round) { mutableStateOf<List<String>>(emptyList()) }
-    var current by remember(round) { mutableStateOf("") }
+    val sessionKey = state.gameSessionKey
+    val currentLevel = remember(sessionKey) { store.statsFor(GameId.FIVE_LETTER_GUESS).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 9) }
+    val round = remember(sessionKey, state.dailyModeActive) {
+        if (state.dailyModeActive) abs(currentEpochDay().toInt()) % FIVE_LETTER_WORDS.size
+        else ((currentLevel - 1) * 7 + 3) % FIVE_LETTER_WORDS.size
+    }
+    val secret = FIVE_LETTER_WORDS[round]
+    var guesses by remember(sessionKey) { mutableStateOf<List<String>>(emptyList()) }
+    var current by remember(sessionKey) { mutableStateOf("") }
+    var hintedIndex by remember(sessionKey) { mutableStateOf<Int?>(null) }
+    var outcomeRecorded by remember(sessionKey) { mutableStateOf(false) }
     val won = guesses.any { it == secret }
     val lost = !won && guesses.size >= 6
 
@@ -2760,15 +2840,21 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Word" to "#${round + 1}", "Tries" to "${guesses.size}/6", "Status" to when { won -> "Solved!"; lost -> secret; else -> "Playing" }))
+        VaultStatBar(
+            listOf(
+                "Level" to "Lv.$currentLevel",
+                "Tries" to "${guesses.size}/6",
+                "Clue" to (hintedIndex?.let { "#${it + 1} = ${secret[it]}" } ?: if (won) "Solved!" else if (lost) secret else levelProfile.tier.label)
+            )
+        )
 
-        // Editorial Paper / Obsidian Board with Sequential 3D rotationX (120ms stagger) Tile Flip!
+        // Editorial Obsidian & Gold Board with Sequential 3D rotationX (110ms stagger) Tile Flip & 3D Ledges!
         Surface(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
             color = Color(0xFF111827),
-            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
-            shadowElevation = 8.dp
+            border = BorderStroke(1.8.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
@@ -2781,9 +2867,10 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (col in 0..4) {
                             val ch = word.getOrNull(col)?.toString() ?: ""
+                            val isHintGhost = !submitted && row == guesses.size && ch.isEmpty() && hintedIndex == col
                             val flipDeg by animateFloatAsState(
                                 targetValue = if (submitted) 180f else 0f,
-                                animationSpec = tween(durationMillis = 360, delayMillis = col * 120, easing = FastOutSlowInEasing),
+                                animationSpec = tween(durationMillis = 340, delayMillis = col * 110, easing = FastOutSlowInEasing),
                                 label = "wordFlip_${row}_${col}"
                             )
                             val revealed = submitted && flipDeg >= 90f
@@ -2794,28 +2881,48 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                                     else -> Color(0xFF334155) // Slate Absent
                                 }
                             } else Color(0xFF1E293B)
-                            Surface(
+                            val ledge = if (revealed) {
+                                when (cellStatus(word, col)) {
+                                    2 -> Color(0xFF0E5328)
+                                    1 -> Color(0xFF92400E)
+                                    else -> Color(0xFF1E293B)
+                                }
+                            } else Color(0xFF0B111E)
+
+                            Box(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .graphicsLayer {
                                         rotationX = if (flipDeg <= 90f) flipDeg else flipDeg - 180f
                                         cameraDistance = 12f * density
-                                    },
-                                shape = RoundedCornerShape(10.dp),
-                                color = bg,
-                                border = BorderStroke(
-                                    if (ch.isNotEmpty() && !revealed) 2.dp else 1.4.dp,
-                                    if (revealed) Color.White.copy(alpha = 0.25f) else if (ch.isNotEmpty()) VaultPalette.Gold else Color(0xFF475569)
-                                ),
-                                shadowElevation = if (revealed) 5.dp else 2.dp
+                                    }
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(ledge)
+                                    .padding(bottom = 3.dp)
                             ) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        ch,
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color(0xFFF8FAFC)
-                                    )
+                                Surface(
+                                    modifier = Modifier.fillMaxSize(),
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = bg,
+                                    border = BorderStroke(
+                                        if ((ch.isNotEmpty() && !revealed) || isHintGhost) 2.dp else 1.3.dp,
+                                        when {
+                                            revealed -> Color.White.copy(alpha = 0.26f)
+                                            isHintGhost -> VaultPalette.Gold
+                                            ch.isNotEmpty() -> VaultPalette.Gold.copy(alpha = 0.85f)
+                                            else -> Color(0xFF475569)
+                                        }
+                                    ),
+                                    shadowElevation = if (revealed) 5.dp else 2.dp
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = if (ch.isNotEmpty()) ch else if (isHintGhost) "${secret[col]}" else "",
+                                            fontSize = 21.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (isHintGhost) VaultPalette.Gold.copy(alpha = 0.72f) else Color(0xFFF8FAFC)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2824,7 +2931,38 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Crisp QWERTY Offline Keyboard
+        // Compact Hint Bar (1 free letter reveal per level!)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (hintedIndex != null) "Gold Clue: Letter #${hintedIndex!! + 1} is '${secret[hintedIndex!!]}'"
+                else "Green = exact spot • Gold = in word",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (hintedIndex != null) VaultPalette.Gold else Color(0xFF94A3B8)
+            )
+            OutlinedButton(
+                onClick = {
+                    val alreadySolved = (0..4).filter { idx -> guesses.any { g -> g[idx] == secret[idx] } }.toSet()
+                    val candidate = (0..4).firstOrNull { it !in alreadySolved } ?: 0
+                    hintedIndex = candidate
+                    store.playGood()
+                },
+                enabled = hintedIndex == null && !won && !lost,
+                modifier = Modifier.height(30.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Lightbulb, null, modifier = Modifier.size(13.dp), tint = VaultPalette.Gold)
+                Spacer(Modifier.width(4.dp))
+                Text("Free Hint", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
+
+        // Crisp Sculpted QWERTY Offline Keyboard
         val keyRows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
         Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             keyRows.forEachIndexed { rIdx, keys ->
@@ -2835,9 +2973,16 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                                 if (!won && !lost && current.length == 5) {
                                     val next = guesses + current
                                     guesses = next
-                                    if (current == secret) {
-                                        store.recordWin(GameId.FIVE_LETTER_GUESS, (7 - next.size) * 50, "Cracked \"$secret\"!")
-                                    } else store.playClack()
+                                    if (current == secret && !outcomeRecorded) {
+                                        outcomeRecorded = true
+                                        val pts = (7 - next.size) * 80 + currentLevel * 20
+                                        store.recordWin(GameId.FIVE_LETTER_GUESS, pts, "Cracked \"$secret\" on Lv.$currentLevel!")
+                                    } else if (next.size >= 6 && !outcomeRecorded) {
+                                        outcomeRecorded = true
+                                        store.recordLoss(GameId.FIVE_LETTER_GUESS, "Word was $secret!", "So close — tap Try Again for a fresh word!")
+                                    } else {
+                                        store.playWoodPieceThud()
+                                    }
                                     current = ""
                                 } else store.playError()
                             },
@@ -2875,12 +3020,6 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                         ) { Box(Modifier.fillMaxHeight().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { Text("⌫", fontSize = 14.sp, fontWeight = FontWeight.Black) } }
                     }
                 }
-            }
-        }
-
-        if (won || lost) {
-            Button(onClick = { round = (round + 1) % FIVE_LETTER_WORDS.size }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
-                Text(if (won) "Next Word →" else "Word was $secret — Next Word →", fontWeight = FontWeight.Black)
             }
         }
     }

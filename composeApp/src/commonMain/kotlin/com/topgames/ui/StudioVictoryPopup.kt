@@ -174,6 +174,7 @@ fun StudioVictoryPopup(
     onNextLevel: () -> Unit = {},
     onChallenge: () -> Unit = {},
     onDismiss: () -> Unit = {},
+    onGoHome: () -> Unit = onDismiss,
     onStarChime: (Int) -> Unit = {}
 ) {
     val progress = remember(outcome.id) { Animatable(0f) }
@@ -204,7 +205,7 @@ fun StudioVictoryPopup(
     val scaleVal = if (t == 0f && cardScale.value == 0.84f) 1f else cardScale.value
     val shownStars = if (outcome.kind == OutcomeKind.WIN) starsRevealed.intValue.coerceAtLeast(if (t == 0f) 3 else 0) else 0
 
-    // Full-screen dimmed backdrop pausing board input
+    // Full-screen dimmed backdrop — tapping anywhere outside the card cleanly dismisses/resumes!
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -212,7 +213,7 @@ fun StudioVictoryPopup(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = {}
+                onClick = onDismiss
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -235,7 +236,12 @@ fun StudioVictoryPopup(
                 .graphicsLayer {
                     scaleX = scaleVal
                     scaleY = scaleVal
-                },
+                }
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                ),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -495,36 +501,94 @@ fun StudioVictoryPopup(
                             }
                         }
 
-                        // 5. Native OS Share Sheet — Challenge a Friend with Score & App Download Link
-                        Surface(
-                            onClick = onChallenge,
-                            shape = RoundedCornerShape(12.dp),
-                            color = theme.borderGold.copy(alpha = 0.10f),
-                            border = BorderStroke(1.dp, theme.borderGold.copy(alpha = 0.45f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(42.dp)
+                        // 5. Footer Utility Row: [← Home] + [Challenge / Share Score]
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
+                            Surface(
+                                onClick = onGoHome,
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF1F2937).copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFF64748B).copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .weight(0.75f)
+                                    .height(42.dp)
                             ) {
-                                Icon(
-                                    Icons.Rounded.Share,
-                                    contentDescription = "Share challenge",
-                                    tint = theme.borderGoldLight,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    "Challenge a Friend  •  Share Score",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = theme.borderGoldLight,
-                                    maxLines = 1
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Home,
+                                        contentDescription = "Back to Games",
+                                        tint = Color(0xFFE2E8F0),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        "Home",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFE2E8F0),
+                                        maxLines = 1
+                                    )
+                                }
                             }
+                            Surface(
+                                onClick = onChallenge,
+                                shape = RoundedCornerShape(12.dp),
+                                color = theme.borderGold.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, theme.borderGold.copy(alpha = 0.50f)),
+                                modifier = Modifier
+                                    .weight(1.35f)
+                                    .height(42.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Share,
+                                        contentDescription = "Share challenge",
+                                        tint = theme.borderGoldLight,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        "Challenge Friend",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = theme.borderGoldLight,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Crisp Top-Right Circular Gold-Rimmed X Close Button (never traps user!)
+                    Surface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xCC0F172A),
+                        border = BorderStroke(1.2.dp, theme.borderGold.copy(alpha = 0.65f)),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(16.dp)
+                            .size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = theme.borderGoldLight,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }

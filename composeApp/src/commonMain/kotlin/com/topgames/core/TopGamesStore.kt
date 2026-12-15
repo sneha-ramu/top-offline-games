@@ -689,7 +689,6 @@ class TopGamesStore(
 
     fun playWoodPieceThud() {
         soundBank.play(FoleyEffect.WOOD_THUD, enabled = isGameAudioActive)
-        emitJuice(burstCount = 8, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playBilliardClack(intensity: Double = 0.85) {
@@ -700,7 +699,7 @@ class TopGamesStore(
         }
         soundBank.play(effect, enabled = isGameAudioActive)
         if (intensity >= 0.70) {
-            emitJuice(burstCount = 16, colorHex = 0xFFFDE047, shakePx = (intensity * 7.5).toFloat(), hitStopSec = 0.030f)
+            emitJuice(burstCount = 12, colorHex = 0xFFFDE047, shakePx = 0f, hitStopSec = 0f)
         }
     }
 
@@ -710,12 +709,11 @@ class TopGamesStore(
 
     fun playPocketDrop() {
         soundBank.play(FoleyEffect.POCKET_DROP, enabled = isGameAudioActive)
-        emitJuice(burstCount = 24, colorHex = 0xFF10B981, shakePx = 6f, hitStopSec = 0.032f)
+        emitJuice(burstCount = 18, colorHex = 0xFF10B981, shakePx = 0f, hitStopSec = 0f)
     }
 
     fun playDiceRattle() {
         soundBank.play(FoleyEffect.DICE_ROLL, enabled = isGameAudioActive)
-        emitJuice(burstCount = 10, colorHex = 0xFFF59E0B, shakePx = 2.5f, hitStopSec = 0f)
     }
 
     fun playCardSlide() {
@@ -728,42 +726,46 @@ class TopGamesStore(
 
     fun playChipClink() {
         soundBank.play(FoleyEffect.CHIP_CLINK, enabled = isGameAudioActive)
-        emitJuice(burstCount = 10, colorHex = 0xFFF5B041, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playLiquidPour() {
         soundBank.play(FoleyEffect.LIQUID_POUR, enabled = isGameAudioActive)
-        emitJuice(burstCount = 12, colorHex = 0xFF38BDF8, shakePx = 1.5f, hitStopSec = 0f)
     }
 
     fun playCandyCascade(comboStep: Int = 0) {
         soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = isGameAudioActive)
+        if (isGameAudioActive) {
+            // Authentic Sugar Crush ascending pentatonic celesta sparkle chord!
+            val scale = listOf(523.25, 587.33, 659.25, 783.99, 880.0, 1046.50, 1174.66, 1318.51)
+            val baseIdx = comboStep.coerceIn(0, 4)
+            sound.playMelody(listOf(scale[baseIdx], scale[baseIdx + 1], scale[baseIdx + 2]), 42)
+        }
         emitJuice(
-            burstCount = 18 + comboStep.coerceAtMost(6) * 4,
+            burstCount = 14 + comboStep.coerceAtMost(5) * 4,
             colorHex = _state.value.activeVaultGame.accentHex,
-            shakePx = (3.5f + comboStep * 0.9f).coerceAtMost(9f),
-            hitStopSec = if (comboStep >= 2) 0.030f else 0.015f
+            shakePx = 0f,
+            hitStopSec = 0f
         )
     }
 
     fun playLadderClimb() {
         if (isGameAudioActive) sound.playMelody(listOf(440.0, 523.25, 659.25, 783.99, 1046.50), 54)
-        emitJuice(burstCount = 24, colorHex = 0xFF22C55E, shakePx = 4f, hitStopSec = 0.02f)
+        emitJuice(burstCount = 18, colorHex = 0xFF22C55E, shakePx = 0f, hitStopSec = 0f)
     }
 
     fun playSnakeSlide() {
         if (isGameAudioActive) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
-        emitJuice(burstCount = 16, colorHex = 0xFFEF4444, shakePx = 5f, hitStopSec = 0.02f)
+        emitJuice(burstCount = 12, colorHex = 0xFFEF4444, shakePx = 0f, hitStopSec = 0f)
     }
 
     fun playBubblePop(comboStreak: Int = 0) {
         soundBank.play(FoleyEffect.BUBBLE_POP, comboStreak = comboStreak, enabled = isGameAudioActive)
-        emitJuice(burstCount = 10, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.6f, hitStopSec = 0f)
+        emitJuice(burstCount = 10, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 0f, hitStopSec = 0f)
     }
 
     fun playGood(comboStreak: Int = 1) {
         soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStreak, enabled = isGameAudioActive)
-        emitJuice(burstCount = 18, colorHex = 0xFF10B981, shakePx = 3.5f, hitStopSec = 0.02f)
+        emitJuice(burstCount = 14, colorHex = 0xFF10B981, shakePx = 0f, hitStopSec = 0f)
     }
 
     fun playSad() {

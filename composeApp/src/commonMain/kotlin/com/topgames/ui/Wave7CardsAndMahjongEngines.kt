@@ -285,11 +285,20 @@ private fun CasinoChipStack(denomination: Int, color: Color, ringColor: Color, s
 fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
     val mode = game.variantTag
     val scope = rememberCoroutineScope()
-    var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
-    var chips by remember(game.id, level) { mutableStateOf(500) }
-    var activeBet by remember(game.id) { mutableStateOf(50) }
-    val targetChips = 700 + (level - 1) * 150
-    var dealSeq by remember(game.id) { mutableStateOf(1) }
+    val sessionKey = store.state.value.gameSessionKey
+    val level = remember(game.id, sessionKey) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(level) { com.topgames.core.InfiniteLevelDifficulty.forLevel(level, gameNumber = game.number) }
+    val startBankroll = 500
+    val targetChips = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> startBankroll + 150 + (level - 1) * 75     // Lv.1 = £650 (achievable in 2-3 hands!)
+        com.topgames.core.DifficultyTier.MEDIUM -> startBankroll + 350 + (level - 4) * 100
+        com.topgames.core.DifficultyTier.HARD -> startBankroll + 750 + (level - 8) * 150
+        com.topgames.core.DifficultyTier.MASTER -> startBankroll + 1400 + (level - 13) * 200
+    }
+    var chips by remember(game.id, sessionKey) { mutableStateOf(startBankroll) }
+    var wonLevel by remember(game.id, sessionKey) { mutableStateOf(false) }
+    var activeBet by remember(game.id, sessionKey) { mutableStateOf(50) }
+    var dealSeq by remember(game.id, sessionKey) { mutableStateOf(1) }
 
     fun freshDeck(seed: Int): List<ClassicCard> =
         (0..3).flatMap { s -> (1..13).map { r -> ClassicCard(r, s) } }.shuffled(Random(seed))
@@ -301,26 +310,26 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         return total
     }
 
-    var deck by remember(game.id, dealSeq) { mutableStateOf(freshDeck(game.variantIndex * 53 + dealSeq * 37 + currentEpochMillis().toInt())) }
-    var playerHand by remember(game.id, dealSeq) { mutableStateOf(deck.take(2)) }
-    var dealerHand by remember(game.id, dealSeq) { mutableStateOf(deck.drop(2).take(2)) }
-    var deckPtr by remember(game.id, dealSeq) { mutableStateOf(4) }
-    var dealerDrawing by remember(game.id, dealSeq) { mutableStateOf(false) }
-    var roundOver by remember(game.id, dealSeq) { mutableStateOf(false) }
-    var status by remember(game.id, dealSeq) {
+    var deck by remember(game.id, sessionKey, dealSeq) { mutableStateOf(freshDeck(game.variantIndex * 53 + level * 19 + dealSeq * 37 + currentEpochMillis().toInt())) }
+    var playerHand by remember(game.id, sessionKey, dealSeq) { mutableStateOf(deck.take(2)) }
+    var dealerHand by remember(game.id, sessionKey, dealSeq) { mutableStateOf(deck.drop(2).take(2)) }
+    var deckPtr by remember(game.id, sessionKey, dealSeq) { mutableStateOf(4) }
+    var dealerDrawing by remember(game.id, sessionKey, dealSeq) { mutableStateOf(false) }
+    var roundOver by remember(game.id, sessionKey, dealSeq) { mutableStateOf(false) }
+    var status by remember(game.id, sessionKey, dealSeq) {
         mutableStateOf(
             when (mode) {
                 "HILO" -> "Higher or Lower than ${deck.first().label}?"
                 "REDBLACK" -> "Red (♥♦) or Black (♠♣) next?"
-                else -> "Bet £$activeBet • Hit for a card or Stand."
+                else -> "Bet £$activeBet • Reach £$targetChips to clear Table Lv.$level!"
             }
         )
     }
 
-    var splitHand by remember(game.id, dealSeq) { mutableStateOf<List<ClassicCard>?>(null) }
-    var activeSplitIdx by remember(game.id, dealSeq) { mutableStateOf(0) } // 0 = Hand 1, 1 = Hand 2
-    var betHand1 by remember(game.id, dealSeq) { mutableStateOf(activeBet) }
-    var betHand2 by remember(game.id, dealSeq) { mutableStateOf(activeBet) }
+    var splitHand by remember(game.id, sessionKey, dealSeq) { mutableStateOf<List<ClassicCard>?>(null) }
+    var activeSplitIdx by remember(game.id, sessionKey, dealSeq) { mutableStateOf(0) } // 0 = Hand 1, 1 = Hand 2
+    var betHand1 by remember(game.id, sessionKey, dealSeq) { mutableStateOf(activeBet) }
+    var betHand2 by remember(game.id, sessionKey, dealSeq) { mutableStateOf(activeBet) }
 
     // Play crisp studio card deal sound on every fresh hand
     LaunchedEffect(dealSeq) {
@@ -342,9 +351,9 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         } else {
             store.playError()
         }
-        if (chips >= targetChips) {
+        if (!wonLevel && chips >= targetChips) {
+            wonLevel = true
             store.recordVaultWin(game, chips, "${game.title} Table Lv.$level Cleared!")
-            level += 1
         }
     }
 
@@ -399,6 +408,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         playerHand.size == 2 && playerHand[0].bjValue == playerHand[1].bjValue && chips >= betHand1 * 2
     val canDouble = isBlackjackMode && !roundOver && !dealerDrawing &&
         (if (activeSplitIdx == 0) playerHand.size == 2 else (splitHand?.size == 2)) && chips >= betHand1 * 2
+    val bankrollProgress = ((chips - startBankroll).toFloat() / (targetChips - startBankroll).coerceAtLeast(1)).coerceIn(0f, 1f)
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -406,6 +416,23 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "£$chips / £$targetChips", "Bet" to "£$activeBet"))
+        // Live Emerald & Gold Bankroll Goal Bar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF0A2419))
+                .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), CircleShape)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(bankrollProgress.coerceAtLeast(0.04f))
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF10B981), VaultPalette.Gold)))
+            )
+        }
         Text(
             status,
             fontSize = 11.5.sp,

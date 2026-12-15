@@ -544,16 +544,44 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
         return b
     }
 
-    var vsBot by remember { mutableStateOf(true) }
-    var board by remember { mutableStateOf(startBoard()) }
-    var playerTurn by remember { mutableStateOf(true) } // true = Player 1 (Ivory), false = Bot / Player 2 (Crimson)
-    var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var status by remember { mutableStateOf("Your move (Ivory). Jump opponent pieces to capture!") }
-    var finished by remember { mutableStateOf(false) }
+    val sessionKey = state.gameSessionKey
+    val currentLevel = remember(sessionKey) { store.statsFor(GameId.CHECKERS_BOT).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 12) }
+
+    var vsBot by remember(sessionKey) { mutableStateOf(true) }
+    var board by remember(sessionKey) { mutableStateOf(startBoard()) }
+    var playerTurn by remember(sessionKey) { mutableStateOf(true) } // true = Player 1 (Ivory), false = Bot / Player 2 (Crimson)
+    var selected by remember(sessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var chainPiece by remember(sessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var moveCounter by remember(sessionKey) { mutableStateOf(0) }
+    var status by remember(sessionKey) { mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • Ivory moves first!") }
+    var finished by remember(sessionKey) { mutableStateOf(false) }
 
     data class CMove(val fr: Int, val fc: Int, val tr: Int, val tc: Int, val capR: Int = -1, val capC: Int = -1)
 
-    fun movesFor(b: List<List<Int>>, isPlayer: Boolean): List<CMove> {
+    fun capturesForPiece(b: List<List<Int>>, r: Int, c: Int, isPlayer: Boolean): List<CMove> {
+        val p = b[r][c]
+        val isKing = p == 2 || p == 4
+        val rowDirs = when {
+            isKing -> listOf(-1, 1)
+            isPlayer -> listOf(-1)
+            else -> listOf(1)
+        }
+        val out = mutableListOf<CMove>()
+        for (dr in rowDirs) for (dc in listOf(-1, 1)) {
+            val nr = r + dr; val nc = c + dc
+            val jr = r + dr * 2; val jc = c + dc * 2
+            if (jr in 0..7 && jc in 0..7 && b[jr][jc] == 0) {
+                val mid = b[nr][nc]
+                val isOpp = if (isPlayer) (mid == 3 || mid == 4) else (mid == 1 || mid == 2)
+                if (isOpp) out.add(CMove(r, c, jr, jc, nr, nc))
+            }
+        }
+        return out
+    }
+
+    fun movesFor(b: List<List<Int>>, isPlayer: Boolean, forcedFrom: Pair<Int, Int>? = null): List<CMove> {
+        if (forcedFrom != null) return capturesForPiece(b, forcedFrom.first, forcedFrom.second, isPlayer)
         val captures = mutableListOf<CMove>()
         val slides = mutableListOf<CMove>()
         for (r in 0..7) for (c in 0..7) {
@@ -571,13 +599,8 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 if (nr in 0..7 && nc in 0..7 && b[nr][nc] == 0) {
                     slides.add(CMove(r, c, nr, nc))
                 }
-                val jr = r + dr * 2; val jc = c + dc * 2
-                if (jr in 0..7 && jc in 0..7 && b[jr][jc] == 0) {
-                    val mid = b[nr][nc]
-                    val isOpp = if (isPlayer) (mid == 3 || mid == 4) else (mid == 1 || mid == 2)
-                    if (isOpp) captures.add(CMove(r, c, jr, jc, nr, nc))
-                }
             }
+            captures.addAll(capturesForPiece(b, r, c, isPlayer))
         }
         return if (captures.isNotEmpty()) captures else slides
     }
@@ -593,31 +616,64 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
         return next
     }
 
-    val allMoves = remember(board, playerTurn) { movesFor(board, playerTurn) }
+    val allMoves = remember(board, playerTurn, chainPiece) { movesFor(board, playerTurn, chainPiece) }
     val selMoves = remember(allMoves, selected) { selected?.let { s -> allMoves.filter { it.fr == s.first && it.fc == s.second } } ?: emptyList() }
 
-    LaunchedEffect(board, playerTurn, vsBot, finished) {
+    LaunchedEffect(board, playerTurn, vsBot, finished, chainPiece) {
         if (finished) return@LaunchedEffect
-        val curMoves = movesFor(board, playerTurn)
+        val curMoves = movesFor(board, playerTurn, chainPiece)
         if (curMoves.isEmpty()) {
             finished = true
+            val scoreBonus = 320 + currentLevel * 40
             if (!playerTurn) {
-                status = if (vsBot) "You Win Checkers!" else "Player 1 (Ivory) Wins!"
-                store.recordWin(GameId.CHECKERS_BOT, 320, if (vsBot) "Checkers Victory vs Bot!" else "Player 1 (Ivory) Wins Checkers!")
+                status = if (vsBot) "You Win Checkers Lv.$currentLevel!" else "Player 1 (Ivory) Wins!"
+                store.recordWin(GameId.CHECKERS_BOT, scoreBonus, if (vsBot) "Checkers Lv.$currentLevel Victory!" else "Player 1 (Ivory) Wins Checkers!")
             } else {
                 status = if (vsBot) "Thinking Bot Wins Checkers!" else "Player 2 (Crimson) Wins!"
                 if (vsBot) store.recordLoss(GameId.CHECKERS_BOT, "Thinking Bot Wins Checkers!", "No legal moves left — tap New Match to bounce back!")
-                else store.recordWin(GameId.CHECKERS_BOT, 320, "Player 2 (Crimson) Wins Checkers!")
+                else store.recordWin(GameId.CHECKERS_BOT, scoreBonus, "Player 2 (Crimson) Wins Checkers!")
             }
             return@LaunchedEffect
         }
         if (vsBot && !playerTurn) {
-            delay(260L)
-            val pick = curMoves.maxByOrNull { (if (it.capR >= 0) 50 else 0) + it.tr * 3 }!!
-            board = applyCMove(board, pick)
-            playerTurn = true
-            store.playClack()
-            status = if (pick.capR >= 0) "Bot jumped your piece! Your turn." else "Bot moved. Your turn!"
+            delay(280L)
+            val rng = Random(levelProfile.seed + moveCounter * 17)
+            val pick = when (levelProfile.tier) {
+                com.topgames.core.DifficultyTier.EASY -> {
+                    // Friendly Lv.1-3 AI: takes captures, otherwise mixes casual moves so players can win cleanly
+                    val caps = curMoves.filter { it.capR >= 0 }
+                    if (caps.isNotEmpty()) caps[rng.nextInt(caps.size)]
+                    else if (rng.nextInt(100) < 48) curMoves[rng.nextInt(curMoves.size)]
+                    else curMoves.maxByOrNull { it.tr * 2 + (if (it.tc in 2..5) 2 else 0) }!!
+                }
+                com.topgames.core.DifficultyTier.MEDIUM -> {
+                    curMoves.maxByOrNull { (if (it.capR >= 0) 50 else 0) + it.tr * 4 + (if (it.tc == 0 || it.tc == 7) 4 else 1) }!!
+                }
+                com.topgames.core.DifficultyTier.HARD, com.topgames.core.DifficultyTier.MASTER -> {
+                    // 2-ply lookahead: evaluate resulting material + avoid giving free jumps!
+                    curMoves.maxByOrNull { m ->
+                        val after = applyCMove(board, m)
+                        val oppReplies = movesFor(after, true)
+                        val oppCanCapture = oppReplies.any { it.capR >= 0 }
+                        val extraJump = if (m.capR >= 0 && capturesForPiece(after, m.tr, m.tc, false).isNotEmpty()) 45 else 0
+                        val kingBonus = if (m.tr == 7) 35 else 0
+                        (if (m.capR >= 0) 65 else 0) + extraJump + kingBonus + m.tr * 3 - (if (oppCanCapture) 55 else 0)
+                    }!!
+                }
+            }
+            val nextBoard = applyCMove(board, pick)
+            board = nextBoard
+            moveCounter++
+            store.playWoodPieceThud()
+            val followUps = if (pick.capR >= 0) capturesForPiece(nextBoard, pick.tr, pick.tc, false) else emptyList()
+            if (followUps.isNotEmpty()) {
+                chainPiece = pick.tr to pick.tc
+                status = "Bot double-jumping…"
+            } else {
+                chainPiece = null
+                playerTurn = true
+                status = if (pick.capR >= 0) "Bot captured! Your turn." else "Bot moved. Your turn!"
+            }
         }
     }
 
@@ -628,14 +684,14 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                onClick = { vsBot = true; board = startBoard(); playerTurn = true; selected = null; finished = false; status = "Your move (Ivory) vs Thinking Bot!" },
+                onClick = { vsBot = true; board = startBoard(); playerTurn = true; selected = null; chainPiece = null; finished = false; status = "Lv.$currentLevel (${levelProfile.tier.label}) vs Bot!" },
                 shape = CircleShape,
                 color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
                 modifier = Modifier.weight(1f).height(34.dp)
             ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Thinking Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) } }
             Surface(
-                onClick = { vsBot = false; board = startBoard(); playerTurn = true; selected = null; finished = false; status = "2P Pass & Play — Player 1 (Ivory) starts!" },
+                onClick = { vsBot = false; board = startBoard(); playerTurn = true; selected = null; chainPiece = null; finished = false; status = "2P Pass & Play — Player 1 (Ivory) starts!" },
                 shape = CircleShape,
                 color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
@@ -652,7 +708,7 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1 Ivory") else (if (vsBot) "AI…" else "P2 Red")
             )
         )
-        Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
@@ -697,14 +753,24 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.55f) else if (dark) Color(0xFF5D3418) else Color(0xFFF3E2C7))
                                             .clickable(enabled = canTap) {
                                                 if (moveHit != null) {
-                                                    board = applyCMove(board, moveHit)
-                                                    selected = null
-                                                    playerTurn = !playerTurn
-                                                    store.playClack()
-                                                    if (!vsBot) {
-                                                        status = if (playerTurn) "Player 1 (Ivory) to move" else "Player 2 (Crimson) to move"
+                                                    val nextBoard = applyCMove(board, moveHit)
+                                                    board = nextBoard
+                                                    moveCounter++
+                                                    store.playWoodPieceThud()
+                                                    val moreJumps = if (moveHit.capR >= 0) capturesForPiece(nextBoard, moveHit.tr, moveHit.tc, playerTurn) else emptyList()
+                                                    if (moreJumps.isNotEmpty()) {
+                                                        chainPiece = moveHit.tr to moveHit.tc
+                                                        selected = moveHit.tr to moveHit.tc
+                                                        status = "Multi-jump! Tap the next emerald target!"
+                                                    } else {
+                                                        chainPiece = null
+                                                        selected = null
+                                                        playerTurn = !playerTurn
+                                                        if (!vsBot) {
+                                                            status = if (playerTurn) "Player 1 (Ivory) to move" else "Player 2 (Crimson) to move"
+                                                        }
                                                     }
-                                                } else {
+                                                } else if (chainPiece == null) {
                                                     val isOwn = if (playerTurn) (p == 1 || p == 2) else (p == 3 || p == 4)
                                                     if (isOwn) {
                                                         selected = r to c; store.playTap()
@@ -716,10 +782,18 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         if (p != 0) {
                                             val isIvory = p == 1 || p == 2
                                             val isKing = p == 2 || p == 4
+                                            // Soft 3D cast drop shadow beneath each turned wooden disc
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize(0.80f)
+                                                    .offset(x = 1.5.dp, y = if (isSel) 4.5.dp else 2.5.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color.Black.copy(alpha = if (isSel) 0.42f else 0.30f))
+                                            )
                                             Surface(
                                                 shape = CircleShape,
                                                 color = if (isIvory) Color(0xFFF8FAFC) else Color(0xFF991B1B),
-                                                border = BorderStroke(if (isKing || isSel) 2.2.dp else 1.4.dp, if (isKing || isSel) VaultPalette.Gold else Color.White.copy(alpha = 0.24f)),
+                                                border = BorderStroke(if (isKing || isSel) 2.2.dp else 1.4.dp, if (isKing || isSel) VaultPalette.Gold else Color.White.copy(alpha = 0.28f)),
                                                 shadowElevation = if (isSel) 12.dp else 6.dp,
                                                 modifier = Modifier
                                                     .fillMaxSize(0.80f)
@@ -748,9 +822,9 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         } else if (moveHit != null) {
                                             Box(
                                                 Modifier
-                                                    .size(if (moveHit.capR != null) 20.dp else 14.dp)
+                                                    .size(if (moveHit.capR >= 0) 20.dp else 14.dp)
                                                     .clip(CircleShape)
-                                                    .background(VaultPalette.Emerald.copy(alpha = 0.88f))
+                                                    .background(if (moveHit.capR >= 0) VaultPalette.Gold else VaultPalette.Emerald.copy(alpha = 0.88f))
                                                     .border(2.dp, Color.White, CircleShape)
                                             )
                                         }
@@ -764,7 +838,7 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Button(
-            onClick = { board = startBoard(); playerTurn = true; selected = null; finished = false; status = if (vsBot) "Fresh Checkers match!" else "2P Match — Player 1 starts!" },
+            onClick = { board = startBoard(); playerTurn = true; selected = null; chainPiece = null; finished = false; status = if (vsBot) "Fresh Checkers Lv.$currentLevel match!" else "2P Match — Player 1 starts!" },
             modifier = Modifier.fillMaxWidth().height(40.dp),
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(0.dp)
@@ -777,16 +851,22 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
 // ==================== #13 REVERSI / OTHELLO (3D ROTATION-Y CASCADING FLIP WAVE + 2P PASS) ====================
 @Composable
 fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
-    var vsBot by remember { mutableStateOf(true) }
-    var board by remember { mutableStateOf(ReversiEngine.initialBoard()) }
-    var playerTurn by remember { mutableStateOf(true) } // true = Player 1 (Obsidian), false = AI / Player 2 (Ivory)
-    var status by remember { mutableStateOf("Your move (Obsidian). Tap any gold dot to flip discs!") }
-    var finished by remember { mutableStateOf(false) }
-    var lastMoveOrigin by remember { mutableStateOf(3 to 3) }
+    val sessionKey = state.gameSessionKey
+    val currentLevel = remember(sessionKey) { store.statsFor(GameId.REVERSI_BOT).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 13) }
+
+    var vsBot by remember(sessionKey) { mutableStateOf(true) }
+    var board by remember(sessionKey) { mutableStateOf(ReversiEngine.initialBoard()) }
+    var playerTurn by remember(sessionKey) { mutableStateOf(true) } // true = Player 1 (Obsidian), false = AI / Player 2 (Ivory)
+    var moveCount by remember(sessionKey) { mutableStateOf(0) }
+    var status by remember(sessionKey) { mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • Tap any gold dot to flip discs!") }
+    var finished by remember(sessionKey) { mutableStateOf(false) }
+    var lastMoveOrigin by remember(sessionKey) { mutableStateOf(3 to 3) }
 
     val valid = remember(board, playerTurn) { ReversiEngine.validMoves(board, if (playerTurn) 1 else 2) }
     val p1 = board.sumOf { row -> row.count { it == 1 } }
     val p2 = board.sumOf { row -> row.count { it == 2 } }
+    val p1Share = (p1.toFloat() / (p1 + p2).coerceAtLeast(1).toFloat()).coerceIn(0.05f, 0.95f)
 
     LaunchedEffect(board, playerTurn, vsBot, finished) {
         if (finished) return@LaunchedEffect
@@ -797,12 +877,12 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             when {
                 p1 > p2 -> {
                     status = if (vsBot) "You Win Reversi $p1 – $p2!" else "Player 1 (Obsidian) Wins $p1 – $p2!"
-                    store.recordWin(GameId.REVERSI_BOT, p1 * 10, status)
+                    store.recordWin(GameId.REVERSI_BOT, p1 * 12 + currentLevel * 30, status)
                 }
                 p2 > p1 -> {
                     status = if (vsBot) "AI Opponent Wins $p2 – $p1!" else "Player 2 (Ivory) Wins $p2 – $p1!"
                     if (vsBot) store.recordLoss(GameId.REVERSI_BOT, "AI Opponent Wins Reversi!", "Final discs: AI $p2 – You $p1. Try locking the corners!")
-                    else store.recordWin(GameId.REVERSI_BOT, p2 * 10, status)
+                    else store.recordWin(GameId.REVERSI_BOT, p2 * 12, status)
                 }
                 else -> {
                     status = "Draw $p1 – $p2!"
@@ -819,11 +899,24 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             delay(400L); playerTurn = true
         } else if (vsBot && !playerTurn) {
             delay(280L)
-            val pick = ReversiEngine.bestBotMove(board)
+            val rng = Random(levelProfile.seed + moveCount * 29)
+            val pick = when (levelProfile.tier) {
+                com.topgames.core.DifficultyTier.EASY -> {
+                    // Friendly Lv.1-3 AI: mixes casual plays with greedy flips so players can lock corners and win!
+                    if (m2.isNotEmpty() && rng.nextInt(100) < 55) m2[rng.nextInt(m2.size)]
+                    else ReversiEngine.bestBotMove(board)
+                }
+                com.topgames.core.DifficultyTier.MEDIUM -> {
+                    if (m2.isNotEmpty() && rng.nextInt(100) < 22) m2[rng.nextInt(m2.size)]
+                    else ReversiEngine.bestBotMove(board)
+                }
+                else -> ReversiEngine.bestBotMove(board)
+            }
             if (pick != null) {
                 lastMoveOrigin = pick
                 board = ReversiEngine.applyMove(board, pick.first, pick.second, 2)
-                store.playClack()
+                moveCount++
+                store.playWoodPieceThud()
                 status = "AI played (${pick.first + 1}, ${pick.second + 1}). Your turn!"
             } else status = "AI passes — your turn!"
             playerTurn = true
@@ -832,12 +925,12 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
 
     Column(
         modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                onClick = { vsBot = true; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "Your move (Obsidian) vs AI Opponent!" },
+                onClick = { vsBot = true; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "Lv.$currentLevel (${levelProfile.tier.label}) vs AI!" },
                 shape = CircleShape,
                 color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
@@ -859,7 +952,18 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1") else (if (vsBot) "AI…" else "P2")
             )
         )
-        Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        // Live Obsidian vs Ivory Disc Territory Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(CircleShape)
+                .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), CircleShape)
+        ) {
+            Box(Modifier.weight(p1Share).fillMaxHeight().background(Color(0xFF1E293B)))
+            Box(Modifier.weight(1f - p1Share).fillMaxHeight().background(Color(0xFFF3ECDD)))
+        }
+        Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
@@ -902,8 +1006,9 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             val token = if (playerTurn) 1 else 2
                                             lastMoveOrigin = r to c
                                             board = ReversiEngine.applyMove(board, r, c, token)
+                                            moveCount++
                                             playerTurn = !playerTurn
-                                            store.playClack()
+                                            store.playWoodPieceThud()
                                             if (!vsBot) {
                                                 status = if (playerTurn) "Player 1 (Obsidian) to move" else "Player 2 (Ivory) to move"
                                             }
@@ -919,6 +1024,14 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             .border(0.6.dp, Color.White.copy(alpha = 0.08f), CircleShape)
                                     )
                                     if (cell != 0) {
+                                        // Soft 3D cast drop shadow beneath each flipping disc
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize(0.82f)
+                                                .offset(x = 1.dp, y = 2.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.34f))
+                                        )
                                         Surface(
                                             shape = CircleShape,
                                             color = if (showIvory) Color(0xFFFFFDF7) else Color(0xFF0F172A),
@@ -959,7 +1072,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
         Button(
-            onClick = { board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = if (vsBot) "Fresh Reversi match!" else "2P Match — Player 1 (Obsidian) starts!" },
+            onClick = { board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = if (vsBot) "Fresh Reversi Lv.$currentLevel match!" else "2P Match — Player 1 (Obsidian) starts!" },
             modifier = Modifier.fillMaxWidth().height(40.dp),
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(0.dp)
@@ -1801,6 +1914,10 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
     var dieVal by remember(state.gameSessionKey) { mutableStateOf(6) }
     var rolling by remember(state.gameSessionKey) { mutableStateOf(false) }
     var animatingHop by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var movingPawn by remember(state.gameSessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var hopFromCoord by remember(state.gameSessionKey) { mutableStateOf<Pair<Float, Float>?>(null) }
+    var hopToCoord by remember(state.gameSessionKey) { mutableStateOf<Pair<Float, Float>?>(null) }
+    val hopProgress = remember(state.gameSessionKey) { Animatable(1f) }
     var awaitingMove by remember(state.gameSessionKey) { mutableStateOf(false) }
     var finished by remember(state.gameSessionKey) { mutableStateOf(false) }
     var rollSeq by remember(state.gameSessionKey) { mutableStateOf(0) }
@@ -1821,25 +1938,35 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
     fun applyMoveAnimated(player: Int, tokenIdx: Int, roll: Int) {
         awaitingMove = false
         animatingHop = true
+        movingPawn = player to tokenIdx
         scope.launch {
             val startP = allTokens[player][tokenIdx]
             val targetP = if (startP < 0) 0 else startP + roll
             if (startP < 0) {
+                hopFromCoord = ludoTokenCoord4P(player, tokenIdx, startP)
+                hopToCoord = ludoTokenCoord4P(player, tokenIdx, 0)
+                hopProgress.snapTo(0f)
+                hopProgress.animateTo(1f, tween(170, easing = FastOutSlowInEasing))
                 allTokens = allTokens.mapIndexed { pi, list ->
                     if (pi == player) list.toMutableList().apply { this[tokenIdx] = 0 } else list
                 }
                 store.playWoodPieceThud()
-                delay(120L)
             } else {
-                // Step-by-step animated 3D pawn hop along the Ludo track!
+                // Smooth single-pawn step-by-step parabolic hop glide (zero jitter on idle pawns!)
                 for (step in (startP + 1)..targetP) {
+                    hopFromCoord = ludoTokenCoord4P(player, tokenIdx, step - 1)
+                    hopToCoord = ludoTokenCoord4P(player, tokenIdx, step)
+                    hopProgress.snapTo(0f)
+                    hopProgress.animateTo(1f, tween(115, easing = FastOutSlowInEasing))
                     allTokens = allTokens.mapIndexed { pi, list ->
                         if (pi == player) list.toMutableList().apply { this[tokenIdx] = step } else list
                     }
                     store.playWoodPieceThud()
-                    delay(88L)
                 }
             }
+            movingPawn = null
+            hopFromCoord = null
+            hopToCoord = null
 
             // Capture check against all other active players on non-star squares
             var capturedName: String? = null
@@ -1989,18 +2116,52 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
         }
-        // Top-HUD Recessed Emerald & Gold Dice Pod (zero-snap landing before token hop!)
-        TopDiceTrayBar(
-            playerLabel = if (isBotTurn) "${playerNames[curPlayer]} AI Turn" else "${playerNames[curPlayer]} Turn",
-            subtitle = if (awaitingMove) "Tap a glowing pin to move $dieVal" else if (rolling) "Rolling ivory die…" else if (isBotTurn) "AI rolling…" else "Tap die to roll",
-            dieValue = dieVal,
-            rollTriggerId = rollSeq,
-            enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn && !rolling,
-            accentColor = ludoColors[curPlayer],
-            onRollClick = { triggerRoll(isHumanTap = true) },
-            onRollSettled = { settled -> onLudoRollSettled(settled) },
-            onImpactSound = { store.playWoodPieceThud() }
-        )
+        // Compact Centered Turn Banner (3D Die sits right in the center of the Ludo board for effortless 1-thumb tapping!)
+        val turnReadyToRoll = !finished && !awaitingMove && !animatingHop && !isBotTurn && !rolling
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            color = Color(0xFF111822).copy(alpha = 0.92f),
+            border = BorderStroke(1.3.dp, ludoColors[curPlayer].copy(alpha = 0.70f)),
+            shadowElevation = 4.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(ludoColors[curPlayer])
+                        .border(1.2.dp, Color.White, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (isBotTurn) "${playerNames[curPlayer].uppercase()} AI TURN" else "${playerNames[curPlayer].uppercase()} TURN",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = ludoColors[curPlayer],
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = "  •  " + when {
+                        awaitingMove -> "Tap a glowing pin (+$dieVal)"
+                        rolling -> "Rolling…"
+                        isBotTurn -> "AI rolling…"
+                        else -> "Tap center die to roll"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE2E8F0),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         VaultStatBar(
             activePlayers.map { pi ->
                 playerNames[pi] to "${allTokens[pi].count { it == 56 }}/$targetPinsHome"
@@ -2008,7 +2169,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         )
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 390.dp)
+            val side = minOf(maxWidth, maxHeight, 396.dp)
             val tokensState by rememberUpdatedState(allTokens)
             val legalState by rememberUpdatedState(activeLegalMoves)
             val playerState by rememberUpdatedState(curPlayer)
@@ -2028,7 +2189,8 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                         .fillMaxSize()
                         .padding(5.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .border(2.dp, ludoColors[curPlayer].copy(alpha = 0.85f), RoundedCornerShape(13.dp))
+                        .border(2.dp, ludoColors[curPlayer].copy(alpha = 0.85f), RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
                     Canvas(
                         modifier = Modifier
@@ -2093,9 +2255,9 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                             )
                             listOf(1.9f to 1.9f, 1.9f to 4.1f, 4.1f to 1.9f, 4.1f to 4.1f).forEach { (dr, dc) ->
                                 val sc = Offset((startCol + dc) * cell, (startRow + dr) * cell)
-                                drawCircle(Color.Black.copy(alpha = 0.12f), radius = cell * 0.70f, center = Offset(sc.x + 1.5f, sc.y + 2f))
-                                drawCircle(yardColor.copy(alpha = 0.85f), radius = cell * 0.66f, center = sc)
-                                drawCircle(Color.White.copy(alpha = 0.28f), radius = cell * 0.50f, center = sc, style = Stroke(1.4f))
+                                drawCircle(Color.Black.copy(alpha = 0.12f), radius = cell * 0.68f, center = Offset(sc.x + 1.5f, sc.y + 2f))
+                                drawCircle(yardColor.copy(alpha = 0.22f), radius = cell * 0.64f, center = sc)
+                                drawCircle(yardColor.copy(alpha = 0.85f), radius = cell * 0.64f, center = sc, style = Stroke(1.8f))
                             }
                         }
                         drawYard(0, 0, ludoGreen, curPlayer == 1)
@@ -2119,6 +2281,24 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                             }
                         }
 
+                        // Directional Colored Home-Lane Entry Arrows (Ludo King signature detail!)
+                        fun drawEntryArrow(r: Int, c: Int, dirX: Float, dirY: Float, col: Color) {
+                            val cx = (c + 0.5f) * cell; val cy = (r + 0.5f) * cell
+                            val s = cell * 0.28f
+                            val px = -dirY; val py = dirX
+                            val arrow = Path().apply {
+                                moveTo(cx + dirX * s, cy + dirY * s)
+                                lineTo(cx - dirX * s * 0.65f + px * s * 0.72f, cy - dirY * s * 0.65f + py * s * 0.72f)
+                                lineTo(cx - dirX * s * 0.65f - px * s * 0.72f, cy - dirY * s * 0.65f - py * s * 0.72f)
+                                close()
+                            }
+                            drawPath(arrow, col)
+                        }
+                        drawEntryArrow(14, 7, 0f, -1f, ludoRed)
+                        drawEntryArrow(7, 0, 1f, 0f, ludoGreen)
+                        drawEntryArrow(0, 7, 0f, 1f, ludoYellow)
+                        drawEntryArrow(7, 14, -1f, 0f, ludoBlue)
+
                         fun drawStar(r: Int, c: Int) {
                             val cx = (c + 0.5f) * cell; val cy = (r + 0.5f) * cell
                             val path = Path()
@@ -2141,31 +2321,83 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawPath(Path().apply { moveTo(leftX, topY); lineTo(rightX, topY); lineTo(cx, cy); close() }, ludoYellow)
                         drawPath(Path().apply { moveTo(rightX, topY); lineTo(rightX, botY); lineTo(cx, cy); close() }, ludoBlue)
                         drawPath(Path().apply { moveTo(leftX, botY); lineTo(cx, cy); lineTo(rightX, botY); close() }, ludoRed)
-                        drawRect(VaultPalette.Gold, Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2.4f))
-                        // Central Brushed Gold Home Medallion
-                        drawCircle(Color(0xFF1E293B), radius = cell * 0.56f, center = Offset(cx, cy))
-                        drawCircle(VaultPalette.Gold, radius = cell * 0.52f, center = Offset(cx, cy), style = Stroke(2.2f))
-                        drawCircle(VaultPalette.Gold.copy(alpha = 0.90f), radius = cell * 0.24f, center = Offset(cx, cy))
+                        drawRect(VaultPalette.Gold, Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2.6f))
 
+                        // Depth-sorted 3D Sculpted Teardrop Pawns + smooth single-pawn parabolic hop arc!
+                        val activeHop = hopProgress.value
+                        val drawQueue = mutableListOf<Triple<Float, Int, Int>>()
                         activePlayers.forEach { pIdx ->
                             allTokens[pIdx].forEachIndexed { idx, prog ->
-                                val (tr, tc) = ludoTokenCoord4P(pIdx, idx, prog)
-                                val jitter = if (prog >= 0) Offset((pIdx - 1.5f) * cell * 0.08f, (idx - 1.5f) * cell * 0.06f) else Offset.Zero
-                                draw3DBoardPawn(
-                                    center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
-                                    radius = cell * 0.44f,
-                                    color = ludoColors[pIdx],
-                                    highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
-                                    liftPx = if (animatingHop && curPlayer == pIdx) cell * 0.24f else 0f
-                                )
+                                if (prog == 56) return@forEachIndexed
+                                val isMovingThis = movingPawn == (pIdx to idx) && hopFromCoord != null && hopToCoord != null
+                                val tr = if (isMovingThis) {
+                                    hopFromCoord!!.first + (hopToCoord!!.first - hopFromCoord!!.first) * activeHop
+                                } else ludoTokenCoord4P(pIdx, idx, prog).first
+                                drawQueue += Triple(tr, pIdx, idx)
                             }
+                        }
+                        drawQueue.sortBy { it.first }
+                        drawQueue.forEach { (_, pIdx, idx) ->
+                            val prog = allTokens[pIdx][idx]
+                            val isMovingThis = movingPawn == (pIdx to idx) && hopFromCoord != null && hopToCoord != null
+                            val (tr, tc) = if (isMovingThis) {
+                                val f = hopFromCoord!!; val t = hopToCoord!!
+                                (f.first + (t.first - f.first) * activeHop) to (f.second + (t.second - f.second) * activeHop)
+                            } else ludoTokenCoord4P(pIdx, idx, prog)
+                            val jitter = if (prog >= 0 && !isMovingThis) Offset((pIdx - 1.5f) * cell * 0.07f, (idx - 1.5f) * cell * 0.05f) else Offset.Zero
+                            val hopLift = if (isMovingThis) sin(activeHop * PI.toFloat()) * cell * 0.56f else 0f
+                            draw3DBoardPawn(
+                                center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
+                                radius = cell * 0.46f,
+                                color = ludoColors[pIdx],
+                                highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
+                                liftPx = hopLift
+                            )
+                        }
+                    }
+
+                    // CENTER 3D IVORY & GOLD DICE HUB — Dead center of the Ludo board for effortless 1-finger tapping!
+                    val centerHubSize = (side * 0.22f).coerceIn(66.dp, 84.dp)
+                    val dieDrawSize = (centerHubSize * 0.72f).coerceIn(48.dp, 60.dp)
+                    Surface(
+                        modifier = Modifier.size(centerHubSize),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF0A3626),
+                        border = BorderStroke(
+                            if (turnReadyToRoll) 2.6.dp else 1.8.dp,
+                            if (turnReadyToRoll) VaultPalette.Gold else ludoColors[curPlayer].copy(alpha = 0.85f)
+                        ),
+                        shadowElevation = if (turnReadyToRoll) 12.dp else 6.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(
+                                            if (turnReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
+                                            Color(0xFF07251A)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PhysicsLockedPremiumDie3D(
+                                targetValue = dieVal,
+                                rollTriggerId = rollSeq,
+                                enabled = turnReadyToRoll,
+                                onRollRequest = { triggerRoll(isHumanTap = true) },
+                                onRollAnimationComplete = { settled -> onLudoRollSettled(settled) },
+                                onImpactSound = { store.playWoodPieceThud() },
+                                dieSize = dieDrawSize
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Compact Bottom Action Row (Die is now in the Top Recessed Felt & Gold Pod!)
+        // Compact Bottom Action Row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
