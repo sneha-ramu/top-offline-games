@@ -481,7 +481,7 @@ fun WordSearchGame(state: TopGamesUiState, store: TopGamesStore) {
                                     val r = ((offset.y / size.height) * gridDim).toInt().coerceIn(0, gridDim - 1)
                                     startCell = r to c
                                     dragLine = listOf(r to c)
-                                    store.playTap()
+                                    store.playSwipeNote(0)
                                 },
                                 onDrag = { change, _ ->
                                     change.consume()
@@ -490,6 +490,9 @@ fun WordSearchGame(state: TopGamesUiState, store: TopGamesStore) {
                                     val r = ((change.position.y / size.height) * gridDim).toInt().coerceIn(0, gridDim - 1)
                                     val snapped = snappedWordLine(s, r to c, gridDim)
                                     if (snapped != latestDrag) {
+                                        if (snapped.size > latestDrag.size) {
+                                            store.playSwipeNote(snapped.size - 1)
+                                        }
                                         dragLine = snapped
                                     }
                                 },

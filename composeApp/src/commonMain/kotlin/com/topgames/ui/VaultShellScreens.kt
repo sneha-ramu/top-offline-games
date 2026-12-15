@@ -1493,60 +1493,61 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
     val world = remember(game.id) { resolveConsoleWorld(game) }
+    val dna = state.activeGameFeelDNA
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isDesktopStage = maxWidth >= 820.dp
 
-        // Full-bleed bespoke Console World Atmosphere behind every single one of the 5,000 games!
-        ConsoleWorldBackdrop(world = world, game = game)
+        // Layer 1 + Layer 3A: Dynamic Physical Surface Material (Wood, Casino Felt, Neon Glass, Cream/Charcoal Paper) + Micro-Drama Tension Pulse!
+        GameFeelSurfaceStage(dna = dna, tensionLevel = state.tensionLevel) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Bespoke Gaming-Console Top Stage Chrome (custom-styled per game world!)
+                ConsoleTopStageBar(
+                    game = game,
+                    world = world,
+                    stats = stats,
+                    botSkill = botSkill,
+                    musicEnabled = state.config.musicEnabled,
+                    isDesktopStage = isDesktopStage,
+                    onBack = { store.openHome() },
+                    onCycleBot = {
+                        val all = BotSkillLevel.entries
+                        store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
+                    },
+                    onOpenRules = { showHowToPlay = true },
+                    onToggleMusic = { store.toggleMusic() },
+                    onCycleTheme = { store.cycleThemeMode() }
+                )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Bespoke Gaming-Console Top Stage Chrome (custom-styled per game world!)
-            ConsoleTopStageBar(
-                game = game,
-                world = world,
-                stats = stats,
-                botSkill = botSkill,
-                musicEnabled = state.config.musicEnabled,
-                isDesktopStage = isDesktopStage,
-                onBack = { store.openHome() },
-                onCycleBot = {
-                    val all = BotSkillLevel.entries
-                    store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
-                },
-                onOpenRules = { showHowToPlay = true },
-                onToggleMusic = { store.toggleMusic() },
-                onCycleTheme = { store.cycleThemeMode() }
-            )
-
-            // Elevated Console Stage (ALL 5,000 games inherit Unity-level 120fps Juice, AGSL Lighting & Bespoke World!)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .navigationBarsPadding()
-                    .padding(horizontal = if (isDesktopStage) 24.dp else 0.dp, vertical = if (isDesktopStage) 14.dp else 0.dp),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                val content: @Composable () -> Unit = {
-                    GlobalUnityGameJuiceWrapper(game = game, store = store) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            RenderVaultGame(game = game, state = state, store = store)
+                // Elevated Console Stage (ALL games inherit Unity-level 120fps Juice, AGSL Lighting & 4-Layer GameFeelDNA!)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .navigationBarsPadding()
+                        .padding(horizontal = if (isDesktopStage) 24.dp else 0.dp, vertical = if (isDesktopStage) 14.dp else 0.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val content: @Composable () -> Unit = {
+                        GlobalUnityGameJuiceWrapper(game = game, store = store) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                RenderVaultGame(game = game, state = state, store = store)
+                            }
                         }
                     }
-                }
-                if (isDesktopStage) {
-                    Surface(
-                        shape = RoundedCornerShape(26.dp),
-                        color = Color.Black.copy(alpha = 0.24f),
-                        border = BorderStroke(1.5.dp, world.chromeBorder.copy(alpha = 0.45f)),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier.widthIn(max = 980.dp).fillMaxSize()
-                    ) {
+                    if (isDesktopStage) {
+                        Surface(
+                            shape = RoundedCornerShape(26.dp),
+                            color = Color.Black.copy(alpha = 0.22f),
+                            border = BorderStroke(1.5.dp, world.chromeBorder.copy(alpha = 0.45f)),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier.widthIn(max = 980.dp).fillMaxSize()
+                        ) {
+                            content()
+                        }
+                    } else {
                         content()
                     }
-                } else {
-                    content()
                 }
             }
         }
@@ -1579,11 +1580,11 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                             border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.4f))
                         ) {
                             Text(
-                                "${renderTier.label} • Engine #${game.engineFamily.ordinal + 1}/40",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
+                                "${renderTier.label} • ${dna.surfaceMaterial.label} • ${dna.physicsPreset.label}\nAudio: ${dna.foleyMaterial.label} + ${dna.ambientBed.label}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = VaultPalette.Emerald,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                         game.howToPlay.forEachIndexed { idx, step ->
@@ -1665,46 +1666,30 @@ private fun OutcomeCelebrationOverlay(
     val t = progress.value
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Particle Animation Layer (bottom-to-top Party Poppers on WIN, gentle Sad Rain on LOSS)
-        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val fadeOut = if (t > 0.78f) ((1f - t) / 0.22f).coerceIn(0f, 1f) else 1f
-            when (outcome.kind) {
-                OutcomeKind.WIN -> {
-                    val gravity = 1.65f
-                    particles.forEach { p ->
-                        val startX = if (p.originSide == 0) w * 0.08f else w * 0.92f
-                        val startY = h * 0.96f
-                        val px = startX + p.vx * w * t
-                        val py = startY + (p.vy * t + 0.5f * gravity * t * t) * h
-                        if (px in -20f..(w + 20f) && py in -20f..(h + 20f)) {
-                            val wobble = kotlin.math.cos(t * p.spinSpeed * 2.5f).toFloat()
-                            drawRoundRect(
-                                color = p.color.copy(alpha = fadeOut),
-                                topLeft = androidx.compose.ui.geometry.Offset(px, py),
-                                size = androidx.compose.ui.geometry.Size(p.sizePx, (p.sizePx * (0.45f + 0.55f * kotlin.math.abs(wobble))).coerceAtLeast(3f)),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f)
-                            )
-                        }
-                    }
+        // Layer 3B: Genre-Tailored Signature Win Celebration (Card Cascade, Crown Drop, Neon Burst, Tile Wave, Golden Confetti) or Calm Loss Rain!
+        if (outcome.kind == OutcomeKind.WIN) {
+            SignatureWinCelebrationCanvas(
+                celebration = outcome.winCelebration,
+                progress = t.coerceAtLeast(0.08f),
+                seed = outcome.id
+            )
+        } else if (outcome.kind == OutcomeKind.LOSS) {
+            androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val fadeOut = if (t > 0.78f) ((1f - t) / 0.22f).coerceIn(0f, 1f) else 1f
+                particles.take(42).forEachIndexed { i, p ->
+                    val rx = p.xRand * w
+                    val yPhase = ((i * 43 + 17) % 89) / 89f
+                    val ry = ((yPhase + t * (1.15f + (i % 3) * 0.25f)) % 1.15f) * h - 30f
+                    drawLine(
+                        color = p.color.copy(alpha = fadeOut * 0.72f),
+                        start = androidx.compose.ui.geometry.Offset(rx, ry),
+                        end = androidx.compose.ui.geometry.Offset(rx - 4f, ry + 20f),
+                        strokeWidth = 3f,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round
+                    )
                 }
-                OutcomeKind.LOSS -> {
-                    // Calm drifting blue rain streaks spread evenly across the full viewport
-                    particles.take(42).forEachIndexed { i, p ->
-                        val rx = p.xRand * w
-                        val yPhase = ((i * 43 + 17) % 89) / 89f
-                        val ry = ((yPhase + t * (1.15f + (i % 3) * 0.25f)) % 1.15f) * h - 30f
-                        drawLine(
-                            color = p.color.copy(alpha = fadeOut * 0.72f),
-                            start = androidx.compose.ui.geometry.Offset(rx, ry),
-                            end = androidx.compose.ui.geometry.Offset(rx - 4f, ry + 20f),
-                            strokeWidth = 3f,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                        )
-                    }
-                }
-                OutcomeKind.DRAW -> Unit
             }
         }
 

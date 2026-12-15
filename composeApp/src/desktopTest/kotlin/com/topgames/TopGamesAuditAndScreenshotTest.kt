@@ -153,6 +153,42 @@ class TopGamesAuditAndScreenshotTest {
             "Two-tier hybrid split must keep Tier A Compose+AGSL >=70 and Tier B 3D Showcase >=10 (A=$tierACount, B=$tierBCount)"
         )
 
+        // Verify 4-Layer GameFeelDNA across ALL 100 handcrafted games + Layer 2 Physics + Layer 4 Ambient Beds & Material Foley!
+        val dnas = all100.map { GameFeelDnaRegistry.dnaFor(it) }
+        assertTrue(dnas.map { it.surfaceMaterial }.distinct().size >= 8, "Must span >=8 distinct Layer-1 SurfaceMaterials")
+        assertTrue(dnas.map { it.physicsPreset }.distinct().size == PhysicsPreset.entries.size, "Must cover all 5 PhysicsPresets")
+        assertTrue(dnas.map { it.foleyMaterial }.distinct().size == FoleyMaterial.entries.size, "Must cover all 7 FoleyMaterials")
+        assertTrue(dnas.map { it.winCelebration }.distinct().size == WinCelebration.entries.size, "Must cover all 5 Signature WinCelebrations")
+
+        // Verify Layer 2 FlickVelocityPhysics & FluidBezierSampler math
+        val (stepped, bounced) = com.topgames.ui.FlickVelocityPhysics.step(
+            body = com.topgames.ui.FlickBodyState(x = 95f, y = 50f, vx = 600f, vy = 0f, angularVelDeg = 120f),
+            dtSec = 0.05f, minX = 0f, maxX = 100f, minY = 0f, maxY = 100f
+        )
+        assertTrue(bounced && stepped.vx < 0f, "Flick physics must bounce elastically off boundary with restitution")
+        val bez = com.topgames.ui.FluidBezierSampler.samplePourPoint(
+            androidx.compose.ui.geometry.Offset(0f, 0f),
+            androidx.compose.ui.geometry.Offset(50f, -40f),
+            androidx.compose.ui.geometry.Offset(100f, 100f),
+            t = 0.5f
+        )
+        assertTrue(bez.x in 49f..51f, "Fluid Bézier pour curve must sample cleanly")
+
+        // Verify Layer 4 Track-1 Ambient Room-Tone Beds, Music+Bed Mixer & Swipe Pentatonic Notes
+        AmbientBedId.entries.filter { it != AmbientBedId.NONE }.forEach { bed ->
+            val pcm = SharedGameSoundSynth.synthesizeAmbientBed(bed, durationSec = 1.0)
+            assertEquals(SharedGameSoundSynth.SAMPLE_RATE, pcm.size, "Ambient bed $bed must synthesize 1s buffer")
+            val mixed = SharedGameSoundSynth.mixMusicWithAmbientBed(stemMap.getValue(GameMusicProfile.LOGIC_LOFI), pcm)
+            assertEquals(stemMap.getValue(GameMusicProfile.LOGIC_LOFI).size, mixed.size)
+        }
+        for (step in 0..7) {
+            assertTrue(SharedGameSoundSynth.synthesizePentatonicNote(step).size > 1000, "Pentatonic swipe note #$step must be valid PCM")
+        }
+        FoleyMaterial.entries.forEach { mat ->
+            val buf = soundBank.buildVariedClip(soundBank.effectForMaterial(mat), comboStreak = 1)
+            assertTrue(buf.size > 400, "Material foley $mat must synthesize valid PCM")
+        }
+
         // Verify Kids Safe Mode + Theme + Bot persistence
         store.setKidsSafeMode(true)
         store.setThemeMode(VaultThemeMode.EMERALD_CLUB)
@@ -225,11 +261,12 @@ class TopGamesAuditAndScreenshotTest {
                 enginesVerified += game.engineFamily
                 renderedCount++
 
-                // Verify live 120fps particle burst + hit-stop + shake + win progression on every single game!
+                // Verify live 120fps particle burst + hit-stop + shake + Genre-Tailored WinCelebration across all 100 games!
                 if (idx % 2 == 0 || idx == all.lastIndex) {
+                    store.setTensionLevel(0.75f)
                     store.emitJuice(burstCount = 24, colorHex = game.accentHex, shakePx = 6f, hitStopSec = 0.032f)
                     store.recordVaultWin(game, score = 180)
-                    val fxImg = scene.render((idx.toLong() + 1L) * 16_000_000L + 8_333_333L)
+                    val fxImg = scene.render((idx.toLong() + 1L) * 16_000_000L + 350_000_000L)
                     assertEquals(393, fxImg.width)
                     store.clearOutcome()
                     juiceBurstFramesVerified++
@@ -238,7 +275,7 @@ class TopGamesAuditAndScreenshotTest {
             assertEquals(100, renderedCount, "EVERY SINGLE ONE of all 100 handcrafted games must render cleanly with 0 crashes")
             assertTrue(enginesVerified.size >= 30, "Must verify >=30 distinct Core Engines during 100-game render pass")
             assertTrue(juiceBurstFramesVerified >= 50, "Must verify >=50 live 120fps particle/shake/win burst frames")
-            println("EXHAUSTIVE 100/100 HANDCRAFTED AUDIT PASSED: rendered=$renderedCount/100, engines=${enginesVerified.size}, fxBursts=$juiceBurstFramesVerified, crashes=0")
+            println("EXHAUSTIVE 100/100 HANDCRAFTED + 4-LAYER DNA AUDIT PASSED: rendered=$renderedCount/100, engines=${enginesVerified.size}, fxBursts=$juiceBurstFramesVerified, crashes=0")
         } finally {
             scene.close()
         }
@@ -255,7 +292,7 @@ class TopGamesAuditAndScreenshotTest {
         val phone = Viewport("phone_393x852", 393, 852, 1.0f, 1.0f)
         val large150 = Viewport("large_150_393x852", 393, 852, 1.0f, 1.5f)
 
-        fun capture(vp: Viewport, name: String, setup: (TopGamesStore) -> Unit) {
+        fun capture(vp: Viewport, name: String, frameMs: Long = 16L, setup: (TopGamesStore) -> Unit) {
             val store = freshStore()
             setup(store)
             val scene = ImageComposeScene(
@@ -267,7 +304,7 @@ class TopGamesAuditAndScreenshotTest {
             }
             try {
                 scene.render(0L)
-                val img = scene.render(16_000_000L)
+                val img = scene.render(frameMs * 1_000_000L)
                 val png = img.encodeToData(EncodedImageFormat.PNG)?.bytes
                 assertNotNull(png, "PNG render failed for ${vp.tag}_$name")
                 assertTrue(png.size > 4_000, "Screenshot ${vp.tag}_$name unexpectedly tiny")
@@ -277,7 +314,7 @@ class TopGamesAuditAndScreenshotTest {
             }
         }
 
-        // Desktop 1280x800 Home Hub showcasing new 3D illustrated poster box art!
+        // Desktop 1280x800 Home Hub showcasing 3D illustrated poster box art
         capture(desktop, "01_home_hub_100_handcrafted") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("pool_8_ball"))
@@ -286,51 +323,45 @@ class TopGamesAuditAndScreenshotTest {
             it.openHome()
         }
 
-        // Phone 393x852 showcase of every newly upgraded quality-first screen
-        capture(phone, "01_home_hub_100_handcrafted") {
+        // Layer 1 + Layer 3 Signature Visual Showcase across all 4 DNA Material & Celebration Archetypes!
+        capture(phone, "dna_01_chess_mahogany_wood") {
             it.completeOnboarding()
-            it.openVaultGame(GameCatalog500.fromId("block_clear"))
-            it.openVaultGame(GameCatalog500.fromId("liquid_sort"))
-            it.openHome()
+            it.openGame(GameId.CHESS_BOT)
         }
-        capture(phone, "02_block_clear_8x8_jewels") {
+        capture(phone, "dna_02_solitaire_felt_card_cascade", frameMs = 950L) {
             it.completeOnboarding()
-            it.openGame(GameId.BLOCK_CLEAR)
+            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+            it.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 520, message = "Solitaire Cleared!")
         }
-        capture(phone, "03_liquid_sort_agsl_wave") {
+        capture(phone, "dna_03_airhockey_neon_crown_drop", frameMs = 800L) {
+            it.completeOnboarding()
+            it.openGame(GameId.AIR_HOCKEY_2P)
+            it.recordWin(GameId.AIR_HOCKEY_2P, score = 700, message = "Player 1 Champion!")
+        }
+        capture(phone, "dna_04_sudoku_paper_tile_wave", frameMs = 850L) {
+            it.completeOnboarding()
+            it.openGame(GameId.SUDOKU_CLASSIC)
+            it.recordWin(GameId.SUDOKU_CLASSIC, score = 450, message = "9×9 Sudoku Solved!")
+        }
+        capture(phone, "dna_05_wordsearch_cream_tension", frameMs = 400L) {
+            it.completeOnboarding()
+            it.openGame(GameId.WORD_SEARCH)
+            it.setTensionLevel(0.85f)
+        }
+        capture(phone, "dna_06_liquid_sort_clay_atelier") {
             it.completeOnboarding()
             it.openGame(GameId.LIQUID_SORT)
         }
-        capture(phone, "04_gravity_fruit_3d_jar") {
+        capture(phone, "dna_07_block_clear_candy_frost") {
             it.completeOnboarding()
-            it.openVaultGame(GameCatalog500.fromId("gravity_fruit_mix"))
+            it.openGame(GameId.BLOCK_CLEAR)
         }
-        capture(phone, "05_neon_cube_synthwave") {
-            it.completeOnboarding()
-            it.openVaultGame(GameCatalog500.fromId("neon_cube_jump"))
-        }
-        capture(phone, "06_sky_tower_3d_isometric") {
-            it.completeOnboarding()
-            it.openVaultGame(GameCatalog500.fromId("sky_tower_stack"))
-        }
-        capture(phone, "07_color_match_4p_holo") {
+        capture(phone, "dna_08_color_match_4p_felt") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("color_match_4p_classic"))
         }
-        capture(phone, "08_ludo_royal_parlor") {
-            it.completeOnboarding()
-            it.openGame(GameId.LUDO_RACE)
-        }
-        capture(phone, "09_pool_emerald_club") {
-            it.completeOnboarding()
-            it.openGame(GameId.POOL_8_BALL)
-        }
-        capture(phone, "10_paywall_100_handcrafted") {
-            it.completeOnboarding()
-            it.openPaywall()
-        }
 
-        // Accessibility 150% font scale verification (must have ZERO squished text!)
+        // Accessibility 150% font scale verification
         capture(large150, "home_hub_100_a11y_150") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("chess_bot"))

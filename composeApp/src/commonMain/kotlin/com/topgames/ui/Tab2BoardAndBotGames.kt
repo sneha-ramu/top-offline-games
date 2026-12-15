@@ -200,14 +200,15 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         val isW = ChessEngine.isWhite(piece)
                                         Text(
                                             ChessEngine.unicodePiece(piece.lowercaseChar()),
+                                            modifier = Modifier.weightedBoardPiece(lifted = isSel, dampingRatio = 0.65f),
                                             fontSize = 28.sp,
                                             color = if (isW) Color(0xFFFFFDF7) else Color(0xFF0F172A),
                                             fontWeight = FontWeight.Black,
                                             style = androidx.compose.ui.text.TextStyle(
                                                 shadow = androidx.compose.ui.graphics.Shadow(
                                                     color = if (isW) Color(0xF00F172A) else Color(0x99FFFDF7),
-                                                    offset = androidx.compose.ui.geometry.Offset(0f, 1.5f),
-                                                    blurRadius = if (isW) 4.5f else 2.5f
+                                                    offset = androidx.compose.ui.geometry.Offset(0f, if (isSel) 5f else 1.5f),
+                                                    blurRadius = if (isSel) 8f else if (isW) 4.5f else 2.5f
                                                 )
                                             )
                                         )

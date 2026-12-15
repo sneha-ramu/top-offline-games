@@ -612,6 +612,151 @@ object SharedGameSoundSynth {
     }
 
     /**
+     * Layer 4 Track-3 Material Foley: Crisp graphite pencil scratch on textured cream paper.
+     */
+    fun synthesizePencilScratch(): ShortArray {
+        val len = (SAMPLE_RATE * 0.085).toInt()
+        val out = ShortArray(len)
+        var rng = 0x51A3C2D1L
+        var prev = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val env = sin((i.toDouble() / len) * PI) * exp(-t * 14.0)
+            rng = rng * 6364136223846793005L + 1442695040888963407L
+            val white = ((rng ushr 33).toDouble() / Int.MAX_VALUE.toDouble()) - 1.0
+            val hp = white - prev * 0.72
+            prev = white
+            val grain = sin(2.0 * PI * 2850.0 * t) * 0.22 + hp * 0.78
+            out[i] = (grain * env * 0.34 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Layer 4 Track-3 Material Foley: High-Q polished marble/Go stone resonant click.
+     */
+    fun synthesizeMarbleStone(): ShortArray {
+        val len = (SAMPLE_RATE * 0.095).toInt()
+        val out = ShortArray(len)
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val click = sin(2.0 * PI * 2420.0 * t) * exp(-t * 58.0) * 0.55
+            val ring = sin(2.0 * PI * 3680.0 * t) * exp(-t * 42.0) * 0.32
+            val body = sin(2.0 * PI * 760.0 * t) * exp(-t * 70.0) * 0.28
+            out[i] = ((click + ring + body) * 0.58 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Layer 4 Track-3 Material Foley: Punchy neon arcade synth impact with fast pitch drop.
+     */
+    fun synthesizeSynthHit(): ShortArray {
+        val len = (SAMPLE_RATE * 0.11).toInt()
+        val out = ShortArray(len)
+        var phase = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val freq = 620.0 * exp(-t * 16.0) + 140.0
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val env = exp(-t * 28.0)
+            val sig = (sin(phase) * 0.72 + sin(phase * 2.0) * 0.28) * env
+            out[i] = (sig * 0.52 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Layer 2D Swipe-Paint Musical Ladder: Ascending pentatonic notes (C5 -> D5 -> E5 -> G5 -> A5 -> C6...).
+     */
+    fun synthesizePentatonicNote(stepIndex: Int): ShortArray {
+        val scale = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.0, 1046.50, 1174.66, 1318.51, 1567.98)
+        val freq = scale[stepIndex.coerceIn(0, scale.lastIndex)]
+        val len = (SAMPLE_RATE * 0.14).toInt()
+        val out = ShortArray(len)
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val env = (1.0 - exp(-t * 160.0)) * exp(-t * 19.0)
+            val bell = sin(2.0 * PI * freq * t) * 0.75 + sin(2.0 * PI * freq * 2.0 * t) * 0.25 * exp(-t * 12.0)
+            out[i] = (bell * env * 0.42 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Layer 4 Track-1: Procedural Ambient Room-Tone Looping Bed (4 seconds, zero external audio assets!).
+     * Blends softly underneath the adaptive music stem to give each genre authentic room presence.
+     */
+    fun synthesizeAmbientBed(bed: AmbientBedId, durationSec: Double = 4.0): ShortArray {
+        val len = (SAMPLE_RATE * durationSec).toInt().coerceAtLeast(1024)
+        val out = ShortArray(len)
+        if (bed == AmbientBedId.NONE) return out
+        var rng = (bed.ordinal.toLong() + 1L) * 0x2545F4914F6CDD1DL
+        var lp = 0.0
+        var lp2 = 0.0
+        for (i in 0 until len) {
+            val t = i.toDouble() / SAMPLE_RATE
+            rng = rng * 6364136223846793005L + 1442695040888963407L
+            val white = ((rng ushr 33).toDouble() / Int.MAX_VALUE.toDouble()) - 1.0
+            // Smooth crossfade envelope at loop boundaries for seamless looping
+            val edgeEnv = when {
+                i < 1024 -> i / 1024.0
+                i > len - 1024 -> (len - i) / 1024.0
+                else -> 1.0
+            }
+            val sample = when (bed) {
+                AmbientBedId.CAFE_MURMUR -> {
+                    lp += (white - lp) * 0.045
+                    lp2 += (lp - lp2) * 0.03
+                    val swell = 0.7 + 0.3 * sin(2.0 * PI * 0.35 * t)
+                    lp2 * 0.16 * swell
+                }
+                AmbientBedId.ARCADE_HUM -> {
+                    lp += (white - lp) * 0.08
+                    val hum = sin(2.0 * PI * 60.0 * t) * 0.055 + sin(2.0 * PI * 120.0 * t) * 0.032
+                    hum + lp * 0.04
+                }
+                AmbientBedId.RAIN_VINYL -> {
+                    lp += (white - lp) * 0.14
+                    val crackle = if ((rng and 0x1FFFL) == 0L) 0.12 else 0.0
+                    lp * 0.11 + crackle
+                }
+                AmbientBedId.QUIET_LIBRARY -> {
+                    lp += (white - lp) * 0.025
+                    lp * 0.07
+                }
+                AmbientBedId.PARLOR_CLOCK -> {
+                    lp += (white - lp) * 0.03
+                    val beatPhase = t - kotlin.math.floor(t)
+                    val tick = if (beatPhase < 0.015) sin(2.0 * PI * 1450.0 * beatPhase) * exp(-beatPhase * 220.0) * 0.10 else 0.0
+                    lp * 0.06 + tick
+                }
+                AmbientBedId.NONE -> 0.0
+            }
+            out[i] = (sample * edgeEnv * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
+     * Mixes Track 1 (Ambient Room Tone Bed) beneath Track 2 (Adaptive Music Stem) into one unified playback buffer.
+     */
+    fun mixMusicWithAmbientBed(musicStem: ShortArray, ambientBed: ShortArray, bedGain: Double = 0.30): ShortArray {
+        if (ambientBed.isEmpty()) return musicStem
+        val out = ShortArray(musicStem.size)
+        for (i in musicStem.indices) {
+            val mixed = musicStem[i] * 0.90 + ambientBed[i % ambientBed.size] * bedGain
+            out[i] = mixed.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        }
+        return out
+    }
+
+    /**
      * Backward-compatible 12-second ambient lounge loop.
      */
     fun synthesizeAmbientMusicLoop(): ShortArray = synthesizeGameTheme(GameMusicProfile.LOGIC_LOFI)

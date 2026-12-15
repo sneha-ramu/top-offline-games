@@ -37,7 +37,8 @@ data class GameOutcomeBanner(
     val id: Long,
     val kind: OutcomeKind,
     val title: String,
-    val subtitle: String
+    val subtitle: String,
+    val winCelebration: WinCelebration = WinCelebration.GOLDEN_CONFETTI
 )
 
 data class StudioJuicePulse(
@@ -54,6 +55,8 @@ data class TopGamesUiState(
     val activeTab: VaultTab = VaultTab.HOME,
     val activeGame: GameId = GameId.CHESS_BOT,
     val activeVaultGame: VaultGame = GameCatalog500.fromLegacy(GameId.CHESS_BOT),
+    val activeGameFeelDNA: GameFeelDNA = GameFeelDnaRegistry.dnaFor(GameCatalog500.fromLegacy(GameId.CHESS_BOT)),
+    val tensionLevel: Float = 0f,
     val dailyModeActive: Boolean = false,
     val toastMessage: String? = null,
     val activeOutcome: GameOutcomeBanner? = null
@@ -154,11 +157,14 @@ class TopGamesStore(
         val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(12)
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         val updatedStats = cfg.statsByGame + (game.id to prev.copy(playedCount = prev.playedCount + 1))
+        val dna = GameFeelDnaRegistry.dnaFor(game)
         persist(cfg.copy(recentGameIds = updatedRecents, statsByGame = updatedStats))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
             activeGame = game.legacyGameId ?: _state.value.activeGame,
             activeVaultGame = game,
+            activeGameFeelDNA = dna,
+            tensionLevel = 0f,
             dailyModeActive = dailyChallenge,
             activeOutcome = null
         )
@@ -167,6 +173,10 @@ class TopGamesStore(
         } else {
             sound.stopAmbientMusic()
         }
+    }
+
+    fun setTensionLevel(level: Float) {
+        _state.value = _state.value.copy(tensionLevel = level.coerceIn(0f, 1f))
     }
 
     fun toggleFavorite(game: GameId) = toggleFavoriteGame(GameCatalog500.fromLegacy(game))
@@ -182,8 +192,10 @@ class TopGamesStore(
         recordVaultWin(GameCatalog500.fromLegacy(game), score, message)
 
     fun recordVaultWin(game: VaultGame, score: Int = 100, message: String? = null) {
+        val dna = GameFeelDnaRegistry.dnaFor(game)
         if (_state.value.config.soundEnabled) sound.playWin()
-        emitJuice(burstCount = 52, colorHex = 0xFFF59E0B, shakePx = 9.5f, hitStopSec = 0.038f)
+        val hitStop = if (dna.winCelebration == WinCelebration.CROWN_DROP_2P || dna.winCelebration == WinCelebration.NEON_EXPLOSION) 0.045f else 0.036f
+        emitJuice(burstCount = 56, colorHex = 0xFFF59E0B, shakePx = 9.5f, hitStopSec = hitStop)
         val cfg = _state.value.config
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         val updatedGame = prev.copy(
@@ -204,11 +216,13 @@ class TopGamesStore(
         )
         val title = message ?: "${game.title} — You Win!"
         _state.value = _state.value.copy(
+            tensionLevel = 0f,
             activeOutcome = GameOutcomeBanner(
                 id = outcomeSeq++,
                 kind = OutcomeKind.WIN,
                 title = title,
-                subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • Tap anywhere to dismiss"
+                subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • ${dna.winCelebration.label}",
+                winCelebration = dna.winCelebration
             )
         )
     }
@@ -391,12 +405,33 @@ class TopGamesStore(
         if (_state.value.config.soundEnabled) sound.playTone(freqHz, 165)
     }
 
+    fun playMaterialFoley(comboStreak: Int = 0) {
+        soundBank.playMaterial(
+            material = _state.value.activeGameFeelDNA.foleyMaterial,
+            comboStreak = comboStreak,
+            enabled = _state.value.config.soundEnabled
+        )
+    }
+
+    fun playSwipeNote(stepIndex: Int) {
+        if (!_state.value.config.soundEnabled) return
+        sound.playSamples(SharedGameSoundSynth.synthesizePentatonicNote(stepIndex))
+    }
+
     fun playTap() {
-        playVariedFoley(sfxSoftTick)
+        soundBank.playMaterial(
+            material = _state.value.activeGameFeelDNA.foleyMaterial,
+            comboStreak = 0,
+            enabled = _state.value.config.soundEnabled
+        )
     }
 
     fun playClack() {
-        playVariedFoley(sfxWoodThud)
+        soundBank.playMaterial(
+            material = _state.value.activeGameFeelDNA.foleyMaterial,
+            comboStreak = 1,
+            enabled = _state.value.config.soundEnabled
+        )
     }
 
     fun playWoodPieceThud() {
