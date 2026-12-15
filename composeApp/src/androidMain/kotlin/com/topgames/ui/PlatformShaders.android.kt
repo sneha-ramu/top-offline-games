@@ -141,3 +141,35 @@ actual fun Modifier.agslNeonRipple(
         )
     }
 }
+
+actual fun Modifier.agslBoardLighting(
+    timeSec: Float,
+    lightX: Float,
+    lightY: Float,
+    intensity: Float
+): Modifier {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        return this.graphicsLayer {
+            runCatching {
+                val shader = RuntimeShader(StudioAgslShaders.BOARD_LIGHTING_AGSL)
+                shader.setFloatUniform("uResolution", size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
+                shader.setFloatUniform("uTime", timeSec)
+                shader.setFloatUniform("uLightPos", lightX, lightY)
+                shader.setFloatUniform("uIntensity", intensity)
+                renderEffect = RenderEffect.createRuntimeShaderEffect(shader, "uContent").asComposeRenderEffect()
+            }
+        }
+    }
+    return this.drawWithContent {
+        drawContent()
+        val lx = size.width * lightX
+        val ly = size.height * lightY
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFFBEB).copy(alpha = intensity * 0.65f), Color.Transparent),
+                center = Offset(lx, ly),
+                radius = maxOf(size.width, size.height) * 0.68f
+            )
+        )
+    }
+}

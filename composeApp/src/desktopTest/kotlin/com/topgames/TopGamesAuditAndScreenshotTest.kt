@@ -125,6 +125,35 @@ class TopGamesAuditAndScreenshotTest {
             assertTrue(pcm.size > 500, "Acoustic foley clip #$idx must be valid non-empty PCM")
         }
 
+        // Verify 120fps GameJuiceController (240-slot pooled particles, Hit-Stop & Shake),
+        // all 4 AGSL Shaders, StudioSoundBank (12 concurrent streams), and Two-Tier Hybrid Router!
+        val juice = com.topgames.ui.GameJuiceController()
+        assertEquals(240, juice.particles.size, "Zero-GC particle pool must allocate 240 slots")
+        juice.burst(androidx.compose.ui.geometry.Offset(100f, 100f), androidx.compose.ui.graphics.Color.Yellow, count = 24)
+        assertEquals(24, juice.activeParticleCount())
+        juice.triggerImpact(shakePx = 10f, hitStopSec = 0.038f)
+        assertTrue(juice.hitStopRemainingSec > 0.03f && juice.shakeIntensity >= 10f)
+        juice.step(0.00833f) // 120Hz step during hit-stop freezes particles while counting down
+        assertTrue(juice.hitStopRemainingSec < 0.038f)
+        repeat(6) { juice.step(0.016f) }
+        assertEquals(0f, juice.hitStopRemainingSec)
+
+        assertTrue(com.topgames.ui.StudioAgslShaders.LIQUID_WAVE_AGSL.contains("uAmplitude"))
+        assertTrue(com.topgames.ui.StudioAgslShaders.HOLOGRAPHIC_FOIL_AGSL.contains("uIntensity"))
+        assertTrue(com.topgames.ui.StudioAgslShaders.NEON_RIPPLE_AGSL.contains("uProgress"))
+        assertTrue(com.topgames.ui.StudioAgslShaders.BOARD_LIGHTING_AGSL.contains("uLightPos"))
+
+        val soundBank = StudioSoundBank(VaultSoundEngine(), maxConcurrentStreams = 12)
+        assertEquals(12, soundBank.maxConcurrentStreams)
+        FoleyEffect.entries.forEach { eff ->
+            val buf = soundBank.buildVariedClip(eff, comboStreak = 2)
+            assertTrue(buf.size > 400, "SoundBank clip $eff must synthesize valid pitch-varied PCM")
+        }
+
+        val tierBCount = all5000.count { HybridRuntimeRouter.tierFor(it) == HybridRenderTier.TIER_B_3D_SHOWCASE }
+        val tierACount = all5000.size - tierBCount
+        assertTrue(tierACount > 4000 && tierBCount in 350..900, "Two-tier hybrid split must keep ~85-90% Tier A Compose+AGSL and ~10-15% Tier B 3D Showcase (A=$tierACount, B=$tierBCount)")
+
         // Verify Kids Safe Mode + Theme + Bot persistence
         store.setKidsSafeMode(true)
         store.setThemeMode(VaultThemeMode.EMERALD_CLUB)

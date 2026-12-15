@@ -653,7 +653,7 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
     }
 }
 
-// ==================== ENGINE 39: 2P TANK RICOCHET ARENA (HIT-STOP + SHAKE) ====================
+// ==================== ENGINE 39: 2P TANK RICOCHET ARENA (120FPS RealGameStage + POOLED SPARKS) ====================
 
 @Composable
 fun PartyTankRicochetEngine(game: VaultGame, store: TopGamesStore) {
@@ -664,95 +664,117 @@ fun PartyTankRicochetEngine(game: VaultGame, store: TopGamesStore) {
     var p2Angle by remember(game.id) { mutableStateOf(PI.toFloat() - 0.4f) }
     data class Shell(val x: Float, val y: Float, val vx: Float, val vy: Float, val bounces: Int, val owner: Int)
     var shells by remember(game.id) { mutableStateOf<List<Shell>>(emptyList()) }
-    val impact = rememberStudioImpactController()
-
-    LaunchedEffect(game.id) {
-        while (true) {
-            delay(16L)
-            if (impact.isHitStopped) continue
-            p1Angle += 0.03f
-            p2Angle -= 0.032f
-            val next = mutableListOf<Shell>()
-            for (s in shells) {
-                var nx = s.x + s.vx
-                var ny = s.y + s.vy
-                var vx = s.vx
-                var vy = s.vy
-                var b = s.bounces
-                if (nx < 0.05f || nx > 0.95f) { vx = -vx; b--; store.playCushionThud() }
-                if (ny < 0.06f || ny > 0.94f) { vy = -vy; b--; store.playCushionThud() }
-                // Hit check vs P1 (0.18, 0.5) & P2 (0.82, 0.5)
-                val hitP2 = s.owner == 1 && hypot(nx - 0.82f, ny - 0.50f) < 0.09f
-                val hitP1 = s.owner == 2 && hypot(nx - 0.18f, ny - 0.50f) < 0.09f
-                when {
-                    hitP2 -> {
-                        p1Score++
-                        store.playBilliardClack(1.0)
-                        impact.triggerImpact(7f, 40L, 0.82f, 0.50f, StudioHapticKind.SUCCESS_PATTERN)
-                        if (p1Score >= 3) store.recordVaultWin(game, score = 250, message = "Blue Tank Wins Ricochet!")
-                    }
-                    hitP1 -> {
-                        p2Score++
-                        store.playBilliardClack(1.0)
-                        impact.triggerImpact(7f, 40L, 0.18f, 0.50f, StudioHapticKind.THUD)
-                        if (p2Score >= 3) store.recordVaultWin(game, score = 200, message = "Crimson Tank Wins Ricochet!")
-                    }
-                    b >= 0 -> next += Shell(nx.coerceIn(0.05f, 0.95f), ny.coerceIn(0.06f, 0.94f), vx, vy, b, s.owner)
-                }
-            }
-            shells = next
-        }
-    }
+    var stageSize by remember(game.id) { mutableStateOf(Size(360f, 520f)) }
+    val juice = remember(game.id) { GameJuiceController() }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VaultHudChip("Blue Tank", "$p1Score / 3", modifier = Modifier.weight(1f))
             VaultHudChip("Red Tank", "$p2Score / 3", modifier = Modifier.weight(1f))
+            VaultHudChip("Engine", "120fps 2.5D", modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .applyStudioImpact(impact, accent)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0xFF0B1120))
                 .border(2.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val p1 = Offset(size.width * 0.18f, size.height * 0.50f)
-                val p2 = Offset(size.width * 0.82f, size.height * 0.50f)
-                // Blue tank + rotating turret
-                drawCircle(Color(0xFF38BDF8), 26f, p1)
-                drawLine(Color.White, p1, Offset(p1.x + cos(p1Angle) * 38f, p1.y + sin(p1Angle) * 38f), 8f, cap = StrokeCap.Round)
-                // Red tank + rotating turret
-                drawCircle(Color(0xFFEF4444), 26f, p2)
-                drawLine(Color.White, p2, Offset(p2.x + cos(p2Angle) * 38f, p2.y + sin(p2Angle) * 38f), 8f, cap = StrokeCap.Round)
-                // Ricochet shells
-                shells.forEach { s ->
-                    drawCircle(
-                        if (s.owner == 1) Color(0xFF38BDF8) else Color(0xFFFB7185),
-                        10f,
-                        Offset(s.x * size.width, s.y * size.height)
-                    )
+            RealGameStage(
+                boardTiltDegrees = 12f,
+                enableBoardLighting = true,
+                rippleColor = accent,
+                juice = juice,
+                onTickPhysics = { dt ->
+                    p1Angle += 1.85f * dt
+                    p2Angle -= 1.95f * dt
+                    if (shells.isEmpty()) return@RealGameStage
+                    val next = mutableListOf<Shell>()
+                    for (s in shells) {
+                        val nx = s.x + s.vx * dt
+                        val ny = s.y + s.vy * dt
+                        var vx = s.vx
+                        var vy = s.vy
+                        var b = s.bounces
+                        if (nx < 0.05f || nx > 0.95f) {
+                            vx = -vx; b--
+                            store.playCushionThud()
+                            juice.burst(Offset(nx * stageSize.width, ny * stageSize.height), Color(0xFFFDE047), count = 10, speed = 220f)
+                        }
+                        if (ny < 0.06f || ny > 0.94f) {
+                            vy = -vy; b--
+                            store.playCushionThud()
+                            juice.burst(Offset(nx * stageSize.width, ny * stageSize.height), Color(0xFFFDE047), count = 10, speed = 220f)
+                        }
+                        val hitP2 = s.owner == 1 && hypot(nx - 0.82f, ny - 0.50f) < 0.09f
+                        val hitP1 = s.owner == 2 && hypot(nx - 0.18f, ny - 0.50f) < 0.09f
+                        when {
+                            hitP2 -> {
+                                p1Score++
+                                store.playBilliardClack(1.0)
+                                juice.burst(Offset(0.82f * stageSize.width, 0.50f * stageSize.height), Color(0xFF38BDF8), count = 34, speed = 460f)
+                                juice.triggerImpact(shakePx = 11f, hitStopSec = 0.040f, originNormX = 0.82f, originNormY = 0.50f)
+                                if (p1Score >= 3) store.recordVaultWin(game, score = 250, message = "Blue Tank Wins Ricochet!")
+                            }
+                            hitP1 -> {
+                                p2Score++
+                                store.playBilliardClack(1.0)
+                                juice.burst(Offset(0.18f * stageSize.width, 0.50f * stageSize.height), Color(0xFFEF4444), count = 34, speed = 460f)
+                                juice.triggerImpact(shakePx = 11f, hitStopSec = 0.040f, originNormX = 0.18f, originNormY = 0.50f)
+                                if (p2Score >= 3) store.recordVaultWin(game, score = 200, message = "Crimson Tank Wins Ricochet!")
+                            }
+                            b >= 0 -> next += Shell(nx.coerceIn(0.05f, 0.95f), ny.coerceIn(0.06f, 0.94f), vx, vy, b, s.owner)
+                        }
+                    }
+                    shells = next
+                },
+                onRenderGame = {
+                    stageSize = size
+                    // Arena grid lines for 2.5D tabletop depth perception
+                    for (i in 1..4) {
+                        val gx = size.width * i / 5f
+                        drawLine(Color.White.copy(alpha = 0.05f), Offset(gx, 0f), Offset(gx, size.height), 1.5f)
+                    }
+                    for (j in 1..6) {
+                        val gy = size.height * j / 7f
+                        drawLine(Color.White.copy(alpha = 0.05f), Offset(0f, gy), Offset(size.width, gy), 1.5f)
+                    }
+                    val p1 = Offset(size.width * 0.18f, size.height * 0.50f)
+                    val p2 = Offset(size.width * 0.82f, size.height * 0.50f)
+                    // 3D tank drop shadows + bodies + rotating cannons
+                    draw3DBoardPawn(p1, 26f, Color(0xFF38BDF8), highlighted = true)
+                    drawLine(Color.White, p1, Offset(p1.x + cos(p1Angle) * 40f, p1.y + sin(p1Angle) * 40f), 8f, cap = StrokeCap.Round)
+                    draw3DBoardPawn(p2, 26f, Color(0xFFEF4444), highlighted = true)
+                    drawLine(Color.White, p2, Offset(p2.x + cos(p2Angle) * 40f, p2.y + sin(p2Angle) * 40f), 8f, cap = StrokeCap.Round)
+                    shells.forEach { s ->
+                        val c = Offset(s.x * size.width, s.y * size.height)
+                        val col = if (s.owner == 1) Color(0xFF38BDF8) else Color(0xFFFB7185)
+                        drawCircle(col.copy(alpha = 0.35f), 17f, c)
+                        drawCircle(col, 9f, c)
+                        drawCircle(Color.White, 4f, c)
+                    }
                 }
-            }
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             VaultPrimaryButton("Fire Blue Tank", Color(0xFF38BDF8), Modifier.weight(1f)) {
-                shells = shells + Shell(0.18f, 0.50f, cos(p1Angle) * 0.022f, sin(p1Angle) * 0.022f, 3, 1)
+                shells = shells + Shell(0.18f, 0.50f, cos(p1Angle) * 1.15f, sin(p1Angle) * 1.15f, 3, 1)
+                juice.burst(Offset(0.18f * stageSize.width, 0.50f * stageSize.height), Color(0xFF38BDF8), count = 12, speed = 260f)
                 store.playWoodPieceThud()
             }
             VaultPrimaryButton("Fire Red Tank", Color(0xFFEF4444), Modifier.weight(1f)) {
-                shells = shells + Shell(0.82f, 0.50f, cos(p2Angle) * 0.022f, sin(p2Angle) * 0.022f, 3, 2)
+                shells = shells + Shell(0.82f, 0.50f, cos(p2Angle) * 1.15f, sin(p2Angle) * 1.15f, 3, 2)
+                juice.burst(Offset(0.82f * stageSize.width, 0.50f * stageSize.height), Color(0xFFEF4444), count = 12, speed = 260f)
                 store.playWoodPieceThud()
             }
         }
     }
 }
 
-// ==================== ENGINE 40: 2–4P SUMO RING PUSH ARENA ====================
+// ==================== ENGINE 40: 2–4P SUMO RING PUSH ARENA (120FPS RealGameStage) ====================
 
 @Composable
 fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
@@ -761,11 +783,19 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
     var p2x by remember(game.id) { mutableStateOf(0.64f) }
     var p1Wins by remember(game.id) { mutableStateOf(0) }
     var p2Wins by remember(game.id) { mutableStateOf(0) }
-    val impact = rememberStudioImpactController()
+    var stageSize by remember(game.id) { mutableStateOf(Size(360f, 520f)) }
+    val juice = remember(game.id) { GameJuiceController() }
 
     fun clash(attacker: Int) {
+        val midX = ((p1x + p2x) / 2f).coerceIn(0.1f, 0.9f)
         store.playBilliardClack(0.95)
-        impact.triggerImpact(6.5f, 35L, (p1x + p2x) / 2f, 0.5f, StudioHapticKind.THUD)
+        juice.burst(
+            origin = Offset(midX * stageSize.width, 0.50f * stageSize.height),
+            color = if (attacker == 1) Color(0xFF38BDF8) else Color(0xFFF59E0B),
+            count = 26,
+            speed = 420f
+        )
+        juice.triggerImpact(shakePx = 10f, hitStopSec = 0.036f, originNormX = midX, originNormY = 0.50f)
         if (attacker == 1) {
             p1x += 0.055f
             p2x += 0.070f
@@ -788,28 +818,36 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VaultHudChip("Blue Sumo", "$p1Wins / 3", modifier = Modifier.weight(1f))
             VaultHudChip("Gold Sumo", "$p2Wins / 3", modifier = Modifier.weight(1f))
+            VaultHudChip("Stage", "120fps 2.5D", modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .tabletopPerspectiveTilt(14f)
-                .applyStudioImpact(impact, accent)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF1C1917))
                 .border(2.dp, VaultPalette.Gold.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val r = minOf(size.width, size.height) * 0.42f
-                val center = Offset(size.width / 2f, size.height / 2f)
-                // Dohyo wooden ring
-                drawCircle(Color(0xFFD6B98C), r, center)
-                drawCircle(Color(0xFF92400E), r, center, style = Stroke(12f))
-                drawCircle(Color(0xFFDC2626), r * 0.88f, center, style = Stroke(3.5f))
-                draw3DBoardPawn(Offset(size.width * p1x, center.y), 30f, Color(0xFF38BDF8), highlighted = true)
-                draw3DBoardPawn(Offset(size.width * p2x, center.y), 30f, Color(0xFFF59E0B), highlighted = true)
-            }
+            RealGameStage(
+                boardTiltDegrees = 16f,
+                enableBoardLighting = true,
+                rippleColor = accent,
+                juice = juice,
+                onTickPhysics = { /* Driven smoothly by 120fps stage + clash momentum */ },
+                onRenderGame = {
+                    stageSize = size
+                    val r = minOf(size.width, size.height) * 0.42f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    // 2.5D Dohyo wooden ring with warm specular lighting
+                    drawCircle(Color.Black.copy(alpha = 0.38f), r * 1.04f, Offset(center.x, center.y + 10f))
+                    drawCircle(Color(0xFFD6B98C), r, center)
+                    drawCircle(Color(0xFF92400E), r, center, style = Stroke(12f))
+                    drawCircle(Color(0xFFDC2626), r * 0.88f, center, style = Stroke(3.5f))
+                    draw3DBoardPawn(Offset(size.width * p1x, center.y), 30f, Color(0xFF38BDF8), highlighted = true)
+                    draw3DBoardPawn(Offset(size.width * p2x, center.y), 30f, Color(0xFFF59E0B), highlighted = true)
+                }
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

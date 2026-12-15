@@ -85,3 +85,19 @@ actual fun Modifier.agslNeonRipple(
         )
     }
 }
+
+actual fun Modifier.agslBoardLighting(
+    timeSec: Float,
+    lightX: Float,
+    lightY: Float,
+    intensity: Float
+): Modifier = this.drawWithContent {
+    drawContent()
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFFFBEB).copy(alpha = intensity * 0.62f), Color.Transparent),
+            center = Offset(size.width * lightX, size.height * lightY),
+            radius = maxOf(size.width, size.height) * 0.68f
+        )
+    )
+}

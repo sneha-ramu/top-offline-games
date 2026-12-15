@@ -34,6 +34,13 @@ expect fun Modifier.agslNeonRipple(
     progress: Float
 ): Modifier
 
+expect fun Modifier.agslBoardLighting(
+    timeSec: Float,
+    lightX: Float = 0.35f,
+    lightY: Float = 0.25f,
+    intensity: Float = 0.20f
+): Modifier
+
 /**
  * Shared AGSL source strings (also documented & mirrored in godot_reference/shaders/).
  */
@@ -90,6 +97,24 @@ object StudioAgslShaders {
             float ring = exp(-pow((dist - radius) * 26.0, 2.0)) * (1.0 - uProgress);
             half3 neon = half3(uColor.rgb) * half(ring * 0.65);
             return half4(base.rgb + neon, base.a);
+        }
+    """
+
+    const val BOARD_LIGHTING_AGSL = """
+        uniform float2 uResolution;
+        uniform float uTime;
+        uniform float2 uLightPos;
+        uniform float uIntensity;
+        uniform shader uContent;
+
+        half4 main(float2 fragCoord) {
+            half4 base = uContent.eval(fragCoord);
+            float2 uv = fragCoord / max(uResolution, float2(1.0, 1.0));
+            float d = distance(uv, uLightPos);
+            float spec = exp(-d * d * 4.2) * uIntensity;
+            float vignette = smoothstep(1.05, 0.35, distance(uv, float2(0.5, 0.5)));
+            half3 lit = base.rgb * half(0.90 + 0.10 * vignette) + half3(spec * 1.0, spec * 0.96, spec * 0.88);
+            return half4(lit, base.a);
         }
     """
 }
