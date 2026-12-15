@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 27 verified Play-Store-grade games
-        assertEquals(27, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 27 polished games")
+        // Verify Home Hub Polished showcase contains all 37 verified Play-Store-grade games
+        assertEquals(37, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 37 polished games")
 
         // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -376,6 +376,66 @@ class Game1PoolVerificationTest {
         capture("g24_classic_snake_dpad") { store ->
             store.completeOnboarding()
             store.openGame(GameId.CLASSIC_SNAKE)
+        }
+
+        // 29. Spider Solitaire — 1/2/4-Suit, Face-Down Flips, Undo & Smart Hint
+        capture("g25_spider_solitaire") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.SPIDER_SOLITAIRE)
+        }
+
+        // 30. FreeCell Solitaire — 52-Card Classic, Supermove, Auto-Finish & Hint
+        capture("g26_freecell") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.FREECELL_SOLITAIRE)
+        }
+
+        // 31. TriPeaks Solitaire — 3-Peak Pyramid, Combo Multiplier & Wild Card
+        capture("g27_tripeaks") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.TRIPEAKS_SOLITAIRE)
+        }
+
+        // 32. Mahjong Tile Match — 2.5D Layered Ivory Tiles, Solvable Gen & Hint
+        capture("g28_mahjong_solitaire") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.MAHJONG_PAIRS)
+        }
+
+        // 33. Unblock Escape — 6x6 Wooden Rush Hour, Drag Slide & BFS Optimal Hint
+        capture("g29_unblock_escape") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.UNBLOCK_ESCAPE)
+        }
+
+        // 34. Tic-Tac-Toe & 9x9 — Minimax 3x3 + Ultimate 9x9 + 2P & Hint
+        capture("g30_tictactoe_ultimate") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.ULTIMATE_TTT)
+        }
+
+        // 35. Nonogram (Picross) — Pixel-Art 5x5->10x10, 3 Lives & Hint
+        capture("g31_nonogram") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.NONOGRAM_PICROSS)
+        }
+
+        // 36. Crown Queens — Colored Territories, Auto-X, Conflict Glow & Hint
+        capture("g32_crown_queens") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.CROWN_QUEENS)
+        }
+
+        // 37. Naval Fleet Grid — 8x8 Sonar Radar, Hunt/Target AI & Sonar Ping
+        capture("g33_naval_fleet") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.NAVAL_GRID)
+        }
+
+        // 38. Backgammon Classic — Walnut Board, Full Rules & Bottom-Center 3D Dice
+        capture("g34_backgammon") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.BACKGAMMON_CLASSIC)
         }
     }
 }

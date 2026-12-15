@@ -348,7 +348,17 @@ object GameCatalog500 {
         GameId.MANCALA_KALAH.id,
         GameId.MINI_SUDOKU_6X6.id,
         GameId.YATZY_DICE.id,
-        GameId.CLASSIC_SNAKE.id
+        GameId.CLASSIC_SNAKE.id,
+        GameId.SPIDER_SOLITAIRE.id,
+        GameId.FREECELL_SOLITAIRE.id,
+        GameId.TRIPEAKS_SOLITAIRE.id,
+        GameId.MAHJONG_PAIRS.id,
+        GameId.UNBLOCK_ESCAPE.id,
+        GameId.ULTIMATE_TTT.id,
+        GameId.NONOGRAM_PICROSS.id,
+        GameId.CROWN_QUEENS.id,
+        GameId.NAVAL_GRID.id,
+        GameId.BACKGAMMON_CLASSIC.id
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
