@@ -349,7 +349,17 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_HILL_CLIMB,
         PlayStoreExpansion1000.ID_SLINGSHOT,
         PlayStoreExpansion1000.ID_CROSSWALK,
-        PlayStoreExpansion1000.ID_CROWD_GATE
+        PlayStoreExpansion1000.ID_CROWD_GATE,
+        GameId.DOMINOES_DRAW.id,
+        GameId.WORD_SEARCH.id,
+        GameId.LETTER_WHEEL.id,
+        GameId.WORD_LINKS_4X4.id,
+        GameId.SLIDE_15.id,
+        GameId.PRO_DARTS.id,
+        GameId.BASKETBALL_SWIPE.id,
+        GameId.FRUIT_SLICE.id,
+        GameId.PENALTY_KICK.id,
+        GameId.MINI_GOLF_9.id
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

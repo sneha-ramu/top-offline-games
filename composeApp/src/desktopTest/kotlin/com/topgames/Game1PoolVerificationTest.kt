@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 42 verified Play-Store-grade games
-        assertEquals(42, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 42 polished games")
+        // Verify Home Hub Polished showcase contains all 52 verified Play-Store-grade games
+        assertEquals(52, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 52 polished games")
 
         // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -466,6 +466,66 @@ class Game1PoolVerificationTest {
         capture("g39_crowd_gate") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CROWD_GATE)!!)
+        }
+
+        // 44. Dominoes Draw — Emerald Felt, Ivory Tiles, Boneyard & AI/2P
+        capture("g40_dominoes_draw") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.DOMINOES_DRAW)
+        }
+
+        // 45. Word Search — Cream Paper Grid, Themed Packs & Hint
+        capture("g41_word_search") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.WORD_SEARCH)
+        }
+
+        // 46. Letter Wheel — Words of Wonders Style Wheel & Target Boxes
+        capture("g42_letter_wheel") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.LETTER_WHEEL)
+        }
+
+        // 47. Word Links 4x4 — NYT Connections Style 4-Color Groups
+        capture("g43_word_links") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.WORD_LINKS_4X4)
+        }
+
+        // 48. 15-Slide Puzzle — Mahogany & Ivory Solvable Sliding Tiles
+        capture("g44_slide_15") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.SLIDE_15)
+        }
+
+        // 49. Pro Darts 301 — Bristle Dartboard & Oscillating Crosshair
+        capture("g45_pro_darts") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.PRO_DARTS)
+        }
+
+        // 50. Basketball Hoop Swipe — Sunset Arena & Parabolic Arc
+        capture("g46_basketball") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.BASKETBALL_SWIPE)
+        }
+
+        // 51. Fruit Blade Slice — Dojo Canvas & Katana Swipe Trail
+        capture("g47_fruit_slice") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.FRUIT_SLICE)
+        }
+
+        // 52. Penalty Kick Striker — Floodlit Goal & 5 Target Corners
+        capture("g48_penalty_kick") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.PENALTY_KICK)
+        }
+
+        // 53. Mini Golf 9-Hole — Emerald Fairway & Pull-Back Aim
+        capture("g49_mini_golf") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.MINI_GOLF_9)
         }
     }
 }
