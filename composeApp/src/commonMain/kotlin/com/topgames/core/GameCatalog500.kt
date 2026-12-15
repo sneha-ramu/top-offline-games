@@ -306,7 +306,12 @@ object GameCatalog500 {
         GameId.FOUR_IN_ROW_BOT.id,
         GameId.COLOR_FLOW.id,
         GameId.BRICK_BREAKER.id,
-        "color_match_4p_classic"
+        "color_match_4p_classic",
+        GameId.DOTS_AND_BOXES.id,
+        GameId.MANCALA_KALAH.id,
+        GameId.MINI_SUDOKU_6X6.id,
+        GameId.YATZY_DICE.id,
+        GameId.CLASSIC_SNAKE.id
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 22 verified Play-Store-grade games
-        assertEquals(22, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 22 polished games")
+        // Verify Home Hub Polished showcase contains all 27 verified Play-Store-grade games
+        assertEquals(27, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 27 polished games")
 
         // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -337,6 +337,36 @@ class Game1PoolVerificationTest {
         capture("g19_kids_safe_deduped") { store ->
             store.completeOnboarding()
             store.setKidsSafeMode(true)
+        }
+
+        // 24. Dots & Boxes — Cream Paper Grid, Brass Pegs, Chain-Aware AI & Hints
+        capture("g20_dots_boxes_paper") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.DOTS_AND_BOXES)
+        }
+
+        // 25. Mancala (Kalah) — Vertical Rosewood Board, Agate Pebbles & Minimax AI
+        capture("g21_mancala_rosewood") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.MANCALA_KALAH)
+        }
+
+        // 26. Mini 6x6 Sudoku — Unique-Solution Puzzles, 3 Lives, Notes & Hints
+        capture("g22_mini_sudoku_6x6") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.MINI_SUDOKU_6X6)
+        }
+
+        // 27. Yatzy 5-Dice — Full 13-Category Scorecard + Bottom Dice Tray
+        capture("g23_yatzy_scorecard") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.YATZY_DICE)
+        }
+
+        // 28. Classic Snake — Apple Target Levels, 3D Snake & Cross D-Pad
+        capture("g24_classic_snake_dpad") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.CLASSIC_SNAKE)
         }
     }
 }
