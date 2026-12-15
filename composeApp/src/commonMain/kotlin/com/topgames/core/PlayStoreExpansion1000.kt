@@ -24,6 +24,12 @@ object PlayStoreExpansion1000 {
     const val ID_ROULETTE = "european_roulette"
     const val ID_FORTUNE_WHEEL = "mega_fortune_wheel"
     const val ID_VIDEO_POKER = "royal_video_poker"
+    const val ID_VEGAS_5REEL = "vegas_5reel_slots"
+    const val ID_PLINKO_DROP = "plinko_prize_drop"
+    const val ID_CRASH_ROCKET = "lucky_crash_rocket"
+    const val ID_HILO_STREAK = "hilo_card_streak"
+    const val ID_BACCARAT = "royal_baccarat"
+    const val ID_SCRATCH_CARDS = "golden_scratch_cards"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -206,6 +212,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap cards you want to HOLD, then tap DRAW to replace the rest.",
                     "Make Jacks or Better up to a ×250 Royal Flush!"
+                )
+            ),
+            VaultGame(
+                id = ID_VEGAS_5REEL, number = n++, title = "Vegas 5-Reel Mega Slots",
+                subtitle = "5×3 video slot machine with Wilds, 3 paylines & Free Spins bonus",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF8B5CF6, badge = "5-REEL",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BEAT_GRID,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "VEGAS_5REEL",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Spin 5 reels across 3 paylines with ⭐ Wild symbols substituting for any match.",
+                    "Land 3+ 💎 Diamonds anywhere to trigger +3 Free Spins!"
+                )
+            ),
+            VaultGame(
+                id = ID_PLINKO_DROP, number = n++, title = "Plinko Prize Drop",
+                subtitle = "8-row peg pyramid — bounce golden balls into ×10 corner buckets",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFF97316, badge = "PLINKO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "PLINKO_DROP",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drop golden balls down the 8-row peg board using free virtual chips.",
+                    "Bounce into outer corners for ×4 and ×10 instant multipliers!"
+                )
+            ),
+            VaultGame(
+                id = ID_CRASH_ROCKET, number = n++, title = "Lucky Crash Rocket",
+                subtitle = "Rising multiplier rocket — tap CASH OUT before the rocket crashes!",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF06B6D4, badge = "CRASH",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPACE_SHIP,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "CRASH_ROCKET",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Launch the neon rocket and watch your multiplier climb from 1.00× upward.",
+                    "Tap CASH OUT before it crashes to lock in your free-chip winnings!"
+                )
+            ),
+            VaultGame(
+                id = ID_HILO_STREAK, number = n++, title = "Hi-Lo Card Streak",
+                subtitle = "Predict Higher or Lower on emerald felt to climb up to ×12",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF22C55E, badge = "HI-LO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.ANAGRAM_TILES,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "HILO_STREAK",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Guess whether the next card will be Higher or Lower to build a streak.",
+                    "Tap Collect anytime to bank your multiplied pot!"
+                )
+            ),
+            VaultGame(
+                id = ID_BACCARAT, number = n++, title = "Royal Baccarat Table",
+                subtitle = "VIP Player vs Banker vs Tie (×8) parlor table with natural 8/9 rules",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFE11D48, badge = "VIP TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.GOMOKU_STONES,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "BACCARAT",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Bet on Player (×2), Banker (×2), or Tie (×8) with 100% free chips.",
+                    "Closest hand total to 9 wins!"
+                )
+            ),
+            VaultGame(
+                id = ID_SCRATCH_CARDS, number = n++, title = "Golden Scratch Cards",
+                subtitle = "3×3 instant-win golden foil tickets — match 3 symbols for jackpots",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFEAB308, badge = "SCRATCH",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.FLIP_LIGHTS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "SCRATCH_CARDS",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap golden foil tiles (or Scratch All) to reveal hidden gems & crowns.",
+                    "Match 3 or more identical symbols to win up to ×15!"
                 )
             )
         )

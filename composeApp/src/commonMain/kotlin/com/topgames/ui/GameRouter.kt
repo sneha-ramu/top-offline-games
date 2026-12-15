@@ -30,6 +30,12 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "ROULETTE" -> { EuropeanRouletteEngine(game, store); return }
         "FORTUNE_WHEEL" -> { MegaFortuneWheelEngine(game, store); return }
         "VIDEO_POKER" -> { RoyalVideoPokerEngine(game, store); return }
+        "VEGAS_5REEL" -> { Vegas5ReelSlotsEngine(game, store); return }
+        "PLINKO_DROP" -> { PlinkoPrizeDropEngine(game, store); return }
+        "CRASH_ROCKET" -> { LuckyCrashRocketEngine(game, store); return }
+        "HILO_STREAK" -> { HiLoCardStreakEngine(game, store); return }
+        "BACCARAT" -> { RoyalBaccaratEngine(game, store); return }
+        "SCRATCH_CARDS" -> { GoldenScratchCardsEngine(game, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

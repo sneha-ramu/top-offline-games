@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 64 verified Play-Store-grade games
-        assertEquals(64, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 64 polished games")
+        // Verify Home Hub Polished showcase contains all 70 verified Play-Store-grade games
+        assertEquals(70, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 70 polished games")
 
         // Verify zero duplicate, zero padded prefix/country clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -240,8 +240,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(110, unique.size, "Player-facing catalog must contain exactly 110 real, distinct games (zero padding)")
-        assertEquals(110, flagships.size, "Studio Flagships tier must contain 110 zero-twin real games")
+        assertEquals(116, unique.size, "Player-facing catalog must contain exactly 116 real, distinct games (zero padding)")
+        assertEquals(116, flagships.size, "Studio Flagships tier must contain 116 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -584,6 +584,42 @@ class Game1PoolVerificationTest {
         capture("g59_video_poker") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_VIDEO_POKER)!!)
+        }
+
+        // 64. Vegas 5-Reel Mega Slots — 5x3 Grid, Wilds & Free Spins
+        capture("g60_vegas_5reel") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_VEGAS_5REEL)!!)
+        }
+
+        // 65. Plinko Prize Drop — 8-Row Peg Pyramid & x10 Buckets
+        capture("g61_plinko_drop") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_PLINKO_DROP)!!)
+        }
+
+        // 66. Lucky Crash Rocket — Aviator-Style Rising Multiplier
+        capture("g62_crash_rocket") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CRASH_ROCKET)!!)
+        }
+
+        // 67. Hi-Lo Card Streak — Higher or Lower Ladder
+        capture("g63_hilo_streak") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_HILO_STREAK)!!)
+        }
+
+        // 68. Royal Baccarat Table — Player vs Banker vs Tie x8
+        capture("g64_royal_baccarat") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_BACCARAT)!!)
+        }
+
+        // 69. Golden Scratch Cards — 3x3 Instant-Win Foil
+        capture("g65_scratch_cards") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SCRATCH_CARDS)!!)
         }
     }
 }
