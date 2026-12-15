@@ -203,19 +203,23 @@ fun StudioVictoryPopup(
             ),
         contentAlignment = Alignment.Center
     ) {
-        // Confetti & Starburst Particle Layer behind centered Victory Card
+        // Subtle luxury golden confetti ribbons behind centered Victory Card (never overlaps top HUD with cartoon graphics)
         if (outcome.kind == OutcomeKind.WIN) {
+            val cleanCelebration = if (outcome.winCelebration == WinCelebration.CROWN_DROP_2P) {
+                WinCelebration.GOLDEN_CONFETTI
+            } else outcome.winCelebration
             SignatureWinCelebrationCanvas(
-                celebration = outcome.winCelebration,
+                celebration = cleanCelebration,
                 progress = t.coerceAtLeast(0.18f),
                 seed = outcome.id
             )
         }
 
-        // Centered Victory Card (~86% phone width, capped cleanly for desktop)
+        // Centered Victory Card (~86% phone width, safely padded below top HUD bar so it never clips title/level!)
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.88f)
+                .padding(top = 62.dp, bottom = 24.dp)
+                .fillMaxWidth(0.86f)
                 .widthIn(max = 420.dp)
                 .graphicsLayer {
                     scaleX = scaleVal

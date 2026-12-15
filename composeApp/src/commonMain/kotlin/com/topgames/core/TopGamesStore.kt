@@ -97,6 +97,25 @@ class TopGamesStore(
     private var outcomeSeq = 1L
 
     // Menus stay calm and silent; each game starts its own matching procedural soundtrack on launch!
+    var activeGameMusicProfile: GameMusicProfile? = null
+        private set
+
+    private val isGameAudioActive: Boolean
+        get() = _state.value.config.soundEnabled && _state.value.currentScreen == VaultScreen.GAME
+
+    private fun stopGameMusicCleanly() {
+        activeGameMusicProfile = null
+        sound.stopAmbientMusic()
+    }
+
+    private fun syncActiveGameMusic(game: VaultGame) {
+        if (_state.value.currentScreen == VaultScreen.GAME && _state.value.config.musicEnabled) {
+            activeGameMusicProfile = game.musicProfile
+            sound.startGameMusic(game.musicProfile)
+        } else {
+            stopGameMusicCleanly()
+        }
+    }
 
     private fun loadInitialConfig(): TopGamesConfig {
         val raw = storage.loadConfigJson()
@@ -119,37 +138,39 @@ class TopGamesStore(
     }
 
     fun finishSplash() {
+        stopGameMusicCleanly()
         val next = if (_state.value.config.onboardingCompleted) VaultScreen.HOME else VaultScreen.ONBOARDING
         _state.value = _state.value.copy(currentScreen = next)
     }
 
     fun completeOnboarding() {
+        stopGameMusicCleanly()
         persist(_state.value.config.copy(onboardingCompleted = true))
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME)
     }
 
     fun selectTab(tab: VaultTab) {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab, activeOutcome = null)
     }
 
     fun openHome() {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, dailyModeActive = false, activeOutcome = null)
     }
 
     fun openSettings() {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.SETTINGS, activeOutcome = null)
     }
 
     fun openPaywall() {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.PAYWALL, activeOutcome = null)
     }
 
     fun openTrophyVault() {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.TROPHY_VAULT, activeOutcome = null)
     }
 
@@ -173,15 +194,15 @@ class TopGamesStore(
     }
 
     fun advanceToNextLevel(game: VaultGame = _state.value.activeVaultGame) {
-        val level = statsFor(game).currentLevel
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
             activeVaultGame = game,
             activeOutcome = null,
             tensionLevel = 0f,
+            toastMessage = null,
             gameSessionKey = _state.value.gameSessionKey + 1L
         )
-        showToast("Level $level — Ready!")
+        syncActiveGameMusic(game)
     }
 
     fun replayActiveGame(game: VaultGame = _state.value.activeVaultGame) {
@@ -192,6 +213,7 @@ class TopGamesStore(
             tensionLevel = 0f,
             gameSessionKey = _state.value.gameSessionKey + 1L
         )
+        syncActiveGameMusic(game)
     }
 
     fun challengeFriendSeed(game: VaultGame = _state.value.activeVaultGame): String {
@@ -220,11 +242,7 @@ class TopGamesStore(
             previewDrawerGame = null,
             gameSessionKey = _state.value.gameSessionKey + 1L
         )
-        if (_state.value.config.musicEnabled) {
-            sound.startGameMusic(game.musicProfile)
-        } else {
-            sound.stopAmbientMusic()
-        }
+        syncActiveGameMusic(game)
     }
 
     fun setTensionLevel(level: Float) {
@@ -361,21 +379,20 @@ class TopGamesStore(
         showToast("AI Opponent: ${skill.label} (${skill.eloTag})")
     }
 
-    fun toggleMusic() {
-        val next = !_state.value.config.musicEnabled
-        persist(_state.value.config.copy(musicEnabled = next))
-        if (next && _state.value.currentScreen == VaultScreen.GAME) {
-            sound.startGameMusic(_state.value.activeVaultGame.musicProfile)
-        } else {
-            sound.stopAmbientMusic()
-        }
-        showToast(if (next) "Game Music On (${_state.value.activeVaultGame.musicProfile.label})" else "Game Music Muted")
-    }
+    /** Single unified global Sound & Music ON/OFF switch (Home Hub & menus stay 100% silent; music & foley play only inside games). */
+    fun toggleMusic() = toggleGlobalAudio()
 
-    fun toggleSound() {
-        val next = !_state.value.config.soundEnabled
-        persist(_state.value.config.copy(soundEnabled = next))
-        showToast(if (next) "Game Sound FX On" else "Game Sound FX Muted")
+    fun toggleSound() = toggleGlobalAudio()
+
+    fun toggleGlobalAudio() {
+        val next = !(_state.value.config.musicEnabled && _state.value.config.soundEnabled)
+        persist(_state.value.config.copy(musicEnabled = next, soundEnabled = next))
+        if (next && _state.value.currentScreen == VaultScreen.GAME) {
+            syncActiveGameMusic(_state.value.activeVaultGame)
+        } else {
+            stopGameMusicCleanly()
+        }
+        showToast(if (next) "Game Sound & Music: ON" else "Game Sound & Music: OFF")
     }
 
     fun toggleHaptics() {
@@ -384,7 +401,7 @@ class TopGamesStore(
     }
 
     fun setKidsSafeMode(enabled: Boolean) {
-        sound.stopAmbientMusic()
+        stopGameMusicCleanly()
         persist(_state.value.config.copy(kidsSafeModeEnabled = enabled))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.HOME,
@@ -575,7 +592,7 @@ class TopGamesStore(
      * ±10% volume variation, and optional +1 semitone escalation per consecutive combo step.
      */
     private fun playVariedFoley(base: ShortArray, comboStreak: Int = 0) {
-        if (!_state.value.config.soundEnabled) return
+        if (!isGameAudioActive) return
         directFoleyTriggers++
         val jitterPitch = 0.94 + nextUnit() * 0.12          // ±6% organic pitch
         val gainJitter = 0.90 + nextUnit() * 0.20           // ±10% dynamic velocity
@@ -591,7 +608,7 @@ class TopGamesStore(
     }
 
     fun playChime(freqHz: Double) {
-        if (_state.value.config.soundEnabled) {
+        if (isGameAudioActive) {
             directFoleyTriggers++
             sound.playTone(freqHz, 165)
         }
@@ -601,12 +618,12 @@ class TopGamesStore(
         soundBank.playMaterial(
             material = _state.value.activeGameFeelDNA.foleyMaterial,
             comboStreak = comboStreak,
-            enabled = _state.value.config.soundEnabled
+            enabled = isGameAudioActive
         )
     }
 
     fun playSwipeNote(stepIndex: Int) {
-        if (!_state.value.config.soundEnabled) return
+        if (!isGameAudioActive) return
         directFoleyTriggers++
         sound.playSamples(SharedGameSoundSynth.synthesizePentatonicNote(stepIndex))
     }
@@ -615,7 +632,7 @@ class TopGamesStore(
         soundBank.playMaterial(
             material = _state.value.activeGameFeelDNA.foleyMaterial,
             comboStreak = 0,
-            enabled = _state.value.config.soundEnabled
+            enabled = isGameAudioActive
         )
     }
 
@@ -623,12 +640,12 @@ class TopGamesStore(
         soundBank.playMaterial(
             material = _state.value.activeGameFeelDNA.foleyMaterial,
             comboStreak = 1,
-            enabled = _state.value.config.soundEnabled
+            enabled = isGameAudioActive
         )
     }
 
     fun playWoodPieceThud() {
-        soundBank.play(FoleyEffect.WOOD_THUD, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.WOOD_THUD, enabled = isGameAudioActive)
         emitJuice(burstCount = 8, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.8f, hitStopSec = 0f)
     }
 
@@ -638,46 +655,46 @@ class TopGamesStore(
             intensity < 0.85 -> FoleyEffect.BILLIARD_MID
             else -> FoleyEffect.BILLIARD_HARD
         }
-        soundBank.play(effect, enabled = _state.value.config.soundEnabled)
+        soundBank.play(effect, enabled = isGameAudioActive)
         if (intensity >= 0.70) {
             emitJuice(burstCount = 16, colorHex = 0xFFFDE047, shakePx = (intensity * 7.5).toFloat(), hitStopSec = 0.030f)
         }
     }
 
     fun playCushionThud() {
-        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = isGameAudioActive)
     }
 
     fun playPocketDrop() {
-        soundBank.play(FoleyEffect.POCKET_DROP, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.POCKET_DROP, enabled = isGameAudioActive)
         emitJuice(burstCount = 24, colorHex = 0xFF10B981, shakePx = 6f, hitStopSec = 0.032f)
     }
 
     fun playDiceRattle() {
-        soundBank.play(FoleyEffect.DICE_ROLL, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.DICE_ROLL, enabled = isGameAudioActive)
         emitJuice(burstCount = 10, colorHex = 0xFFF59E0B, shakePx = 2.5f, hitStopSec = 0f)
     }
 
     fun playCardSlide() {
-        soundBank.play(FoleyEffect.CARD_SNAP, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CARD_SNAP, enabled = isGameAudioActive)
     }
 
     fun playCardRiffle() {
-        soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = isGameAudioActive)
     }
 
     fun playChipClink() {
-        soundBank.play(FoleyEffect.CHIP_CLINK, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CHIP_CLINK, enabled = isGameAudioActive)
         emitJuice(burstCount = 10, colorHex = 0xFFF5B041, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playLiquidPour() {
-        soundBank.play(FoleyEffect.LIQUID_POUR, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.LIQUID_POUR, enabled = isGameAudioActive)
         emitJuice(burstCount = 12, colorHex = 0xFF38BDF8, shakePx = 1.5f, hitStopSec = 0f)
     }
 
     fun playCandyCascade(comboStep: Int = 0) {
-        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = isGameAudioActive)
         emitJuice(
             burstCount = 18 + comboStep.coerceAtMost(6) * 4,
             colorHex = _state.value.activeVaultGame.accentHex,
@@ -687,31 +704,31 @@ class TopGamesStore(
     }
 
     fun playLadderClimb() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 523.25, 659.25, 783.99, 1046.50), 54)
+        if (isGameAudioActive) sound.playMelody(listOf(440.0, 523.25, 659.25, 783.99, 1046.50), 54)
         emitJuice(burstCount = 24, colorHex = 0xFF22C55E, shakePx = 4f, hitStopSec = 0.02f)
     }
 
     fun playSnakeSlide() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
+        if (isGameAudioActive) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
         emitJuice(burstCount = 16, colorHex = 0xFFEF4444, shakePx = 5f, hitStopSec = 0.02f)
     }
 
     fun playBubblePop(comboStreak: Int = 0) {
-        soundBank.play(FoleyEffect.BUBBLE_POP, comboStreak = comboStreak, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.BUBBLE_POP, comboStreak = comboStreak, enabled = isGameAudioActive)
         emitJuice(burstCount = 10, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.6f, hitStopSec = 0f)
     }
 
     fun playGood(comboStreak: Int = 1) {
-        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStreak, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStreak, enabled = isGameAudioActive)
         emitJuice(burstCount = 18, colorHex = 0xFF10B981, shakePx = 3.5f, hitStopSec = 0.02f)
     }
 
     fun playSad() {
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(392.0, 349.23, 293.66, 261.63), 120)
+        if (isGameAudioActive) sound.playMelody(listOf(392.0, 349.23, 293.66, 261.63), 120)
     }
 
     fun playError() {
-        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = _state.value.config.soundEnabled)
+        soundBank.play(FoleyEffect.CUSHION_THUD, enabled = isGameAudioActive)
     }
 
     fun showToast(msg: String) {

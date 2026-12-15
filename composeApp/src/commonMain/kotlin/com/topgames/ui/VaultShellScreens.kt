@@ -594,9 +594,9 @@ private fun VaultHomeHubScreen(
                                     onClick = { store.setKidsSafeMode(true) }
                                 )
                                 SmallCircleIconBtn(
-                                    icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                                    desc = "Toggle ambient music",
-                                    onClick = { store.toggleMusic() }
+                                    icon = if (state.config.musicEnabled && state.config.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                    desc = "Toggle game sound & music",
+                                    onClick = { store.toggleGlobalAudio() }
                                 )
                                 SmallCircleIconBtn(
                                     icon = Icons.Rounded.Palette,
@@ -1583,15 +1583,16 @@ private fun DesktopVaultSidebar(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val audioOn = state.config.musicEnabled && state.config.soundEnabled
                         OutlinedButton(
                             onClick = onToggleSound,
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(36.dp)
                         ) {
-                            Icon(if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, null, modifier = Modifier.size(15.dp))
+                            Icon(if (audioOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (state.config.musicEnabled) "Music" else "Off", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text(if (audioOn) "Sound" else "Muted", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onCycleTheme,
@@ -1989,12 +1990,15 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
         GameFeelSurfaceStage(dna = dna, tensionLevel = state.tensionLevel) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Bespoke Gaming-Console Top Stage Chrome (custom-styled per game world!)
+                val displayedStats = if (state.activeOutcome?.kind == OutcomeKind.WIN) {
+                    stats.copy(currentLevel = state.activeOutcome.levelCleared.coerceAtLeast(1))
+                } else stats
                 ConsoleTopStageBar(
                     game = game,
                     world = world,
-                    stats = stats,
+                    stats = displayedStats,
                     botSkill = botSkill,
-                    musicEnabled = state.config.musicEnabled,
+                    musicEnabled = state.config.musicEnabled && state.config.soundEnabled,
                     isDesktopStage = isDesktopStage,
                     onBack = { store.openHome() },
                     onCycleBot = {
@@ -2002,7 +2006,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                         store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
                     },
                     onOpenRules = { showHowToPlay = true },
-                    onToggleMusic = { store.toggleMusic() },
+                    onToggleMusic = { store.toggleGlobalAudio() },
                     onCycleTheme = { store.cycleThemeMode() }
                 )
 
@@ -2408,18 +2412,10 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                     Text("Audio, Privacy & Vault Pass", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Per-Game Soundtracks", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("8 genre-matched themes inside games (menus stay silent)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Game Sound & Music (Global)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Home Hub stays 100% silent — per-game music & studio foley play only inside games", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = state.config.musicEnabled, onCheckedChange = { store.toggleMusic() })
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Game Move Sound FX", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("Subtle wood clacks & chimes on game moves only", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = state.config.soundEnabled, onCheckedChange = { store.toggleSound() })
+                        Switch(checked = state.config.musicEnabled && state.config.soundEnabled, onCheckedChange = { store.toggleGlobalAudio() })
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

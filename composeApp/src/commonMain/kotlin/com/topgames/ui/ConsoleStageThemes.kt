@@ -493,6 +493,8 @@ fun ConsoleTopStageBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val tier = InfiniteLevelDifficulty.tierFor(stats.currentLevel)
+                        val tierCol = Color(tier.badgeHex)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -507,16 +509,26 @@ fun ConsoleTopStageBar(
                             )
                             Text("•", fontSize = 9.sp, color = world.titleColor.copy(alpha = 0.45f))
                             Text(
-                                buildString {
-                                    append("LV.${stats.currentLevel}")
-                                    if (stats.bestScore > 0) append(" • BEST ${stats.bestScore}")
-                                },
+                                "LV.${stats.currentLevel}",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = world.titleColor.copy(alpha = 0.80f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = world.titleColor.copy(alpha = 0.90f),
+                                maxLines = 1
                             )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = tierCol.copy(alpha = 0.22f),
+                                border = BorderStroke(0.8.dp, tierCol.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    tier.label,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = tierCol,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -549,8 +561,8 @@ fun ConsoleTopStageBar(
                         onClick = onOpenRules
                     )
                     ConsoleChromeIconBtn(
-                        icon = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                        desc = "Toggle music",
+                        icon = if (musicEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                        desc = "Toggle sound and music",
                         borderColor = if (musicEnabled) accent else world.chromeBorder.copy(alpha = 0.45f),
                         tint = if (musicEnabled) accent else world.titleColor.copy(alpha = 0.55f),
                         onClick = onToggleMusic

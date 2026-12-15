@@ -608,45 +608,8 @@ private fun DrawScope.drawNeonShockwaveBurst(progress: Float, seed: Long) {
 }
 
 private fun DrawScope.drawChampionCrownDrop(progress: Float, seed: Long) {
-    // Dramatic golden champion crown descending cleanly into upper arena + radial rays & sparks!
-    val cx = size.width * 0.5f
-    val targetY = size.height * 0.32f
-    val dropP = (progress * 2.2f).coerceIn(0f, 1f)
-    val bounceY = targetY - (1f - dropP) * 140f - sin(dropP * PI.toFloat()) * 18f
-
-    // Radiant golden spotlight beams behind crown
-    val rayAlpha = (0.38f * (1f - progress * 0.4f)).coerceIn(0f, 0.45f)
-    for (i in 0 until 12) {
-        val ang = (i * 30f + progress * 45f) * (PI.toFloat() / 180f)
-        val end = Offset(cx + cos(ang) * 170f, bounceY + sin(ang) * 170f)
-        drawLine(VaultPalette.Gold.copy(alpha = rayAlpha), Offset(cx, bounceY), end, strokeWidth = 5f, cap = StrokeCap.Round)
-    }
-
-    // 3D Sculpted Gold Crown silhouette
-    val cw = 92f
-    val ch = 58f
-    val crownPath = Path().apply {
-        moveTo(cx - cw * 0.48f, bounceY + ch * 0.36f)
-        lineTo(cx - cw * 0.54f, bounceY - ch * 0.28f)
-        lineTo(cx - cw * 0.22f, bounceY + ch * 0.02f)
-        lineTo(cx, bounceY - ch * 0.48f)
-        lineTo(cx + cw * 0.22f, bounceY + ch * 0.02f)
-        lineTo(cx + cw * 0.54f, bounceY - ch * 0.28f)
-        lineTo(cx + cw * 0.48f, bounceY + ch * 0.36f)
-        close()
-    }
-    drawPath(
-        crownPath,
-        brush = Brush.verticalGradient(listOf(Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFB45309)))
-    )
-    drawPath(crownPath, color = Color.White.copy(alpha = 0.75f), style = Stroke(width = 2.4f))
-    // Crown jewels
-    drawCircle(Color(0xFFEF4444), radius = 6f, center = Offset(cx, bounceY + ch * 0.12f))
-    drawCircle(Color(0xFF38BDF8), radius = 4.5f, center = Offset(cx - cw * 0.26f, bounceY + ch * 0.14f))
-    drawCircle(Color(0xFF10B981), radius = 4.5f, center = Offset(cx + cw * 0.26f, bounceY + ch * 0.14f))
-
-    // Celebration sparks around crown
-    drawNeonShockwaveBurst((progress * 0.85f).coerceIn(0f, 1f), seed + 99L)
+    // Clean luxury gold-foil confetti ribbons (flat cartoon crown & diagonal starburst rays removed!)
+    drawGoldenStudioConfetti(progress, seed + 17L)
 }
 
 private fun DrawScope.drawSequentialTileWave(progress: Float) {

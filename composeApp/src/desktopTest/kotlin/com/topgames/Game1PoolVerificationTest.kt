@@ -1,0 +1,202 @@
+package com.topgames
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.topgames.core.*
+import com.topgames.ui.TopOfflineGamesApp
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * End-to-End Verification & Visual QA Suite for Game #1 (8-Ball Pocket Pool — G0052)
+ * and the 3 Studio-Wide Rules locked across all 5,000 games:
+ *  - Rule 1: Clean 5-star sculpted golden Victory Popup (ZERO cartoon crown / sunburst rays / HUD clipping)
+ *  - Rule 2: 100% Silent Home Hub & Menus • Per-Game Music Only Inside Active Games • 1 Global ON/OFF Toggle
+ *  - Rule 3: Infinite Progressive Level Ladder (Easy Lv.1-3 → Medium Lv.4-7 → Hard Lv.8-12 → Master Lv.13+ ∞)
+ */
+class Game1PoolVerificationTest {
+
+    private fun freshStore(): TopGamesStore {
+        DesktopVaultTestControl.inMemoryOnlyForTests = true
+        DesktopVaultTestControl.muteAudioForTests = true
+        DesktopVaultTestControl.clearMemory()
+        return TopGamesStore()
+    }
+
+    @Test
+    fun test01_SilentHomeHub_GameOnlyMusic_AndSingleGlobalToggle() {
+        val store = freshStore()
+
+        // 1. Splash, Onboarding, Home Hub & all menus MUST be 100% silent
+        assertNull(store.activeGameMusicProfile, "Splash must have zero background music")
+        store.finishSplash()
+        assertNull(store.activeGameMusicProfile, "Onboarding must have zero background music")
+        store.completeOnboarding()
+        assertEquals(VaultScreen.HOME, store.state.value.currentScreen)
+        assertNull(store.activeGameMusicProfile, "Home Hub must have zero background music")
+
+        // Menu taps on Home Hub must NOT fire foley
+        val beforeMenuTap = store.foleyTriggerCount
+        store.playTap()
+        store.playClack()
+        assertEquals(beforeMenuTap, store.foleyTriggerCount, "Home Hub menu taps must be 100% silent")
+
+        store.openSettings()
+        assertNull(store.activeGameMusicProfile, "Settings must stay silent")
+        store.openPaywall()
+        assertNull(store.activeGameMusicProfile, "Paywall must stay silent")
+        store.openTrophyVault()
+        assertNull(store.activeGameMusicProfile, "Trophy Vault must stay silent")
+        store.openHome()
+        assertNull(store.activeGameMusicProfile, "Returning Home must stay silent")
+
+        // 2. Opening Game #1 (8-Ball Pocket Pool) starts its dedicated CASINO_VELVET theme & enables foley
+        val pool = GameCatalog500.fromLegacy(GameId.POOL_8_BALL)
+        store.openVaultGame(pool)
+        assertEquals(VaultScreen.GAME, store.state.value.currentScreen)
+        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "8-Ball Pool must play CASINO_VELVET stem")
+
+        val beforeShotFoley = store.foleyTriggerCount
+        store.playBilliardClack(0.9)
+        store.playPocketDrop()
+        assertTrue(store.foleyTriggerCount > beforeShotFoley, "Active gameplay must play studio foley")
+
+        // 3. Single global Sound & Music ON/OFF switch controls BOTH music & sound together
+        assertTrue(store.state.value.config.musicEnabled && store.state.value.config.soundEnabled)
+        store.toggleGlobalAudio()
+        assertFalse(store.state.value.config.musicEnabled, "Global toggle OFF must disable music")
+        assertFalse(store.state.value.config.soundEnabled, "Global toggle OFF must disable sound")
+        assertNull(store.activeGameMusicProfile, "Global toggle OFF must immediately stop game music")
+
+        val mutedFoleyCount = store.foleyTriggerCount
+        store.playBilliardClack(0.95)
+        assertEquals(mutedFoleyCount, store.foleyTriggerCount, "Muted global toggle must silence foley")
+
+        // Turning Global toggle back ON while inside active game resumes music
+        store.toggleGlobalAudio()
+        assertTrue(store.state.value.config.musicEnabled && store.state.value.config.soundEnabled)
+        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Global toggle ON in game resumes game music")
+
+        // 4. Tapping Back to Home stops game music immediately
+        store.openHome()
+        assertEquals(VaultScreen.HOME, store.state.value.currentScreen)
+        assertNull(store.activeGameMusicProfile, "Back to Home Hub must immediately stop game music")
+    }
+
+    @Test
+    fun test02_InfiniteProgressiveLevelLadder_EasyToMasterEndless() {
+        val lv1 = InfiniteLevelDifficulty.forLevel(1, gameNumber = 52)
+        val lv3 = InfiniteLevelDifficulty.forLevel(3, gameNumber = 52)
+        val lv4 = InfiniteLevelDifficulty.forLevel(4, gameNumber = 52)
+        val lv8 = InfiniteLevelDifficulty.forLevel(8, gameNumber = 52)
+        val lv13 = InfiniteLevelDifficulty.forLevel(13, gameNumber = 52)
+        val lv100 = InfiniteLevelDifficulty.forLevel(100, gameNumber = 52)
+
+        assertEquals(DifficultyTier.EASY, lv1.tier)
+        assertEquals(DifficultyTier.EASY, lv3.tier)
+        assertEquals(DifficultyTier.MEDIUM, lv4.tier)
+        assertEquals(DifficultyTier.HARD, lv8.tier)
+        assertEquals(DifficultyTier.MASTER, lv13.tier)
+        assertEquals(DifficultyTier.MASTER, lv100.tier)
+
+        assertTrue(lv1.aimGuideScale > lv4.aimGuideScale, "Medium aim guide must be shorter than Easy")
+        assertTrue(lv4.aimGuideScale > lv8.aimGuideScale, "Hard aim guide must be shorter than Medium")
+        assertTrue(lv8.aimGuideScale > lv13.aimGuideScale, "Master aim guide must be shorter than Hard")
+        assertTrue(lv1.pocketForgiveness > lv8.pocketForgiveness, "Hard pockets must be tighter than Easy")
+        assertTrue(lv13.rewardMultiplier > lv1.rewardMultiplier, "Master rewards must exceed Easy")
+        assertTrue(lv100.seed != lv13.seed && lv100.aiStrength >= lv13.aiStrength, "Endless scaling must continue deterministically to Lv.100+")
+
+        // Full Pool loop: Lv.1 -> Win -> Victory Popup -> Next Level -> Lv.2 -> ... -> Lv.8 HARD
+        val store = freshStore()
+        store.completeOnboarding()
+        val pool = GameCatalog500.fromLegacy(GameId.POOL_8_BALL)
+        store.openVaultGame(pool)
+        assertEquals(1, store.statsFor(GameId.POOL_8_BALL).currentLevel)
+
+        for (expectedCleared in 1..7) {
+            val prevKey = store.state.value.gameSessionKey
+            store.recordWin(GameId.POOL_8_BALL, score = 420 + expectedCleared * 60, message = "Table Cleared!")
+            val outcome = store.state.value.activeOutcome
+            assertNotNull(outcome, "Victory popup must trigger on Lv.$expectedCleared win")
+            assertEquals(expectedCleared, outcome.levelCleared)
+            assertEquals(expectedCleared + 1, store.statsFor(GameId.POOL_8_BALL).currentLevel)
+
+            store.advanceToNextLevel(pool)
+            assertNull(store.state.value.activeOutcome, "Next Level must dismiss popup")
+            assertTrue(store.state.value.gameSessionKey > prevKey, "Next Level must bump session key for fresh rack")
+            assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Game music must stay active on Next Level")
+        }
+
+        assertEquals(8, store.statsFor(GameId.POOL_8_BALL).currentLevel)
+        assertEquals(DifficultyTier.HARD, InfiniteLevelDifficulty.forLevel(8, gameNumber = 52).tier)
+    }
+
+    @Test
+    fun test03_CaptureGame1PoolAndSilentHubScreenshots393x852() {
+        val outDir = File("build/qa_screenshots")
+        outDir.mkdirs()
+
+        fun capture(name: String, frameMs: Long = 220L, setup: (TopGamesStore) -> Unit) {
+            val store = freshStore()
+            setup(store)
+            val scene = ImageComposeScene(width = 393, height = 852, density = Density(1.0f, 1.0f)) {
+                TopOfflineGamesApp(store = store, autoAdvanceSplash = false)
+            }
+            try {
+                scene.render(0L)
+                val img = scene.render(frameMs * 1_000_000L)
+                val png = img.encodeToData(EncodedImageFormat.PNG)!!.bytes
+                val outFile = File(outDir, "$name.png")
+                outFile.writeBytes(png)
+                assertTrue(outFile.length() > 10_000L, "Screenshot $name must be non-empty")
+            } finally {
+                scene.close()
+            }
+        }
+
+        // 1. Active Lv.1 EASY rack & crisp HUD (no BEST... truncation)
+        capture("g1_01_pool_lv1_easy") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.POOL_8_BALL)
+        }
+
+        // 2. Centered crown-free 5-star Victory Popup (ZERO cartoon crown, ZERO yellow rays, ZERO HUD clip)
+        capture("g1_02_pool_victory_clean_stars", frameMs = 950L) { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.POOL_8_BALL)
+            store.recordWin(GameId.POOL_8_BALL, score = 1450, message = "Table Cleared!")
+        }
+
+        // 3. Fresh Lv.2 EASY tactical diamond formation right after clicking Next Level ->
+        capture("g1_03_pool_lv2_diamond") { store ->
+            store.completeOnboarding()
+            val pool = GameCatalog500.fromLegacy(GameId.POOL_8_BALL)
+            store.openVaultGame(pool)
+            store.recordWin(GameId.POOL_8_BALL, score = 1450, message = "Table Cleared!")
+            store.advanceToNextLevel(pool)
+        }
+
+        // 4. Lv.8 HARD showing HARD difficulty tier pill + shortened aim guide
+        capture("g1_04_pool_lv8_hard_short_aim") { store ->
+            store.completeOnboarding()
+            val pool = GameCatalog500.fromLegacy(GameId.POOL_8_BALL)
+            store.openVaultGame(pool)
+            repeat(7) {
+                store.recordWin(GameId.POOL_8_BALL, score = 600)
+                store.advanceToNextLevel(pool)
+            }
+        }
+
+        // 5. Silent Home Hub with unified global Speaker audio switch
+        capture("g1_05_home_hub_silent") { store ->
+            store.completeOnboarding()
+            store.openHome()
+        }
+    }
+}

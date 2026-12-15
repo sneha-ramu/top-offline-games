@@ -328,7 +328,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #52 8-BALL POCKET POOL PRO (ARAMITH 1-15 NUMBERED BALLS + BEVELED MAHOGANY RAILS + MAPLE/EBONY CUE) ====================
+// ==================== #52 8-BALL POCKET POOL PRO (GAME #1 FLAGSHIP: ARAMITH 1-15 + INFINITE EASY->MASTER LEVELS + 3D ROLL) ====================
 private data class PoolBall(
     val id: Int,
     val x: Float,
@@ -340,15 +340,20 @@ private data class PoolBall(
     val pocketed: Boolean = false,
     val pocketAnim: Float = 0f, // 0f = on felt; >0f..1f = shrinking 1.0f -> 0.55f into leather drop pocket
     val dropPx: Float = 0f,
-    val dropPy: Float = 0f
+    val dropPy: Float = 0f,
+    val rollX: Float = 0f,      // Visual 3D sphere roll phase for authentic spinning numbers/stripes
+    val rollY: Float = 0f
 )
 
 @Composable
 fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
     val textMeasurer = rememberTextMeasurer()
+    val sessionKey = state.gameSessionKey
+    val currentLevel = remember(sessionKey) { store.statsFor(GameId.POOL_8_BALL).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 52) }
+    val parShots = (20 + levelProfile.parAllowanceDelta).coerceIn(12, 26)
 
-    fun initialRack15(): List<PoolBall> {
-        // Exact Aramith Tournament Standard Colors (Solids 1-7 & Stripes 9-15)
+    fun buildLevelRack(lv: Int): List<PoolBall> {
         val aramithColors = listOf(
             Color(0xFFF4B400), // 1 / 9  Yellow
             Color(0xFF1A73E8), // 2 / 10 Royal Blue
@@ -358,44 +363,98 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
             Color(0xFF188038), // 6 / 14 Emerald Green
             Color(0xFF7F1D1D)  // 7 / 15 Maroon
         )
-        // Official 15-ball triangle: 8-ball dead center (row 2 middle), solid & stripe on base corners
         val specs = listOf(
-            // Row 0 (apex)
             Triple(1, aramithColors[0], false),
-            // Row 1
             Triple(9, aramithColors[0], true), Triple(2, aramithColors[1], false),
-            // Row 2
             Triple(3, aramithColors[2], false), Triple(8, Color(0xFF111318), false), Triple(10, aramithColors[1], true),
-            // Row 3
             Triple(11, aramithColors[2], true), Triple(4, aramithColors[3], false), Triple(12, aramithColors[3], true), Triple(5, aramithColors[4], false),
-            // Row 4 (base)
             Triple(6, aramithColors[5], false), Triple(13, aramithColors[4], true), Triple(7, aramithColors[6], false), Triple(14, aramithColors[5], true), Triple(15, aramithColors[6], true)
         )
-        val out = mutableListOf(PoolBall(0, 0.50f, 0.76f, 0f, 0f, Color(0xFFF8F9FA), false))
-        val spacingX = 0.088f
-        val spacingY = 0.048f
-        var idx = 0
-        for (row in 0..4) {
-            val count = row + 1
-            val startX = 0.50f - (count - 1) * spacingX / 2f
-            val y = 0.34f - row * spacingY
-            for (k in 0 until count) {
-                val (num, col, stripe) = specs[idx++]
-                out += PoolBall(num, startX + k * spacingX, y, 0f, 0f, col, stripe)
+        val out = mutableListOf<PoolBall>()
+        val rng = Random(lv * 7919 + 52)
+        // Cue ball starts centered on Lv.1, then slightly offset on higher levels for varied break angles!
+        val cueStartX = if (lv == 1) 0.50f else (0.38f + rng.nextFloat() * 0.24f)
+        out += PoolBall(0, cueStartX, 0.76f, 0f, 0f, Color(0xFFF8F9FA), false)
+
+        when ((lv - 1) % 4) {
+            0 -> {
+                // Classic 15-Ball Championship Triangle Rack (Lv. 1, 5, 9, 13...)
+                val spacingX = 0.088f
+                val spacingY = 0.048f
+                var idx = 0
+                for (row in 0..4) {
+                    val count = row + 1
+                    val startX = 0.50f - (count - 1) * spacingX / 2f
+                    val y = 0.34f - row * spacingY
+                    for (k in 0 until count) {
+                        val (num, col, stripe) = specs[idx++]
+                        out += PoolBall(num, startX + k * spacingX, y, 0f, 0f, col, stripe)
+                    }
+                }
+            }
+            1 -> {
+                // Tactical Diamond Formation (Lv. 2, 6, 10, 14...) — 9-ball diamond + 6 precision corner targets
+                val diamondCoords = listOf(
+                    0.50f to 0.42f,
+                    0.43f to 0.36f, 0.57f to 0.36f,
+                    0.36f to 0.30f, 0.50f to 0.30f, 0.64f to 0.30f,
+                    0.43f to 0.24f, 0.57f to 0.24f,
+                    0.50f to 0.18f,
+                    // 6 crisp precision bank/pocket setups along table lanes
+                    0.22f to 0.20f, 0.78f to 0.20f,
+                    0.20f to 0.50f, 0.80f to 0.50f,
+                    0.28f to 0.64f, 0.72f to 0.64f
+                )
+                specs.forEachIndexed { idx, (num, col, stripe) ->
+                    val (bx, by) = diamondCoords[idx]
+                    out += PoolBall(num, bx, by, 0f, 0f, col, stripe)
+                }
+            }
+            2 -> {
+                // Twin Cluster Pro Challenge (Lv. 3, 7, 11, 15...)
+                val clusters = listOf(
+                    0.32f to 0.34f, 0.26f to 0.28f, 0.38f to 0.28f, 0.22f to 0.22f, 0.32f to 0.22f, 0.42f to 0.22f,
+                    0.50f to 0.38f, // 8-ball center guard
+                    0.68f to 0.34f, 0.62f to 0.28f, 0.74f to 0.28f, 0.58f to 0.22f, 0.68f to 0.22f, 0.78f to 0.22f,
+                    0.30f to 0.54f, 0.70f to 0.54f
+                )
+                specs.forEachIndexed { idx, (num, col, stripe) ->
+                    val (bx, by) = clusters[idx]
+                    out += PoolBall(num, bx, by, 0f, 0f, col, stripe)
+                }
+            }
+            else -> {
+                // Endless Master Seeded Spread Table (Lv. 4, 8, 12, 16... -> infinity!)
+                val placed = mutableListOf(cueStartX to 0.76f)
+                specs.forEach { (num, col, stripe) ->
+                    var bx = 0.50f; var by = 0.32f
+                    for (attempt in 0..40) {
+                        val cx = 0.18f + rng.nextFloat() * 0.64f
+                        val cy = 0.14f + rng.nextFloat() * 0.48f
+                        if (placed.none { (px, py) -> hypot(cx - px, (cy - py) / 0.60f) < 0.095f }) {
+                            bx = cx; by = cy; break
+                        }
+                    }
+                    placed += bx to by
+                    out += PoolBall(num, bx, by, 0f, 0f, col, stripe)
+                }
             }
         }
         return out
     }
 
-    var balls by remember { mutableStateOf(initialRack15()) }
-    var shots by remember { mutableStateOf(0) }
-    var won by remember { mutableStateOf(false) }
-    var aimAngle by remember { mutableStateOf((-PI / 2.0).toFloat()) } // Aimed directly at #1 apex ball
-    var pullPower by remember { mutableStateOf(0f) } // 0f..1f visible cue stick pullback
-    var particles by remember { mutableStateOf<List<JuiceParticle>>(emptyList()) }
-    var lastStatus by remember { mutableStateOf("Aim on the felt & pull the right cue meter to break the 15-ball rack!") }
+    var balls by remember(currentLevel, sessionKey) { mutableStateOf(buildLevelRack(currentLevel)) }
+    var shots by remember(currentLevel, sessionKey) { mutableStateOf(0) }
+    var won by remember(currentLevel, sessionKey) { mutableStateOf(false) }
+    var aimAngle by remember(currentLevel, sessionKey) { mutableStateOf((-PI / 2.0).toFloat()) }
+    var pullPower by remember(currentLevel, sessionKey) { mutableStateOf(0f) }
+    var cueThrustPx by remember(currentLevel, sessionKey) { mutableStateOf(0f) }
+    var particles by remember(currentLevel, sessionKey) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
+    var lastStatus by remember(currentLevel, sessionKey) {
+        mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • Aim & pull right meter • Par $parShots shots")
+    }
 
-    // 6 Pockets carved cleanly into the Mahogany rails (top-left, top-right, mid-left, mid-right, bot-left, bot-right)
+    // 6 Pockets carved cleanly into the Mahogany rails
     val pockets = remember {
         listOf(
             Triple(0.082f, 0.056f, true), Triple(0.918f, 0.056f, true),
@@ -413,26 +472,34 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
             return
         }
         val p = power01.coerceIn(0.08f, 1f)
-        val speed = 0.015f + p * 0.038f
+        val speed = 0.015f + p * 0.039f
         val ux = cos(aimAngle)
         val uy = sin(aimAngle)
         pullPower = 0f
+        cueThrustPx = 14f * p
         val cueBall = balls.first()
         particles = (particles + spawnJuiceBurst(cueBall.x, cueBall.y, Color(0xFFBAE6FD), count = 6, speed = 0.010f, seed = shots * 19 + 7)).takeLast(64)
         balls = balls.map { b ->
             if (b.id == 0) b.copy(vx = ux * speed, vy = uy * speed) else b
         }
         shots++
-        lastStatus = if (p > 0.72f) "POWER BREAK!" else "Clean stroke — watch the phenolic roll!"
+        lastStatus = if (p > 0.72f) "POWER BREAK!" else "Clean stroke — Shot $shots / $parShots Par"
         store.playBilliardClack((p * 0.65).toDouble())
     }
 
-    // 4x Sub-stepped 60fps Billiard Physics + Pocket Drop-In Animation Loop
-    LaunchedEffect(anyMoving, won, particles.isNotEmpty()) {
+    // 4x Sub-stepped 60fps Rigid-Body Billiard Physics + 3D Roll + Pocket Drop-In Loop
+    LaunchedEffect(anyMoving, won, particles.isNotEmpty(), currentLevel, sessionKey) {
         val rad = 0.041f
-        val aspect = 0.60f // table width / height ratio so physics collisions stay strictly circular
-        while ((balls.any { (!it.pocketed && hypot(it.vx, it.vy) > 0.0004f) || (it.pocketed && it.pocketAnim in 0.001f..0.999f) } && !won) || particles.isNotEmpty()) {
-            delay(16L)
+        val aspect = 0.60f
+        var hitStopPending = false
+        while ((balls.any { (!it.pocketed && hypot(it.vx, it.vy) > 0.0004f) || (it.pocketed && it.pocketAnim in 0.001f..0.999f) } && !won) || particles.isNotEmpty() || cueThrustPx > 0.2f) {
+            if (hitStopPending) {
+                delay(28L) // Crisp 28ms impact hit-stop on hard break!
+                hitStopPending = false
+            } else {
+                delay(16L)
+            }
+            if (cueThrustPx > 0.2f) cueThrustPx *= 0.72f else cueThrustPx = 0f
             if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0f)
             if (!balls.any { (!it.pocketed && hypot(it.vx, it.vy) > 0.0004f) || (it.pocketed && it.pocketAnim in 0.001f..0.999f) } || won) continue
 
@@ -441,7 +508,6 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
             var maxImpact = 0f
             var cushionedThisFrame = false
 
-            // Advance shrinking drop-in pocket animations (1.0f -> 0.55f into leather drop pocket)
             for (i in list.indices) {
                 val b = list[i]
                 if (b.pocketed && b.pocketAnim < 1f) {
@@ -458,16 +524,22 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                 for (i in list.indices) {
                     val b = list[i]
                     if (b.pocketed) continue
-                    var nx = b.x + b.vx * 0.25f
-                    var ny = b.y + b.vy * 0.25f * aspect
+                    val stepDx = b.vx * 0.25f
+                    val stepDy = b.vy * 0.25f * aspect
+                    var nx = b.x + stepDx
+                    var ny = b.y + stepDy
                     var nvx = b.vx * 0.9950f
                     var nvy = b.vy * 0.9950f
                     if (hypot(nvx, nvy) < 0.00038f) { nvx = 0f; nvy = 0f }
 
-                    // Recessed leather pocket capture check
+                    // Update 3D visual sphere roll phase proportional to travel distance
+                    val nRollX = (b.rollX + stepDx * 14f) % (2f * PI.toFloat())
+                    val nRollY = (b.rollY + stepDy * 18f) % (2f * PI.toFloat())
+
+                    // Level-scaled pocket forgiveness (generous on Easy, tight on Hard/Master)
                     val hitPocket = pockets.firstOrNull { (px, py, isCorner) ->
-                        val captureR = if (isCorner) 0.074f else 0.064f
-                        hypot(nx - px, (ny - py) / aspect) < captureR
+                        val baseR = if (isCorner) 0.072f else 0.062f
+                        hypot(nx - px, (ny - py) / aspect) < (baseR * levelProfile.pocketForgiveness)
                     }
                     if (hitPocket != null) {
                         if (b.id == 0) {
@@ -490,17 +562,15 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                         }
                     }
 
-                    // Thick mahogany cushion rail bounces
                     val minX = 0.118f; val maxX = 0.882f
                     val minY = 0.080f; val maxY = 0.920f
                     if (nx < minX) { nx = minX; nvx = abs(nvx) * 0.84f; cushionedThisFrame = true }
                     if (nx > maxX) { nx = maxX; nvx = -abs(nvx) * 0.84f; cushionedThisFrame = true }
                     if (ny < minY) { ny = minY; nvy = abs(nvy) * 0.84f; cushionedThisFrame = true }
                     if (ny > maxY) { ny = maxY; nvy = -abs(nvy) * 0.84f; cushionedThisFrame = true }
-                    list[i] = b.copy(x = nx, y = ny, vx = nvx, vy = nvy)
+                    list[i] = b.copy(x = nx, y = ny, vx = nvx, vy = nvy, rollX = nRollX, rollY = nRollY)
                 }
 
-                // Exact circle-circle elastic phenolic billiard collisions
                 for (i in 0 until list.size) {
                     for (j in i + 1 until list.size) {
                         val a = list[i]; val b = list[j]
@@ -529,13 +599,19 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
 
-            if (clackedThisFrame) store.playBilliardClack((maxImpact * 35.0).coerceIn(0.35, 1.0))
-            else if (cushionedThisFrame) store.playCushionThud()
+            if (clackedThisFrame) {
+                store.playBilliardClack((maxImpact * 35.0).coerceIn(0.35, 1.0))
+                if (maxImpact > 0.032f) hitStopPending = true
+            } else if (cushionedThisFrame) {
+                store.playCushionThud()
+            }
 
             balls = list
             if (list.drop(1).all { it.pocketed && it.pocketAnim >= 1f } && !won) {
                 won = true
-                store.recordWin(GameId.POOL_8_BALL, (450 - shots * 10).coerceAtLeast(150), "15-Ball Rack Cleared in $shots Shots!")
+                val parBonus = ((parShots - shots).coerceAtLeast(0) * 45)
+                val finalScore = ((500 + parBonus) * levelProfile.rewardMultiplier).roundToInt()
+                store.recordWin(GameId.POOL_8_BALL, finalScore, "Table Lv.$currentLevel (${levelProfile.tier.label}) Cleared in $shots Shots!")
             }
         }
     }
@@ -547,7 +623,13 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Pocketed" to "$sunkCount / 15", "Shots" to "$shots", "Cue" to if (anyMoving) "Rolling…" else "Ready"))
+        VaultStatBar(
+            listOf(
+                "Pocketed" to "$sunkCount / 15",
+                "Shots / Par" to "$shots / $parShots",
+                "Tier" to "Lv.$currentLevel ${levelProfile.tier.label}"
+            )
+        )
         Text(
             lastStatus,
             fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -576,7 +658,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(Unit) {
+                            .pointerInput(currentLevel, sessionKey) {
                                 detectDragGestures(
                                     onDragStart = { pos ->
                                         if (latestMoving || latestWon) return@detectDragGestures
@@ -593,7 +675,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                     }
                                 )
                             }
-                            .pointerInput(Unit) {
+                            .pointerInput(currentLevel, sessionKey) {
                                 detectTapGestures { pos ->
                                     if (latestMoving || latestWon) return@detectTapGestures
                                     val cx = latestCue.x * size.width
@@ -607,7 +689,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                         val th = size.height
                         val railW = tw * 0.082f
                         val railH = th * 0.056f
-                        val ballR = tw * 0.041f // Strict 1:1 circular radius!
+                        val ballR = tw * 0.041f
 
                         // 1. Thick Beveled Mahogany Wood Rails (#3E1F14 -> #5C2E1E)
                         drawRoundRect(
@@ -618,7 +700,6 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             ),
                             cornerRadius = CornerRadius(22.dp.toPx(), 22.dp.toPx())
                         )
-                        // Outer wood highlight bevel
                         drawRoundRect(
                             color = Color.White.copy(alpha = 0.14f),
                             topLeft = Offset(1.5f, 1.5f),
@@ -627,7 +708,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             style = Stroke(2f)
                         )
 
-                        // Brushed Gold Corner Pocket Castings (4 corners)
+                        // Brushed Gold Corner Pocket Castings + Side Pocket Brass Plates
                         val brassBrush = Brush.linearGradient(listOf(Color(0xFFFDE68A), Color(0xFFF5B041), Color(0xFFB45309)))
                         val castLen = tw * 0.155f
                         listOf(
@@ -636,14 +717,8 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             Offset(0f, th - castLen) to Size(castLen, castLen),
                             Offset(tw - castLen, th - castLen) to Size(castLen, castLen)
                         ).forEach { (tl, sz) ->
-                            drawRoundRect(
-                                brush = brassBrush,
-                                topLeft = tl,
-                                size = sz,
-                                cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-                            )
+                            drawRoundRect(brush = brassBrush, topLeft = tl, size = sz, cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()))
                         }
-                        // Side pocket brass trim plates
                         drawRoundRect(brassBrush, Offset(0f, th * 0.455f), Size(railW * 0.85f, th * 0.090f), CornerRadius(6f, 6f))
                         drawRoundRect(brassBrush, Offset(tw - railW * 0.85f, th * 0.455f), Size(railW * 0.85f, th * 0.090f), CornerRadius(6f, 6f))
 
@@ -652,14 +727,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                         val bedTop = railH
                         val bedW = tw - railW * 2f
                         val bedH = th - railH * 2f
-                        // Dark cushion shadow skirt
-                        drawRoundRect(
-                            color = Color(0xFF072E17),
-                            topLeft = Offset(bedLeft - 4f, bedTop - 4f),
-                            size = Size(bedW + 8f, bedH + 8f),
-                            cornerRadius = CornerRadius(12f, 12f)
-                        )
-                        // Rich Emerald Baize with Overhead Tournament Lamp Spotlight
+                        drawRoundRect(Color(0xFF072E17), Offset(bedLeft - 4f, bedTop - 4f), Size(bedW + 8f, bedH + 8f), CornerRadius(12f, 12f))
                         drawRoundRect(
                             brush = Brush.radialGradient(
                                 listOf(Color(0xFF179248), Color(0xFF0E6833), Color(0xFF084220)),
@@ -670,41 +738,21 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             size = Size(bedW, bedH),
                             cornerRadius = CornerRadius(10f, 10f)
                         )
-                        // Subtle inner cushion shadow rim
-                        drawRoundRect(
-                            color = Color.Black.copy(alpha = 0.34f),
-                            topLeft = Offset(bedLeft, bedTop),
-                            size = Size(bedW, bedH),
-                            cornerRadius = CornerRadius(10f, 10f),
-                            style = Stroke(4.5f)
-                        )
+                        drawRoundRect(Color.Black.copy(alpha = 0.34f), Offset(bedLeft, bedTop), Size(bedW, bedH), CornerRadius(10f, 10f), style = Stroke(4.5f))
 
-                        // Baulk Kitchen Line & Foot Spot on Felt
-                        drawLine(
-                            Color.White.copy(alpha = 0.24f),
-                            Offset(bedLeft + 4f, th * 0.76f),
-                            Offset(tw - bedLeft - 4f, th * 0.76f),
-                            strokeWidth = 1.6f
-                        )
+                        drawLine(Color.White.copy(alpha = 0.24f), Offset(bedLeft + 4f, th * 0.76f), Offset(tw - bedLeft - 4f, th * 0.76f), strokeWidth = 1.6f)
                         drawCircle(Color.White.copy(alpha = 0.36f), radius = 3.2f, center = Offset(tw * 0.50f, th * 0.34f))
 
                         // 3. Inlaid Mother-of-Pearl White Diamond Rail Sights ON THE MAHOGANY RAILS
-                        // (3 per long rail half? Spec: 3 per long rail, 1 per short rail)
                         fun drawDiamondSight(cx: Float, cy: Float, r: Float = 3.4f) {
                             val dp = Path().apply {
-                                moveTo(cx, cy - r)
-                                lineTo(cx + r * 0.72f, cy)
-                                lineTo(cx, cy + r)
-                                lineTo(cx - r * 0.72f, cy)
-                                close()
+                                moveTo(cx, cy - r); lineTo(cx + r * 0.72f, cy); lineTo(cx, cy + r); lineTo(cx - r * 0.72f, cy); close()
                             }
                             drawPath(dp, Color(0xFFF8FAFC).copy(alpha = 0.90f))
                             drawPath(dp, Color(0xFF94A3B8).copy(alpha = 0.60f), style = Stroke(0.8f))
                         }
-                        // 1 diamond on each short rail (top & bottom mahogany center)
                         drawDiamondSight(tw * 0.50f, railH * 0.50f, 3.6f)
                         drawDiamondSight(tw * 0.50f, th - railH * 0.50f, 3.6f)
-                        // 3 diamonds on each long rail (left & right mahogany rails, cleanly avoiding side pockets)
                         listOf(0.22f, 0.36f, 0.78f).forEach { frac ->
                             drawDiamondSight(railW * 0.50f, th * frac, 3.4f)
                             drawDiamondSight(tw - railW * 0.50f, th * frac, 3.4f)
@@ -714,10 +762,8 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                         pockets.forEach { (px, py, isCorner) ->
                             val pc = Offset(px * tw, py * th)
                             val pr = tw * (if (isCorner) 0.068f else 0.058f)
-                            // Dark stitched leather outer rim
                             drawCircle(Color(0xFF2B1207), radius = pr * 1.15f, center = pc)
                             drawCircle(VaultPalette.Gold.copy(alpha = 0.65f), radius = pr * 1.15f, center = pc, style = Stroke(1.8f))
-                            // Deep shadowed drop hole
                             drawCircle(
                                 brush = Brush.radialGradient(
                                     listOf(Color(0xFF040507), Color(0xFF0C0F14), Color(0xFF1F120A)),
@@ -729,7 +775,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             )
                         }
 
-                        // 5. Ghost-Ball Aim Line + Target Deflection Ray + Tapered Maple/Ebony Cue Stick
+                        // 5. Level-Scaled Ghost-Ball Aim Line (100% Easy -> 52% Hard -> 32% Master) + Tapered Maple/Ebony Cue Stick
                         val cue = balls.first()
                         if (!anyMoving && !won) {
                             val cuePt = Offset(cue.x * tw, cue.y * th)
@@ -759,56 +805,55 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                 }
                             }
 
+                            val visibleAimT = bestT * levelProfile.aimGuideScale
+                            val aimEndPt = Offset(cuePt.x + ux * visibleAimT, cuePt.y + uy * visibleAimT)
                             val ghostPt = Offset(cuePt.x + ux * bestT, cuePt.y + uy * bestT)
+
                             drawLine(
                                 color = Color.White.copy(alpha = 0.88f),
                                 start = cuePt,
-                                end = ghostPt,
+                                end = aimEndPt,
                                 strokeWidth = 2.2f,
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
                             )
-                            // Ghost-ball contact circle
-                            drawCircle(Color.White.copy(alpha = 0.18f), radius = ballR, center = ghostPt)
-                            drawCircle(Color.White.copy(alpha = 0.90f), radius = ballR, center = ghostPt, style = Stroke(1.8f))
-
-                            // Target ball deflection ray (gold)
-                            hitBall?.let { ob ->
-                                val obPt = Offset(ob.x * tw, ob.y * th)
-                                val ddx = obPt.x - ghostPt.x
-                                val ddy = obPt.y - ghostPt.y
-                                val dlen = hypot(ddx, ddy).coerceAtLeast(1f)
-                                val dux = ddx / dlen; val duy = ddy / dlen
-                                drawLine(
-                                    color = VaultPalette.Gold.copy(alpha = 0.94f),
-                                    start = obPt,
-                                    end = Offset(obPt.x + dux * tw * 0.32f, obPt.y + duy * tw * 0.32f),
-                                    strokeWidth = 2.8f,
-                                    cap = StrokeCap.Round
-                                )
+                            // Ghost-ball circle & deflection ray scale cleanly with Easy -> Hard -> Master tier!
+                            if (levelProfile.aimGuideScale >= 0.72f) {
+                                drawCircle(Color.White.copy(alpha = 0.18f), radius = ballR, center = ghostPt)
+                                drawCircle(Color.White.copy(alpha = 0.90f), radius = ballR, center = ghostPt, style = Stroke(1.8f))
+                                hitBall?.let { ob ->
+                                    val obPt = Offset(ob.x * tw, ob.y * th)
+                                    val ddx = obPt.x - ghostPt.x
+                                    val ddy = obPt.y - ghostPt.y
+                                    val dlen = hypot(ddx, ddy).coerceAtLeast(1f)
+                                    val dux = ddx / dlen; val duy = ddy / dlen
+                                    val rayLen = tw * 0.34f * levelProfile.aimGuideScale
+                                    drawLine(
+                                        color = VaultPalette.Gold.copy(alpha = 0.94f),
+                                        start = obPt,
+                                        end = Offset(obPt.x + dux * rayLen, obPt.y + duy * rayLen),
+                                        strokeWidth = 2.8f,
+                                        cap = StrokeCap.Round
+                                    )
+                                }
                             }
 
-                            // Tapered Maple & Ebony Cue Stick with Soft Felt Shadow
-                            val pullbackPx = ballR * 1.48f + pullPower * tw * 0.28f
+                            // Tapered Maple & Ebony Cue Stick with Soft Felt Shadow & Strike Thrust
+                            val pullbackPx = (ballR * 1.48f + pullPower * tw * 0.28f - cueThrustPx).coerceAtLeast(ballR * 0.95f)
                             val tipStart = Offset(cuePt.x - ux * pullbackPx, cuePt.y - uy * pullbackPx)
                             val ferruleEnd = Offset(tipStart.x - ux * 9f, tipStart.y - uy * 9f)
                             val shaftEnd = Offset(tipStart.x - ux * (tw * 0.36f), tipStart.y - uy * (tw * 0.36f))
                             val buttEnd = Offset(tipStart.x - ux * (tw * 0.70f), tipStart.y - uy * (tw * 0.70f))
 
-                            // Soft felt shadow beneath cue stick
                             drawLine(Color.Black.copy(alpha = 0.36f), Offset(tipStart.x + 3.5f, tipStart.y + 5f), Offset(buttEnd.x + 3.5f, buttEnd.y + 5f), strokeWidth = 9.5f, cap = StrokeCap.Round)
-                            // Ebony & Mahogany wrapped butt
                             drawLine(Color(0xFF1A1412), shaftEnd, buttEnd, strokeWidth = 10.5f, cap = StrokeCap.Round)
                             drawLine(Color(0xFF5C2E1E), shaftEnd, Offset(shaftEnd.x - ux * (tw * 0.14f), shaftEnd.y - uy * (tw * 0.14f)), strokeWidth = 9.5f, cap = StrokeCap.Round)
-                            // Brushed Gold Joint Collar
                             drawLine(VaultPalette.Gold, Offset(shaftEnd.x + ux * 3.5f, shaftEnd.y + uy * 3.5f), Offset(shaftEnd.x - ux * 5.5f, shaftEnd.y - uy * 5.5f), strokeWidth = 9.5f)
-                            // Tapered Honey Maple Shaft
                             drawLine(Color(0xFFF3D5A5), ferruleEnd, shaftEnd, strokeWidth = 6.2f, cap = StrokeCap.Round)
-                            // Ivory Ferrule + Blue Chalked Leather Tip
                             drawLine(Color(0xFFF8F9FA), tipStart, ferruleEnd, strokeWidth = 5.6f, cap = StrokeCap.Round)
                             drawCircle(Color(0xFF0EA5E9), radius = 3.2f, center = tipStart)
                         }
 
-                        // 6. All 16 Exact Aramith Phenolic Resin Balls (Strict 1:1 Circles, Clipped Stripes, Crisp 1-15 Numbers!)
+                        // 6. All 16 Exact Aramith Phenolic Resin Balls (Strict 1:1 Circles, Clipped Stripes, Crisp 1-15 Numbers + 3D Roll)
                         val shadowDx = 3.dp.toPx()
                         val shadowDy = 4.dp.toPx()
                         balls.forEach { b ->
@@ -817,21 +862,18 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             val alpha = if (b.pocketed) (1.0f - b.pocketAnim * 0.85f).coerceIn(0.15f, 1.0f) else 1.0f
                             val r = ballR * scale
                             val pt = Offset(b.x * tw, b.y * th)
+                            // Subtle 3D rolling medallion parallax while ball is moving!
+                            val isRolling = hypot(b.vx, b.vy) > 0.0005f
+                            val rollShiftX = if (isRolling) sin(b.rollX) * r * 0.18f else 0f
+                            val rollShiftY = if (isRolling) sin(b.rollY) * r * 0.18f else 0f
 
-                            // Layer 1: Angled Soft Dark Drop Shadow on Felt (+3dp, +4dp, alpha = 0.42f)
                             if (!b.pocketed) {
-                                drawCircle(
-                                    color = Color.Black.copy(alpha = 0.42f),
-                                    radius = r * 1.04f,
-                                    center = Offset(pt.x + shadowDx, pt.y + shadowDy)
-                                )
+                                drawCircle(Color.Black.copy(alpha = 0.42f), radius = r * 1.04f, center = Offset(pt.x + shadowDx, pt.y + shadowDy))
                             }
 
-                            // Layer 2: Strict Circular Clip for Solids, 8-Ball & Stripes (9-15)
                             val ballClip = Path().apply { addOval(Rect(center = pt, radius = r)) }
                             clipPath(ballClip) {
                                 if (b.striped) {
-                                    // Pure Ivory-White Base (#F8F9FA)
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             listOf(Color(0xFFFFFFFF), Color(0xFFF8F9FA), Color(0xFFD6DAE2)),
@@ -842,20 +884,18 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                         center = pt,
                                         alpha = alpha
                                     )
-                                    // Horizontal Colored Center Band (48% of ball diameter = r * 0.96f), strictly clipped!
                                     val bandH = r * 0.96f
                                     drawRect(
                                         brush = Brush.verticalGradient(
                                             listOf(b.color, b.color, Color(0xFF090D16).copy(alpha = 0.45f)),
-                                            startY = pt.y - bandH / 2f,
-                                            endY = pt.y + bandH / 2f
+                                            startY = pt.y + rollShiftY - bandH / 2f,
+                                            endY = pt.y + rollShiftY + bandH / 2f
                                         ),
-                                        topLeft = Offset(pt.x - r, pt.y - bandH / 2f),
+                                        topLeft = Offset(pt.x - r, pt.y + rollShiftY - bandH / 2f),
                                         size = Size(r * 2f, bandH),
                                         alpha = alpha
                                     )
                                 } else {
-                                    // Solid Ball, 8-Ball (#111318), or Pure Ivory Cue Ball (#F8F9FA)
                                     val baseHighlight = if (b.id == 0) Color.White else Color.White.copy(alpha = 0.34f)
                                     val baseDark = if (b.id == 0) Color(0xFFCBD5E1) else Color(0xFF05070C).copy(alpha = 0.52f)
                                     drawCircle(color = b.color.copy(alpha = alpha), radius = r, center = pt)
@@ -871,10 +911,10 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                 }
 
-                                // Crisp White Circular Number Medallion (radius = 36% of ball) + Centered Bold Number 1-15
                                 if (b.id > 0) {
+                                    val medCenter = Offset(pt.x + rollShiftX, pt.y + rollShiftY)
                                     val discR = r * 0.42f
-                                    drawCircle(Color(0xFFF8F9FA).copy(alpha = alpha), radius = discR, center = pt)
+                                    drawCircle(Color(0xFFF8F9FA).copy(alpha = alpha), radius = discR, center = medCenter)
                                     val numFontSp = (r * 0.62f / density).coerceIn(5.8f, 11.5f).sp
                                     val measured = textMeasurer.measure(
                                         text = b.id.toString(),
@@ -887,14 +927,11 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                     drawText(
                                         textLayoutResult = measured,
-                                        topLeft = Offset(
-                                            pt.x - measured.size.width / 2f,
-                                            pt.y - measured.size.height / 2f
-                                        )
+                                        topLeft = Offset(medCenter.x - measured.size.width / 2f, medCenter.y - measured.size.height / 2f)
                                     )
                                 }
 
-                                // Layer 3: Top-Left Curved Specular Highlight Arc (Color.White, alpha = 0.55f)
+                                // Top-Left Curved Specular Highlight Arc
                                 drawArc(
                                     color = Color.White.copy(alpha = 0.55f * alpha),
                                     startAngle = 205f,
@@ -911,13 +948,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                 )
                             }
 
-                            // Subtle phenolic rim outline
-                            drawCircle(
-                                color = Color.Black.copy(alpha = 0.25f * alpha),
-                                radius = r,
-                                center = pt,
-                                style = Stroke(0.9f)
-                            )
+                            drawCircle(Color.Black.copy(alpha = 0.25f * alpha), radius = r, center = pt, style = Stroke(0.9f))
                         }
 
                         drawJuiceParticles(particles)
@@ -933,7 +964,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier
                     .width(44.dp)
                     .fillMaxHeight(0.76f)
-                    .pointerInput(Unit) {
+                    .pointerInput(currentLevel, sessionKey) {
                         detectDragGestures(
                             onDragStart = { if (!latestMovingBar && !latestWonBar) pullPower = 0.12f },
                             onDrag = { ch, amt ->
@@ -967,19 +998,8 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             cornerRadius = CornerRadius(10f, 10f)
                         )
                         val knobY = 14f + (size.height - 28f) * pullPower
-                        drawRoundRect(
-                            color = Color(0xFFF3D5A5),
-                            topLeft = Offset(2f, knobY - 9f),
-                            size = Size(size.width - 4f, 18f),
-                            cornerRadius = CornerRadius(8f, 8f)
-                        )
-                        drawRoundRect(
-                            color = Color(0xFF451A03),
-                            topLeft = Offset(2f, knobY - 9f),
-                            size = Size(size.width - 4f, 18f),
-                            cornerRadius = CornerRadius(8f, 8f),
-                            style = Stroke(2f)
-                        )
+                        drawRoundRect(Color(0xFFF3D5A5), Offset(2f, knobY - 9f), Size(size.width - 4f, 18f), CornerRadius(8f, 8f))
+                        drawRoundRect(Color(0xFF451A03), Offset(2f, knobY - 9f), Size(size.width - 4f, 18f), CornerRadius(8f, 8f), style = Stroke(2f))
                     }
                 }
             }
@@ -994,11 +1014,11 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                 colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14))
             ) { Text(if (shots == 0) "Power Break" else "Shoot Cue", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1) }
             OutlinedButton(
-                onClick = { balls = initialRack15(); shots = 0; won = false; pullPower = 0f; aimAngle = (-PI / 2.0).toFloat(); store.clearOutcome(); store.playTap() },
+                onClick = { balls = buildLevelRack(currentLevel); shots = 0; won = false; pullPower = 0f; aimAngle = (-PI / 2.0).toFloat(); store.clearOutcome(); store.playTap() },
                 modifier = Modifier.weight(1f).height(40.dp),
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))
-            ) { Text("Re-Rack 15", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            ) { Text("Re-Rack Lv.$currentLevel", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
     }
 }
