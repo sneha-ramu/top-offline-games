@@ -336,55 +336,62 @@ class TopGamesAuditAndScreenshotTest {
             }
         }
 
-        // Desktop 1280x800 Home Hub showcasing 3D illustrated poster box art
-        capture(desktop, "01_home_hub_100_handcrafted") {
+        // Desktop 1280x800 Home Hub showcasing OLED Studio tokens & Hero Continue Playing Banner
+        capture(desktop, "01_home_hub_5000") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("pool_8_ball"))
             it.openVaultGame(GameCatalog500.fromId("gem_crush"))
-            it.openVaultGame(GameCatalog500.fromId("block_clear"))
+            it.openVaultGame(GameCatalog500.fromId("chess_bot"))
             it.openHome()
         }
 
-        // Layer 1 + Layer 3 Signature Visual Showcase across all 4 DNA Material & Celebration Archetypes!
-        capture(phone, "dna_01_chess_mahogany_wood") {
+        // Phase 2 & 3 Console-in-Your-Pocket Signature Screens & Flagship Visual Upgrades
+        capture(phone, "console_01_home_hero_continue") {
+            it.completeOnboarding()
+            it.openVaultGame(GameCatalog500.fromId("chess_bot"))
+            it.recordWin(GameId.CHESS_BOT, score = 480, message = "Checkmate!")
+            it.clearOutcome()
+            it.openHome()
+        }
+        capture(phone, "console_02_launch_drawer_3sec") {
+            it.completeOnboarding()
+            it.openHome()
+            it.openGamePreview(GameCatalog500.fromId("chess_bot"))
+        }
+        capture(phone, "console_03_chess_mahogany_coords") {
             it.completeOnboarding()
             it.openGame(GameId.CHESS_BOT)
         }
-        capture(phone, "dna_02_solitaire_felt_card_cascade", frameMs = 950L) {
+        capture(phone, "console_04_carrom_tournament_rose") {
             it.completeOnboarding()
-            it.openGame(GameId.KLONDIKE_SOLITAIRE)
-            it.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 520, message = "Solitaire Cleared!")
+            it.openGame(GameId.CARROM_FLICK)
         }
-        capture(phone, "dna_03_airhockey_neon_crown_drop", frameMs = 800L) {
+        capture(phone, "console_05_airhockey_3d_neon_live") {
+            it.completeOnboarding()
+            it.openGame(GameId.AIR_HOCKEY_2P)
+        }
+        capture(phone, "console_06_airhockey_3d_neon_victory", frameMs = 900L) {
             it.completeOnboarding()
             it.openGame(GameId.AIR_HOCKEY_2P)
             it.recordWin(GameId.AIR_HOCKEY_2P, score = 700, message = "Player 1 Champion!")
         }
-        capture(phone, "dna_04_sudoku_paper_tile_wave", frameMs = 850L) {
+        capture(phone, "console_07_solitaire_cascade_victory", frameMs = 950L) {
+            it.completeOnboarding()
+            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+            it.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 520, message = "Solitaire Cleared!")
+        }
+        capture(phone, "console_08_sudoku_paper_tile_wave", frameMs = 850L) {
             it.completeOnboarding()
             it.openGame(GameId.SUDOKU_CLASSIC)
             it.recordWin(GameId.SUDOKU_CLASSIC, score = 450, message = "9×9 Sudoku Solved!")
         }
-        capture(phone, "dna_05_wordsearch_cream_tension", frameMs = 400L) {
-            it.completeOnboarding()
-            it.openGame(GameId.WORD_SEARCH)
-            it.setTensionLevel(0.85f)
-        }
-        capture(phone, "dna_06_liquid_sort_clay_atelier") {
+        capture(phone, "console_09_liquid_sort_clay_atelier") {
             it.completeOnboarding()
             it.openGame(GameId.LIQUID_SORT)
         }
-        capture(phone, "dna_07_block_clear_candy_frost") {
-            it.completeOnboarding()
-            it.openGame(GameId.BLOCK_CLEAR)
-        }
-        capture(phone, "dna_08_color_match_4p_felt") {
-            it.completeOnboarding()
-            it.openVaultGame(GameCatalog500.fromId("color_match_4p_classic"))
-        }
 
         // Accessibility 150% font scale verification
-        capture(large150, "home_hub_100_a11y_150") {
+        capture(large150, "home_hub_a11y_150") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("chess_bot"))
             it.openHome()

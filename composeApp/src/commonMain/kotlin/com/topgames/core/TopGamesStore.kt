@@ -59,7 +59,8 @@ data class TopGamesUiState(
     val tensionLevel: Float = 0f,
     val dailyModeActive: Boolean = false,
     val toastMessage: String? = null,
-    val activeOutcome: GameOutcomeBanner? = null
+    val activeOutcome: GameOutcomeBanner? = null,
+    val previewDrawerGame: VaultGame? = null
 )
 
 class TopGamesStore(
@@ -152,6 +153,21 @@ class TopGamesStore(
         openVaultGame(GameCatalog500.fromLegacy(game), dailyChallenge)
     }
 
+    fun openGamePreview(game: VaultGame) {
+        _state.value = _state.value.copy(previewDrawerGame = game)
+    }
+
+    fun dismissGamePreview() {
+        _state.value = _state.value.copy(previewDrawerGame = null)
+    }
+
+    fun openNextRecommendedGame() {
+        val currentId = _state.value.activeVaultGame.id
+        val picks = recentAndTopStudioHits(limit = 12) + GameCatalog500.allGames.take(30)
+        val next = picks.firstOrNull { it.id != currentId } ?: GameCatalog500.allGames.first()
+        openVaultGame(next)
+    }
+
     fun openVaultGame(game: VaultGame, dailyChallenge: Boolean = false) {
         val cfg = _state.value.config
         val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(12)
@@ -166,7 +182,8 @@ class TopGamesStore(
             activeGameFeelDNA = dna,
             tensionLevel = 0f,
             dailyModeActive = dailyChallenge,
-            activeOutcome = null
+            activeOutcome = null,
+            previewDrawerGame = null
         )
         if (_state.value.config.musicEnabled) {
             sound.startGameMusic(game.musicProfile)

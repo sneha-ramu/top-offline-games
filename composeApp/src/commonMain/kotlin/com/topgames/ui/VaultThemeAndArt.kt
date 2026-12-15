@@ -25,10 +25,10 @@ import com.topgames.core.VaultGame
 import com.topgames.core.VaultThemeMode
 
 object VaultPalette {
-    val ObsidianBg = Color(0xFF0B1020)
-    val ObsidianSurface = Color(0xFF141B2F)
-    val ObsidianSurfaceAlt = Color(0xFF1C2540)
-    val ObsidianOutline = Color(0xFF283352)
+    val ObsidianBg = Color(0xFF0B0E14)
+    val ObsidianSurface = Color(0xFF151B26)
+    val ObsidianSurfaceAlt = Color(0xFF1D2638)
+    val ObsidianOutline = Color(0xFF263248)
 
     val PaperBg = Color(0xFFFAF8F3)
     val PaperSurface = Color(0xFFFFFFFF)
@@ -39,7 +39,7 @@ object VaultPalette {
     val FeltOutline = Color(0xFF244D40)
 
     val Indigo = Color(0xFF6366F1)
-    val Gold = Color(0xFFF59E0B)
+    val Gold = Color(0xFFF5B041)
     val Emerald = Color(0xFF10B981)
     val Coral = Color(0xFFEF4444)
     val Sky = Color(0xFF0EA5E9)

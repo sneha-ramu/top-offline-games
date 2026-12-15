@@ -231,35 +231,53 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                 ) {
                     val rw = size.width
                     val rh = size.height
-                    // Rink center line & faceoff circles
-                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.35f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 3f)
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.25f), radius = rw * 0.22f, center = Offset(rw / 2f, rh / 2f), style = Stroke(3f))
-                    // Top & bottom goal creases
-                    drawArc(Color(0xFFEF4444).copy(alpha = 0.5f), 0f, 180f, false, Offset(rw * 0.30f, -rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
-                    drawArc(Color(0xFF38BDF8).copy(alpha = 0.5f), 180f, 180f, false, Offset(rw * 0.30f, rh - rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
-                    // Goal mouths
-                    drawLine(Color(0xFFEF4444), Offset(rw * 0.33f, 2f), Offset(rw * 0.67f, 2f), strokeWidth = 8f, cap = StrokeCap.Round)
-                    drawLine(Color(0xFF38BDF8), Offset(rw * 0.33f, rh - 2f), Offset(rw * 0.67f, rh - 2f), strokeWidth = 8f, cap = StrokeCap.Round)
+                    // Ice/glass rink directional overhead sheen + neon center line & faceoff rings
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFF162544), Color(0xFF0B1224), Color(0xFF060A16)),
+                            center = Offset(rw * 0.5f, rh * 0.5f),
+                            radius = maxOf(rw, rh) * 0.72f
+                        )
+                    )
+                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.16f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 10f)
+                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.55f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), strokeWidth = 2.5f)
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.14f), radius = rw * 0.23f, center = Offset(rw / 2f, rh / 2f), style = Stroke(8f))
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.42f), radius = rw * 0.22f, center = Offset(rw / 2f, rh / 2f), style = Stroke(2.2f))
+                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.45f), radius = 6f, center = Offset(rw / 2f, rh / 2f))
+                    // Glowing goal creases & mouths
+                    drawArc(Color(0xFFEF4444).copy(alpha = 0.55f), 0f, 180f, false, Offset(rw * 0.30f, -rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                    drawArc(Color(0xFF38BDF8).copy(alpha = 0.55f), 180f, 180f, false, Offset(rw * 0.30f, rh - rw * 0.20f), Size(rw * 0.40f, rw * 0.40f), style = Stroke(4f))
+                    drawLine(Color(0xFFEF4444).copy(alpha = 0.35f), Offset(rw * 0.32f, 4f), Offset(rw * 0.68f, 4f), strokeWidth = 14f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFFEF4444), Offset(rw * 0.33f, 2f), Offset(rw * 0.67f, 2f), strokeWidth = 6f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFF38BDF8).copy(alpha = 0.35f), Offset(rw * 0.32f, rh - 4f), Offset(rw * 0.68f, rh - 4f), strokeWidth = 14f, cap = StrokeCap.Round)
+                    drawLine(Color(0xFF38BDF8), Offset(rw * 0.33f, rh - 2f), Offset(rw * 0.67f, rh - 2f), strokeWidth = 6f, cap = StrokeCap.Round)
 
-                    // P2 / Bot Red Mallet
-                    val c2 = Offset(p2X * rw, p2Y * rh)
-                    drawCircle(Color(0xFFEF4444).copy(alpha = 0.35f), radius = rw * 0.11f, center = c2)
-                    drawCircle(Color(0xFFDC2626), radius = rw * 0.082f, center = c2)
-                    drawCircle(Color.White, radius = rw * 0.082f, center = c2, style = Stroke(2.5f))
-                    drawCircle(Color(0xFFFCA5A5), radius = rw * 0.032f, center = c2)
+                    // Helper for 4-layer 3D beveled neon striker mallet
+                    fun drawMallet(center: Offset, glow: Color, bodyHi: Color, bodyLo: Color, cap: Color) {
+                        val r = rw * 0.085f
+                        drawCircle(Color.Black.copy(alpha = 0.45f), radius = r * 1.08f, center = Offset(center.x + 3f, center.y + 6f))
+                        drawCircle(glow.copy(alpha = 0.34f), radius = r * 1.42f, center = center)
+                        drawCircle(Brush.radialGradient(listOf(bodyHi, bodyLo), center = Offset(center.x - r * 0.25f, center.y - r * 0.25f), radius = r * 1.2f), radius = r, center = center)
+                        drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = center, style = Stroke(2.4f))
+                        drawCircle(Color.Black.copy(alpha = 0.30f), radius = r * 0.52f, center = center, style = Stroke(3f))
+                        drawCircle(cap, radius = r * 0.40f, center = center)
+                        drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.16f, center = Offset(center.x - r * 0.14f, center.y - r * 0.14f))
+                    }
 
-                    // P1 / You Blue Mallet
-                    val c1 = Offset(p1X * rw, p1Y * rh)
-                    drawCircle(Color(0xFF38BDF8).copy(alpha = 0.35f), radius = rw * 0.11f, center = c1)
-                    drawCircle(Color(0xFF0284C7), radius = rw * 0.082f, center = c1)
-                    drawCircle(Color.White, radius = rw * 0.082f, center = c1, style = Stroke(2.5f))
-                    drawCircle(Color(0xFFBAE6FD), radius = rw * 0.032f, center = c1)
+                    drawMallet(Offset(p2X * rw, p2Y * rh), Color(0xFFEF4444), Color(0xFFF87171), Color(0xFF991B1B), Color(0xFFFECACA))
+                    drawMallet(Offset(p1X * rw, p1Y * rh), Color(0xFF38BDF8), Color(0xFF7DD3FC), Color(0xFF0369A1), Color(0xFFBAE6FD))
 
-                    // Glowing Neon Puck
+                    // Glowing 3D Neon Puck with velocity motion trail
                     val pk = Offset(puckX * rw, puckY * rh)
-                    drawCircle(VaultPalette.Gold.copy(alpha = 0.42f), radius = rw * 0.068f, center = pk)
-                    drawCircle(Color.White, radius = rw * 0.044f, center = pk)
-                    drawCircle(VaultPalette.Gold, radius = rw * 0.032f, center = pk)
+                    for (t in 1..4) {
+                        val trailPt = Offset((puckX - puckVx * t * 1.8f) * rw, (puckY - puckVy * t * 1.8f) * rh)
+                        drawCircle(VaultPalette.Gold.copy(alpha = (0.28f - t * 0.06f).coerceAtLeast(0.02f)), radius = rw * (0.044f - t * 0.006f), center = trailPt)
+                    }
+                    drawCircle(Color.Black.copy(alpha = 0.42f), radius = rw * 0.048f, center = Offset(pk.x + 2f, pk.y + 4f))
+                    drawCircle(VaultPalette.Gold.copy(alpha = 0.46f), radius = rw * 0.076f, center = pk)
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(pk.x - 3f, pk.y - 3f), radius = rw * 0.055f), radius = rw * 0.046f, center = pk)
+                    drawCircle(Color.White.copy(alpha = 0.90f), radius = rw * 0.046f, center = pk, style = Stroke(2f))
+                    drawCircle(Color.White.copy(alpha = 0.72f), radius = rw * 0.014f, center = Offset(pk.x - 4f, pk.y - 4f))
                 }
             }
         }
@@ -1752,11 +1770,45 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         }
                 ) {
                     val w = size.width; val h = size.height
-                    drawRoundRect(Color(0xFFF3DEC0), cornerRadius = CornerRadius(12f, 12f))
-                    // Center rose + baseline
-                    drawCircle(Color(0xFFB91C1C).copy(alpha = 0.28f), radius = w * 0.13f, center = Offset(w / 2f, h / 2f), style = Stroke(3f))
-                    drawLine(Color(0xFF78350F), Offset(w * 0.18f, h * 0.80f), Offset(w * 0.82f, h * 0.80f), strokeWidth = 3f)
-                    pockets.forEach { (px, py) -> drawCircle(Color(0xFF111827), radius = w * 0.064f, center = Offset(px * w, py * h)) }
+                    // Polished blonde birch/maple playing surface with warm overhead studio light
+                    drawRoundRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xFFF9EBD2), Color(0xFFECD5B0), Color(0xFFD9BC8C)),
+                            center = Offset(w * 0.5f, h * 0.45f),
+                            radius = maxOf(w, h) * 0.72f
+                        ),
+                        cornerRadius = CornerRadius(14f, 14f)
+                    )
+                    // Ornate Tournament Carrom Center Rose & Compass Star
+                    val center = Offset(w * 0.5f, h * 0.5f)
+                    drawCircle(Color(0xFFB91C1C).copy(alpha = 0.45f), radius = w * 0.145f, center = center, style = Stroke(2.5f))
+                    drawCircle(Color(0xFF78350F).copy(alpha = 0.35f), radius = w * 0.125f, center = center, style = Stroke(1.5f))
+                    drawCircle(Color(0xFFB91C1C).copy(alpha = 0.30f), radius = w * 0.038f, center = center)
+                    for (k in 0..7) {
+                        val ang = k * (PI / 4.0)
+                        drawLine(
+                            Color(0xFFB91C1C).copy(alpha = 0.38f),
+                            Offset(center.x + (cos(ang) * w * 0.04f).toFloat(), center.y + (sin(ang) * w * 0.04f).toFloat()),
+                            Offset(center.x + (cos(ang) * w * 0.12f).toFloat(), center.y + (sin(ang) * w * 0.12f).toFloat()),
+                            strokeWidth = 2f
+                        )
+                    }
+                    // 4 Diagonal Pocket Arrows
+                    listOf(0.18f to 0.18f, 0.82f to 0.18f, 0.18f to 0.82f, 0.82f to 0.82f).forEach { (ax, ay) ->
+                        drawLine(Color(0xFF451A03).copy(alpha = 0.55f), Offset(w * 0.5f + (ax - 0.5f) * w * 0.44f, h * 0.5f + (ay - 0.5f) * h * 0.44f), Offset(ax * w, ay * h), strokeWidth = 2f)
+                    }
+                    // Double Baseline Rails + Red End Circles (Bottom & Top)
+                    listOf(0.80f, 0.20f).forEach { by ->
+                        drawLine(Color(0xFF451A03), Offset(w * 0.18f, h * by - 5f), Offset(w * 0.82f, h * by - 5f), strokeWidth = 2.2f)
+                        drawLine(Color(0xFF451A03), Offset(w * 0.18f, h * by + 5f), Offset(w * 0.82f, h * by + 5f), strokeWidth = 1.4f)
+                        drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.18f, h * by))
+                        drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.82f, h * by))
+                    }
+                    // Recessed Dark Corner Pockets with Leather Rim
+                    pockets.forEach { (px, py) ->
+                        drawCircle(Color(0xFF451A03), radius = w * 0.072f, center = Offset(px * w, py * h))
+                        drawCircle(Color(0xFF090D16), radius = w * 0.062f, center = Offset(px * w, py * h))
+                    }
 
                     val s = dragStart; val e = dragCur
                     if (s != null && e != null && !moving) {
@@ -1765,12 +1817,16 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawLine(VaultPalette.Sky, pt, Offset(pt.x + (s.x - e.x) * 1.4f, pt.y + (s.y - e.y) * 1.4f), strokeWidth = 4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                     }
 
+                    // 4-Layer 3D Beveled Carrom Coins & Acrylic Striker
                     discs.forEach { d ->
                         if (d.pocketed) return@forEach
-                        val r = if (d.id == 0) w * 0.048f else w * 0.038f
+                        val r = if (d.id == 0) w * 0.050f else w * 0.039f
                         val c = Offset(d.x * w, d.y * h)
+                        drawCircle(Color.Black.copy(alpha = 0.34f), radius = r * 1.04f, center = Offset(c.x + 2.5f, c.y + 3.5f))
                         drawCircle(d.color, radius = r, center = c)
-                        drawCircle(Color(0xFF451A03), radius = r, center = c, style = Stroke(2f))
+                        drawCircle(Color(0xFF451A03), radius = r, center = c, style = Stroke(if (d.id == 0) 2.5f else 1.8f))
+                        drawCircle(Color.White.copy(alpha = if (d.id == 0) 0.55f else 0.30f), radius = r * 0.62f, center = c, style = Stroke(1.6f))
+                        drawCircle(Color.White.copy(alpha = 0.55f), radius = r * 0.22f, center = Offset(c.x - r * 0.28f, c.y - r * 0.28f))
                     }
                 }
             }

@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -732,12 +733,22 @@ private fun VaultHomeHubScreen(
                         // Level Mastery Hero & Smart Filter Pills on Home Tab
                         if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
                             item(span = { GridItemSpan(columns) }) {
-                                DailyChallengeHeroStrip(
-                                    dailyGames = dailyGames,
-                                    store = store,
-                                    streak = state.config.dailyStreak,
-                                    botSkill = botSkill
-                                )
+                                val heroGame = store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.allGames.first()
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    ContinuePlayingHeroBanner(
+                                        game = heroGame,
+                                        stats = store.statsFor(heroGame),
+                                        streak = state.config.dailyStreak,
+                                        onPlay = { store.openVaultGame(heroGame) },
+                                        onPreview = { store.openGamePreview(heroGame) }
+                                    )
+                                    DailyChallengeHeroStrip(
+                                        dailyGames = dailyGames,
+                                        store = store,
+                                        streak = state.config.dailyStreak,
+                                        botSkill = botSkill
+                                    )
+                                }
                             }
 
                             // Sort Pill + Smart Discovery Filter Pills + Category Pills
@@ -828,14 +839,14 @@ private fun VaultHomeHubScreen(
                             }
                         }
                     } else {
-                        // Crisp 500-Game Poster Cards
+                        // Crisp 5,000-Game Poster Cards -> opens 3-Second Studio Launch Drawer!
                         items(filteredGames, key = { it.id }) { game ->
                             GameVaultPosterCard(
                                 game = game,
                                 stats = store.statsFor(game),
                                 isFavorite = game.id in state.config.favoriteGameIds,
                                 onToggleFav = { store.toggleFavoriteGame(game) },
-                                onClick = { store.openVaultGame(game) }
+                                onClick = { store.openGamePreview(game) }
                             )
                         }
                     }
@@ -856,6 +867,18 @@ private fun VaultHomeHubScreen(
             }
         }
 
+        // Screen 2: 3-Second Studio Game Launch Drawer (Live 2.5D/3D Preview + 3 Rules + Chill/Standard/Master + PLAY CTA)
+        state.previewDrawerGame?.let { previewGame ->
+            GameLaunchDrawerSheet(
+                game = previewGame,
+                stats = store.statsFor(previewGame),
+                activeBotSkill = botSkill,
+                onSelectSkill = { store.setBotSkill(it) },
+                onPlay = { store.openVaultGame(previewGame) },
+                onDismiss = { store.dismissGamePreview() }
+            )
+        }
+
         if (showParentExitDialog) {
             ParentMathGateDialog(
                 onDismiss = { showParentExitDialog = false },
@@ -864,6 +887,400 @@ private fun VaultHomeHubScreen(
                     store.setKidsSafeMode(false)
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun ContinuePlayingHeroBanner(
+    game: VaultGame,
+    stats: GameStats,
+    streak: Int,
+    onPlay: () -> Unit,
+    onPreview: () -> Unit
+) {
+    val dna = remember(game.id) { GameFeelDnaRegistry.dnaFor(game) }
+    val accent = Color(game.accentHex)
+    Surface(
+        onClick = onPlay,
+        shape = RoundedCornerShape(22.dp),
+        color = VaultPalette.ObsidianSurface,
+        border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+        shadowElevation = 10.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            VaultPalette.ObsidianSurface,
+                            accent.copy(alpha = 0.22f),
+                            VaultPalette.Gold.copy(alpha = 0.14f)
+                        )
+                    )
+                )
+                .padding(14.dp)
+        ) {
+            val isWide = maxWidth >= 500.dp
+            if (isWide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = VaultPalette.ObsidianBg,
+                        border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(72.dp)
+                    ) {
+                        VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = RoundedCornerShape(6.dp), color = VaultPalette.Gold) {
+                                Text(
+                                    "CONTINUE PLAYING",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFF0B0E14),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Text(
+                                "Lv.${stats.currentLevel} • ${streak}d Streak",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = VaultPalette.Gold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            game.title,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${dna.surfaceMaterial.label} • ${dna.dimension.replace('_', ' ')}",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.End) {
+                        Button(
+                            onClick = onPlay,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(2.dp))
+                            Text("PLAY", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        }
+                        Text(
+                            "Rules & Mode ›",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFCBD5E1),
+                            modifier = Modifier.clickable(onClick = onPreview)
+                        )
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(15.dp),
+                            color = VaultPalette.ObsidianBg,
+                            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(shape = RoundedCornerShape(6.dp), color = VaultPalette.Gold) {
+                                    Text(
+                                        "CONTINUE",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF0B0E14),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                                Text(
+                                    "Lv.${stats.currentLevel} • ${streak}d",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = VaultPalette.Gold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                game.title,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "${dna.surfaceMaterial.label} • ${dna.dimension.replace('_', ' ')}",
+                                fontSize = 11.sp,
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = onPlay,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1.35f).height(48.dp)
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("PLAY NOW", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                            onClick = onPreview,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Text(
+                                "Rules & Mode",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameLaunchDrawerSheet(
+    game: VaultGame,
+    stats: GameStats,
+    activeBotSkill: BotSkillLevel,
+    onSelectSkill: (BotSkillLevel) -> Unit,
+    onPlay: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val dna = remember(game.id) { GameFeelDnaRegistry.dnaFor(game) }
+    val accent = Color(game.accentHex)
+    val rules = remember(game.id) {
+        val base = game.howToPlay.ifEmpty {
+            listOf(
+                "Touch, drag, or flick pieces directly on the 120fps tactile canvas.",
+                "Trigger combos and climb unlimited offline levels with zero ads."
+            )
+        }
+        (base + "Surface: ${dna.surfaceMaterial.label} • Audio: ${dna.foleyMaterial.label} + ${dna.ambientBed.label}").take(3)
+    }
+    val difficultyLabels = listOf(
+        BotSkillLevel.CASUAL to "Chill",
+        BotSkillLevel.CLUB to "Standard",
+        BotSkillLevel.GRANDMASTER to "Master"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = VaultPalette.ObsidianSurface,
+            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+            shadowElevation = 24.dp,
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .clickable(enabled = false) {}
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Drag handle
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(44.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.24f))
+                )
+
+                // Live 2.5D/3D Preview Banner
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = VaultPalette.ObsidianBg,
+                    border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth().height(132.dp)
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xD90B0E14),
+                                border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    "${game.worldCode} • ${dna.dimension.replace('_', ' ')}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = VaultPalette.Gold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xD90B0E14),
+                                border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    "Lv.${stats.currentLevel} • Best ${stats.bestScore}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = VaultPalette.Emerald,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = onDismiss,
+                            shape = CircleShape,
+                            color = Color(0xCC0B0E14),
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+
+                // Title & subtitle
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(game.title, fontSize = 21.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(game.subtitle, fontSize = 12.5.sp, color = Color(0xFF94A3B8), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+
+                // 3-Second Visual Rules Bullets
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val bulletIcons = listOf(Icons.Rounded.TouchApp, Icons.Rounded.AutoAwesome, Icons.Rounded.GraphicEq)
+                    rules.forEachIndexed { idx, step ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                shape = CircleShape,
+                                color = accent.copy(alpha = 0.20f),
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Icon(bulletIcons[idx % bulletIcons.size], null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            Text(
+                                step,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = Color(0xFFE2E8F0),
+                                modifier = Modifier.weight(1f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Difficulty Pills (Chill / Standard / Master)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("DIFFICULTY & BOT PACING", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFF94A3B8))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        difficultyLabels.forEach { (skill, label) ->
+                            val selected = activeBotSkill == skill
+                            Surface(
+                                onClick = { onSelectSkill(skill) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) VaultPalette.Gold.copy(alpha = 0.22f) else VaultPalette.ObsidianBg,
+                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) VaultPalette.Gold else VaultPalette.ObsidianOutline),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        label,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (selected) VaultPalette.Gold else Color(0xFFCBD5E1),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Prominent Tactile Gold PLAY CTA (>= 52dp)
+                Button(
+                    onClick = onPlay,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("PLAY ${game.title.uppercase()}", fontSize = 14.5.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
@@ -1354,28 +1771,45 @@ private fun GameVaultPosterCard(
                     .clip(RoundedCornerShape(14.dp))
             ) {
                 VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF0F172A).copy(alpha = 0.78f),
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp).height(22.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(Modifier.fillMaxHeight().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        Text("#${game.number} • ${game.badge}", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF0F172A).copy(alpha = 0.84f),
+                        modifier = Modifier.weight(1f, fill = false).height(22.dp)
+                    ) {
+                        Box(Modifier.fillMaxHeight().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                "#${game.number} • ${game.badge}",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                }
-                Surface(
-                    onClick = onToggleFav,
-                    shape = CircleShape,
-                    color = Color(0xFF0F172A).copy(alpha = 0.65f),
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                            contentDescription = "Favorite ${game.title}",
-                            tint = if (isFavorite) VaultPalette.Gold else Color.White,
-                            modifier = Modifier.size(15.dp)
-                        )
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        onClick = onToggleFav,
+                        shape = CircleShape,
+                        color = Color(0xFF0F172A).copy(alpha = 0.72f),
+                        modifier = Modifier.size(26.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = "Favorite ${game.title}",
+                                tint = if (isFavorite) VaultPalette.Gold else Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1555,6 +1989,9 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
         state.activeOutcome?.let { outcome ->
             OutcomeCelebrationOverlay(
                 outcome = outcome,
+                streakDays = state.config.dailyStreak,
+                onPlayAgain = { store.openVaultGame(game) },
+                onNextGame = { store.openNextRecommendedGame() },
                 onDismiss = { store.clearOutcome() }
             )
         }
@@ -1617,19 +2054,23 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
 @Composable
 private fun OutcomeCelebrationOverlay(
     outcome: GameOutcomeBanner,
+    streakDays: Int = 1,
+    onPlayAgain: () -> Unit = {},
+    onNextGame: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val progress = remember(outcome.id) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(outcome.id) {
         progress.snapTo(0f)
         progress.animateTo(1f, animationSpec = tween(durationMillis = 2600, easing = FastOutSlowInEasing))
-        delay(1800L)
-        onDismiss()
+        if (outcome.kind != OutcomeKind.WIN) {
+            delay(1800L)
+            onDismiss()
+        }
     }
 
-    // Deterministic particles for bottom-to-top Party Poppers (WIN) or soft falling Sad Rain (LOSS)
     data class Particle(
-        val originSide: Int, // 0 = bottom-left cannon, 1 = bottom-right cannon
+        val originSide: Int,
         val vx: Float,
         val vy: Float,
         val sizePx: Float,
@@ -1648,7 +2089,7 @@ private fun OutcomeCelebrationOverlay(
             val side = idx % 2
             val angleSpread = rng.nextFloat() * 0.72f + 0.14f
             val vx = if (side == 0) angleSpread * 0.85f else -angleSpread * 0.85f
-            val vy = -(1.15f + rng.nextFloat() * 0.85f) // Launches strongly UPWARD from bottom corners!
+            val vy = -(1.15f + rng.nextFloat() * 0.85f)
             Particle(
                 originSide = side,
                 vx = vx,
@@ -1665,7 +2106,11 @@ private fun OutcomeCelebrationOverlay(
 
     val t = progress.value
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = if (outcome.kind == OutcomeKind.WIN) 0.46f else 0.25f))
+    ) {
         // Layer 3B: Genre-Tailored Signature Win Celebration (Card Cascade, Crown Drop, Neon Burst, Tile Wave, Golden Confetti) or Calm Loss Rain!
         if (outcome.kind == OutcomeKind.WIN) {
             SignatureWinCelebrationCanvas(
@@ -1693,61 +2138,100 @@ private fun OutcomeCelebrationOverlay(
             }
         }
 
-        // Expressive Outcome Snackbar / Banner Card clearly announcing WHO won!
         val accent = when (outcome.kind) {
-            OutcomeKind.WIN -> VaultPalette.Emerald
+            OutcomeKind.WIN -> VaultPalette.Gold
             OutcomeKind.LOSS -> VaultPalette.Coral
-            OutcomeKind.DRAW -> VaultPalette.Gold
+            OutcomeKind.DRAW -> VaultPalette.Sky
         }
-        val emoji = when (outcome.kind) {
-            OutcomeKind.WIN -> "🎉"
-            OutcomeKind.LOSS -> "😔"
-            OutcomeKind.DRAW -> "🤝"
-        }
+
+        // Screen 4: Studio Victory & Instant-Replay Celebration Modal (3-Star Burst + Play Again + Next Game)
         Surface(
-            onClick = onDismiss,
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF0F172A).copy(alpha = 0.96f),
+            shape = RoundedCornerShape(26.dp),
+            color = VaultPalette.ObsidianSurface.copy(alpha = 0.97f),
             border = BorderStroke(2.dp, accent),
-            shadowElevation = 14.dp,
+            shadowElevation = 20.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 72.dp)
+                .padding(horizontal = 16.dp, vertical = 56.dp)
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = accent.copy(alpha = 0.22f),
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(emoji, fontSize = 22.sp)
+                if (outcome.kind == OutcomeKind.WIN) {
+                    // Animated 3-Star Gold Rating Burst
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf(28.dp, 38.dp, 28.dp).forEachIndexed { starIdx, sz ->
+                            val pop = ((t * 3.5f) - starIdx * 0.18f).coerceIn(0.65f, 1.0f)
+                            Icon(
+                                Icons.Rounded.Star,
+                                contentDescription = "Star ${starIdx + 1}",
+                                tint = VaultPalette.Gold,
+                                modifier = Modifier
+                                    .size(sz)
+                                    .graphicsLayer { scaleX = pop; scaleY = pop }
+                            )
+                        }
                     }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        outcome.title,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        maxLines = 2
-                    )
-                    Text(
-                        outcome.subtitle,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFCBD5E1),
-                        maxLines = 2
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            outcome.title,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                        Text(
+                            "${outcome.subtitle} • ${streakDays}d Streak",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFCBD5E1),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2
+                        )
+                    }
                 }
-                Icon(Icons.Rounded.Close, "Dismiss", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
+
+                // Dual >=48dp Thumb-Friendly Loop Buttons: Play Again + Next Game
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onPlayAgain,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, VaultPalette.ObsidianOutline),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.Rounded.Replay, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Play Again", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, softWrap = false)
+                    }
+                    Button(
+                        onClick = onNextGame,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                        modifier = Modifier.weight(1.15f).height(48.dp)
+                    ) {
+                        Text("Next Game", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Rounded.SkipNext, null, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }

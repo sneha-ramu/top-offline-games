@@ -149,16 +149,18 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Classic 8×8 Tournament Chessboard
+        // Classic 8×8 Tournament Chessboard with Carved Mahogany Frame & Algebraic Coordinates (a-h / 1-8)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
-                shadowElevation = 6.dp
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF2B1810),
+                border = BorderStroke(3.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 12.dp
             ) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(5.dp).clip(RoundedCornerShape(10.dp))) {
+                    val files = "abcdefgh"
                     for (r in 0..7) {
                         Row(Modifier.fillMaxWidth().weight(1f)) {
                             for (c in 0..7) {
@@ -168,16 +170,18 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val targetMove = selectedMoves.firstOrNull { it.toR == r && it.toC == c }
                                 val isLast = lastMove != null && ((lastMove!!.fromR == r && lastMove!!.fromC == c) || (lastMove!!.toR == r && lastMove!!.toC == c))
                                 val bg = when {
-                                    isSel -> VaultPalette.Gold.copy(alpha = 0.85f)
-                                    isLast -> Color(0xFF84CC16).copy(alpha = 0.45f)
-                                    isDark -> Color(0xFF476351)
-                                    else -> Color(0xFFECEAD9)
+                                    isSel -> VaultPalette.Gold.copy(alpha = 0.88f)
+                                    isLast -> Color(0xFF84CC16).copy(alpha = 0.48f)
+                                    isDark -> Color(0xFF4B6D55)
+                                    else -> Color(0xFFF0ECDC)
                                 }
+                                val coordCol = if (isDark) Color(0xFFF0ECDC).copy(alpha = 0.75f) else Color(0xFF4B6D55).copy(alpha = 0.82f)
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .background(bg)
+                                        .then(if (isSel) Modifier.border(2.dp, Color.White.copy(alpha = 0.85f)) else Modifier)
                                         .clickable(enabled = !botThinking && !gameEnded) {
                                             if (targetMove != null) {
                                                 history = history + listOf(ChessEngine.copyBoard(board))
@@ -196,6 +200,25 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    // Algebraic rank (8..1) along left edge & file (a..h) along bottom edge
+                                    if (c == 0) {
+                                        Text(
+                                            "${8 - r}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = coordCol,
+                                            modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp, top = 1.dp)
+                                        )
+                                    }
+                                    if (r == 7) {
+                                        Text(
+                                            "${files[c]}",
+                                            fontSize = 8.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = coordCol,
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 2.dp, bottom = 1.dp)
+                                        )
+                                    }
                                     if (piece != '.') {
                                         val isW = ChessEngine.isWhite(piece)
                                         Text(
