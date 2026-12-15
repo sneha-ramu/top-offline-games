@@ -304,6 +304,14 @@ class TopGamesAuditAndScreenshotTest {
             it.completeOnboarding()
             it.openGame(GameId.LUDO_RACE)
         }
+        capture(phone, "02b_pool_emerald_club_console") {
+            it.completeOnboarding()
+            it.openGame(GameId.POOL_8_BALL)
+        }
+        capture(phone, "02c_sugar_pop_candy_console") {
+            it.completeOnboarding()
+            it.openGame(GameId.GEM_CRUSH)
+        }
         capture(phone, "03_dice_strategy_3face_3d") {
             it.completeOnboarding()
             it.openVaultGame(GameCatalog500.fromId("farkle_10k_dice"))

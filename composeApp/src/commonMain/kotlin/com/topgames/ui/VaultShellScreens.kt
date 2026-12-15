@@ -1492,105 +1492,38 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
     val stats = store.statsFor(game)
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
-    val stageBackdrop = when (themeMode) {
-        VaultThemeMode.OBSIDIAN_DARK -> Color(0xFF070B16)
-        VaultThemeMode.DAYLIGHT_PAPER -> Color(0xFFF0EBE0)
-        VaultThemeMode.EMERALD_CLUB -> Color(0xFF071612)
-    }
+    val world = remember(game.id) { resolveConsoleWorld(game) }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isDesktopStage = maxWidth >= 820.dp
+
+        // Full-bleed bespoke Console World Atmosphere behind every single one of the 5,000 games!
+        ConsoleWorldBackdrop(world = world, game = game)
+
         Column(modifier = Modifier.fillMaxSize()) {
-            // Laser-Aligned 36dp Top Toolbar
-            Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = if (isDesktopStage) 20.dp else 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Surface(
-                            onClick = { store.openHome() },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.height(36.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to vault", modifier = Modifier.size(16.dp))
-                                Text("Back", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                                if (isDesktopStage) {
-                                    Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.background, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                                        Text("ESC", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
-                                    }
-                                }
-                            }
-                        }
+            // Bespoke Gaming-Console Top Stage Chrome (custom-styled per game world!)
+            ConsoleTopStageBar(
+                game = game,
+                world = world,
+                stats = stats,
+                botSkill = botSkill,
+                musicEnabled = state.config.musicEnabled,
+                isDesktopStage = isDesktopStage,
+                onBack = { store.openHome() },
+                onCycleBot = {
+                    val all = BotSkillLevel.entries
+                    store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
+                },
+                onOpenRules = { showHowToPlay = true },
+                onToggleMusic = { store.toggleMusic() },
+                onCycleTheme = { store.cycleThemeMode() }
+            )
 
-                        Column(modifier = Modifier.weight(1f).padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(game.title, fontSize = if (isDesktopStage) 16.5.sp else 15.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                buildString {
-                                    if (state.dailyModeActive) append("Daily • ")
-                                    append("${game.category.label} • Lv.${stats.currentLevel}")
-                                    if (stats.bestScore > 0) append(" • Best ${stats.bestScore}")
-                                    if (isDesktopStage && state.config.musicEnabled) append(" • ♪ ${game.musicProfile.label}")
-                                },
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (game.supportsThinkingBot && isDesktopStage) {
-                                Surface(
-                                    onClick = {
-                                        val all = BotSkillLevel.entries
-                                        store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
-                                    },
-                                    shape = CircleShape,
-                                    color = VaultPalette.Gold.copy(alpha = 0.16f),
-                                    border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
-                                    modifier = Modifier.height(36.dp)
-                                ) {
-                                    Row(Modifier.fillMaxHeight().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Icon(Icons.Rounded.SmartToy, null, tint = VaultPalette.Gold, modifier = Modifier.size(15.dp))
-                                        Text("Bot: ${botSkill.label}", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                                    }
-                                }
-                            }
-                            SmallCircleIconBtn(
-                                icon = Icons.Rounded.HelpOutline,
-                                desc = "How to play ${game.title}",
-                                onClick = { showHowToPlay = true }
-                            )
-                            SmallCircleIconBtn(
-                                icon = if (state.config.musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
-                                desc = "Toggle per-game music",
-                                onClick = { store.toggleMusic() }
-                            )
-                            if (isDesktopStage) {
-                                SmallCircleIconBtn(icon = Icons.Rounded.Palette, desc = "Switch theme", onClick = { store.cycleThemeMode() })
-                            }
-                        }
-                    }
-                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-                }
-            }
-
-            // Elevated Desktop Studio Stage vs Full-Screen Mobile (ALL 5,000 games inherit Unity-level 120fps Juice & AGSL Lighting!)
+            // Elevated Console Stage (ALL 5,000 games inherit Unity-level 120fps Juice, AGSL Lighting & Bespoke World!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .background(if (isDesktopStage) stageBackdrop else MaterialTheme.colorScheme.background)
                     .navigationBarsPadding()
                     .padding(horizontal = if (isDesktopStage) 24.dp else 0.dp, vertical = if (isDesktopStage) 14.dp else 0.dp),
                 contentAlignment = Alignment.TopCenter
@@ -1605,9 +1538,9 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 if (isDesktopStage) {
                     Surface(
                         shape = RoundedCornerShape(26.dp),
-                        color = MaterialTheme.colorScheme.background,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        shadowElevation = 6.dp,
+                        color = Color.Black.copy(alpha = 0.24f),
+                        border = BorderStroke(1.5.dp, world.chromeBorder.copy(alpha = 0.45f)),
+                        shadowElevation = 10.dp,
                         modifier = Modifier.widthIn(max = 980.dp).fillMaxSize()
                     ) {
                         content()

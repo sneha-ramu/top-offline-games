@@ -89,9 +89,17 @@ fun AsmrPopIt3DEngine(game: VaultGame, store: TopGamesStore) {
                 .weight(1f)
                 .tabletopPerspectiveTilt(11f)
                 .applyStudioImpact(impact, accent)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF111827))
-                .border(2.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(30.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF451A2B), Color(0xFF1F2A44), Color(0xFF1A332E), Color(0xFF2B1C47))
+                    )
+                )
+                .border(
+                    width = 4.dp,
+                    brush = Brush.verticalGradient(palette),
+                    shape = RoundedCornerShape(30.dp)
+                )
                 .pointerInput(game.id, gridSize) {
                     detectTapGestures { pos ->
                         val cellW = size.width / gridSize.toFloat()
@@ -121,34 +129,54 @@ fun AsmrPopIt3DEngine(game: VaultGame, store: TopGamesStore) {
             Canvas(Modifier.fillMaxSize().padding(14.dp)) {
                 val cellW = size.width / gridSize
                 val cellH = size.height / gridSize
-                val r = minOf(cellW, cellH) * 0.40f
+                val r = minOf(cellW, cellH) * 0.41f
+                // Sculpted silicone horizontal tray ribs between rainbow rows
                 for (row in 0 until gridSize) {
                     val rowColor = palette[row % palette.size]
+                    val rowTop = row * cellH + 4f
+                    drawRoundRect(
+                        color = rowColor.copy(alpha = 0.22f),
+                        topLeft = Offset(2f, rowTop),
+                        size = Size(size.width - 4f, cellH - 8f),
+                        cornerRadius = CornerRadius(18f, 18f)
+                    )
+                    drawRoundRect(
+                        color = rowColor.copy(alpha = 0.45f),
+                        topLeft = Offset(2f, rowTop),
+                        size = Size(size.width - 4f, cellH - 8f),
+                        cornerRadius = CornerRadius(18f, 18f),
+                        style = Stroke(1.6f)
+                    )
                     for (col in 0 until gridSize) {
                         val cx = col * cellW + cellW / 2f
                         val cy = row * cellH + cellH / 2f
                         val isPopped = popped[row * gridSize + col]
-                        // Outer recessed rim
-                        drawCircle(Color.Black.copy(alpha = 0.45f), r * 1.06f, Offset(cx, cy + 3f))
-                        drawCircle(rowColor.copy(alpha = if (isPopped) 0.45f else 0.92f), r, Offset(cx, cy))
+                        // Outer recessed collar shadow
+                        drawCircle(Color.Black.copy(alpha = 0.50f), r * 1.07f, Offset(cx, cy + 4f))
+                        drawCircle(rowColor.copy(alpha = if (isPopped) 0.45f else 0.95f), r, Offset(cx, cy))
                         if (!isPopped) {
-                            // Raised 3D silicone dome highlight
+                            // Raised 3D silicone dome highlight + inner specular glint
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    listOf(Color.White.copy(alpha = 0.72f), rowColor, rowColor.copy(alpha = 0.7f)),
-                                    center = Offset(cx - r * 0.28f, cy - r * 0.28f),
-                                    radius = r * 1.15f
+                                    listOf(Color.White.copy(alpha = 0.80f), rowColor, rowColor.copy(alpha = 0.65f)),
+                                    center = Offset(cx - r * 0.28f, cy - r * 0.30f),
+                                    radius = r * 1.18f
                                 ),
-                                radius = r * 0.84f,
+                                radius = r * 0.85f,
                                 center = Offset(cx, cy)
+                            )
+                            drawOval(
+                                color = Color.White.copy(alpha = 0.52f),
+                                topLeft = Offset(cx - r * 0.45f, cy - r * 0.52f),
+                                size = Size(r * 0.42f, r * 0.22f)
                             )
                         } else {
                             // Concave popped dimple shadow
                             drawCircle(
                                 brush = Brush.radialGradient(
-                                    listOf(Color.Black.copy(alpha = 0.48f), rowColor.copy(alpha = 0.38f)),
-                                    center = Offset(cx, cy + r * 0.12f),
-                                    radius = r * 0.9f
+                                    listOf(Color.Black.copy(alpha = 0.52f), rowColor.copy(alpha = 0.35f)),
+                                    center = Offset(cx, cy + r * 0.14f),
+                                    radius = r * 0.92f
                                 ),
                                 radius = r * 0.74f,
                                 center = Offset(cx, cy)
@@ -395,24 +423,24 @@ fun KidsTapColoringEngine(game: VaultGame, store: TopGamesStore) {
             VaultHudChip("Kids Safe", "Zero Ads", modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        // Interactive multi-zone vector travel scene (Sky, Sun, Cloud, Rocket/Plane Body, Wing, Tail)
+        // Illustrated Storybook Wooden-Easel Coloring Canvas
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(24.dp))
-                .background(regionColors[0])
-                .border(2.5.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(26.dp))
+                .background(if (regionColors[0] == Color(0xFFE2E8F0)) Color(0xFFFDF8EE) else regionColors[0])
+                .border(6.dp, Color(0xFFB45309), RoundedCornerShape(26.dp))
                 .pointerInput(game.id, activeCrayon) {
                     detectTapGestures { pos ->
                         val nx = pos.x / size.width
                         val ny = pos.y / size.height
                         val zone = when {
-                            hypot(nx - 0.80f, ny - 0.18f) < 0.13f -> 1 // Sun
-                            ny > 0.72f -> 2                             // Meadow / Ocean
-                            nx in 0.25f..0.75f && ny in 0.38f..0.58f -> 3 // Fuselage
-                            ny in 0.56f..0.72f && nx in 0.35f..0.65f -> 4 // Wing
-                            nx in 0.16f..0.34f && ny in 0.28f..0.44f -> 5 // Tail
+                            hypot(nx - 0.80f, ny - 0.18f) < 0.14f -> 1 // Sun
+                            ny > 0.72f -> 2                             // Rolling Hills
+                            nx in 0.22f..0.78f && ny in 0.38f..0.58f -> 3 // Fuselage
+                            ny in 0.54f..0.72f && nx in 0.34f..0.64f -> 4 // Wing
+                            nx in 0.15f..0.34f && ny in 0.26f..0.44f -> 5 // Tail
                             else -> 0                                   // Sky
                         }
                         regionColors[zone] = activeCrayon
@@ -427,64 +455,118 @@ fun KidsTapColoringEngine(game: VaultGame, store: TopGamesStore) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                // Meadow / Ocean floor
-                drawRect(regionColors[2], Offset(0f, h * 0.72f), Size(w, h * 0.28f))
-                drawLine(Color(0xFF1E293B), Offset(0f, h * 0.72f), Offset(w, h * 0.72f), 4f)
-                // Sun
-                drawCircle(regionColors[1], w * 0.11f, Offset(w * 0.80f, h * 0.18f))
-                drawCircle(Color(0xFF1E293B), w * 0.11f, Offset(w * 0.80f, h * 0.18f), style = Stroke(4f))
+                val ink = Color(0xFF1E293B)
+                val sunCol = if (regionColors[1] == Color(0xFFE2E8F0)) Color(0xFFFEF08A) else regionColors[1]
+                val hillCol = if (regionColors[2] == Color(0xFFE2E8F0)) Color(0xFFDCFCE7) else regionColors[2]
+                val bodyCol = if (regionColors[3] == Color(0xFFE2E8F0)) Color(0xFFFFFFFF) else regionColors[3]
+                val wingCol = if (regionColors[4] == Color(0xFFE2E8F0)) Color(0xFFE0F2FE) else regionColors[4]
+                val tailCol = if (regionColors[5] == Color(0xFFE2E8F0)) Color(0xFFFEE2E2) else regionColors[5]
+
+                // Fluffy storybook clouds
+                listOf(Offset(w * 0.22f, h * 0.18f), Offset(w * 0.52f, h * 0.14f)).forEach { c ->
+                    drawCircle(Color.White, 26f, c)
+                    drawCircle(Color.White, 20f, Offset(c.x - 20f, c.y + 6f))
+                    drawCircle(Color.White, 20f, Offset(c.x + 22f, c.y + 6f))
+                    drawOval(Color.White, Offset(c.x - 32f, c.y + 4f), Size(66f, 22f))
+                }
+                // Rolling hills floor
+                val hillPath = Path().apply {
+                    moveTo(0f, h * 0.74f)
+                    quadraticTo(w * 0.28f, h * 0.65f, w * 0.56f, h * 0.74f)
+                    quadraticTo(w * 0.80f, h * 0.81f, w, h * 0.70f)
+                    lineTo(w, h); lineTo(0f, h); close()
+                }
+                drawPath(hillPath, hillCol)
+                drawPath(hillPath, ink, style = Stroke(4.5f))
+
+                // Smiling sun with warm rays
+                val sunCenter = Offset(w * 0.80f, h * 0.18f)
+                val sunR = w * 0.105f
+                for (k in 0..7) {
+                    val ang = k * (PI / 4.0)
+                    drawLine(
+                        Color(0xFFF59E0B),
+                        Offset(sunCenter.x + cos(ang).toFloat() * (sunR + 5f), sunCenter.y + sin(ang).toFloat() * (sunR + 5f)),
+                        Offset(sunCenter.x + cos(ang).toFloat() * (sunR + 17f), sunCenter.y + sin(ang).toFloat() * (sunR + 17f)),
+                        strokeWidth = 4.5f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                drawCircle(sunCol, sunR, sunCenter)
+                drawCircle(ink, sunR, sunCenter, style = Stroke(4f))
+
                 // Tail Fin
                 val tail = Path().apply {
-                    moveTo(w * 0.20f, h * 0.44f)
-                    lineTo(w * 0.24f, h * 0.28f)
-                    lineTo(w * 0.34f, h * 0.44f)
+                    moveTo(w * 0.18f, h * 0.44f)
+                    lineTo(w * 0.23f, h * 0.27f)
+                    lineTo(w * 0.35f, h * 0.44f)
                     close()
                 }
-                drawPath(tail, regionColors[5])
-                drawPath(tail, Color(0xFF1E293B), style = Stroke(4f))
-                // Plane Fuselage
-                drawRoundRect(
-                    regionColors[3],
-                    Offset(w * 0.22f, h * 0.40f),
-                    Size(w * 0.56f, h * 0.17f),
-                    CornerRadius(42f, 42f)
-                )
-                drawRoundRect(
-                    Color(0xFF1E293B),
-                    Offset(w * 0.22f, h * 0.40f),
-                    Size(w * 0.56f, h * 0.17f),
-                    CornerRadius(42f, 42f),
-                    style = Stroke(4.5f)
-                )
-                // Windows
-                for (i in 0..2) {
-                    drawCircle(Color(0xFFBAE6FD), w * 0.032f, Offset(w * (0.42f + i * 0.10f), h * 0.485f))
-                    drawCircle(Color(0xFF1E293B), w * 0.032f, Offset(w * (0.42f + i * 0.10f), h * 0.485f), style = Stroke(3f))
+                drawPath(tail, tailCol)
+                drawPath(tail, ink, style = Stroke(4.5f))
+
+                // Airplane Fuselage + decorative stripe
+                drawRoundRect(bodyCol, Offset(w * 0.20f, h * 0.39f), Size(w * 0.60f, h * 0.18f), CornerRadius(48f, 48f))
+                drawLine(tailCol.copy(alpha = 0.85f), Offset(w * 0.24f, h * 0.52f), Offset(w * 0.76f, h * 0.52f), 7f, cap = StrokeCap.Round)
+                drawRoundRect(ink, Offset(w * 0.20f, h * 0.39f), Size(w * 0.60f, h * 0.18f), CornerRadius(48f, 48f), style = Stroke(4.5f))
+
+                // Cockpit & Passenger Windows
+                for (i in 0..3) {
+                    val wx = w * (0.35f + i * 0.10f)
+                    drawCircle(Color(0xFF7DD3FC), w * 0.032f, Offset(wx, h * 0.465f))
+                    drawCircle(Color.White.copy(alpha = 0.65f), w * 0.011f, Offset(wx - 4f, h * 0.455f))
+                    drawCircle(ink, w * 0.032f, Offset(wx, h * 0.465f), style = Stroke(3f))
                 }
-                // Wing
+
+                // Swept Wing
                 val wing = Path().apply {
-                    moveTo(w * 0.42f, h * 0.54f)
-                    lineTo(w * 0.62f, h * 0.54f)
+                    moveTo(w * 0.41f, h * 0.53f)
+                    lineTo(w * 0.63f, h * 0.53f)
                     lineTo(w * 0.52f, h * 0.69f)
-                    lineTo(w * 0.36f, h * 0.69f)
+                    lineTo(w * 0.34f, h * 0.69f)
                     close()
                 }
-                drawPath(wing, regionColors[4])
-                drawPath(wing, Color(0xFF1E293B), style = Stroke(4f))
+                drawPath(wing, wingCol)
+                drawPath(wing, ink, style = Stroke(4.5f))
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // 3D Sculpted Wax Crayon Rack (lifts up when selected!)
+        Row(
+            Modifier.fillMaxWidth().height(54.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.Bottom
+        ) {
             crayons.forEach { c ->
                 val selected = c == activeCrayon
-                Box(
-                    Modifier
-                        .size(if (selected) 38.dp else 32.dp)
-                        .clip(CircleShape)
-                        .background(c)
-                        .border(if (selected) 3.dp else 1.5.dp, if (selected) Color.White else Color.Black.copy(alpha = 0.4f), CircleShape)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(34.dp)
+                        .height(if (selected) 52.dp else 40.dp)
                         .clickable { activeCrayon = c; store.playTap() }
-                )
+                ) {
+                    // Tapered crayon tip
+                    Box(
+                        Modifier
+                            .width(16.dp)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                            .background(c)
+                    )
+                    // Wax barrel with wrapper stripe
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                            .background(c)
+                            .border(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.Black.copy(alpha = 0.4f), RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(6.dp).background(Color.Black.copy(alpha = 0.25f)))
+                    }
+                }
             }
         }
     }
@@ -732,26 +814,43 @@ fun PartyTankRicochetEngine(game: VaultGame, store: TopGamesStore) {
                 },
                 onRenderGame = {
                     stageSize = size
-                    // Arena grid lines for 2.5D tabletop depth perception
-                    for (i in 1..4) {
-                        val gx = size.width * i / 5f
-                        drawLine(Color.White.copy(alpha = 0.05f), Offset(gx, 0f), Offset(gx, size.height), 1.5f)
+                    // Cyber-Neon Arena floor grid + glowing tactical perimeter
+                    for (i in 1..5) {
+                        val gx = size.width * i / 6f
+                        drawLine(Color(0xFF38BDF8).copy(alpha = 0.09f), Offset(gx, 0f), Offset(gx, size.height), 1.5f)
                     }
-                    for (j in 1..6) {
-                        val gy = size.height * j / 7f
-                        drawLine(Color.White.copy(alpha = 0.05f), Offset(0f, gy), Offset(size.width, gy), 1.5f)
+                    for (j in 1..7) {
+                        val gy = size.height * j / 8f
+                        drawLine(Color(0xFF38BDF8).copy(alpha = 0.09f), Offset(0f, gy), Offset(size.width, gy), 1.5f)
                     }
-                    val p1 = Offset(size.width * 0.18f, size.height * 0.50f)
-                    val p2 = Offset(size.width * 0.82f, size.height * 0.50f)
-                    // 3D tank drop shadows + bodies + rotating cannons
-                    draw3DBoardPawn(p1, 26f, Color(0xFF38BDF8), highlighted = true)
-                    drawLine(Color.White, p1, Offset(p1.x + cos(p1Angle) * 40f, p1.y + sin(p1Angle) * 40f), 8f, cap = StrokeCap.Round)
-                    draw3DBoardPawn(p2, 26f, Color(0xFFEF4444), highlighted = true)
-                    drawLine(Color.White, p2, Offset(p2.x + cos(p2Angle) * 40f, p2.y + sin(p2Angle) * 40f), 8f, cap = StrokeCap.Round)
+                    // Center glowing tactical energy bunker pillars
+                    val b1 = Offset(size.width * 0.44f, size.height * 0.24f)
+                    val b2 = Offset(size.width * 0.44f, size.height * 0.64f)
+                    val bSize = Size(size.width * 0.12f, size.height * 0.12f)
+                    listOf(b1, b2).forEach { bp ->
+                        drawRoundRect(Color(0xFF1E293B), bp, bSize, CornerRadius(12f, 12f))
+                        drawRoundRect(Color(0xFF38BDF8).copy(alpha = 0.65f), bp, bSize, CornerRadius(12f, 12f), style = Stroke(2.5f))
+                    }
+
+                    fun drawArmoredTank(pos: Offset, angle: Float, bodyCol: Color) {
+                        // Armored twin caterpillar treads
+                        drawRoundRect(Color(0xFF0F172A), Offset(pos.x - 32f, pos.y - 30f), Size(64f, 14f), CornerRadius(6f, 6f))
+                        drawRoundRect(Color(0xFF0F172A), Offset(pos.x - 32f, pos.y + 16f), Size(64f, 14f), CornerRadius(6f, 6f))
+                        drawRoundRect(bodyCol.copy(alpha = 0.45f), Offset(pos.x - 28f, pos.y - 24f), Size(56f, 48f), CornerRadius(12f, 12f))
+                        draw3DBoardPawn(pos, 22f, bodyCol, highlighted = true)
+                        // Cannon barrel + glowing plasma muzzle
+                        val muzzle = Offset(pos.x + cos(angle) * 44f, pos.y + sin(angle) * 44f)
+                        drawLine(Color(0xFF0F172A), pos, muzzle, 13f, cap = StrokeCap.Round)
+                        drawLine(Color.White, pos, muzzle, 6.5f, cap = StrokeCap.Round)
+                        drawCircle(bodyCol, 7f, muzzle)
+                    }
+
+                    drawArmoredTank(Offset(size.width * 0.18f, size.height * 0.50f), p1Angle, Color(0xFF38BDF8))
+                    drawArmoredTank(Offset(size.width * 0.82f, size.height * 0.50f), p2Angle, Color(0xFFEF4444))
                     shells.forEach { s ->
                         val c = Offset(s.x * size.width, s.y * size.height)
                         val col = if (s.owner == 1) Color(0xFF38BDF8) else Color(0xFFFB7185)
-                        drawCircle(col.copy(alpha = 0.35f), 17f, c)
+                        drawCircle(col.copy(alpha = 0.35f), 19f, c)
                         drawCircle(col, 9f, c)
                         drawCircle(Color.White, 4f, c)
                     }
@@ -826,8 +925,8 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF1C1917))
-                .border(2.dp, VaultPalette.Gold.copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+                .background(Color(0xFF1C1917).copy(alpha = 0.72f))
+                .border(2.5.dp, VaultPalette.Gold.copy(alpha = 0.70f), RoundedCornerShape(24.dp))
         ) {
             RealGameStage(
                 boardTiltDegrees = 16f,
@@ -840,8 +939,12 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
                     val r = minOf(size.width, size.height) * 0.42f
                     val center = Offset(size.width / 2f, size.height / 2f)
                     // 2.5D Dohyo wooden ring with warm specular lighting
-                    drawCircle(Color.Black.copy(alpha = 0.38f), r * 1.04f, Offset(center.x, center.y + 10f))
-                    drawCircle(Color(0xFFD6B98C), r, center)
+                    drawCircle(Color.Black.copy(alpha = 0.44f), r * 1.06f, Offset(center.x, center.y + 12f))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFE7CE9E), Color(0xFFC5A36E)), center, r),
+                        r,
+                        center
+                    )
                     drawCircle(Color(0xFF92400E), r, center, style = Stroke(12f))
                     drawCircle(Color(0xFFDC2626), r * 0.88f, center, style = Stroke(3.5f))
                     draw3DBoardPawn(Offset(size.width * p1x, center.y), 30f, Color(0xFF38BDF8), highlighted = true)
@@ -861,14 +964,18 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
 private fun VaultHudChip(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF1E293B).copy(alpha = 0.85f))
-            .border(1.dp, Color(0xFF334155), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.42f))
+                )
+            )
+            .border(1.2.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(16.dp))
             .padding(vertical = 8.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF94A3B8), maxLines = 1)
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1)
+        Text(label.uppercase(), fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp, color = Color.White.copy(alpha = 0.68f), maxLines = 1)
+        Text(value, fontSize = 14.5.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1)
     }
 }
 
@@ -881,13 +988,18 @@ private fun VaultPrimaryButton(
 ) {
     Box(
         modifier = modifier
-            .height(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(accent)
+            .height(48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(accent, accent.copy(alpha = 0.78f))
+                )
+            )
+            .border(1.5.dp, Color.White.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.5.sp, maxLines = 1)
+        Text(label, color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp, maxLines = 1)
     }
 }
 
