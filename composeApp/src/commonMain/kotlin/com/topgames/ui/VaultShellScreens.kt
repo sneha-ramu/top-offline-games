@@ -782,11 +782,10 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Clean 3-Way Catalog Scope Bar: "★ Polished (42)" | "Studio (100)" | "All 1,460+"
+                            // Clean 2-Way Catalog Scope Bar: "★ Polished (64)" | "All 110 Games" (zero padded clones!)
                             item(span = { GridItemSpan(columns) }) {
                                 val isPolished = discoveryFilter == QuickDiscoveryFilter.POLISHED_READY
-                                val isWorldAll = discoveryFilter == QuickDiscoveryFilter.ALL
-                                val isFlagships = !isPolished && !isWorldAll
+                                val isAllReal = !isPolished
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -804,7 +803,7 @@ private fun VaultHomeHubScreen(
                                             },
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isPolished) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(1.12f).height(36.dp)
+                                            modifier = Modifier.weight(1.08f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
@@ -823,35 +822,15 @@ private fun VaultHomeHubScreen(
                                                 discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
                                             },
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isFlagships) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(0.95f).height(36.dp)
+                                            color = if (isAllReal) VaultPalette.Gold else Color.Transparent,
+                                            modifier = Modifier.weight(1f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "Studio (${flagship100Games.size})",
+                                                    "All $totalGames Games",
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
-                                                    color = if (isFlagships) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-                                        Surface(
-                                            onClick = {
-                                                mobileCategoryFilter = null
-                                                discoveryFilter = QuickDiscoveryFilter.ALL
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isWorldAll) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(0.93f).height(36.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Text(
-                                                    "All $totalGames",
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = if (isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    color = if (isAllReal) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )

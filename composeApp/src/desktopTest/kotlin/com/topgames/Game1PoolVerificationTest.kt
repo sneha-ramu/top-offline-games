@@ -228,27 +228,25 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 60 verified Play-Store-grade games
-        assertEquals(60, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 60 polished games")
+        // Verify Home Hub Polished showcase contains all 64 verified Play-Store-grade games
+        assertEquals(64, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 64 polished games")
 
-        // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
+        // Verify zero duplicate, zero padded prefix/country clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
         val flagships = GameCatalog500.uniqueFlagships
         val kids = GameCatalog500.uniqueKidsSafeGames
         assertTrue(unique.none { it.title.contains(" — ") }, "uniqueGames must contain ZERO suffixed reskin clones")
+        assertTrue(unique.none { it.id.startsWith("ps_") }, "uniqueGames must contain ZERO padded prefix-clone filler cards")
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertTrue(kids.count { it.title.contains("Sticker Farm", ignoreCase = true) } <= 1, "Sticker Farm must appear at most once")
-        // Restored full zero-duplicate catalog with 1,000+ Play Store expansion games
-        assertTrue(unique.size >= 1300, "Player-facing zero-duplicate catalog must contain 1,300+ unique games, was ${unique.size}")
-        assertEquals(106, flagships.size, "Studio Flagships tier must contain 106 zero-twin flagships")
-        // Ordering check: Polished 1st -> Middle Studio Flagships 2nd -> All Expansion Games 3rd
+        assertEquals(110, unique.size, "Player-facing catalog must contain exactly 110 real, distinct games (zero padding)")
+        assertEquals(110, flagships.size, "Studio Flagships tier must contain 110 zero-twin real games")
+        // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
-        assertEquals(polishedIds, flagships.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in Studio Flagships")
-        assertTrue(kids.size >= 500, "Kids Safe must offer a huge zero-duplicate shelf, was ${kids.size}")
-        println("CATALOG DEDUP VERIFIED: polished=${GameCatalog500.polishedReadyGames.size}, uniqueFlagships=${flagships.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
+        assertTrue(kids.size >= 40, "Kids Safe must offer a healthy real-game shelf, was ${kids.size}")
+        println("CATALOG DEDUP VERIFIED: polished=${GameCatalog500.polishedReadyGames.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
 
         // 8. Ludo Classic — Board Up + Raised Bottom-Center 3D Ivory Die + 3D Sculpted Teardrop Pawns
         capture("g4_ludo_3d_polished") { store ->
@@ -562,6 +560,30 @@ class Game1PoolVerificationTest {
         capture("g55_pet_buddy") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_PET_BUDDY)!!)
+        }
+
+        // 60. Royal 777 Spin Slots — Free-Chip 3-Reel Vegas Spinning Machine
+        capture("g56_royal_slots") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_ROYAL_SLOTS)!!)
+        }
+
+        // 61. European Wheel Roulette — 37-Pocket Wheel & Ivory Ball
+        capture("g57_european_roulette") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_ROULETTE)!!)
+        }
+
+        // 62. Mega Fortune Spin Wheel — 12-Segment Jackpot Prize Wheel
+        capture("g58_mega_fortune_wheel") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_FORTUNE_WHEEL)!!)
+        }
+
+        // 63. Royal Video Poker — 5-Card Draw Jacks or Better
+        capture("g59_video_poker") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_VIDEO_POKER)!!)
         }
     }
 }

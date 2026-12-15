@@ -192,7 +192,7 @@ object GameCatalog500 {
         list
     }
 
-    val flagships100: List<VaultGame> by lazy { allGames.take(111) }
+    val flagships100: List<VaultGame> by lazy { allGames.take(115) }
 
     /** Older legacy twins superseded by upgraded 3D/120fps flagships — excluded from player browsing so zero duplicates appear. */
     private val DUPLICATE_LEGACY_TWIN_IDS: Set<String> = setOf(
@@ -203,59 +203,9 @@ object GameCatalog500 {
         GameId.ZEN_SAND_GARDEN.id
     )
 
-    /** World catalog base titles that duplicate an already-present handcrafted Flagship — excluded from player browsing. */
-    private val OVERLAPPING_WORLD_BASE_TITLES: Set<String> = setOf(
-        "International Chess",
-        "American Checkers",
-        "Reversi Classic 8x8",
-        "Classic 4-Player Ludo",
-        "Snakes & Ladders Temple",
-        "Kalah Classic",
-        "Indian Carrom Classic",
-        "International Backgammon",
-        "Dots & Boxes Classic",
-        "Gomoku Five-in-a-Row",
-        "Hex Connection 11x11",
-        "Tank Ricochet 2P",
-        "Sumo Ring Push 2P",
-        "Infinite Bubble Pop",
-        "Newton's Steel Cradle",
-        "Bamboo Wind Chimes",
-        "ABC Letter Tracing",
-        "123 Number Tracing",
-        "9-Piece Kids Jigsaw",
-        "Animal Coloring Book",
-        "Minesweeper Beginner",
-        "Klondike Draw-1",
-        "Spider 1-Suit",
-        "FreeCell Classic",
-        "TriPeaks Resort",
-        "Classic 9x9 Sudoku",
-        "Mini 6x6 Sudoku",
-        "Kakuro Cross-Sums",
-        "Nonogram 10x10",
-        "Slitherlink Fences",
-        "Mahjong Shanghai",
-        "Block Dominoes",
-        "Draw Dominoes",
-        "8-Ball Billiards",
-        "Air Hockey 2P",
-        "Brick Breaker Neon",
-        "Snake Classic",
-        "Flappy Tap Wing",
-        "Water Sort Classic",
-        "2048 Classic",
-        "Block Blast 8x8",
-        "Wordle 5-Letter",
-        "Crossword Mini 5x5",
-        "Word Search Classic",
-        "Blackjack 21 Classic",
-        "Yatzy 5-Dice"
-    )
-
     /**
-     * Tier 2 (Middle Shelf): All 100 handcrafted/hero Studio Flagships with zero legacy twins,
-     * ordered with Polished games FIRST, then remaining Studio Flagships.
+     * All 110 genuinely real, distinct games (zero legacy twins, zero prefix/country filler clones):
+     * ordered strictly with Polished games FIRST (64), then remaining Studio Flagships (46).
      */
     val uniqueFlagships: List<VaultGame> by lazy {
         val raw = flagships100.filterNot { it.id in DUPLICATE_LEGACY_TWIN_IDS }
@@ -266,33 +216,11 @@ object GameCatalog500 {
     }
 
     /**
-     * Tier 3 (Full Zero-Duplicate Catalog — ~1,460+ Unique Offline Games):
-     *  1st: All Polished Flagships (42)
-     *  2nd: Middle Studio Flagships (58)
-     *  3rd: All 1,050 Unique Play-Store-Inspired Games + all non-suffixed, non-overlapping World Games
-     * Removes ONLY duplicate titles and suffixed reskin clones ("— Master", "— Tokyo Club", etc.).
+     * Player-facing catalog: ONLY genuinely real, distinct games (110 total — 64 Polished + 46 Studio).
+     * Zero padded prefix clones ("Acoustic Piano Tiles" / "Seaside Hotel Tycoon"), zero country reskins,
+     * zero duplicate icons or duplicate names.
      */
-    val uniqueGames: List<VaultGame> by lazy {
-        val seenNormalized = HashSet<String>(2048)
-        val result = ArrayList<VaultGame>(1600)
-        fun norm(title: String): String = title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
-
-        // 1st & 2nd: Polished + Middle Studio Flagships
-        uniqueFlagships.forEach { g ->
-            if (seenNormalized.add(norm(g.title))) {
-                result += g
-            }
-        }
-        // 3rd: All 1,050 Play Store Expansion + non-suffixed World Base Titles (zero duplicates!)
-        allGames.drop(111).forEach { g ->
-            if (!g.title.contains(" — ") && g.title !in OVERLAPPING_WORLD_BASE_TITLES) {
-                if (seenNormalized.add(norm(g.title))) {
-                    result += g
-                }
-            }
-        }
-        result
-    }
+    val uniqueGames: List<VaultGame> by lazy { uniqueFlagships }
 
     /** Count of genuinely unique, non-duplicated games shown to players. */
     val distinctGameCount: Int get() = uniqueGames.size
@@ -367,7 +295,11 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_HOTEL_TYCOON,
         PlayStoreExpansion1000.ID_PET_BUDDY,
         "neon_cube_jump",
-        GameId.MINI_CROSSWORD.id
+        GameId.MINI_CROSSWORD.id,
+        PlayStoreExpansion1000.ID_ROYAL_SLOTS,
+        PlayStoreExpansion1000.ID_ROULETTE,
+        PlayStoreExpansion1000.ID_FORTUNE_WHEEL,
+        PlayStoreExpansion1000.ID_VIDEO_POKER
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

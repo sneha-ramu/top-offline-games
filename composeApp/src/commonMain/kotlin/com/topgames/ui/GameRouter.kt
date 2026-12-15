@@ -26,6 +26,10 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "BRAIN_RIDDLES", "BRAIN_TEST" -> { TrickyBrainRiddlesEngine(game, store); return }
         "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelTycoonEngine(game, store); return }
         "PET_BUDDY" -> { PocketPetBuddyEngine(game, store); return }
+        "ROYAL_SLOTS" -> { Royal777SlotsEngine(game, store); return }
+        "ROULETTE" -> { EuropeanRouletteEngine(game, store); return }
+        "FORTUNE_WHEEL" -> { MegaFortuneWheelEngine(game, store); return }
+        "VIDEO_POKER" -> { RoyalVideoPokerEngine(game, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

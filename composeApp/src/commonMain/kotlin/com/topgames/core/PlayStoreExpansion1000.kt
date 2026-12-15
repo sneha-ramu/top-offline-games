@@ -20,6 +20,10 @@ object PlayStoreExpansion1000 {
     const val ID_BRAIN_RIDDLES = "tricky_brain_riddles"
     const val ID_HOTEL_TYCOON = "pocket_hotel_tycoon"
     const val ID_PET_BUDDY = "pocket_pet_buddy"
+    const val ID_ROYAL_SLOTS = "royal_777_slots"
+    const val ID_ROULETTE = "european_roulette"
+    const val ID_FORTUNE_WHEEL = "mega_fortune_wheel"
+    const val ID_VIDEO_POKER = "royal_video_poker"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -154,6 +158,54 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Feed, play with, wash, and dress up your virtual pet buddy.",
                     "Fill Food, Fun, and Clean to 100% to level up!"
+                )
+            ),
+            VaultGame(
+                id = ID_ROYAL_SLOTS, number = n++, title = "Royal 777 Spin Slots",
+                subtitle = "100% free virtual-chip 3-reel Vegas spinning slots with jackpots",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFF59E0B, badge = "FREE SPIN",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.DICE_PAIR,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "ROYAL_SLOTS",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Choose your virtual chip bet and spin the 3 glossy Vegas reels.",
+                    "Match 3 symbols for up to ×25 Jackpot! Tap +£250 Free Chips anytime."
+                )
+            ),
+            VaultGame(
+                id = ID_ROULETTE, number = n++, title = "European Wheel Roulette",
+                subtitle = "37-pocket spinning roulette wheel with red/black/even/odd & 0×35 bets",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFDC2626, badge = "CASINO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "ROULETTE",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Pick Red, Black, Even, Odd, or Green 0 (×35) using 100% free chips.",
+                    "Spin the European wheel and build your VIP bankroll!"
+                )
+            ),
+            VaultGame(
+                id = ID_FORTUNE_WHEEL, number = n++, title = "Mega Fortune Spin Wheel",
+                subtitle = "12-segment golden prize wheel with up to ×25 jackpot multipliers",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFA855F7, badge = "JACKPOT",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.FIREWORKS_ZEN,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "FORTUNE_WHEEL",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Pick your free-chip stake and spin the 12-segment Mega Fortune Wheel.",
+                    "Land on ×5, ×10, or ×25 to hit the VIP bankroll goal!"
+                )
+            ),
+            VaultGame(
+                id = ID_VIDEO_POKER, number = n++, title = "Royal Video Poker",
+                subtitle = "Classic 5-card draw Jacks or Better on emerald felt with free chips",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "POKER",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "VIDEO_POKER",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Tap cards you want to HOLD, then tap DRAW to replace the rest.",
+                    "Make Jacks or Better up to a ×250 Royal Flush!"
                 )
             )
         )
