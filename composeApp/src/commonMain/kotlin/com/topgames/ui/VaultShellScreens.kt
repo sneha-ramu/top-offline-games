@@ -1457,7 +1457,7 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
                         else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
-                        VaultTab.HOME -> "All 100"
+                        VaultTab.HOME -> "All 5K"
                         VaultTab.ACTION -> "Arcade"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
@@ -1580,7 +1580,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                             border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.4f))
                         ) {
                             Text(
-                                "${renderTier.label} • ${dna.surfaceMaterial.label} • ${dna.physicsPreset.label}\nAudio: ${dna.foleyMaterial.label} + ${dna.ambientBed.label}",
+                                "${game.worldCode} • ${dna.dimension} (${dna.cameraTiltDeg.toInt()}°) • ${dna.shaderPreset}\nLayout: ${dna.screenLayout} • ${dna.foleyMaterial.label} + ${dna.ambientBed.label}",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = VaultPalette.Emerald,
@@ -2031,9 +2031,9 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
             Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.size(88.dp)) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
-            Text("Own All $totalGames Handcrafted Offline Games", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text("Own All $totalGames Global Offline Games", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
-                "Zero filler, zero reskins, zero ads forever. Every single game is individually handcrafted with console-grade visuals, 120fps physics, 3D audio, and unlimited procedural levels.",
+                "30 complete games are 100% free & ad-free forever. Unlock the full 5,000-game World Catalog across 10 Global Pillars, 40 Core Engines, 3D/2.5D shaders, and 120fps physics with one lifetime pass.",
                 fontSize = 13.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -2045,8 +2045,8 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("• 100 Distinct Handcrafted Games (Zero Clones, Unlimited Levels)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                    Text("• 10 Bespoke Console Worlds, 120fps Gestures, 3D Dice & Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• 5,000 Global Offline Games (40 Core Engines • 10 World Pillars)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• 30 Free Ad-Free Starters + 4-Layer GameFeelDNA & 3D Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     Text("• Zero Ads, Zero Tracking SDKs, Zero Internet Permission", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald)
                 }
             }

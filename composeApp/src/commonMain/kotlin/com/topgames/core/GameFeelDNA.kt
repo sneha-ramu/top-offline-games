@@ -87,16 +87,33 @@ data class GameFeelDNA(
     val foleyMaterial: FoleyMaterial,
     val winCelebration: WinCelebration,
     val ambientBed: AmbientBedId,
-    val musicStemId: String
+    val musicStemId: String,
+    val dimension: String = "2.5D_Tilt",
+    val shaderPreset: String = "WOOD_SPECULAR",
+    val gesturePhysics: String = "MAGNETIC_LIFT_SNAP",
+    val screenLayout: String = "CLASSIC_BOARD",
+    val isFreeStarter: Boolean = false
 )
 
 /**
- * Deterministic DNA mapper that equips EVERY game in the catalog (100 handcrafted or 5,000+ scale)
+ * Deterministic DNA mapper that equips EVERY game in the 5,000-game World Catalog (`G0001`..`G5000`)
  * with its own authentic 4-Layer Game Identity the millisecond the user taps Play.
  */
 object GameFeelDnaRegistry {
 
     fun dnaFor(game: VaultGame): GameFeelDNA {
+        val base = baseDnaFor(game)
+        return base.copy(
+            cameraTiltDeg = if (game.cameraTiltDeg > 0f) game.cameraTiltDeg else base.cameraTiltDeg,
+            dimension = game.dimension,
+            shaderPreset = game.shaderPreset,
+            gesturePhysics = game.gesturePhysics,
+            screenLayout = game.screenLayout,
+            isFreeStarter = game.isFreeStarter
+        )
+    }
+
+    private fun baseDnaFor(game: VaultGame): GameFeelDNA {
         val id = game.id
         val fam = game.engineFamily
         val legacy = game.legacyGameId

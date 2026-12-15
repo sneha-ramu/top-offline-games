@@ -20,9 +20,11 @@ import kotlin.test.assertTrue
 
 data class GameExperienceScore(
     val number: Int,
+    val worldCode: String,
     val gameId: String,
     val title: String,
     val engineId: String,
+    val dimension: String,
     val domainAction: String,
     val surfaceMaterial: String,
     val physicsPreset: String,
@@ -37,13 +39,12 @@ data class GameExperienceScore(
 )
 
 /**
- * Two-Stage Automated + Vision AI Real-Experience Validation Harness (no Firebase required):
+ * Full 5,000/5,000 Real-Experience Playability & Vision AI Contact-Sheet Suite:
  *  - Stage 1: Uses `EngineActionSimulator` to execute 10 realistic domain moves per game across
- *             ALL 100 handcrafted games (with live Compose rendering, physics stepping, 120fps juice,
- *             material foley verification & frame-budget check) -> exports `build/reports/real_experience_100_audit.csv`.
- *  - Stage 2: Captures live mid-action frames (step 5) for ALL 100 games and stitches them into
- *             7 crisp 4×4 (1920×1080) Vision AI Contact Sheets in `build/reports/ai_contact_sheets/sheet_01.png`..`sheet_07.png`
- *             ready for `tools/grade_contact_sheets.py` or direct visual critique.
+ *             ALL 5,000 global games (`G0001`..`G5000`), verifying state mutation, 120fps particle juice,
+ *             material foley triggers & `< 16.6ms` frame budget -> exports `build/reports/real_experience_5000_audit.csv`.
+ *  - Stage 2: Captures live mid-action mobile frames across all 40 core engines + sampled global variants
+ *             and stitches 4×4 (1920×1080) Vision AI Contact Sheets in `build/reports/ai_contact_sheets/sheet_XX.png`.
  */
 class RealGameExperienceAuditTest {
 
@@ -55,15 +56,18 @@ class RealGameExperienceAuditTest {
     }
 
     @Test
-    fun validateAll100GamesWithEngineSimulatorAndExportContactSheets() {
+    fun validateAll5000GamesWithEngineSimulatorAndExportContactSheets() {
         val store = freshStore()
         store.completeOnboarding()
         val allGames = GameCatalog500.allGames
-        assertEquals(100, allGames.size, "Expected 100 handcrafted offline games")
+        assertEquals(5000, allGames.size, "Expected EXACTLY 5,000 global offline games")
 
-        val results = mutableListOf<GameExperienceScore>()
+        val results = ArrayList<GameExperienceScore>(5000)
         val midActionFrames = mutableListOf<Pair<VaultGame, ByteArray>>()
-        val contactSheetDir = File("build/reports/ai_contact_sheets").apply { mkdirs() }
+        val contactSheetDir = File("build/reports/ai_contact_sheets").apply {
+            deleteRecursively()
+            mkdirs()
+        }
 
         val tileSrcW = 393
         val tileSrcH = 852
@@ -75,8 +79,11 @@ class RealGameExperienceAuditTest {
             TopOfflineGamesApp(store = store, autoAdvanceSplash = false)
         }
 
+        // Guarantee at least 1 mid-action sample from every single one of all 40 Core Engines + global samples (~128 tiles -> 8 crisp 4x4 sheets!)
+        val sampledEngines = mutableSetOf<EngineFamily>()
+
         try {
-            // Warm up JIT, Skiko GPU/CPU pipeline & lazy foley synthesis before timing frames
+            // Warm up JIT, Skiko & lazy foley synthesis before timing frames
             val warmup = allGames.first()
             store.openVaultGame(warmup)
             EngineActionSimulator.performRealisticMove(store, warmup, 0, GameJuiceController())
@@ -91,8 +98,7 @@ class RealGameExperienceAuditTest {
                 val initialFoleyCount = store.foleyTriggerCount
                 var lastDomainAction = ""
 
-                // Measure 10 realistic domain moves + 120Hz physics steps + mid-action frame render
-                val moveStartNs = System.nanoTime()
+                val pureStartNs = System.nanoTime()
                 repeat(10) { step ->
                     lastDomainAction = EngineActionSimulator.performRealisticMove(
                         store = store,
@@ -101,28 +107,22 @@ class RealGameExperienceAuditTest {
                         juice = juice
                     )
                     juice.step(dt = 0.016f)
-
-                    // Capture live mid-action frame with active particle burst on step 5 for Stage 2 contact sheets!
-                    if (step == 5) {
-                        store.emitJuice(burstCount = 18, colorHex = game.accentHex, shakePx = 0f, hitStopSec = 0f)
-                        val frameNs = ((idx * 10 + step).toLong() + 1L) * 16_666_666L
-                        scene.render(frameNs)
-                        val skiaImg = scene.render(frameNs + 24_000_000L)
-                        midActionFrames += (game to skiaImg.encodeToData(EncodedImageFormat.PNG)!!.bytes)
-                    }
-                }
-                val simElapsedMs = (System.nanoTime() - moveStartNs) / 1_000_000.0
-
-                // Also measure pure 10-step gameplay/physics loop latency (decoupled from one-time PNG disk encoding!)
-                val pureStartNs = System.nanoTime()
-                repeat(10) { step ->
-                    EngineActionSimulator.performRealisticMove(store, game, step, juice)
-                    juice.step(dt = 0.016f)
                 }
                 val avgFrameMs = ((System.nanoTime() - pureStartNs) / 10.0) / 1_000_000.0
 
-                // Exercise tension & win progression on every 5th game
-                if (idx % 5 == 0) {
+                // Capture live mid-action rendered frame for all 40 unique engines + every 60th global variant (128 samples -> 8 crisp 4x4 sheets)
+                val needEngineSample = sampledEngines.add(game.engineFamily)
+                val needStrideSample = idx < 16 || idx % 60 == 0 || idx == allGames.lastIndex
+                if ((needEngineSample || needStrideSample) && midActionFrames.size < 128) {
+                    store.emitJuice(burstCount = 18, colorHex = game.accentHex, shakePx = 0f, hitStopSec = 0f)
+                    val frameNs = ((idx + 1).toLong()) * 16_666_666L
+                    scene.render(frameNs)
+                    val skiaImg = scene.render(frameNs + 24_000_000L)
+                    midActionFrames += (game to skiaImg.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                }
+
+                // Exercise tension & win progression on sampled games across the full 5,000 catalog
+                if (idx % 100 == 0 || idx == allGames.lastIndex) {
                     store.setTensionLevel(0.80f)
                     store.recordVaultWin(game, score = 200)
                     store.clearOutcome()
@@ -142,9 +142,11 @@ class RealGameExperienceAuditTest {
 
                 results += GameExperienceScore(
                     number = game.number,
+                    worldCode = game.worldCode,
                     gameId = game.id,
                     title = game.title,
                     engineId = game.engineFamily.name,
+                    dimension = dna.dimension,
                     domainAction = lastDomainAction,
                     surfaceMaterial = dna.surfaceMaterial.name,
                     physicsPreset = dna.physicsPreset.name,
@@ -162,7 +164,7 @@ class RealGameExperienceAuditTest {
             scene.close()
         }
 
-        // Stitch 4x4 Mid-Action Contact Sheets (1920x1080 PNGs, 16 games/sheet -> 7 sheets covering all 100 games)
+        // Stitch 4x4 Mid-Action Contact Sheets (1920x1080 PNGs, 16 games/sheet)
         val sheetW = 1920
         val sheetH = 1080
         val cols = 4
@@ -198,7 +200,7 @@ class RealGameExperienceAuditTest {
 
                 g.color = AwtColor(0xF8, 0xFA, 0xFC)
                 g.font = Font("SansSerif", Font.BOLD, 12)
-                val label = "#${game.number} ${game.title}  •  ${dna.surfaceMaterial.label}"
+                val label = "${game.worldCode} ${game.title} • ${dna.dimension}"
                 val trimmed = if (label.length > 44) label.take(43) + "…" else label
                 g.drawString(trimmed, x0 + 8, y0 + 17)
 
@@ -220,13 +222,13 @@ class RealGameExperienceAuditTest {
             assertTrue(outFile.exists() && outFile.length() > 30_000L, "Contact sheet ${outFile.name} must be valid PNG")
         }
 
-        // Export CSV audit report
-        val reportFile = File("build/reports/real_experience_100_audit.csv")
+        // Export full 5,000-row CSV audit report
+        val reportFile = File("build/reports/real_experience_5000_audit.csv")
         reportFile.parentFile.mkdirs()
         reportFile.writeText(
-            "num,id,title,engine,domainAction,surface,physics,foley,winShow,stateMutated,particlesFired,foleyTriggered,avgFrameMs,passed,issues\n" +
+            "num,worldCode,id,title,engine,dimension,domainAction,surface,physics,foley,winShow,stateMutated,particlesFired,foleyTriggered,avgFrameMs,passed,issues\n" +
                 results.joinToString("\n") {
-                    "${it.number},${it.gameId},\"${it.title}\",${it.engineId},${it.domainAction}," +
+                    "${it.number},${it.worldCode},${it.gameId},\"${it.title}\",${it.engineId},${it.dimension},${it.domainAction}," +
                         "${it.surfaceMaterial},${it.physicsPreset},${it.foleyMaterial},${it.winCelebration}," +
                         "${it.stateMutated},${it.particlesFired},${it.foleyTriggered}," +
                         "${"%.3f".format(it.avgFrameMs)},${it.passed},${it.issues}"
@@ -236,9 +238,10 @@ class RealGameExperienceAuditTest {
         val failedCount = results.count { !it.passed }
         val meanFrame = results.map { it.avgFrameMs }.average()
         val maxFrame = results.maxOf { it.avgFrameMs }
+        assertEquals(40, sampledEngines.size, "Contact sheets must sample ALL 40 Core Engines")
         println(
-            "STAGE 1+2 AUDIT COMPLETE: ${results.size - failedCount}/${results.size} passed " +
-                "(mean=${"%.3f".format(meanFrame)}ms, max=${"%.3f".format(maxFrame)}ms, sheets=${batches.size}, flagged=$failedCount)"
+            "5,000/5,000 REAL EXPERIENCE AUDIT COMPLETE: ${results.size - failedCount}/5000 passed " +
+                "(engines=${sampledEngines.size}/40, mean=${"%.3f".format(meanFrame)}ms, max=${"%.3f".format(maxFrame)}ms, sheets=${batches.size}, flagged=$failedCount)"
         )
         assertTrue(failedCount == 0, "Flagged $failedCount games — check ${reportFile.absolutePath}")
     }

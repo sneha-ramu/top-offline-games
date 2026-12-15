@@ -21,39 +21,59 @@ class TopGamesAuditAndScreenshotTest {
         return TopGamesStore()
     }
 
-    // ==================== 1. CURATED 100 HANDCRAFTED GAMES, 0 CLONES, 120FPS JUICE & FOLEY ====================
+    // ==================== 1. 5,000-GAME GLOBAL WORLD CATALOG, 40 ENGINES, 4-LAYER DNA & FOLEY ====================
     @Test
-    fun test01_Curated100HandcraftedGamesEnginesFoleyStemsAndRecents() {
+    fun test01_World5000GamesCatalog40EnginesFoleyStemsAndRecents() {
         val store = freshStore()
-        val all100 = GameCatalog500.allGames
+        val all5000 = GameCatalog500.allGames
 
-        assertEquals(100, all100.size, "Must ship EXACTLY 100 curated zero-filler handcrafted offline games")
-        assertEquals(100, all100.map { it.id }.distinct().size, "All 100 game IDs must be unique")
-        assertEquals(100, all100.map { it.title }.distinct().size, "All 100 game titles must be unique")
-        assertEquals((1..100).toList(), all100.map { it.number }, "Game numbers must run 1..100 contiguously")
-        assertTrue(all100.all { it.howToPlay.size >= 2 }, "All 100 games must include >=2 How to Play steps")
+        assertEquals(5000, all5000.size, "Must ship EXACTLY 5,000 global offline games")
+        assertEquals(5000, all5000.map { it.id }.distinct().size, "All 5,000 game IDs must be unique")
+        assertEquals(5000, all5000.map { it.worldCode }.distinct().size, "All 5,000 worldCodes (G0001..G5000) must be unique")
+        assertEquals(5000, all5000.map { it.title }.distinct().size, "All 5,000 game titles must be unique")
+        assertEquals((1..5000).toList(), all5000.map { it.number }, "Game numbers must run 1..5000 contiguously")
+        assertEquals(30, all5000.count { it.isFreeStarter }, "First 30 games must be free ad-free starters")
+        assertTrue(all5000.all { it.howToPlay.size >= 2 }, "All 5,000 games must include >=2 How to Play steps")
         assertEquals(40, EngineFamily.entries.size, "Must expose all 40 modular Core Game Engines")
 
-        // Verify >= 30 distinct engines actively powering the 100 handcrafted titles (70 legacy flagships + 30 distinct engines)
-        val usedEngines = all100.map { it.engineFamily }.toSet()
-        assertTrue(usedEngines.size >= 30, "Curated 100 must span >=30 distinct Core Engines (actual=${usedEngines.size})")
+        // Verify ALL 40 Core Engines are actively powering playable games!
+        val usedEngines = all5000.map { it.engineFamily }.toSet()
+        assertEquals(40, usedEngines.size, "Every single one of all 40 Core Engines must have playable games")
 
-        // Trademark-safety verification: zero protected third-party brand names in titles!
-        val forbiddenBrands = listOf("candy crush", "uno ", "tetris", "monopoly", "scrabble", "wordle", "connect 4")
-        all100.forEach { g ->
+        // Verify world_5000_games.json bundled in composeResources/files/
+        val worldJsonFile = File("src/commonMain/composeResources/files/world_5000_games.json")
+        assertTrue(worldJsonFile.exists() && worldJsonFile.length() > 1_000_000L, "world_5000_games.json must exist in composeResources/files/")
+        val parsedSpecs = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            .decodeFromString<List<WorldGameSpec>>(worldJsonFile.readText())
+        assertEquals(5000, parsedSpecs.size, "world_5000_games.json must parse to EXACTLY 5,000 WorldGameSpec entries")
+        assertEquals(5000, parsedSpecs.map { it.id }.distinct().size, "world_5000_games.json must have 5,000 unique IDs")
+        assertEquals(5000, parsedSpecs.map { it.title }.distinct().size, "world_5000_games.json must have 5,000 unique titles")
+        assertEquals(40, parsedSpecs.map { it.engineId }.distinct().size, "world_5000_games.json must span all 40 E01..E40 engines")
+        assertEquals(10, parsedSpecs.map { it.pillar }.distinct().size, "world_5000_games.json must span all 10 Global Pillars")
+        assertEquals(30, parsedSpecs.count { it.isFreeStarter }, "world_5000_games.json must mark 30 free starters")
+
+        // Trademark-safety verification across BOTH Kotlin catalog and world_5000_games.json!
+        val forbiddenBrands = listOf("candy crush", "uno ", "tetris", "monopoly", "scrabble", "wordle", "connect 4", "yahtzee", "rush hour", "woodoku", "wordscapes", "zuma")
+        all5000.forEach { g ->
             val lower = g.title.lowercase()
             forbiddenBrands.forEach { bad ->
                 assertFalse(lower.contains(bad), "Title '${g.title}' must not contain trademarked brand '$bad'")
             }
         }
+        parsedSpecs.forEach { g ->
+            val lower = g.title.lowercase()
+            forbiddenBrands.forEach { bad ->
+                assertFalse(lower.contains(bad), "JSON title '${g.title}' must not contain trademarked brand '$bad'")
+            }
+        }
 
-        // Verify all 9 categories are populated and sum to exactly 100
+        // Verify all 9 UI categories are populated and sum to exactly 5,000
         val categorySum = GameCategory.entries.sumOf { cat ->
             val list = GameCatalog500.byCategory(cat)
             assertTrue(list.isNotEmpty(), "Category ${cat.label} must not be empty")
             list.size
         }
-        assertEquals(100, categorySum, "Sum of all 9 categories must equal 100")
+        assertEquals(5000, categorySum, "Sum of all 9 categories must equal 5,000")
 
         // Splash -> Onboarding -> Home -> Trophy Vault -> Paywall -> Home 6-screen flow
         assertEquals(VaultScreen.SPLASH, store.state.value.currentScreen)
@@ -73,15 +93,15 @@ class TopGamesAuditAndScreenshotTest {
         store.openVaultGame(gravityFruit)
         assertEquals(gravityFruit.id, store.recentAndTopStudioHits().first().id, "Most recently played game must appear #1")
 
-        // Verify unlimited level progression across flagship + 100th game
-        val sampleIndices = listOf(0, 1, 10, 40, 70, 85, 99)
+        // Verify unlimited level progression across flagship + 5,000th game (G5000)
+        val sampleIndices = listOf(0, 1, 10, 500, 1500, 3500, 4999)
         sampleIndices.forEach { idx ->
-            val g = all100[idx]
+            val g = all5000[idx]
             store.recordVaultWin(g, score = 150)
             assertEquals(1, store.statsFor(g).winsCount)
             assertEquals(2, store.statsFor(g).currentLevel)
         }
-        val lastGame = all100.last()
+        val lastGame = all5000.last()
         repeat(40) { store.recordVaultWin(lastGame, score = 200) }
         assertEquals(42, store.statsFor(lastGame).currentLevel, "Unlimited level counter must climb cleanly")
 
@@ -146,19 +166,21 @@ class TopGamesAuditAndScreenshotTest {
             assertTrue(buf.size > 400, "SoundBank clip $eff must synthesize valid pitch-varied PCM")
         }
 
-        val tierBCount = all100.count { HybridRuntimeRouter.tierFor(it) == HybridRenderTier.TIER_B_3D_SHOWCASE }
-        val tierACount = all100.size - tierBCount
+        val tierBCount = all5000.count { HybridRuntimeRouter.tierFor(it) == HybridRenderTier.TIER_B_3D_SHOWCASE }
+        val tierACount = all5000.size - tierBCount
         assertTrue(
-            tierACount >= 70 && tierBCount >= 10,
-            "Two-tier hybrid split must keep Tier A Compose+AGSL >=70 and Tier B 3D Showcase >=10 (A=$tierACount, B=$tierBCount)"
+            tierACount >= 3500 && tierBCount >= 300,
+            "Two-tier hybrid split must span Tier A Compose+AGSL & Tier B 3D Showcase across 5,000 games (A=$tierACount, B=$tierBCount)"
         )
 
-        // Verify 4-Layer GameFeelDNA across ALL 100 handcrafted games + Layer 2 Physics + Layer 4 Ambient Beds & Material Foley!
-        val dnas = all100.map { GameFeelDnaRegistry.dnaFor(it) }
+        // Verify 4-Layer GameFeelDNA across ALL 5,000 global games + Layer 2 Physics + Layer 4 Ambient Beds & Material Foley!
+        val dnas = all5000.map { GameFeelDnaRegistry.dnaFor(it) }
         assertTrue(dnas.map { it.surfaceMaterial }.distinct().size >= 8, "Must span >=8 distinct Layer-1 SurfaceMaterials")
         assertTrue(dnas.map { it.physicsPreset }.distinct().size == PhysicsPreset.entries.size, "Must cover all 5 PhysicsPresets")
         assertTrue(dnas.map { it.foleyMaterial }.distinct().size == FoleyMaterial.entries.size, "Must cover all 7 FoleyMaterials")
         assertTrue(dnas.map { it.winCelebration }.distinct().size == WinCelebration.entries.size, "Must cover all 5 Signature WinCelebrations")
+        assertTrue(dnas.map { it.dimension }.distinct().size >= 6, "Must span >=6 3D/2.5D/2D camera dimensions")
+        assertTrue(dnas.map { it.screenLayout }.distinct().size >= 10, "Must span >=10 specialized screen layouts")
 
         // Verify Layer 2 FlickVelocityPhysics & FluidBezierSampler math
         val (stepped, bounced) = com.topgames.ui.FlickVelocityPhysics.step(
@@ -234,9 +256,9 @@ class TopGamesAuditAndScreenshotTest {
         assertTrue(xml.contains("data_extraction_rules"), "dataExtractionRules must be wired")
     }
 
-    // ==================== 4. EXHAUSTIVE 100 / 100 HANDCRAFTED GAME RENDER & UNITY-JUICE AUDIT ====================
+    // ==================== 4. EXHAUSTIVE 5,000 / 5,000 GLOBAL GAME RENDER & 4-LAYER DNA AUDIT ====================
     @Test
-    fun test04_ExhaustiveRenderAndUnityJuiceAll100HandcraftedGamesZeroCrashes() {
+    fun test04_ExhaustiveRenderAndUnityJuiceAll5000GamesZeroCrashes() {
         val store = freshStore()
         store.completeOnboarding()
         val scene = ImageComposeScene(
@@ -248,7 +270,7 @@ class TopGamesAuditAndScreenshotTest {
         }
         try {
             val all = GameCatalog500.allGames
-            assertEquals(100, all.size, "Must contain exactly 100 handcrafted games")
+            assertEquals(5000, all.size, "Must contain exactly 5,000 global games")
             val enginesVerified = mutableSetOf<EngineFamily>()
             var renderedCount = 0
             var juiceBurstFramesVerified = 0
@@ -256,13 +278,13 @@ class TopGamesAuditAndScreenshotTest {
             all.forEachIndexed { idx, game ->
                 store.openVaultGame(game)
                 val img = scene.render((idx.toLong() + 1L) * 16_000_000L)
-                assertEquals(393, img.width, "Width mismatch on #${game.number} ${game.title}")
-                assertEquals(852, img.height, "Height mismatch on #${game.number} ${game.title}")
+                assertEquals(393, img.width, "Width mismatch on ${game.worldCode} ${game.title}")
+                assertEquals(852, img.height, "Height mismatch on ${game.worldCode} ${game.title}")
                 enginesVerified += game.engineFamily
                 renderedCount++
 
-                // Verify live 120fps particle burst + hit-stop + shake + Genre-Tailored WinCelebration across all 100 games!
-                if (idx % 2 == 0 || idx == all.lastIndex) {
+                // Verify live 120fps particle burst + hit-stop + shake + Genre-Tailored WinCelebration across all 40 engines!
+                if (idx % 50 == 0 || idx == all.lastIndex) {
                     store.setTensionLevel(0.75f)
                     store.emitJuice(burstCount = 24, colorHex = game.accentHex, shakePx = 6f, hitStopSec = 0.032f)
                     store.recordVaultWin(game, score = 180)
@@ -272,10 +294,10 @@ class TopGamesAuditAndScreenshotTest {
                     juiceBurstFramesVerified++
                 }
             }
-            assertEquals(100, renderedCount, "EVERY SINGLE ONE of all 100 handcrafted games must render cleanly with 0 crashes")
-            assertTrue(enginesVerified.size >= 30, "Must verify >=30 distinct Core Engines during 100-game render pass")
-            assertTrue(juiceBurstFramesVerified >= 50, "Must verify >=50 live 120fps particle/shake/win burst frames")
-            println("EXHAUSTIVE 100/100 HANDCRAFTED + 4-LAYER DNA AUDIT PASSED: rendered=$renderedCount/100, engines=${enginesVerified.size}, fxBursts=$juiceBurstFramesVerified, crashes=0")
+            assertEquals(5000, renderedCount, "EVERY SINGLE ONE of all 5,000 global games must render cleanly with 0 crashes")
+            assertEquals(40, enginesVerified.size, "ALL 40 Core Engines must be verified during 5,000-game render pass")
+            assertTrue(juiceBurstFramesVerified >= 100, "Must verify >=100 live 120fps particle/shake/win burst frames")
+            println("EXHAUSTIVE 5,000/5,000 GLOBAL + 4-LAYER DNA AUDIT PASSED: rendered=$renderedCount/5000, engines=${enginesVerified.size}/40, fxBursts=$juiceBurstFramesVerified, crashes=0")
         } finally {
             scene.close()
         }

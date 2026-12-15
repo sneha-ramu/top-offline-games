@@ -1,9 +1,7 @@
 package com.topgames.core
 
 /**
- * Modular Core Game Engines powering our curated 100-Game Zero-Filler Flagship Suite:
- * - #1–#70: Individually handcrafted flagship screens (LEGACY_FLAGSHIP)
- * - #71–#100: 30 genuinely distinct standalone game mechanics (zero reskins, zero filler)
+ * 40 Modular Core Game Engines powering all 5,000 Global Offline Games.
  */
 enum class EngineFamily {
     LEGACY_FLAGSHIP,
@@ -67,7 +65,17 @@ data class VaultGame(
     val isQuick2Min: Boolean = false,
     val isKidsSafe: Boolean = false,
     val isBrainteaser: Boolean = false,
-    val howToPlay: List<String> = emptyList()
+    val howToPlay: List<String> = emptyList(),
+    // 5,000-Game World Catalog + 4-Layer GameFeelDNA metadata
+    val worldCode: String = "G${number.toString().padStart(4, '0')}",
+    val worldEngineId: String = engineFamily.name,
+    val pillar: String = category.label,
+    val dimension: String = "2.5D_Tilt",
+    val cameraTiltDeg: Float = 12f,
+    val shaderPreset: String = "WOOD_SPECULAR",
+    val gesturePhysics: String = "MAGNETIC_LIFT_SNAP",
+    val screenLayout: String = "CLASSIC_BOARD",
+    val isFreeStarter: Boolean = number <= 30
 )
 
 object GameCatalog500 {
@@ -92,16 +100,49 @@ object GameCatalog500 {
         else -> GameMusicProfile.LOGIC_LOFI
     }
 
+    private fun layoutForLegacy(g: GameId): String = when (g) {
+        GameId.CHESS_BOT -> "DUAL_CLOCK_BOARD"
+        GameId.LUDO_RACE, GameId.SNAKES_LADDERS -> "FOUR_CORNER_PODS"
+        GameId.AIR_HOCKEY_2P, GameId.TANK_BATTLE_2P, GameId.SUMO_RING_2P -> "SPLIT_2P_HUD"
+        GameId.SUDOKU_CLASSIC, GameId.MINI_SUDOKU_6X6, GameId.KAKURO_SUMS -> "NUMPAD_LOGIC_HUD"
+        GameId.KLONDIKE_SOLITAIRE, GameId.SPIDER_SOLITAIRE, GameId.FREECELL_SOLITAIRE, GameId.TRIPEAKS_SOLITAIRE -> "FELT_TABLE_HUD"
+        GameId.LIQUID_SORT -> "CLEAN_TUBE_STAGE"
+        GameId.POOL_8_BALL, GameId.CARROM_FLICK -> "STRIKER_SLIDER_HUD"
+        GameId.WORD_SEARCH, GameId.LETTER_WHEEL, GameId.SPELLING_HIVE -> "LETTER_WHEEL_HUD"
+        GameId.FIVE_LETTER_GUESS, GameId.MINI_CROSSWORD -> "QWERTY_TILE_HUD"
+        else -> "CLASSIC_BOARD"
+    }
+
+    private fun dimensionForLegacy(g: GameId): Pair<String, Float> = when (g.category) {
+        GameCategory.BOARD_BOT -> "3D_PBR" to 20f
+        GameCategory.CARDS_ARCADE -> "2.5D_Felt" to 12f
+        GameCategory.PARTY_PHYSICS -> "2.5D_Arena" to 10f
+        GameCategory.ACTION_ARCADE -> "2D_Neon" to 0f
+        GameCategory.LOGIC_GRID, GameCategory.WORD_CIPHER -> "2D_Paper" to 0f
+        GameCategory.ANTISTRESS_ZEN -> "3D_PBR" to 14f
+        else -> if (g == GameId.LIQUID_SORT) "2D_Shader" to 0f else "2.5D_Tilt" to 10f
+    }
+
+    private fun shaderForLegacy(g: GameId): String = when (g.category) {
+        GameCategory.BOARD_BOT -> "WOOD_SPECULAR"
+        GameCategory.CARDS_ARCADE -> "FOIL_SHIMMER"
+        GameCategory.PARTY_PHYSICS, GameCategory.ACTION_ARCADE -> "NEON_RIPPLE"
+        GameCategory.LOGIC_GRID, GameCategory.WORD_CIPHER -> "INK_RIPPLE"
+        else -> if (g == GameId.LIQUID_SORT) "LIQUID_WAVE" else "FOIL_SHIMMER"
+    }
+
     /**
-     * Quality-First Curated Catalog: EXACTLY 100 Handcrafted, 100%-Distinct Offline Games
-     * (#1–#70 flagship handcrafted screens + #71–#100 distinct standalone engines).
-     * Zero reskins, zero filler, unlimited procedural levels in every game!
+     * Complete 5,000-Game Global World Catalog (`G0001`..`G5000`):
+     *  - #1–#70    : Individually Handcrafted Flagship Games (with #1–#30 Free Starters!)
+     *  - #71–#100  : 30 Standalone Hero Engine Hits
+     *  - #101–#5000: 4,900 Global World Games across all 40 Core Engines & 10 Global Pillars
      */
     val allGames: List<VaultGame> by lazy {
-        val list = mutableListOf<VaultGame>()
+        val list = ArrayList<VaultGame>(5000)
 
-        // #1–#70: Individually Handcrafted Flagship Games
+        // #1–#70: Handcrafted Flagship Games
         GameId.entries.forEach { g ->
+            val (dim, tilt) = dimensionForLegacy(g)
             list += VaultGame(
                 id = g.id,
                 number = g.number,
@@ -119,20 +160,33 @@ object GameCatalog500 {
                 isQuick2Min = g.isQuick2Min,
                 isKidsSafe = g.isKidsSafe,
                 isBrainteaser = g.isBrainteaser,
-                howToPlay = g.howToPlaySteps()
+                howToPlay = g.howToPlaySteps(),
+                worldCode = "G${g.number.toString().padStart(4, '0')}",
+                worldEngineId = "LEGACY_${g.name}",
+                pillar = g.category.label,
+                dimension = dim,
+                cameraTiltDeg = tilt,
+                shaderPreset = shaderForLegacy(g),
+                screenLayout = layoutForLegacy(g),
+                isFreeStarter = g.number <= 30
             )
         }
 
-        // #71–#100: 30 Curated, Genuinely Distinct Standalone Engine Hits (Zero Reskins)
+        // #71–#100: 30 Standalone Hero Engine Hits
         list += CuratedFlagship100.buildDistinct30(startNum = list.size + 1)
 
-        list.toList()
+        // #101–#5000: 4,900 Global World Games across 40 Core Engines & 10 Pillars
+        val existingTitles = list.map { it.title }.toSet()
+        list += WorldCatalog5000.buildRemaining4900(startNum = list.size + 1, existingTitles = existingTitles)
+
+        list
     }
 
     private val byIdMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.id } }
+    private val byWorldCodeMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.worldCode } }
 
-    fun byId(id: String): VaultGame? = byIdMap[id]
-    fun fromId(id: String): VaultGame = byIdMap[id] ?: allGames.first()
+    fun byId(id: String): VaultGame? = byIdMap[id] ?: byWorldCodeMap[id]
+    fun fromId(id: String): VaultGame = byId(id) ?: allGames.first()
     fun fromLegacy(gameId: GameId): VaultGame = byIdMap[gameId.id] ?: allGames.first()
     fun byCategory(category: GameCategory): List<VaultGame> = allGames.filter { it.category == category }
     fun byTab(tab: VaultTab): List<VaultGame> = when (tab) {
