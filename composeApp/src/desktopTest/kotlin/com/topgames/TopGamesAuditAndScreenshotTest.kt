@@ -254,6 +254,13 @@ class TopGamesAuditAndScreenshotTest {
         assertTrue(xml.contains("""android:allowBackup="false""""), "allowBackup must be false")
         assertTrue(xml.contains("""android:usesCleartextTraffic="false""""), "usesCleartextTraffic must be false")
         assertTrue(xml.contains("data_extraction_rules"), "dataExtractionRules must be wired")
+
+        // Android 15+ & Google Play mandatory 16 KB page-size alignment guard
+        val cmakeTxt = File("../cpp_engine/CMakeLists.txt").readText()
+        assertTrue(cmakeTxt.contains("-Wl,-z,max-page-size=16384"), "CMake must enforce 16 KB ELF LOAD alignment")
+        val gradleTxt = File("build.gradle.kts").readText()
+        assertTrue(gradleTxt.contains("ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"), "Gradle CMake args must enable flexible 16 KB page sizes")
+        assertTrue(gradleTxt.contains("useLegacyPackaging = false"), "jniLibs must disable legacy packaging for 16 KB ZIP alignment")
     }
 
     // ==================== 4. EXHAUSTIVE 5,000 / 5,000 GLOBAL GAME RENDER & 4-LAYER DNA AUDIT ====================

@@ -31,7 +31,11 @@ target_compile_options(topgames_native PRIVATE
 )
 
 if(NOT APPLE)
-    target_link_options(topgames_native PRIVATE -Wl,--gc-sections)
+    target_link_options(topgames_native PRIVATE
+        -Wl,--gc-sections
+        -Wl,-z,max-page-size=16384
+        -Wl,-z,common-page-size=16384
+    )
 endif()
 
 if(ANDROID)

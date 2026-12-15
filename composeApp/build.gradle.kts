@@ -91,15 +91,35 @@ android {
     namespace = "com.sneha.topofflinegames"
     compileSdk = 35
 
+    val androidSdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
+    val ndkDir = file("$androidSdkDir/ndk")
+    val hasAndroidNdk = ndkDir.exists() && (ndkDir.listFiles()?.isNotEmpty() == true)
+
     defaultConfig {
         applicationId = "com.sneha.topofflinegames"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+
+        if (hasAndroidNdk) {
+            externalNativeBuild {
+                cmake {
+                    // Android 15+ & Google Play mandatory 16 KB ELF page-size alignment
+                    arguments += listOf(
+                        "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                        "-DANDROID_STL=c++_static"
+                    )
+                }
+            }
+        }
     }
 
     packaging {
+        jniLibs {
+            // Package .so uncompressed at 16 KB ZIP boundary offsets for Android 15+ devices
+            useLegacyPackaging = false
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -117,9 +137,6 @@ android {
     }
 
     // Conditionally compile native C++17 rigid-body physics & audio mixer when Android NDK is installed
-    val androidSdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
-    val ndkDir = file("$androidSdkDir/ndk")
-    val hasAndroidNdk = ndkDir.exists() && (ndkDir.listFiles()?.isNotEmpty() == true)
     if (hasAndroidNdk) {
         externalNativeBuild {
             cmake {
