@@ -24,6 +24,7 @@ expect class VaultSoundEngine() {
 
 expect fun currentEpochDay(): Long
 expect fun currentEpochMillis(): Long
+expect fun shareChallengeText(title: String, message: String): Boolean
 
 enum class VaultScreen {
     SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL, TROPHY_VAULT
@@ -235,10 +236,21 @@ class TopGamesStore(
     }
 
     fun challengeFriendSeed(game: VaultGame = _state.value.activeVaultGame): String {
-        val level = statsFor(game).currentLevel
-        val raw = (game.number * 7919 + level * 104729 + currentEpochDay().toInt() * 31) and 0xFFFF
+        val outcome = _state.value.activeOutcome
+        val clearedLevel = outcome?.levelCleared ?: statsFor(game).currentLevel
+        val score = outcome?.scoreEarned ?: statsFor(game).bestScore.coerceAtLeast(250)
+        val raw = (game.number * 7919 + clearedLevel * 104729 + currentEpochDay().toInt() * 31) and 0xFFFF
         val code = "${game.worldCode}-${raw.toString(16).uppercase().padStart(4, '0')}"
-        showToast("Challenge Seed $code — Share with a friend offline!")
+        val shareTitle = "Challenge: ${game.title} (Lv.$clearedLevel)"
+        val shareMsg = buildString {
+            append("I just cleared Level $clearedLevel in ${game.title} with a score of $score in Top Offline Games!\n")
+            append("Think you can beat my score? Challenge code: $code\n")
+            append("Download & play 5,000 ad-free offline games: https://play.google.com/store/apps/details?id=com.sneha.topofflinegames")
+        }
+        val launched = shareChallengeText(shareTitle, shareMsg)
+        if (!launched) {
+            showToast("Challenge $code ready to share!")
+        }
         return code
     }
 

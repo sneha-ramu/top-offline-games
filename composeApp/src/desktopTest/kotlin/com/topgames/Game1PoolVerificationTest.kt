@@ -204,5 +204,28 @@ class Game1PoolVerificationTest {
             store.completeOnboarding()
             store.openHome()
         }
+
+        // 6. Art-Deco 3-Star Victory Card over Star Blaster Wing (verifies zero premature Lv jump & sleek card!)
+        capture("g2_star_blaster_victory_artdeco", frameMs = 950L) { store ->
+            store.completeOnboarding()
+            val sb = GameCatalog500.allGames.first { it.engineFamily == EngineFamily.STAR_BLASTER }
+            store.openVaultGame(sb)
+            store.recordVaultWin(sb, score = 1280, message = "${sb.title} Wave 1 Cleared!")
+            val code = store.challengeFriendSeed(sb)
+            assertTrue(code.startsWith(sb.worldCode), "Challenge code must include worldCode")
+            val shared = DesktopVaultTestControl.lastSharedChallenge
+            assertNotNull(shared, "Challenge button must invoke native OS share hook")
+            assertTrue(shared.contains("play.google.com/store/apps/details?id=com.sneha.topofflinegames"), "Share message must include download link")
+            assertTrue(shared.contains("1280"), "Share message must include achieved score")
+        }
+
+        // 7. Polished Carrom Flick with flush corner pockets & Lv.2 championship coin ring
+        capture("g3_carrom_lv2_polished") { store ->
+            store.completeOnboarding()
+            val carrom = GameCatalog500.fromLegacy(GameId.CARROM_FLICK)
+            store.openVaultGame(carrom)
+            store.recordWin(GameId.CARROM_FLICK, score = 400)
+            store.advanceToNextLevel(carrom)
+        }
     }
 }

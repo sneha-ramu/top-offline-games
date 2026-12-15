@@ -58,6 +58,13 @@ import kotlin.random.Random
 // ==================== #51 AIR HOCKEY 2P / VS BOT (60FPS NEON RINK) ====================
 @Composable
 fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.AIR_HOCKEY_2P).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 51) }
+    val targetGoals = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> 5
+        com.topgames.core.DifficultyTier.MEDIUM, com.topgames.core.DifficultyTier.HARD -> 7
+        com.topgames.core.DifficultyTier.MASTER -> 9
+    }
     var vsBot by remember { mutableStateOf(true) }
     var p1Score by remember { mutableStateOf(0) }
     var p2Score by remember { mutableStateOf(0) }
@@ -78,8 +85,9 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
         puckX = 0.5f
         puckY = if (towardBottom) 0.42f else 0.58f
         val rng = Random(currentEpochMillis().toInt() + p1Score * 17 + p2Score * 31)
-        puckVx = (rng.nextFloat() - 0.5f) * 0.016f
-        puckVy = if (towardBottom) 0.012f else -0.012f
+        val spdBoost = 1f + levelProfile.aiStrength * 0.25f
+        puckVx = (rng.nextFloat() - 0.5f) * 0.016f * spdBoost
+        puckVy = (if (towardBottom) 0.012f else -0.012f) * spdBoost
     }
 
     fun resetHockey(bot: Boolean = vsBot) {
@@ -97,17 +105,17 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
         val puckR = 0.036f
         val padR = 0.072f
         val hitDist = puckR + padR
+        val botMaxSpd = 0.017f + levelProfile.aiStrength * 0.022f
         while (!done) {
             delay(16L)
             if (goalFlash > 0) goalFlash--
 
-            // Smart AI Bot paddle tracking on top half
+            // Smart AI Bot paddle tracking scaled cleanly across Easy -> Medium -> Hard -> Master!
             if (vsBot) {
-                val targetX = if (puckY < 0.55f) puckX else 0.5f + (puckX - 0.5f) * 0.45f
+                val targetX = if (puckY < 0.56f) puckX else 0.5f + (puckX - 0.5f) * 0.45f
                 val targetY = if (puckY < 0.44f && puckY > 0.10f) (puckY - 0.03f).coerceIn(0.09f, 0.43f) else 0.14f
-                val maxSpd = 0.024f
-                p2X = (p2X + (targetX - p2X).coerceIn(-maxSpd, maxSpd)).coerceIn(padR, 1f - padR)
-                p2Y = (p2Y + (targetY - p2Y).coerceIn(-maxSpd * 0.8f, maxSpd * 0.8f)).coerceIn(padR, 0.46f)
+                p2X = (p2X + (targetX - p2X).coerceIn(-botMaxSpd, botMaxSpd)).coerceIn(padR, 1f - padR)
+                p2Y = (p2Y + (targetY - p2Y).coerceIn(-botMaxSpd * 0.82f, botMaxSpd * 0.82f)).coerceIn(padR, 0.46f)
             }
 
             // Advance puck
@@ -116,9 +124,9 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
             var nvx = puckVx * 0.996f
             var nvy = puckVy * 0.996f
 
-            // Side wall bounce
-            if (nx < puckR) { nx = puckR; nvx = abs(nvx); store.playTap() }
-            if (nx > 1f - puckR) { nx = 1f - puckR; nvx = -abs(nvx); store.playTap() }
+            // Side wall bounce with authentic rail thud
+            if (nx < puckR) { nx = puckR; nvx = abs(nvx); store.playCushionThud() }
+            if (nx > 1f - puckR) { nx = 1f - puckR; nvx = -abs(nvx); store.playCushionThud() }
 
             // Goal check (middle 34% of top & bottom walls)
             val inGoalMouth = nx in 0.33f..0.67f
@@ -127,9 +135,10 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                     p1Score++
                     goalFlash = 14
                     store.playGood()
-                    if (p1Score >= 7) {
+                    if (p1Score >= targetGoals) {
                         done = true
-                        store.recordWin(GameId.AIR_HOCKEY_2P, 260, if (vsBot) "Air Hockey Champion!" else "Blue (P1) Wins!")
+                        val reward = ((320 + (targetGoals - p2Score).coerceAtLeast(1) * 40) * levelProfile.rewardMultiplier).roundToInt()
+                        store.recordWin(GameId.AIR_HOCKEY_2P, reward, if (vsBot) "Air Hockey Lv.$currentLevel Champion!" else "Blue (P1) Wins!")
                     } else servePuck(false)
                     continue
                 } else {
@@ -2095,30 +2104,50 @@ private data class CarromDisc(val id: Int, val x: Float, val y: Float, val vx: F
 
 @Composable
 fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
-    fun initCarrom(): List<CarromDisc> {
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.CARROM_FLICK).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 59) }
+
+    fun initCarrom(lv: Int = currentLevel): List<CarromDisc> {
         val list = mutableListOf(
-            CarromDisc(0, 0.5f, 0.80f, 0f, 0f, Color(0xFF38BDF8)), // Striker
+            CarromDisc(0, 0.5f, 0.80f, 0f, 0f, Color(0xFF38BDF8)), // Acrylic Striker
             CarromDisc(1, 0.5f, 0.50f, 0f, 0f, Color(0xFFDC2626), isQueen = true) // Red Queen
         )
-        for (i in 0 until 6) {
+        val innerCount = 6
+        for (i in 0 until innerCount) {
             val ang = i * 60.0 * PI / 180.0
-            list += CarromDisc(i + 2, 0.5f + cos(ang).toFloat() * 0.085f, 0.5f + sin(ang).toFloat() * 0.085f, 0f, 0f, if (i % 2 == 0) Color(0xFFFFFBEB) else Color(0xFF1E293B))
+            list += CarromDisc(i + 2, 0.5f + cos(ang).toFloat() * 0.082f, 0.5f + sin(ang).toFloat() * 0.082f, 0f, 0f, if (i % 2 == 0) Color(0xFFFFFBEB) else Color(0xFF1E293B))
+        }
+        // Higher levels add outer championship coin rings (10 coins on Lv.2+, 12 coins on Lv.4+)
+        if (lv >= 2) {
+            val outerCount = if (lv >= 4) 6 else 4
+            for (k in 0 until outerCount) {
+                val ang = (k * (360.0 / outerCount) + 30.0) * PI / 180.0
+                list += CarromDisc(
+                    8 + k,
+                    0.5f + cos(ang).toFloat() * 0.162f,
+                    0.5f + sin(ang).toFloat() * 0.162f,
+                    0f, 0f,
+                    if (k % 2 == 0) Color(0xFF1E293B) else Color(0xFFFFFBEB)
+                )
+            }
         }
         return list
     }
 
-    var discs by remember { mutableStateOf(initCarrom()) }
-    var strikerPos by remember { mutableStateOf(0.5f) }
-    var shots by remember { mutableStateOf(0) }
-    var won by remember { mutableStateOf(false) }
+    var discs by remember(state.gameSessionKey) { mutableStateOf(initCarrom(currentLevel)) }
+    val totalCoins = remember(state.gameSessionKey) { discs.size - 1 }
+    var strikerPos by remember(state.gameSessionKey) { mutableStateOf(0.5f) }
+    var shots by remember(state.gameSessionKey) { mutableStateOf(0) }
+    var won by remember(state.gameSessionKey) { mutableStateOf(false) }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragCur by remember { mutableStateOf<Offset?>(null) }
 
-    val pockets = remember { listOf(0.06f to 0.06f, 0.94f to 0.06f, 0.06f to 0.94f, 0.94f to 0.94f) }
+    val pockets = remember { listOf(0.056f to 0.056f, 0.944f to 0.056f, 0.056f to 0.944f, 0.944f to 0.944f) }
     val moving = remember(discs) { discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } }
 
     LaunchedEffect(moving, won) {
         val rad = 0.036f
+        val pocketCaptureR = (0.068f * levelProfile.pocketForgiveness).coerceIn(0.056f, 0.076f)
         while (discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } && !won) {
             delay(16L)
             val list = discs.toMutableList()
@@ -2127,7 +2156,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                 var nx = d.x + d.vx; var ny = d.y + d.vy
                 var nvx = d.vx * 0.972f; var nvy = d.vy * 0.972f
                 if (hypot(nvx, nvy) < 0.0005f) { nvx = 0f; nvy = 0f }
-                    if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < 0.072f }) {
+                if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < pocketCaptureR }) {
                     if (d.id == 0) { nx = strikerPos; ny = 0.80f; nvx = 0f; nvy = 0f; store.playError() }
                     else { list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f); store.playPocketDrop(); continue }
                 }
@@ -2158,7 +2187,8 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
             discs = list
             if (list.drop(1).all { it.pocketed } && !won) {
                 won = true
-                store.recordWin(GameId.CARROM_FLICK, (300 - shots * 8).coerceAtLeast(100), "Carrom Board Cleared!")
+                val score = (((360 - shots * 8).coerceAtLeast(120)) * levelProfile.rewardMultiplier).roundToInt()
+                store.recordWin(GameId.CARROM_FLICK, score, "Carrom Lv.$currentLevel (${levelProfile.tier.label}) Cleared!")
             }
         }
         // Reset striker neatly onto baseline once stopped
@@ -2172,7 +2202,13 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Coins" to "${discs.drop(1).count { it.pocketed }}/7", "Shots" to "$shots", "Queen" to if (discs[1].pocketed) "Pocketed!" else "On Board"))
+        VaultStatBar(
+            listOf(
+                "Coins" to "${discs.drop(1).count { it.pocketed }}/$totalCoins",
+                "Shots" to "$shots",
+                "Tier" to "Lv.$currentLevel ${levelProfile.tier.label}"
+            )
+        )
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 370.dp)
@@ -2188,7 +2224,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(10.dp)
-                        .pointerInput(Unit) {
+                        .pointerInput(state.gameSessionKey) {
                             detectDragGestures(
                                 onDragStart = { if (!latestMoving && !won) { dragStart = it; dragCur = it } },
                                 onDrag = { ch, _ -> ch.consume(); if (dragStart != null) dragCur = ch.position },
@@ -2198,7 +2234,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                                         val dx = (s.x - e.x) / size.width; val dy = (s.y - e.y) / size.height
                                         if (hypot(dx, dy) > 0.02f) {
                                             discs = discs.map { if (it.id == 0) it.copy(vx = dx * 0.11f, vy = dy * 0.11f) else it }
-                                            shots++; store.playClack()
+                                            shots++; store.playBilliardClack(0.72)
                                         }
                                     }
                                 },
@@ -2241,10 +2277,21 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.18f, h * by))
                         drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.82f, h * by))
                     }
-                    // Recessed Dark Corner Pockets with Leather Rim
+                    // 4 Sleek Flush Recessed Corner Pockets with Brushed Bronze Rim (matching 8-Ball Pool craft!)
                     pockets.forEach { (px, py) ->
-                        drawCircle(Color(0xFF451A03), radius = w * 0.072f, center = Offset(px * w, py * h))
-                        drawCircle(Color(0xFF090D16), radius = w * 0.062f, center = Offset(px * w, py * h))
+                        val pc = Offset(px * w, py * h)
+                        val pr = w * 0.054f
+                        drawCircle(Color(0xFF2C1407), radius = pr * 1.12f, center = pc)
+                        drawCircle(Color(0xFFD99B38).copy(alpha = 0.58f), radius = pr * 1.12f, center = pc, style = Stroke(1.4f))
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Color(0xFF030508), Color(0xFF0B0F17), Color(0xFF1F120A)),
+                                center = Offset(pc.x + pr * 0.10f, pc.y + pr * 0.10f),
+                                radius = pr
+                            ),
+                            radius = pr,
+                            center = pc
+                        )
                     }
 
                     val s = dragStart; val e = dragCur
@@ -2258,7 +2305,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         val minB = w * 0.07f; val maxB = w * 0.93f
                         val tx = if (ux > 0.001f) (maxB - pt.x) / ux else if (ux < -0.001f) (minB - pt.x) / ux else 9999f
                         val ty = if (uy > 0.001f) (maxB - pt.y) / uy else if (uy < -0.001f) (minB - pt.y) / uy else 9999f
-                        val maxReach = if (s != null && e != null) len * 2.2f else w * 0.28f
+                        val maxReach = (if (s != null && e != null) len * 2.2f else w * 0.28f) * levelProfile.aimGuideScale
                         val tWall = minOf(tx, ty, maxReach).coerceAtLeast(10f)
                         val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
                         drawLine(
@@ -2268,11 +2315,11 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                             strokeWidth = if (s != null) 3.5f else 2.2f,
                             pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
                         )
-                        // Wall reflection bounce ray
-                        if (s != null && tWall < len * 2.15f) {
+                        // Wall reflection bounce ray on Easy/Medium tiers
+                        if (s != null && levelProfile.aimGuideScale >= 0.72f && tWall < len * 2.15f) {
                             val rux = if (tx <= ty) -ux else ux
                             val ruy = if (ty < tx) -uy else uy
-                            val reflLen = (w * 0.28f)
+                            val reflLen = (w * 0.28f) * levelProfile.aimGuideScale
                             drawLine(
                                 VaultPalette.Gold.copy(alpha = 0.90f),
                                 hit,

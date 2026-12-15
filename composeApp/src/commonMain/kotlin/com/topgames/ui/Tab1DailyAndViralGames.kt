@@ -1205,11 +1205,24 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
             0xFFA855F7, 0xFFEC4899, 0xFF14B8A6
         )
     }
-    var level by remember { mutableStateOf(store.statsFor(GameId.LIQUID_SORT).currentLevel) }
-    val numColors = (2 + (level - 1)).coerceIn(2, 6)
+    val sessionKey = state.gameSessionKey
+    var level by remember(sessionKey) { mutableStateOf(store.statsFor(GameId.LIQUID_SORT).currentLevel.coerceAtLeast(1)) }
+    val levelProfile = remember(level) { com.topgames.core.InfiniteLevelDifficulty.forLevel(level, gameNumber = 3) }
+    val numColors = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> (3 + (level - 1) / 2).coerceIn(3, 4)
+        com.topgames.core.DifficultyTier.MEDIUM -> 5
+        com.topgames.core.DifficultyTier.HARD -> 6
+        com.topgames.core.DifficultyTier.MASTER -> 7
+    }
 
     fun buildVials(lvl: Int): List<List<Int>> {
-        val colors = (2 + (lvl - 1)).coerceIn(2, 6)
+        val prof = com.topgames.core.InfiniteLevelDifficulty.forLevel(lvl, gameNumber = 3)
+        val colors = when (prof.tier) {
+            com.topgames.core.DifficultyTier.EASY -> (3 + (lvl - 1) / 2).coerceIn(3, 4)
+            com.topgames.core.DifficultyTier.MEDIUM -> 5
+            com.topgames.core.DifficultyTier.HARD -> 6
+            com.topgames.core.DifficultyTier.MASTER -> 7
+        }
         val r = Random(lvl * 317 + 41)
         var filled: List<List<Int>>
         var guard = 0
@@ -1221,12 +1234,12 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
         return filled + listOf(emptyList(), emptyList())
     }
 
-    var vials by remember(level) { mutableStateOf(buildVials(level)) }
-    var history by remember(level) { mutableStateOf<List<List<List<Int>>>>(emptyList()) }
-    var selectedIdx by remember(level) { mutableStateOf<Int?>(null) }
-    var moves by remember(level) { mutableStateOf(0) }
-    var activePour by remember(level) { mutableStateOf<LiquidPourAnim?>(null) }
-    val pourProgress = remember(level) { Animatable(0f) }
+    var vials by remember(level, sessionKey) { mutableStateOf(buildVials(level)) }
+    var history by remember(level, sessionKey) { mutableStateOf<List<List<List<Int>>>>(emptyList()) }
+    var selectedIdx by remember(level, sessionKey) { mutableStateOf<Int?>(null) }
+    var moves by remember(level, sessionKey) { mutableStateOf(0) }
+    var activePour by remember(level, sessionKey) { mutableStateOf<LiquidPourAnim?>(null) }
+    val pourProgress = remember(level, sessionKey) { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
     val inf = rememberInfiniteTransition(label = "liquidWave")

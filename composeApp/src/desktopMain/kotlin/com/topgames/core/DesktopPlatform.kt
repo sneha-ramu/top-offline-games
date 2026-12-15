@@ -10,9 +10,13 @@ import kotlin.concurrent.thread
 object DesktopVaultTestControl {
     @Volatile var inMemoryOnlyForTests: Boolean = false
     @Volatile var muteAudioForTests: Boolean = false
+    @Volatile var lastSharedChallenge: String? = null
     private var cache: String? = null
 
-    fun clearMemory() { cache = null }
+    fun clearMemory() {
+        cache = null
+        lastSharedChallenge = null
+    }
     internal fun read(): String? = cache
     internal fun write(v: String) { cache = v }
 }
@@ -180,3 +184,13 @@ actual class VaultSoundEngine actual constructor() {
 
 actual fun currentEpochDay(): Long = java.time.LocalDate.now().toEpochDay()
 actual fun currentEpochMillis(): Long = System.currentTimeMillis()
+
+actual fun shareChallengeText(title: String, message: String): Boolean {
+    DesktopVaultTestControl.lastSharedChallenge = message
+    if (DesktopVaultTestControl.inMemoryOnlyForTests) return true
+    return runCatching {
+        val selection = java.awt.datatransfer.StringSelection(message)
+        java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(selection, selection)
+        true
+    }.getOrDefault(false)
+}

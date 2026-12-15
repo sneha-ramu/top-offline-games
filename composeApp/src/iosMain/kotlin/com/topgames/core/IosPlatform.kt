@@ -118,3 +118,18 @@ actual class VaultSoundEngine actual constructor() {
 
 actual fun currentEpochDay(): Long = (NSDate().timeIntervalSince1970 / 86400.0).toLong()
 actual fun currentEpochMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
+
+actual fun shareChallengeText(title: String, message: String): Boolean {
+    return runCatching {
+        platform.UIKit.UIPasteboard.generalPasteboard.string = message
+        val rootVc = platform.UIKit.UIApplication.sharedApplication.keyWindow?.rootViewController
+        if (rootVc != null) {
+            val activityVc = platform.UIKit.UIActivityViewController(
+                activityItems = listOf(message),
+                applicationActivities = null
+            )
+            rootVc.presentViewController(activityVc, animated = true, completion = null)
+        }
+        true
+    }.getOrDefault(false)
+}

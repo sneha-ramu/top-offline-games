@@ -240,3 +240,19 @@ actual fun currentEpochDay(): Long {
 }
 
 actual fun currentEpochMillis(): Long = System.currentTimeMillis()
+
+actual fun shareChallengeText(title: String, message: String): Boolean {
+    val ctx = AndroidVaultContext.appContext ?: return false
+    return runCatching {
+        val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+            putExtra(android.content.Intent.EXTRA_TEXT, message)
+        }
+        val chooser = android.content.Intent.createChooser(sendIntent, title).apply {
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        ctx.startActivity(chooser)
+        true
+    }.getOrDefault(false)
+}

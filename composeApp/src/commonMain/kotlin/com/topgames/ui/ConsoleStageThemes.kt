@@ -501,19 +501,22 @@ fun ConsoleTopStageBar(
                         ) {
                             Text(
                                 world.worldName.uppercase(),
-                                fontSize = 9.sp,
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Black,
-                                letterSpacing = 0.6.sp,
+                                letterSpacing = 0.4.sp,
                                 color = world.pillAccent,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
-                            Text("•", fontSize = 9.sp, color = world.titleColor.copy(alpha = 0.45f))
+                            Text("•", fontSize = 8.5.sp, color = world.titleColor.copy(alpha = 0.45f))
                             Text(
                                 "LV.${stats.currentLevel}",
-                                fontSize = 9.5.sp,
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = world.titleColor.copy(alpha = 0.90f),
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),

@@ -243,7 +243,15 @@ private fun StauntonChessPiece(
 // ==================== #11 GRANDMASTER CHESS (VECTOR STAUNTON + WHITE/BLACK/2P + AI OPPONENT) ====================
 @Composable
 fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
-    val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.CHESS_BOT).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 11) }
+    val levelAutoSkill = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> BotSkillLevel.CASUAL
+        com.topgames.core.DifficultyTier.MEDIUM -> BotSkillLevel.CLUB
+        com.topgames.core.DifficultyTier.HARD,
+        com.topgames.core.DifficultyTier.MASTER -> BotSkillLevel.GRANDMASTER
+    }
+    val botSkill = if (currentLevel > 1) levelAutoSkill else BotSkillLevel.fromId(state.config.botSkillId)
     // 0 = Play White vs AI, 1 = Play Black vs AI, 2 = 2P Pass & Play
     var playMode by remember { mutableStateOf(0) }
     val vsBot = playMode != 2
@@ -254,7 +262,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
     var selected by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var lastMove by remember { mutableStateOf<ChessMove?>(null) }
     var botThinking by remember { mutableStateOf(false) }
-    var botNote by remember { mutableStateOf("Your move (White). Tap any white piece.") }
+    var botNote by remember { mutableStateOf("Lv.$currentLevel (${levelProfile.tier.label}) • Your move (White) vs ${botSkill.label} AI.") }
     var gameEnded by remember { mutableStateOf(false) }
 
     val legalAll = remember(board, whiteTurn) { ChessEngine.legalMoves(board, whiteTurn) }

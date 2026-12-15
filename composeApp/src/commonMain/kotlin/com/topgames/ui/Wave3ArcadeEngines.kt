@@ -227,17 +227,31 @@ private data class LaserBolt(val x: Float, val y: Float)
 @Composable
 fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
     val accent = Color(game.accentHex)
-    var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
+    val level = remember(game.id) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(level, game.number) { com.topgames.core.InfiniteLevelDifficulty.forLevel(level, game.number) }
     var running by remember(game.id) { mutableStateOf(false) }
     var score by remember(game.id) { mutableStateOf(0) }
     var shipX by remember(game.id) { mutableStateOf(0.5f) }
+    var won by remember(game.id) { mutableStateOf(false) }
+    var blasts by remember(game.id) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
 
     fun makeWave(lv: Int): List<SpaceEnemy> {
-        val cols = 6; val rows = (3 + (lv % 2)).coerceAtMost(4)
+        val cols = 6
+        val rows = when (levelProfile.tier) {
+            com.topgames.core.DifficultyTier.EASY -> 3
+            com.topgames.core.DifficultyTier.MEDIUM -> 4
+            com.topgames.core.DifficultyTier.HARD -> 4
+            com.topgames.core.DifficultyTier.MASTER -> 5
+        }
         val palette = listOf(accent, VaultPalette.Coral, VaultPalette.Gold, VaultPalette.Pink)
         return buildList {
             for (r in 0 until rows) for (c in 0 until cols) {
-                add(SpaceEnemy(0.14f + c * 0.144f, 0.10f + r * 0.085f, if (r == 0 && lv >= 2) 2 else 1, palette[(r + game.variantIndex) % palette.size]))
+                val hp = when {
+                    levelProfile.tier == com.topgames.core.DifficultyTier.MASTER && r <= 1 -> 3
+                    r == 0 && lv >= 2 -> 2
+                    else -> 1
+                }
+                add(SpaceEnemy(0.14f + c * 0.144f, 0.08f + r * 0.078f, hp, palette[(r + game.variantIndex) % palette.size]))
             }
         }
     }
@@ -246,23 +260,30 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
     var bolts by remember(game.id) { mutableStateOf<List<LaserBolt>>(emptyList()) }
     var enemyDir by remember(game.id) { mutableStateOf(1f) }
 
-    LaunchedEffect(running, level, game.id) {
+    LaunchedEffect(running, level, game.id, won) {
         var tick = 0
-        while (running) {
+        while (running && !won) {
             delay(18L)
             tick++
-            val nextBolts = bolts.map { it.copy(y = it.y - 0.032f) }.filter { it.y > 0f }.toMutableList()
-            if (tick % 11 == 0) {
-                nextBolts += LaserBolt(shipX, 0.83f)
+            if (blasts.isNotEmpty()) blasts = stepJuiceParticles(blasts)
+            val nextBolts = bolts.map { it.copy(y = it.y - 0.034f) }.filter { it.y > 0f }.toMutableList()
+            val fireRate = if (levelProfile.tier == com.topgames.core.DifficultyTier.EASY) 10 else 11
+            if (tick % fireRate == 0) {
+                if (level >= 4) {
+                    nextBolts += LaserBolt((shipX - 0.025f).coerceIn(0.05f, 0.95f), 0.83f)
+                    nextBolts += LaserBolt((shipX + 0.025f).coerceIn(0.05f, 0.95f), 0.83f)
+                } else {
+                    nextBolts += LaserBolt(shipX, 0.83f)
+                }
                 store.playTap()
             }
 
-            val spd = 0.0038f + (level * 0.0004f).coerceAtMost(0.004f)
+            val spd = 0.0034f + levelProfile.aiStrength * 0.0046f
             var drop = false
             if (enemies.any { it.x + enemyDir * spd > 0.93f || it.x + enemyDir * spd < 0.07f }) {
                 enemyDir = -enemyDir; drop = true
             }
-            var curEnemies = enemies.map { it.copy(x = it.x + enemyDir * spd, y = it.y + if (drop) 0.035f else 0f) }.toMutableList()
+            val curEnemies = enemies.map { it.copy(x = it.x + enemyDir * spd, y = it.y + if (drop) 0.032f else 0f) }.toMutableList()
 
             val survivingBolts = mutableListOf<LaserBolt>()
             for (b in nextBolts) {
@@ -270,7 +291,8 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
                 if (hit >= 0) {
                     val e = curEnemies[hit]
                     if (e.hp > 1) curEnemies[hit] = e.copy(hp = e.hp - 1) else curEnemies.removeAt(hit)
-                    score += 25
+                    score += 30
+                    blasts = (blasts + spawnJuiceBurst(e.x, e.y, e.color, count = 8)).takeLast(48)
                     store.playBubblePop()
                 } else survivingBolts += b
             }
@@ -280,15 +302,13 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
 
             if (curEnemies.isEmpty()) {
                 running = false
-                store.recordVaultWin(game, score + 120, "${game.title} Wave $level Cleared!")
-                level += 1
-                enemies = makeWave(level)
-                bolts = emptyList()
+                won = true
+                val reward = ((score + 160) * levelProfile.rewardMultiplier).toInt()
+                store.recordVaultWin(game, reward, "${game.title} Wave $level Cleared!")
             } else if (curEnemies.any { it.y > 0.81f }) {
                 running = false
                 store.updateVaultBestScore(game, score)
                 store.recordVaultLoss(game, "Fleet Breached! Score: $score")
-                enemies = makeWave(level); bolts = emptyList(); score = 0
             }
         }
     }
@@ -298,7 +318,7 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Wave" to "Lv.$level", "Score" to "$score", "Hostiles" to "${enemies.size}"))
+        VaultStatBar(listOf("Wave" to "Lv.$level ${levelProfile.tier.label}", "Score" to "$score", "Hostiles" to "${enemies.size}"))
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(20.dp),
@@ -373,6 +393,7 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
                 // Glowing cockpit canopy
                 drawOval(Color(0xFF38BDF8), Offset(sx - sr * 0.18f, sy - sr * 0.45f), Size(sr * 0.36f, sr * 0.62f))
                 drawCircle(Color.White.copy(alpha = 0.85f), radius = sr * 0.08f, center = Offset(sx - sr * 0.05f, sy - sr * 0.25f))
+                drawJuiceParticles(blasts)
             }
         }
         Button(

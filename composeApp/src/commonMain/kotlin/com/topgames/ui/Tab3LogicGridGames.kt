@@ -76,9 +76,21 @@ private fun generateSudoku9x9(seed: Int, cluesCount: Int = 36): Pair<List<List<I
 
 @Composable
 fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
-    var difficulty by remember { mutableStateOf(0) } // 0 Easy (40), 1 Medium (34), 2 Hard (28)
-    var seed by remember { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 2301) }
-    val cluesCount = when (difficulty) { 0 -> 40; 1 -> 34; else -> 28 }
+    val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.SUDOKU_CLASSIC).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 23) }
+    val initialDiff = when (levelProfile.tier) {
+        com.topgames.core.DifficultyTier.EASY -> 0
+        com.topgames.core.DifficultyTier.MEDIUM -> 1
+        com.topgames.core.DifficultyTier.HARD, com.topgames.core.DifficultyTier.MASTER -> 2
+    }
+    var difficulty by remember(state.gameSessionKey) { mutableStateOf(initialDiff) } // 0 Easy (42), 1 Medium (35), 2 Hard/Master (28/25)
+    var seed by remember(state.gameSessionKey) { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 2300 + currentLevel * 17) }
+    val cluesCount = when {
+        difficulty == 0 -> 42
+        difficulty == 1 -> 35
+        levelProfile.tier == com.topgames.core.DifficultyTier.MASTER -> 25
+        else -> 28
+    }
     val (fixed, solution) = remember(seed, difficulty) { generateSudoku9x9(seed, cluesCount) }
     var board by remember(seed, difficulty) { mutableStateOf(fixed.map { it.toList() }) }
     var notes by remember(seed, difficulty) { mutableStateOf(List(9) { List(9) { emptySet<Int>() } }) }
