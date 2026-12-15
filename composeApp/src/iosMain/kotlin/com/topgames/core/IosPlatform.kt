@@ -133,3 +133,20 @@ actual fun shareChallengeText(title: String, message: String): Boolean {
         true
     }.getOrDefault(false)
 }
+
+private val iosPraiseSynth by lazy { platform.AVFAudio.AVSpeechSynthesizer() }
+
+actual fun speakGamePraise(phrase: String) {
+    runCatching {
+        iosPraiseSynth.stopSpeakingAtBoundary(platform.AVFAudio.AVSpeechBoundary.AVSpeechBoundaryImmediate)
+        val u = platform.AVFAudio.AVSpeechUtterance(string = phrase)
+        u.pitchMultiplier = 1.10f
+        iosPraiseSynth.speakUtterance(u)
+    }
+}
+
+actual fun stopGamePraise() {
+    runCatching {
+        iosPraiseSynth.stopSpeakingAtBoundary(platform.AVFAudio.AVSpeechBoundary.AVSpeechBoundaryImmediate)
+    }
+}

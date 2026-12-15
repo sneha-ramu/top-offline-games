@@ -2149,10 +2149,10 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 )
                 Text(
                     text = "  •  " + when {
-                        awaitingMove -> "Tap a glowing pin (+$dieVal)"
+                        awaitingMove -> "Tap a glowing pawn (+$dieVal)"
                         rolling -> "Rolling…"
                         isBotTurn -> "AI rolling…"
-                        else -> "Tap center die to roll"
+                        else -> "Tap die below to roll"
                     },
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -2168,17 +2168,17 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         )
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 396.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+            val side = minOf(maxWidth, maxHeight, 386.dp)
             val tokensState by rememberUpdatedState(allTokens)
             val legalState by rememberUpdatedState(activeLegalMoves)
             val playerState by rememberUpdatedState(curPlayer)
             val awaitState by rememberUpdatedState(awaitingMove)
             val dieState by rememberUpdatedState(dieVal)
 
-            // Warm Walnut Parlor Frame + Brushed Gold Inner Trim
+            // Warm Walnut Parlor Frame + Brushed Gold Inner Trim (moved cleanly UP so Bottom-Center Dice Pod has generous room!)
             Surface(
-                modifier = Modifier.size(side),
+                modifier = Modifier.padding(top = 4.dp).size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF3E2311),
                 shadowElevation = 10.dp,
@@ -2187,14 +2187,14 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .padding(5.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .border(2.dp, ludoColors[curPlayer].copy(alpha = 0.85f), RoundedCornerShape(13.dp)),
+                        .padding(6.dp)
+                        .border(2.dp, ludoColors[curPlayer].copy(alpha = 0.85f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
+                            .padding(3.dp)
                             .pointerInput(Unit) {
                                 detectTapGestures { offset ->
                                     if (!awaitState) return@detectTapGestures
@@ -2315,6 +2315,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                         }
                         drawStar(2, 6); drawStar(6, 12); drawStar(12, 8); drawStar(8, 2)
 
+                        // Royal 4-Triangle Center Home Hub + Brushed-Gold Medallion
                         val cx = 7.5f * cell; val cy = 7.5f * cell
                         val leftX = 6f * cell; val rightX = 9f * cell; val topY = 6f * cell; val botY = 9f * cell
                         drawPath(Path().apply { moveTo(leftX, topY); lineTo(cx, cy); lineTo(leftX, botY); close() }, ludoGreen)
@@ -2322,6 +2323,9 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawPath(Path().apply { moveTo(rightX, topY); lineTo(rightX, botY); lineTo(cx, cy); close() }, ludoBlue)
                         drawPath(Path().apply { moveTo(leftX, botY); lineTo(cx, cy); lineTo(rightX, botY); close() }, ludoRed)
                         drawRect(VaultPalette.Gold, Offset(leftX, topY), Size(3f * cell, 3f * cell), style = Stroke(width = 2.6f))
+                        drawCircle(Color(0xFF141B29), radius = cell * 0.62f, center = Offset(cx, cy))
+                        drawCircle(VaultPalette.Gold, radius = cell * 0.58f, center = Offset(cx, cy), style = Stroke(2.2f))
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.90f), radius = cell * 0.24f, center = Offset(cx, cy))
 
                         // Depth-sorted 3D Sculpted Teardrop Pawns + smooth single-pawn parabolic hop arc!
                         val activeHop = hopProgress.value
@@ -2344,52 +2348,16 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val f = hopFromCoord!!; val t = hopToCoord!!
                                 (f.first + (t.first - f.first) * activeHop) to (f.second + (t.second - f.second) * activeHop)
                             } else ludoTokenCoord4P(pIdx, idx, prog)
-                            val jitter = if (prog >= 0 && !isMovingThis) Offset((pIdx - 1.5f) * cell * 0.07f, (idx - 1.5f) * cell * 0.05f) else Offset.Zero
-                            val hopLift = if (isMovingThis) sin(activeHop * PI.toFloat()) * cell * 0.56f else 0f
+                            val jitter = if (prog >= 0 && !isMovingThis) Offset((pIdx - 1.5f) * cell * 0.06f, (idx - 1.5f) * cell * 0.04f) else Offset.Zero
+                            val hopLift = if (isMovingThis) sin(activeHop * PI.toFloat()) * cell * 0.50f else 0f
+                            val clampedX = (tc * cell + jitter.x).coerceIn(cell * 0.44f, size.width - cell * 0.44f)
+                            val clampedY = (tr * cell + jitter.y).coerceIn(cell * 0.54f, size.height - cell * 0.40f)
                             draw3DBoardPawn(
-                                center = Offset(tc * cell + jitter.x, tr * cell + jitter.y),
-                                radius = cell * 0.46f,
+                                center = Offset(clampedX, clampedY),
+                                radius = cell * 0.42f,
                                 color = ludoColors[pIdx],
                                 highlighted = awaitingMove && curPlayer == pIdx && idx in activeLegalMoves,
                                 liftPx = hopLift
-                            )
-                        }
-                    }
-
-                    // CENTER 3D IVORY & GOLD DICE HUB — Dead center of the Ludo board for effortless 1-finger tapping!
-                    val centerHubSize = (side * 0.22f).coerceIn(66.dp, 84.dp)
-                    val dieDrawSize = (centerHubSize * 0.72f).coerceIn(48.dp, 60.dp)
-                    Surface(
-                        modifier = Modifier.size(centerHubSize),
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color(0xFF0A3626),
-                        border = BorderStroke(
-                            if (turnReadyToRoll) 2.6.dp else 1.8.dp,
-                            if (turnReadyToRoll) VaultPalette.Gold else ludoColors[curPlayer].copy(alpha = 0.85f)
-                        ),
-                        shadowElevation = if (turnReadyToRoll) 12.dp else 6.dp
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(
-                                            if (turnReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
-                                            Color(0xFF07251A)
-                                        )
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PhysicsLockedPremiumDie3D(
-                                targetValue = dieVal,
-                                rollTriggerId = rollSeq,
-                                enabled = turnReadyToRoll,
-                                onRollRequest = { triggerRoll(isHumanTap = true) },
-                                onRollAnimationComplete = { settled -> onLudoRollSettled(settled) },
-                                onImpactSound = { store.playWoodPieceThud() },
-                                dieSize = dieDrawSize
                             )
                         }
                     }
@@ -2397,24 +2365,64 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Compact Bottom Action Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // BOTTOM-CENTER 3D IVORY & GOLD DICE DOCK — Right below Red & Blue for effortless one-thumb tapping!
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                status,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF0A3626),
+                border = BorderStroke(
+                    if (turnReadyToRoll) 2.4.dp else 1.6.dp,
+                    if (turnReadyToRoll) VaultPalette.Gold else ludoColors[curPlayer].copy(alpha = 0.78f)
+                ),
+                shadowElevation = if (turnReadyToRoll) 12.dp else 6.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    if (turnReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
+                                    Color(0xFF07251A)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PhysicsLockedPremiumDie3D(
+                        targetValue = dieVal,
+                        rollTriggerId = rollSeq,
+                        enabled = turnReadyToRoll,
+                        onRollRequest = { triggerRoll(isHumanTap = true) },
+                        onRollAnimationComplete = { settled -> onLudoRollSettled(settled) },
+                        onImpactSound = { store.playWoodPieceThud() },
+                        dieSize = 60.dp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (isBotTurn) "${playerNames[curPlayer]} AI" else "${playerNames[curPlayer]} ROLL",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (turnReadyToRoll) VaultPalette.Gold else ludoColors[curPlayer],
+                            letterSpacing = 0.8.sp
+                        )
+                        Text(
+                            text = if (turnReadyToRoll) "Tap Die" else if (awaitingMove) "Pick Pawn" else "Wait…",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFE2E8F0)
+                        )
+                    }
+                }
+            }
+
             OutlinedButton(
                 onClick = { resetLudo(mode) },
-                modifier = Modifier.height(34.dp),
+                modifier = Modifier.align(Alignment.CenterEnd).height(34.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
@@ -2614,28 +2622,63 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
         }
-        // Top Recessed Emerald Felt & Gold Dice Tray (zero-snap landing before pawn hops!)
-        TopDiceTrayBar(
-            playerLabel = if (done) "Match Complete" else if (isBotTurn) "Red AI Turn" else "${pawnNames[turnIdx % pawnNames.size]} Turn",
-            subtitle = if (done) "Tap Reset to rematch" else if (rolling) "Tumbling ivory die…" else if (moving) "Hopping to target…" else if (isBotTurn) "AI rolling…" else "Tap die to roll",
-            dieValue = dieVal,
-            rollTriggerId = rollSeq,
-            enabled = !done && !moving && !rolling && !isBotTurn,
-            accentColor = activeCol,
-            onRollClick = { triggerRoll(isHumanTap = true) },
-            onRollSettled = { settled -> onSnakesRollSettled(settled) },
-            onImpactSound = { store.playWoodPieceThud() }
-        )
+        val snakesReadyToRoll = !done && !moving && !rolling && !isBotTurn
+        // Compact Centered Turn Banner (3D Die sits right at Bottom Center for effortless 1-thumb tapping!)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            color = Color(0xFF111822).copy(alpha = 0.92f),
+            border = BorderStroke(1.3.dp, activeCol.copy(alpha = 0.72f)),
+            shadowElevation = 4.dp
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(activeCol)
+                        .border(1.2.dp, Color.White, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (done) "MATCH COMPLETE" else if (isBotTurn) "RED AI TURN" else "${pawnNames[turnIdx % pawnNames.size].uppercase()} TURN",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = activeCol,
+                    letterSpacing = 0.8.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    text = "  •  " + when {
+                        done -> "Tap Reset"
+                        rolling -> "Rolling…"
+                        moving -> "Hopping…"
+                        isBotTurn -> "AI rolling…"
+                        else -> "Tap die below to roll"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE2E8F0),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         VaultStatBar(
             (0 until playerCount).map { i ->
                 (if (mode == 0 && i == 0) "You" else if (mode == 0) "AI" else pawnNames[i]) to "#${positions[i]}"
             }
         )
 
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 396.dp)
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+            val side = minOf(maxWidth, maxHeight, 386.dp)
             Surface(
-                modifier = Modifier.size(side),
+                modifier = Modifier.padding(top = 4.dp).size(side),
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFF5C2E1E),
                 shadowElevation = 12.dp,
@@ -2750,11 +2793,11 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                                 if (shared) base + Offset(offsets[i].x * cell, offsets[i].y * cell) else base
                             }
                             draw3DBoardPawn(
-                                center = pt,
+                                center = Offset(pt.x.coerceIn(cell * 0.35f, size.width - cell * 0.35f), pt.y.coerceIn(cell * 0.42f, size.height - cell * 0.32f)),
                                 radius = cell * 0.30f,
                                 color = pawnColors[i],
                                 highlighted = !done && turnIdx % playerCount == i,
-                                liftPx = if (moving && turnIdx % playerCount == i) cell * 0.22f else 0f
+                                liftPx = if (moving && turnIdx % playerCount == i) cell * 0.20f else 0f
                             )
                         }
                     }
@@ -2762,23 +2805,64 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        // BOTTOM-CENTER 3D IVORY & GOLD DICE DOCK — Right below the board for effortless 1-thumb tapping!
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                log,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF0A3626),
+                border = BorderStroke(
+                    if (snakesReadyToRoll) 2.4.dp else 1.6.dp,
+                    if (snakesReadyToRoll) VaultPalette.Gold else activeCol.copy(alpha = 0.78f)
+                ),
+                shadowElevation = if (snakesReadyToRoll) 12.dp else 6.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    if (snakesReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
+                                    Color(0xFF07251A)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PhysicsLockedPremiumDie3D(
+                        targetValue = dieVal,
+                        rollTriggerId = rollSeq,
+                        enabled = snakesReadyToRoll,
+                        onRollRequest = { triggerRoll(isHumanTap = true) },
+                        onRollAnimationComplete = { settled -> onSnakesRollSettled(settled) },
+                        onImpactSound = { store.playWoodPieceThud() },
+                        dieSize = 60.dp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = if (isBotTurn) "AI TURN" else "${pawnNames[turnIdx % pawnNames.size].uppercase()} ROLL",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (snakesReadyToRoll) VaultPalette.Gold else activeCol,
+                            letterSpacing = 0.8.sp
+                        )
+                        Text(
+                            text = if (snakesReadyToRoll) "Tap Die" else if (moving) "Climbing…" else "Wait…",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFE2E8F0)
+                        )
+                    }
+                }
+            }
+
             OutlinedButton(
                 onClick = { resetSnakes(mode) },
-                modifier = Modifier.height(34.dp),
+                modifier = Modifier.align(Alignment.CenterEnd).height(34.dp),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {

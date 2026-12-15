@@ -441,10 +441,10 @@ fun DrawScope.draw3DBoardPawn(
         )
     }
 
-    // 3. Standing 3D Teardrop Pawn Body (point anchored at foot, glossy head rising upward!)
-    val footY = center.y + radius * 0.42f - liftPx
-    val headCy = center.y - radius * 0.78f - liftPx
-    val headR = radius * 0.94f
+    // 3. Standing 3D Teardrop Pawn Body (compact height so row-0 & col-14 pawns NEVER clip board edges!)
+    val footY = center.y + radius * 0.40f - liftPx
+    val headCy = center.y - radius * 0.40f - liftPx
+    val headR = radius * 0.78f
 
     val outerPath = Path().apply {
         moveTo(center.x, footY)

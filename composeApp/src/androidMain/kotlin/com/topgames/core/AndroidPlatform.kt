@@ -256,3 +256,57 @@ actual fun shareChallengeText(title: String, message: String): Boolean {
         true
     }.getOrDefault(false)
 }
+
+private object AndroidPraiseVoice {
+    @Volatile private var tts: android.speech.tts.TextToSpeech? = null
+    @Volatile private var ready: Boolean = false
+    @Volatile private var pendingPhrase: String? = null
+    private val lock = Any()
+
+    fun speak(phrase: String) {
+        val ctx = AndroidVaultContext.appContext ?: return
+        runCatching {
+            val engine = synchronized(lock) {
+                var cur = tts
+                if (cur == null) {
+                    pendingPhrase = phrase
+                    cur = android.speech.tts.TextToSpeech(ctx.applicationContext) { status ->
+                        if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                            runCatching {
+                                tts?.language = java.util.Locale.US
+                                tts?.setPitch(1.10f)
+                                tts?.setSpeechRate(1.04f)
+                                ready = true
+                                pendingPhrase?.let { p ->
+                                    pendingPhrase = null
+                                    tts?.speak(p, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sugar_praise")
+                                }
+                            }
+                        }
+                    }
+                    tts = cur
+                    return
+                }
+                cur
+            }
+            if (ready) {
+                engine.speak(phrase, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "sugar_praise")
+            } else {
+                pendingPhrase = phrase
+            }
+        }
+    }
+
+    fun stop() {
+        pendingPhrase = null
+        runCatching { tts?.stop() }
+    }
+}
+
+actual fun speakGamePraise(phrase: String) {
+    AndroidPraiseVoice.speak(phrase)
+}
+
+actual fun stopGamePraise() {
+    AndroidPraiseVoice.stop()
+}

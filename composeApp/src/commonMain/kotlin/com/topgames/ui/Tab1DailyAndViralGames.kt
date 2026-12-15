@@ -934,13 +934,15 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
 
                 val pts = hits.size * 30 * mult
                 score += pts
-                comboPraise = when {
-                    mult >= 4 || hits.size >= 7 -> "DIVINE! ${mult}×  +$pts"
-                    mult == 3 || hits.size >= 5 -> "DELICIOUS! ${mult}×  +$pts"
-                    mult == 2 || hits.size == 4 -> "TASTY! ${mult}×  +$pts"
-                    else -> "SWEET!  +$pts"
+                val (praiseWord, praiseLabel) = when {
+                    mult >= 4 || hits.size >= 7 -> "Divine!" to "DIVINE! ${mult}×  +$pts"
+                    mult == 3 || hits.size >= 5 -> "Delicious!" to "DELICIOUS! ${mult}×  +$pts"
+                    mult == 2 || hits.size == 4 -> "Tasty!" to "TASTY! ${mult}×  +$pts"
+                    else -> "Sweet!" to "SWEET!  +$pts"
                 }
+                comboPraise = praiseLabel
                 store.playCandyCascade(mult - 1)
+                store.speakPraise(praiseWord)
 
                 // 30ms tactile impact hit-stop followed by squash-and-stretch pop burst!
                 poppingCells = hits
@@ -1056,19 +1058,26 @@ fun GemCrushMatch3Game(state: TopGamesUiState, store: TopGamesStore) {
                 )
             }
         }
-        if (comboPraise != null) {
-            Surface(
-                shape = CircleShape,
-                color = VaultPalette.Gold.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, VaultPalette.Gold)
-            ) {
-                Text(
-                    comboPraise!!,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    color = VaultPalette.Gold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
-                )
+        // Fixed-height praise slot so the 7x7 candy board NEVER shifts up or down!
+        Box(
+            modifier = Modifier.fillMaxWidth().height(30.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (comboPraise != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = VaultPalette.Gold.copy(alpha = 0.22f),
+                    border = BorderStroke(1.2.dp, VaultPalette.Gold)
+                ) {
+                    Text(
+                        comboPraise!!,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        color = VaultPalette.Gold,
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
 

@@ -25,6 +25,8 @@ expect class VaultSoundEngine() {
 expect fun currentEpochDay(): Long
 expect fun currentEpochMillis(): Long
 expect fun shareChallengeText(title: String, message: String): Boolean
+expect fun speakGamePraise(phrase: String)
+expect fun stopGamePraise()
 
 enum class VaultScreen {
     SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL, TROPHY_VAULT
@@ -107,6 +109,7 @@ class TopGamesStore(
     private fun stopGameMusicCleanly() {
         activeGameMusicProfile = null
         sound.stopAmbientMusic()
+        stopGamePraise()
     }
 
     private fun syncActiveGameMusic(game: VaultGame) {
@@ -425,6 +428,9 @@ class TopGamesStore(
     fun toggleSound() {
         val next = !_state.value.config.soundEnabled
         persist(_state.value.config.copy(soundEnabled = next))
+        if (!next) {
+            stopGamePraise()
+        }
         showToast(if (next) "Game Sound Effects: ON" else "Game Sound Effects: OFF")
     }
 
@@ -746,6 +752,13 @@ class TopGamesStore(
             shakePx = 0f,
             hitStopSec = 0f
         )
+    }
+
+    /** Spoken celebratory voice callout ("Sweet!", "Tasty!", "Delicious!", "Divine!") strictly during active unmuted play. */
+    fun speakPraise(phrase: String) {
+        if (isGameAudioActive && phrase.isNotBlank()) {
+            speakGamePraise(phrase)
+        }
     }
 
     fun playLadderClimb() {

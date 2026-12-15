@@ -205,7 +205,7 @@ fun StudioVictoryPopup(
     val scaleVal = if (t == 0f && cardScale.value == 0.84f) 1f else cardScale.value
     val shownStars = if (outcome.kind == OutcomeKind.WIN) starsRevealed.intValue.coerceAtLeast(if (t == 0f) 3 else 0) else 0
 
-    // Full-screen dimmed backdrop — tapping anywhere outside the card cleanly dismisses/resumes!
+    // Full-screen dimmed backdrop — finished rounds route cleanly through Next Level, Replay, Home, or Challenge Friend
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -213,7 +213,7 @@ fun StudioVictoryPopup(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onDismiss
+                onClick = {}
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -567,28 +567,6 @@ fun StudioVictoryPopup(
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    // Crisp Top-Right Circular Gold-Rimmed X Close Button (never traps user!)
-                    Surface(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xCC0F172A),
-                        border = BorderStroke(1.2.dp, theme.borderGold.copy(alpha = 0.65f)),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(16.dp)
-                            .size(34.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = "Close",
-                                tint = theme.borderGoldLight,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
                 }

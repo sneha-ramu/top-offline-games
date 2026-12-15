@@ -194,3 +194,9 @@ actual fun shareChallengeText(title: String, message: String): Boolean {
         true
     }.getOrDefault(false)
 }
+
+actual fun speakGamePraise(phrase: String) {
+    // Silent on headless desktop tests; no-op
+}
+
+actual fun stopGamePraise() {}

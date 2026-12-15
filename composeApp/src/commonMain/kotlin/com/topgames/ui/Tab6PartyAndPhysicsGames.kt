@@ -36,6 +36,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.GameId
@@ -2099,7 +2100,7 @@ fun PenaltyKickGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #59 CARROM BOARD FLICK (STRIKER + RED QUEEN) ====================
+// ==================== #59 CARROM BOARD FLICK (1P SOLO • vs AI • 2P PASS • 4P CLUB) ====================
 private data class CarromDisc(val id: Int, val x: Float, val y: Float, val vx: Float, val vy: Float, val color: Color, val isQueen: Boolean = false, val pocketed: Boolean = false)
 
 @Composable
@@ -2107,17 +2108,64 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
     val currentLevel = remember(state.gameSessionKey) { store.statsFor(GameId.CARROM_FLICK).currentLevel.coerceAtLeast(1) }
     val levelProfile = remember(currentLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(currentLevel, gameNumber = 59) }
 
-    fun initCarrom(lv: Int = currentLevel): List<CarromDisc> {
+    // 4 Carrom Seats around the board: 0=South (Bottom), 1=West (Left), 2=North (Top), 3=East (Right)
+    val seatNames = remember { listOf("South", "West", "North", "East") }
+    val seatColors = remember { listOf(VaultPalette.Gold, Color(0xFF38BDF8), Color(0xFFF43F5E), Color(0xFF10B981)) }
+
+    // Mode: 0 = 1P Solo, 1 = vs AI (2P), 2 = 2P Pass, 3 = 4P Club
+    var mode by remember(state.gameSessionKey) { mutableStateOf(3) } // Default to showcase 4P Club (You vs 3 AI)!
+    var fourPlayerPass by remember(state.gameSessionKey) { mutableStateOf(false) } // false = You vs 3 AI, true = 4P Pass & Play
+
+    val activeSeats = remember(mode) {
+        when (mode) {
+            0 -> listOf(0)
+            1, 2 -> listOf(0, 2)
+            else -> listOf(0, 1, 2, 3)
+        }
+    }
+
+    fun strikerHomeCoords(seat: Int, pos: Float): Pair<Float, Float> {
+        val p = pos.coerceIn(0.22f, 0.78f)
+        return when (seat) {
+            0 -> p to 0.80f   // South (Bottom)
+            1 -> 0.20f to p   // West (Left)
+            2 -> p to 0.20f   // North (Top)
+            else -> 0.80f to p // East (Right)
+        }
+    }
+
+    fun defaultAimVec(seat: Int): Pair<Float, Float> = when (seat) {
+        0 -> 0f to -1f
+        1 -> 1f to 0f
+        2 -> 0f to 1f
+        else -> -1f to 0f
+    }
+
+    fun isAiSeat(seat: Int): Boolean = when (mode) {
+        1 -> seat != 0
+        3 -> !fourPlayerPass && seat != 0
+        else -> false
+    }
+
+    fun seatShortLabel(seat: Int): String = when (mode) {
+        0 -> "You"
+        1 -> if (seat == 0) "You" else "AI"
+        2 -> if (seat == 0) "P1" else "P2"
+        else -> if (!fourPlayerPass) (if (seat == 0) "You" else "${seatNames[seat].take(1)} AI") else "P${seat + 1}"
+    }
+
+    fun initCarrom(lv: Int = currentLevel, startSeat: Int = 0): List<CarromDisc> {
+        val (sx, sy) = strikerHomeCoords(startSeat, 0.5f)
         val list = mutableListOf(
-            CarromDisc(0, 0.5f, 0.80f, 0f, 0f, Color(0xFF38BDF8)), // Acrylic Striker
-            CarromDisc(1, 0.5f, 0.50f, 0f, 0f, Color(0xFFDC2626), isQueen = true) // Red Queen
+            CarromDisc(0, sx, sy, 0f, 0f, seatColors[startSeat]), // Seat-Colored Acrylic Striker
+            CarromDisc(1, 0.5f, 0.50f, 0f, 0f, Color(0xFFDC2626), isQueen = true) // Red Queen (+3)
         )
         val innerCount = 6
         for (i in 0 until innerCount) {
             val ang = i * 60.0 * PI / 180.0
             list += CarromDisc(i + 2, 0.5f + cos(ang).toFloat() * 0.082f, 0.5f + sin(ang).toFloat() * 0.082f, 0f, 0f, if (i % 2 == 0) Color(0xFFFFFBEB) else Color(0xFF1E293B))
         }
-        // Higher levels add outer championship coin rings (10 coins on Lv.2+, 12 coins on Lv.4+)
+        // Higher levels add outer championship coin rings (11 coins on Lv.2+, 13 coins on Lv.4+)
         if (lv >= 2) {
             val outerCount = if (lv >= 4) 6 else 4
             for (k in 0 until outerCount) {
@@ -2134,20 +2182,55 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
         return list
     }
 
-    var discs by remember(state.gameSessionKey) { mutableStateOf(initCarrom(currentLevel)) }
+    var discs by remember(state.gameSessionKey) { mutableStateOf(initCarrom(currentLevel, 0)) }
     val totalCoins = remember(state.gameSessionKey) { discs.size - 1 }
+    var turnIdx by remember(state.gameSessionKey) { mutableStateOf(0) }
+    val activeSeat = activeSeats[turnIdx % activeSeats.size]
+    val aiTurn = isAiSeat(activeSeat)
+
+    var seatScores by remember(state.gameSessionKey) { mutableStateOf(listOf(0, 0, 0, 0)) }
     var strikerPos by remember(state.gameSessionKey) { mutableStateOf(0.5f) }
     var shots by remember(state.gameSessionKey) { mutableStateOf(0) }
     var won by remember(state.gameSessionKey) { mutableStateOf(false) }
+    var statusText by remember(state.gameSessionKey) { mutableStateOf("4P Club • Drag back from striker to flick!") }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragCur by remember { mutableStateOf<Offset?>(null) }
+    var aiAimTarget by remember(state.gameSessionKey) { mutableStateOf<Pair<Float, Float>?>(null) }
 
     val pockets = remember { listOf(0.056f to 0.056f, 0.944f to 0.056f, 0.056f to 0.944f, 0.944f to 0.944f) }
     val moving = remember(discs) { discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } }
 
+    fun resetCarromMatch(newMode: Int = mode, newPass: Boolean = fourPlayerPass) {
+        mode = newMode
+        fourPlayerPass = newPass
+        turnIdx = 0
+        strikerPos = 0.5f
+        seatScores = listOf(0, 0, 0, 0)
+        shots = 0
+        won = false
+        aiAimTarget = null
+        dragStart = null; dragCur = null
+        discs = initCarrom(currentLevel, 0)
+        statusText = when (newMode) {
+            0 -> "Solo Lv.$currentLevel • Pocket all coins & Red Queen (+3)!"
+            1 -> "1v1 vs AI • Your turn on South baseline!"
+            2 -> "2P Pass & Play • P1 South vs P2 North!"
+            else -> if (newPass) "4P Pass & Play • South → West → North → East!" else "4P Club (vs 3 AI) • Your turn on South rail!"
+        }
+        store.clearOutcome()
+        store.playTap()
+    }
+
+    // Physics simulation + authentic Carrom turn / Queen / bonus-shot resolution
     LaunchedEffect(moving, won) {
+        if (!moving || won) return@LaunchedEffect
         val rad = 0.036f
         val pocketCaptureR = (0.068f * levelProfile.pocketForgiveness).coerceIn(0.056f, 0.076f)
+        val shooterSeat = activeSeats[turnIdx % activeSeats.size]
+        var pocketedThisTurn = 0
+        var pointsThisTurn = 0
+        var fouledThisTurn = false
+
         while (discs.any { !it.pocketed && hypot(it.vx, it.vy) > 0.0006f } && !won) {
             delay(16L)
             val list = discs.toMutableList()
@@ -2157,8 +2240,18 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                 var nvx = d.vx * 0.972f; var nvy = d.vy * 0.972f
                 if (hypot(nvx, nvy) < 0.0005f) { nvx = 0f; nvy = 0f }
                 if (pockets.any { (px, py) -> hypot(nx - px, ny - py) < pocketCaptureR }) {
-                    if (d.id == 0) { nx = strikerPos; ny = 0.80f; nvx = 0f; nvy = 0f; store.playError() }
-                    else { list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f); store.playPocketDrop(); continue }
+                    if (d.id == 0) {
+                        val (rx, ry) = strikerHomeCoords(shooterSeat, 0.5f)
+                        nx = rx; ny = ry; nvx = 0f; nvy = 0f
+                        fouledThisTurn = true
+                        store.playError()
+                    } else {
+                        list[i] = d.copy(pocketed = true, vx = 0f, vy = 0f)
+                        pocketedThisTurn++
+                        pointsThisTurn += if (d.isQueen) 3 else 1
+                        store.playPocketDrop()
+                        continue
+                    }
                 }
                 if (nx < 0.07f) { nx = 0.07f; nvx = abs(nvx) * 0.86f; store.playCushionThud() }
                 if (nx > 0.93f) { nx = 0.93f; nvx = -abs(nvx) * 0.86f; store.playCushionThud() }
@@ -2185,40 +2278,210 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
             discs = list
-            if (list.drop(1).all { it.pocketed } && !won) {
-                won = true
-                val score = (((360 - shots * 8).coerceAtLeast(120)) * levelProfile.rewardMultiplier).roundToInt()
-                store.recordWin(GameId.CARROM_FLICK, score, "Carrom Lv.$currentLevel (${levelProfile.tier.label}) Cleared!")
+        }
+
+        // Update scoreboard for the shooter
+        val updatedScores = seatScores.toMutableList()
+        if (pointsThisTurn > 0) updatedScores[shooterSeat] = updatedScores[shooterSeat] + pointsThisTurn
+        if (fouledThisTurn) updatedScores[shooterSeat] = (updatedScores[shooterSeat] - 1).coerceAtLeast(0)
+        seatScores = updatedScores
+
+        // Check board cleared!
+        if (discs.drop(1).all { it.pocketed } && !won) {
+            won = true
+            val bestSeat = activeSeats.maxByOrNull { updatedScores[it] } ?: 0
+            val bestScore = updatedScores[bestSeat]
+            val userWon = mode == 0 || mode == 2 || (mode == 3 && fourPlayerPass) || updatedScores[0] >= bestScore
+            val rewardScore = (((360 + updatedScores[0] * 35 - shots * 6).coerceAtLeast(160)) * levelProfile.rewardMultiplier).roundToInt()
+            if (userWon) {
+                val winTitle = when {
+                    mode == 0 -> "Carrom Lv.$currentLevel (${levelProfile.tier.label}) Cleared!"
+                    mode == 2 || (mode == 3 && fourPlayerPass) -> "${seatShortLabel(bestSeat)} (${seatNames[bestSeat]}) Wins Carrom ($bestScore pts)!"
+                    else -> "You Won Carrom Lv.$currentLevel (${updatedScores[0]} pts)!"
+                }
+                statusText = winTitle
+                store.recordWin(GameId.CARROM_FLICK, rewardScore, winTitle)
+            } else {
+                val aiWinMsg = "${seatNames[bestSeat]} AI Won ($bestScore – ${updatedScores[0]})!"
+                statusText = aiWinMsg
+                store.recordLoss(GameId.CARROM_FLICK, aiWinMsg, "Tap Try Again to reclaim the Carrom table!")
             }
+            return@LaunchedEffect
         }
-        // Reset striker neatly onto baseline once stopped
-        if (!won) {
-            discs = discs.map { if (it.id == 0) it.copy(x = strikerPos, y = 0.80f, vx = 0f, vy = 0f) else it }
+
+        // Advance turn clockwise unless player scored cleanly without fouling!
+        val keepTurn = mode == 0 || (pocketedThisTurn > 0 && !fouledThisTurn)
+        if (!keepTurn) {
+            turnIdx = (turnIdx + 1) % activeSeats.size
         }
+        val nextSeat = activeSeats[turnIdx % activeSeats.size]
+        strikerPos = 0.5f
+        val (nx, ny) = strikerHomeCoords(nextSeat, 0.5f)
+        discs = discs.map { if (it.id == 0) it.copy(x = nx, y = ny, vx = 0f, vy = 0f, color = seatColors[nextSeat]) else it }
+        statusText = when {
+            fouledThisTurn -> "Striker foul (-1)! ${seatShortLabel(nextSeat)} (${seatNames[nextSeat]}) to shoot."
+            pocketedThisTurn > 0 -> "+$pointsThisTurn pts! Bonus shot for ${seatShortLabel(nextSeat)}!"
+            else -> "${seatShortLabel(nextSeat)} (${seatNames[nextSeat]} rail) — slide & flick!"
+        }
+    }
+
+    // Smart Animated AI Striker for North / West / East AI seats!
+    LaunchedEffect(activeSeat, moving, won, mode, fourPlayerPass) {
+        if (won || moving || !isAiSeat(activeSeat)) return@LaunchedEffect
+        statusText = "${seatNames[activeSeat]} AI lining up shot…"
+        delay(420L)
+        if (won || moving) return@LaunchedEffect
+
+        val remaining = discs.drop(1).filter { !it.pocketed }
+        val targetCoin = remaining.firstOrNull { it.isQueen } ?: remaining.minByOrNull { c ->
+            pockets.minOf { (px, py) -> hypot(c.x - px, c.y - py) }
+        } ?: return@LaunchedEffect
+
+        // Pick smart baseline slider spot aligned toward target coin
+        val rng = Random(levelProfile.seed + shots * 41 + activeSeat * 13)
+        val idealPos = when (activeSeat) {
+            0, 2 -> targetCoin.x.coerceIn(0.24f, 0.76f)
+            else -> targetCoin.y.coerceIn(0.24f, 0.76f)
+        }
+        val jitter = ((rng.nextFloat() - 0.5f) * 0.14f)
+        val chosenPos = (idealPos + jitter).coerceIn(0.22f, 0.78f)
+        strikerPos = chosenPos
+        val (sx, sy) = strikerHomeCoords(activeSeat, chosenPos)
+        discs = discs.map { if (it.id == 0) it.copy(x = sx, y = sy, color = seatColors[activeSeat]) else it }
+
+        // Compute aim vector toward coin with slight tier-scaled human-like spread
+        val rawDx = targetCoin.x - sx
+        val rawDy = targetCoin.y - sy
+        val dist = hypot(rawDx, rawDy).coerceAtLeast(0.05f)
+        val spreadRad = ((1.0 - levelProfile.aiStrength) * 0.16).toFloat() * (rng.nextFloat() * 2f - 1f)
+        val baseAngle = kotlin.math.atan2(rawDy.toDouble(), rawDx.toDouble()).toFloat() + spreadRad
+        val power = (0.036f + rng.nextFloat() * 0.016f).coerceIn(0.032f, 0.052f)
+        val vx = cos(baseAngle) * power
+        val vy = sin(baseAngle) * power
+
+        // Briefly preview AI aim line so player watches the bot aim cleanly
+        aiAimTarget = (sx + cos(baseAngle) * 0.28f) to (sy + sin(baseAngle) * 0.28f)
+        delay(280L)
+        aiAimTarget = null
+        if (won) return@LaunchedEffect
+
+        discs = discs.map { if (it.id == 0) it.copy(vx = vx, vy = vy) else it }
+        shots++
+        store.playBilliardClack(0.76)
     }
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // 4 Clean Mode Selector Pills: 1P Solo | vs AI | 2P Pass | 4P Club
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("1P Solo", "vs AI", "2P Pass", "4P Club").forEachIndexed { idx, lbl ->
+                val sel = mode == idx
+                Surface(
+                    onClick = { resetCarromMatch(idx, fourPlayerPass) },
+                    shape = CircleShape,
+                    color = if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.weight(1f).height(31.dp)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            lbl,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (sel) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        // Dynamic Multi-Seat Scoreboard (Shows 1P stats OR 2P scores OR all 4 Seats!)
         VaultStatBar(
-            listOf(
-                "Coins" to "${discs.drop(1).count { it.pocketed }}/$totalCoins",
-                "Shots" to "$shots",
-                "Tier" to "Lv.$currentLevel ${levelProfile.tier.label}"
-            )
+            when (mode) {
+                0 -> listOf(
+                    "Coins" to "${discs.drop(1).count { it.pocketed }}/$totalCoins",
+                    "Score" to "${seatScores[0]}",
+                    "Shots" to "$shots"
+                )
+                1, 2 -> listOf(
+                    "${seatShortLabel(0)} (S)" to "${seatScores[0]}",
+                    "${seatShortLabel(2)} (N)" to "${seatScores[2]}",
+                    "Left" to "${discs.drop(1).count { !it.pocketed }}"
+                )
+                else -> activeSeats.map { s ->
+                    seatShortLabel(s) to "${seatScores[s]}"
+                }
+            }
         )
 
+        // Compact Active Seat Banner (+ 4P AI / 4P Pass 1-tap toggle!)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
+                color = Color(0xFF111822).copy(alpha = 0.88f),
+                border = BorderStroke(1.2.dp, seatColors[activeSeat].copy(alpha = 0.72f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(seatColors[activeSeat]))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        statusText,
+                        fontSize = 10.8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFE2E8F0),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (mode == 3) {
+                Surface(
+                    onClick = { resetCarromMatch(3, !fourPlayerPass) },
+                    shape = CircleShape,
+                    color = if (fourPlayerPass) Color(0xFF10B981).copy(alpha = 0.22f) else VaultPalette.Gold.copy(alpha = 0.20f),
+                    border = BorderStroke(1.dp, if (fourPlayerPass) Color(0xFF10B981) else VaultPalette.Gold),
+                    modifier = Modifier.height(28.dp)
+                ) {
+                    Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (fourPlayerPass) "4P Pass" else "vs 3 AI",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (fourPlayerPass) Color(0xFF34D399) else VaultPalette.Gold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 370.dp)
+            val side = minOf(maxWidth, maxHeight, 376.dp)
             val latestMoving by rememberUpdatedState(moving)
+            val latestAiTurn by rememberUpdatedState(aiTurn)
+            val latestWon by rememberUpdatedState(won)
 
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF5C2D0C),
-                border = BorderStroke(5.dp, Color(0xFF3E1C06))
+                border = BorderStroke(5.dp, Color(0xFF3E1C06)),
+                shadowElevation = 12.dp
             ) {
                 Canvas(
                     modifier = Modifier
@@ -2226,11 +2489,11 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         .padding(10.dp)
                         .pointerInput(state.gameSessionKey) {
                             detectDragGestures(
-                                onDragStart = { if (!latestMoving && !won) { dragStart = it; dragCur = it } },
+                                onDragStart = { if (!latestMoving && !latestWon && !latestAiTurn) { dragStart = it; dragCur = it } },
                                 onDrag = { ch, _ -> ch.consume(); if (dragStart != null) dragCur = ch.position },
                                 onDragEnd = {
                                     val s = dragStart; val e = dragCur; dragStart = null; dragCur = null
-                                    if (s != null && e != null && !latestMoving && !won) {
+                                    if (s != null && e != null && !latestMoving && !latestWon && !latestAiTurn) {
                                         val dx = (s.x - e.x) / size.width; val dy = (s.y - e.y) / size.height
                                         if (hypot(dx, dy) > 0.02f) {
                                             discs = discs.map { if (it.id == 0) it.copy(vx = dx * 0.11f, vy = dy * 0.11f) else it }
@@ -2270,14 +2533,44 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     listOf(0.18f to 0.18f, 0.82f to 0.18f, 0.18f to 0.82f, 0.82f to 0.82f).forEach { (ax, ay) ->
                         drawLine(Color(0xFF451A03).copy(alpha = 0.55f), Offset(w * 0.5f + (ax - 0.5f) * w * 0.44f, h * 0.5f + (ay - 0.5f) * h * 0.44f), Offset(ax * w, ay * h), strokeWidth = 2f)
                     }
-                    // Double Baseline Rails + Red End Circles (Bottom & Top)
-                    listOf(0.80f, 0.20f).forEach { by ->
-                        drawLine(Color(0xFF451A03), Offset(w * 0.18f, h * by - 5f), Offset(w * 0.82f, h * by - 5f), strokeWidth = 2.2f)
-                        drawLine(Color(0xFF451A03), Offset(w * 0.18f, h * by + 5f), Offset(w * 0.82f, h * by + 5f), strokeWidth = 1.4f)
-                        drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.18f, h * by))
-                        drawCircle(Color(0xFFDC2626), radius = 7.5f, center = Offset(w * 0.82f, h * by))
+
+                    // ALL 4 AUTHENTIC TOURNAMENT CARROM BASELINES (South, North, West, East) + Active Rail Glow!
+                    // South (Seat 0) & North (Seat 2) Horizontal Baselines
+                    listOf(0 to 0.80f, 2 to 0.20f).forEach { (seat, by) ->
+                        val isActive = seat == activeSeat
+                        if (isActive) {
+                            drawRoundRect(
+                                color = seatColors[seat].copy(alpha = 0.26f),
+                                topLeft = Offset(w * 0.19f, h * by - 9f),
+                                size = Size(w * 0.62f, 18f),
+                                cornerRadius = CornerRadius(9f, 9f)
+                            )
+                        }
+                        val railCol = if (isActive) seatColors[seat] else Color(0xFF451A03)
+                        drawLine(railCol, Offset(w * 0.20f, h * by - 5f), Offset(w * 0.80f, h * by - 5f), strokeWidth = if (isActive) 2.5f else 2.0f)
+                        drawLine(railCol, Offset(w * 0.20f, h * by + 5f), Offset(w * 0.80f, h * by + 5f), strokeWidth = if (isActive) 1.8f else 1.3f)
+                        drawCircle(Color(0xFFDC2626), radius = 6.5f, center = Offset(w * 0.20f, h * by))
+                        drawCircle(Color(0xFFDC2626), radius = 6.5f, center = Offset(w * 0.80f, h * by))
                     }
-                    // 4 Sleek Flush Recessed Corner Pockets with Brushed Bronze Rim (matching 8-Ball Pool craft!)
+                    // West (Seat 1) & East (Seat 3) Vertical Baselines
+                    listOf(1 to 0.20f, 3 to 0.80f).forEach { (seat, bx) ->
+                        val isActive = seat == activeSeat
+                        if (isActive) {
+                            drawRoundRect(
+                                color = seatColors[seat].copy(alpha = 0.26f),
+                                topLeft = Offset(w * bx - 9f, h * 0.19f),
+                                size = Size(18f, h * 0.62f),
+                                cornerRadius = CornerRadius(9f, 9f)
+                            )
+                        }
+                        val railCol = if (isActive) seatColors[seat] else Color(0xFF451A03)
+                        drawLine(railCol, Offset(w * bx - 5f, h * 0.20f), Offset(w * bx - 5f, h * 0.80f), strokeWidth = if (isActive) 2.5f else 2.0f)
+                        drawLine(railCol, Offset(w * bx + 5f, h * 0.20f), Offset(w * bx + 5f, h * 0.80f), strokeWidth = if (isActive) 1.8f else 1.3f)
+                        drawCircle(Color(0xFFDC2626), radius = 6.5f, center = Offset(w * bx, h * 0.20f))
+                        drawCircle(Color(0xFFDC2626), radius = 6.5f, center = Offset(w * bx, h * 0.80f))
+                    }
+
+                    // 4 Sleek Flush Recessed Corner Pockets with Brushed Bronze Rim
                     pockets.forEach { (px, py) ->
                         val pc = Offset(px * w, py * h)
                         val pr = w * 0.054f
@@ -2294,43 +2587,55 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         )
                     }
 
+                    // Aiming guide ray (for Human drag OR AI preview!)
                     val s = dragStart; val e = dragCur
+                    val st = discs.first()
+                    val pt = Offset(st.x * w, st.y * h)
                     if (!moving && !won) {
-                        val st = discs.first()
-                        val pt = Offset(st.x * w, st.y * h)
-                        val vx = if (s != null && e != null) (s.x - e.x) else 0f
-                        val vy = if (s != null && e != null) (s.y - e.y) else -w * 0.30f
-                        val len = hypot(vx, vy).coerceAtLeast(1f)
-                        val ux = vx / len; val uy = vy / len
-                        val minB = w * 0.07f; val maxB = w * 0.93f
-                        val tx = if (ux > 0.001f) (maxB - pt.x) / ux else if (ux < -0.001f) (minB - pt.x) / ux else 9999f
-                        val ty = if (uy > 0.001f) (maxB - pt.y) / uy else if (uy < -0.001f) (minB - pt.y) / uy else 9999f
-                        val maxReach = (if (s != null && e != null) len * 2.2f else w * 0.28f) * levelProfile.aimGuideScale
-                        val tWall = minOf(tx, ty, maxReach).coerceAtLeast(10f)
-                        val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
-                        drawLine(
-                            color = if (s != null) VaultPalette.Sky else VaultPalette.Gold.copy(alpha = 0.65f),
-                            start = pt,
-                            end = hit,
-                            strokeWidth = if (s != null) 3.5f else 2.2f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
-                        )
-                        // Wall reflection bounce ray on Easy/Medium tiers
-                        if (s != null && levelProfile.aimGuideScale >= 0.72f && tWall < len * 2.15f) {
-                            val rux = if (tx <= ty) -ux else ux
-                            val ruy = if (ty < tx) -uy else uy
-                            val reflLen = (w * 0.28f) * levelProfile.aimGuideScale
+                        val aiTgt = aiAimTarget
+                        if (aiTgt != null) {
                             drawLine(
-                                VaultPalette.Gold.copy(alpha = 0.90f),
-                                hit,
-                                Offset((hit.x + rux * reflLen).coerceIn(minB, maxB), (hit.y + ruy * reflLen).coerceIn(minB, maxB)),
-                                strokeWidth = 2.6f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
+                                color = seatColors[activeSeat].copy(alpha = 0.85f),
+                                start = pt,
+                                end = Offset(aiTgt.first * w, aiTgt.second * h),
+                                strokeWidth = 3.0f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
                             )
+                        } else if (!aiTurn) {
+                            val (defX, defY) = defaultAimVec(activeSeat)
+                            val vx = if (s != null && e != null) (s.x - e.x) else defX * w * 0.30f
+                            val vy = if (s != null && e != null) (s.y - e.y) else defY * h * 0.30f
+                            val len = hypot(vx, vy).coerceAtLeast(1f)
+                            val ux = vx / len; val uy = vy / len
+                            val minB = w * 0.07f; val maxB = w * 0.93f
+                            val tx = if (ux > 0.001f) (maxB - pt.x) / ux else if (ux < -0.001f) (minB - pt.x) / ux else 9999f
+                            val ty = if (uy > 0.001f) (maxB - pt.y) / uy else if (uy < -0.001f) (minB - pt.y) / uy else 9999f
+                            val maxReach = (if (s != null && e != null) len * 2.2f else w * 0.28f) * levelProfile.aimGuideScale
+                            val tWall = minOf(tx, ty, maxReach).coerceAtLeast(10f)
+                            val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
+                            drawLine(
+                                color = if (s != null) seatColors[activeSeat] else seatColors[activeSeat].copy(alpha = 0.65f),
+                                start = pt,
+                                end = hit,
+                                strokeWidth = if (s != null) 3.5f else 2.2f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
+                            )
+                            if (s != null && levelProfile.aimGuideScale >= 0.72f && tWall < len * 2.15f) {
+                                val rux = if (tx <= ty) -ux else ux
+                                val ruy = if (ty < tx) -uy else uy
+                                val reflLen = (w * 0.28f) * levelProfile.aimGuideScale
+                                drawLine(
+                                    VaultPalette.Gold.copy(alpha = 0.90f),
+                                    hit,
+                                    Offset((hit.x + rux * reflLen).coerceIn(minB, maxB), (hit.y + ruy * reflLen).coerceIn(minB, maxB)),
+                                    strokeWidth = 2.6f,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
+                                )
+                            }
                         }
                     }
 
-                    // 3-Layer 3D Beveled Carrom Coins & Acrylic Striker
+                    // 3-Layer 3D Beveled Carrom Coins & Seat-Colored Acrylic Striker
                     discs.forEach { d ->
                         if (d.pocketed) return@forEach
                         val r = if (d.id == 0) w * 0.050f else w * 0.039f
@@ -2340,7 +2645,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         // Layer 2: Multi-stop 3D bevel radial gradient
                         drawCircle(
                             brush = Brush.radialGradient(
-                                listOf(Color.White.copy(alpha = 0.45f), d.color, Color(0xFF090D16).copy(alpha = 0.30f)),
+                                listOf(Color.White.copy(alpha = 0.48f), d.color, Color(0xFF090D16).copy(alpha = 0.30f)),
                                 center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
                                 radius = r * 1.35f
                             ),
@@ -2349,32 +2654,43 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         )
                         // Layer 3: Concentric lathe groove + top specular rim highlight
                         drawCircle(if (d.id == 0) VaultPalette.Gold else Color(0xFF451A03), radius = r, center = c, style = Stroke(if (d.id == 0) 2.6f else 1.8f))
-                        drawCircle(Color.White.copy(alpha = if (d.id == 0) 0.62f else 0.34f), radius = r * 0.64f, center = c, style = Stroke(1.6f))
-                        drawCircle(Color.White.copy(alpha = 0.60f), radius = r * 0.22f, center = Offset(c.x - r * 0.28f, c.y - r * 0.28f))
+                        drawCircle(Color.White.copy(alpha = if (d.id == 0) 0.65f else 0.34f), radius = r * 0.64f, center = c, style = Stroke(1.6f))
+                        drawCircle(Color.White.copy(alpha = 0.62f), radius = r * 0.22f, center = Offset(c.x - r * 0.28f, c.y - r * 0.28f))
                     }
                 }
             }
         }
 
-        // Baseline Striker Position Slider (Brushed Gold) + Reset
+        // Baseline Striker Position Slider (Slides along South/North OR West/East active rail!) + Reset
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Striker", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+            Text(
+                seatNames[activeSeat].take(1) + " Rail",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                color = seatColors[activeSeat],
+                maxLines = 1,
+                softWrap = false
+            )
             Slider(
                 value = strikerPos,
                 onValueChange = { v ->
-                    strikerPos = v
-                    if (!moving) discs = discs.map { if (it.id == 0) it.copy(x = v, y = 0.80f) else it }
+                    if (!moving && !aiTurn && !won) {
+                        strikerPos = v
+                        val (sx, sy) = strikerHomeCoords(activeSeat, v)
+                        discs = discs.map { if (it.id == 0) it.copy(x = sx, y = sy) else it }
+                    }
                 },
-                valueRange = 0.20f..0.80f,
+                enabled = !moving && !aiTurn && !won,
+                valueRange = 0.22f..0.78f,
                 colors = SliderDefaults.colors(
-                    thumbColor = VaultPalette.Gold,
-                    activeTrackColor = VaultPalette.Gold,
-                    inactiveTrackColor = VaultPalette.Gold.copy(alpha = 0.24f)
+                    thumbColor = seatColors[activeSeat],
+                    activeTrackColor = seatColors[activeSeat],
+                    inactiveTrackColor = seatColors[activeSeat].copy(alpha = 0.24f)
                 ),
                 modifier = Modifier.weight(1f)
             )
             OutlinedButton(
-                onClick = { discs = initCarrom(); shots = 0; won = false; store.clearOutcome() },
+                onClick = { resetCarromMatch(mode, fourPlayerPass) },
                 modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
             ) { Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
         }
