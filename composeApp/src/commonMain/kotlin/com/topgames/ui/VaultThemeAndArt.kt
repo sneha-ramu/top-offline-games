@@ -152,83 +152,70 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
 
         when (game) {
             GameId.CHESS_BOT, GameId.CHECKERS_BOT, GameId.REVERSI_BOT -> {
-                val side = minOf(w, h) * 0.72f
+                val side = minOf(w, h) * 0.74f
                 val left = (w - side) / 2f
                 val top = (h - side) / 2f
                 val cell = side / 4f
+                // Warm mahogany board frame
+                drawRoundRect(Color(0xFF451A03), Offset(left - 5f, top - 5f), Size(side + 10f, side + 10f), CornerRadius(9f, 9f))
                 for (r in 0 until 4) for (c in 0 until 4) {
                     val dark = (r + c) % 2 == 1
                     drawRect(
-                        color = if (dark) accent.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.85f),
+                        color = if (dark) Color(0xFF92400E) else Color(0xFFFEF3C7),
                         topLeft = Offset(left + c * cell, top + r * cell),
                         size = Size(cell, cell)
                     )
                 }
-                // Highlight chess crown or disc
-                drawCircle(
-                    color = if (game == GameId.CHESS_BOT) VaultPalette.Gold else Color(0xFF111827),
-                    radius = cell * 0.36f,
-                    center = Offset(left + cell * 1.5f, top + cell * 1.5f)
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = cell * 0.36f,
-                    center = Offset(left + cell * 2.5f, top + cell * 2.5f)
-                )
+                // 3D Shaded Pieces + Gold King Crown
+                draw3DBoardPawn(Offset(left + cell * 1.5f, top + cell * 1.5f), cell * 0.36f, if (game == GameId.CHESS_BOT) VaultPalette.Gold else Color(0xFF1E293B), highlighted = game == GameId.CHESS_BOT)
+                draw3DBoardPawn(Offset(left + cell * 2.5f, top + cell * 2.5f), cell * 0.36f, Color(0xFFF8FAFC))
             }
             GameId.BLOCK_CLEAR, GameId.TANGRAM_FIT -> {
-                val cell = minOf(w, h) * 0.18f
+                val cell = minOf(w, h) * 0.20f
                 val ox = w * 0.5f - cell * 1.5f
                 val oy = h * 0.5f - cell * 1.5f
-                val blocks = listOf(0 to 0, 1 to 0, 2 to 0, 1 to 1, 1 to 2, 2 to 2)
-                blocks.forEachIndexed { idx, (cx, cy) ->
-                    val col = if (idx < 3) accent else VaultPalette.Gold
-                    drawRoundRect(
-                        color = col,
-                        topLeft = Offset(ox + cx * cell + 2f, oy + cy * cell + 2f),
-                        size = Size(cell - 4f, cell - 4f),
-                        cornerRadius = CornerRadius(6f, 6f)
-                    )
+                val blocks = listOf(
+                    Triple(0, 0, Color(0xFF38BDF8)), Triple(1, 0, Color(0xFF38BDF8)), Triple(2, 0, Color(0xFF38BDF8)),
+                    Triple(1, 1, Color(0xFFF59E0B)), Triple(1, 2, Color(0xFFF59E0B)), Triple(2, 2, Color(0xFFEC4899))
+                )
+                blocks.forEach { (cx, cy, col) ->
+                    val bx = ox + cx * cell + 2f
+                    val by = oy + cy * cell + 2f
+                    val bs = cell - 4f
+                    drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(bx, by + 3f), Size(bs, bs), CornerRadius(6f, 6f))
+                    drawRoundRect(col, Offset(bx, by), Size(bs, bs), CornerRadius(6f, 6f))
+                    drawRoundRect(Color.White.copy(alpha = 0.42f), Offset(bx + 2f, by + 2f), Size(bs - 4f, bs * 0.32f), CornerRadius(4f, 4f))
                 }
             }
             GameId.GEM_CRUSH -> {
-                val colors = listOf(VaultPalette.Pink, VaultPalette.Sky, VaultPalette.Gold, VaultPalette.Emerald)
-                val step = minOf(w, h) * 0.24f
+                val step = minOf(w, h) * 0.27f
                 val ox = w * 0.5f - step
-                val oy = h * 0.5f - step * 0.5f
+                val oy = h * 0.5f - step * 0.52f
                 for (r in 0 until 2) for (c in 0 until 3) {
-                    val cx = ox + c * step
-                    val cy = oy + r * step
-                    val p = Path().apply {
-                        moveTo(cx, cy - step * 0.36f)
-                        lineTo(cx + step * 0.36f, cy)
-                        lineTo(cx, cy + step * 0.36f)
-                        lineTo(cx - step * 0.36f, cy)
-                        close()
-                    }
-                    drawPath(p, color = colors[(r * 3 + c) % colors.size])
+                    drawSculptedCandy(
+                        type = (r * 3 + c) % 6,
+                        special = if (r == 0 && c == 1) 1 else 0,
+                        center = Offset(ox + c * step, oy + r * step),
+                        cellSize = step * 1.04f
+                    )
                 }
             }
             GameId.LIQUID_SORT -> {
-                val tubeW = minOf(w, h) * 0.16f
-                val tubeH = minOf(w, h) * 0.62f
-                val cols = listOf(VaultPalette.Sky, VaultPalette.Pink, VaultPalette.Gold)
+                val tubeW = minOf(w, h) * 0.17f
+                val tubeH = minOf(w, h) * 0.66f
+                val palettes = listOf(
+                    listOf(Color(0xFF38BDF8), Color(0xFFEC4899)),
+                    listOf(Color(0xFFF59E0B), Color(0xFF22C55E)),
+                    listOf(Color(0xFFA855F7), Color(0xFF38BDF8))
+                )
                 for (i in 0 until 3) {
-                    val x = w * 0.5f + (i - 1) * tubeW * 1.6f - tubeW / 2f
+                    val x = w * 0.5f + (i - 1) * tubeW * 1.65f - tubeW / 2f
                     val y = (h - tubeH) / 2f
-                    drawRoundRect(
-                        color = cols[i].copy(alpha = 0.85f),
-                        topLeft = Offset(x + 2f, y + tubeH * 0.35f),
-                        size = Size(tubeW - 4f, tubeH * 0.63f),
-                        cornerRadius = CornerRadius(8f, 8f)
-                    )
-                    drawRoundRect(
-                        color = Color.White.copy(alpha = 0.8f),
-                        topLeft = Offset(x, y),
-                        size = Size(tubeW, tubeH),
-                        cornerRadius = CornerRadius(10f, 10f),
-                        style = Stroke(width = 3f)
-                    )
+                    drawRoundRect(Color.Black.copy(alpha = 0.25f), Offset(x, y), Size(tubeW, tubeH), CornerRadius(10f, 10f))
+                    drawRoundRect(palettes[i][0], Offset(x + 2.5f, y + tubeH * 0.55f), Size(tubeW - 5f, tubeH * 0.42f), CornerRadius(7f, 7f))
+                    drawRoundRect(palettes[i][1], Offset(x + 2.5f, y + tubeH * 0.28f), Size(tubeW - 5f, tubeH * 0.29f), CornerRadius(3f, 3f))
+                    drawLine(Color.White.copy(alpha = 0.5f), Offset(x + 4.5f, y + 6f), Offset(x + 4.5f, y + tubeH - 8f), 2.2f, cap = StrokeCap.Round)
+                    drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x, y), Size(tubeW, tubeH), CornerRadius(10f, 10f), style = Stroke(2.6f))
                 }
             }
             GameId.CROWN_QUEENS, GameId.SUN_MOON_BINARY, GameId.PATH_ZIP, GameId.COLOR_FLOW -> {
@@ -255,20 +242,103 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
                 drawCircle(Color.White, radius = c * 0.26f, center = Offset(left + c * 2.5f, top + c * 2.5f))
             }
             GameId.POOL_8_BALL -> {
-                // Classic 8-ball triangle rack + white cue ball
-                val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.13f
+                val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.125f
+                // Emerald felt baize inset + maple cue stick + 3D shaded 8-ball rack
+                drawRoundRect(Color(0xFF065F46), Offset(w * 0.14f, h * 0.10f), Size(w * 0.72f, h * 0.80f), CornerRadius(12f, 12f))
+                drawRoundRect(Color(0xFF92400E), Offset(w * 0.14f, h * 0.10f), Size(w * 0.72f, h * 0.80f), CornerRadius(12f, 12f), style = Stroke(4f))
+                // Maple cue stick entering from bottom-left
+                drawLine(Color(0xFFFDE68A), Offset(cx - r * 3.8f, cy + r * 2.8f), Offset(cx - r * 1.1f, cy + r * 0.7f), 5.5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF38BDF8), Offset(cx - r * 1.2f, cy + r * 0.78f), Offset(cx - r * 1.0f, cy + r * 0.62f), 5.5f, cap = StrokeCap.Round)
                 val rack = listOf(
-                    Offset(cx, cy - r * 2.1f) to VaultPalette.Gold,
-                    Offset(cx - r * 1.1f, cy - r * 0.4f) to VaultPalette.Sky,
-                    Offset(cx + r * 1.1f, cy - r * 0.4f) to VaultPalette.Coral,
-                    Offset(cx - r * 2.1f, cy + r * 1.3f) to VaultPalette.Violet,
-                    Offset(cx, cy + r * 1.3f) to Color(0xFF0F172A),
-                    Offset(cx + r * 2.1f, cy + r * 1.3f) to VaultPalette.Emerald
+                    Offset(cx + r * 0.3f, cy - r * 1.9f) to VaultPalette.Gold,
+                    Offset(cx - r * 0.7f, cy - r * 0.3f) to VaultPalette.Sky,
+                    Offset(cx + r * 1.3f, cy - r * 0.3f) to VaultPalette.Coral,
+                    Offset(cx - r * 1.6f, cy + r * 1.3f) to VaultPalette.Violet,
+                    Offset(cx + r * 0.3f, cy + r * 1.3f) to Color(0xFF0F172A),
+                    Offset(cx + r * 2.2f, cy + r * 1.3f) to VaultPalette.Emerald
                 )
                 rack.forEach { (pt, col) ->
+                    drawCircle(Color.Black.copy(alpha = 0.35f), r, Offset(pt.x, pt.y + 2.5f))
                     drawCircle(col, radius = r, center = pt)
+                    drawCircle(Color.White.copy(alpha = 0.45f), radius = r * 0.28f, center = Offset(pt.x - r * 0.3f, pt.y - r * 0.3f))
                     if (col == Color(0xFF0F172A)) drawCircle(Color.White, radius = r * 0.36f, center = pt)
                 }
+            }
+            GameId.LUDO_RACE -> {
+                val side = minOf(w, h) * 0.74f
+                val l = (w - side) / 2f; val t = (h - side) / 2f
+                val q = side * 0.42f
+                drawRoundRect(Color.White, Offset(l, t), Size(side, side), CornerRadius(10f, 10f))
+                drawRoundRect(Color(0xFF16A34A), Offset(l + 2f, t + 2f), Size(q, q), CornerRadius(6f, 6f))
+                drawRoundRect(Color(0xFFEAB308), Offset(l + side - q - 2f, t + 2f), Size(q, q), CornerRadius(6f, 6f))
+                drawRoundRect(Color(0xFFDC2626), Offset(l + 2f, t + side - q - 2f), Size(q, q), CornerRadius(6f, 6f))
+                drawRoundRect(Color(0xFF2563EB), Offset(l + side - q - 2f, t + side - q - 2f), Size(q, q), CornerRadius(6f, 6f))
+                draw3DBoardPawn(Offset(l + q * 0.5f, t + side - q * 0.5f), side * 0.11f, Color(0xFFEF4444), highlighted = true)
+                draw3DBoardPawn(Offset(l + side - q * 0.5f, t + q * 0.5f), side * 0.11f, Color(0xFFFACC15))
+                // Center home diamond
+                drawRoundRect(Color(0xFF0F172A), Offset(w / 2f - side * 0.11f, h / 2f - side * 0.11f), Size(side * 0.22f, side * 0.22f), CornerRadius(4f, 4f))
+                drawCircle(VaultPalette.Gold, side * 0.06f, Offset(w / 2f, h / 2f))
+            }
+            GameId.SNAKES_LADDERS -> {
+                val side = minOf(w, h) * 0.72f
+                val l = (w - side) / 2f; val t = (h - side) / 2f
+                val cell = side / 3f
+                val cols = listOf(Color(0xFFEF4444), Color(0xFFFACC15), Color(0xFF22C55E), Color(0xFF3B82F6))
+                for (r in 0..2) for (c in 0..2) {
+                    drawRect(cols[(r * 3 + c) % 4].copy(alpha = 0.82f), Offset(l + c * cell, t + r * cell), Size(cell, cell))
+                }
+                // Diagonal wooden ladder
+                drawLine(Color(0xFF78350F), Offset(l + cell * 0.5f, t + side - 6f), Offset(l + cell * 1.4f, t + 6f), 4.5f, cap = StrokeCap.Round)
+                drawLine(Color(0xFF78350F), Offset(l + cell * 1.0f, t + side - 6f), Offset(l + cell * 1.9f, t + 6f), 4.5f, cap = StrokeCap.Round)
+                for (rung in 1..3) {
+                    val f = rung / 4f
+                    val y = t + side - 6f - (side - 12f) * f
+                    val x = l + cell * (0.5f + 0.9f * f)
+                    drawLine(Color(0xFF92400E), Offset(x, y), Offset(x + cell * 0.5f, y), 3f)
+                }
+                // Playful curved snake
+                val snake = Path().apply {
+                    moveTo(l + side - 8f, t + 10f)
+                    cubicTo(l + side * 0.45f, t + side * 0.35f, l + side * 0.95f, t + side * 0.65f, l + side * 0.60f, t + side - 8f)
+                }
+                drawPath(snake, Color(0xFF10B981), style = Stroke(7f, cap = StrokeCap.Round))
+                drawCircle(Color(0xFF10B981), 6.5f, Offset(l + side - 8f, t + 10f))
+            }
+            GameId.TILE_2048 -> {
+                val side = minOf(w, h) * 0.72f
+                val l = (w - side) / 2f; val t = (h - side) / 2f
+                val c = side / 2f
+                drawRoundRect(Color(0xFF1E293B), Offset(l - 4f, t - 4f), Size(side + 8f, side + 8f), CornerRadius(12f, 12f))
+                val tileCols = listOf(Color(0xFFEEE4DA), Color(0xFFF2B179), Color(0xFFF67C5F), Color(0xFFEDC22E))
+                for (r in 0..1) for (col in 0..1) {
+                    val idx = r * 2 + col
+                    val tx = l + col * c + 3f; val ty = t + r * c + 3f; val ts = c - 6f
+                    drawRoundRect(tileCols[idx], Offset(tx, ty), Size(ts, ts), CornerRadius(8f, 8f))
+                    drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(tx + 2f, ty + 2f), Size(ts - 4f, ts * 0.26f), CornerRadius(5f, 5f))
+                }
+            }
+            GameId.KLONDIKE_SOLITAIRE, GameId.SPIDER_SOLITAIRE, GameId.FREECELL_SOLITAIRE, GameId.TRIPEAKS_SOLITAIRE -> {
+                val cw = minOf(w, h) * 0.36f; val ch = cw * 1.38f
+                val cx = w / 2f; val cy = h / 2f
+                val cardOffsets = listOf(-cw * 0.55f to Color(0xFFDC2626), 0f to Color(0xFF0F172A), cw * 0.55f to Color(0xFF16A34A))
+                cardOffsets.forEachIndexed { idx, (dx, pipCol) ->
+                    val x = cx + dx - cw / 2f; val y = cy - ch / 2f + (idx - 1) * 4f
+                    drawRoundRect(Color.Black.copy(alpha = 0.32f), Offset(x + 2f, y + 4f), Size(cw, ch), CornerRadius(8f, 8f))
+                    drawRoundRect(Color(0xFFFFFBEB), Offset(x, y), Size(cw, ch), CornerRadius(8f, 8f))
+                    drawRoundRect(Color(0xFFE2E8F0), Offset(x, y), Size(cw, ch), CornerRadius(8f, 8f), style = Stroke(1.8f))
+                    drawCircle(pipCol, cw * 0.22f, Offset(x + cw / 2f, y + ch / 2f))
+                }
+            }
+            GameId.AIR_HOCKEY_2P -> {
+                val rw = w * 0.72f; val rh = h * 0.74f
+                val l = (w - rw) / 2f; val t = (h - rh) / 2f
+                drawRoundRect(Color(0xFF0C223A), Offset(l, t), Size(rw, rh), CornerRadius(14f, 14f))
+                drawRoundRect(Color(0xFF38BDF8), Offset(l, t), Size(rw, rh), CornerRadius(14f, 14f), style = Stroke(3.2f))
+                drawLine(Color(0xFF38BDF8).copy(alpha = 0.5f), Offset(w / 2f, t), Offset(w / 2f, t + rh), 2f)
+                drawCircle(Color(0xFF38BDF8).copy(alpha = 0.5f), rh * 0.22f, Offset(w / 2f, h / 2f), style = Stroke(2f))
+                draw3DBoardPawn(Offset(l + rw * 0.26f, h / 2f), rh * 0.18f, Color(0xFF38BDF8), highlighted = true)
+                draw3DBoardPawn(Offset(l + rw * 0.74f, h / 2f), rh * 0.18f, Color(0xFFEF4444), highlighted = true)
+                drawCircle(Color.White, rh * 0.09f, Offset(w / 2f, h / 2f))
             }
             GameId.PRO_DARTS -> {
                 val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.36f

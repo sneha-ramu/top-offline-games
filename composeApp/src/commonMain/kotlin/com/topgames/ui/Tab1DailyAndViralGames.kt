@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -126,7 +127,23 @@ fun BlockClear8x8Game(state: TopGamesUiState, store: TopGamesStore) {
 @Composable
 private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, modifier: Modifier = Modifier) {
     var seed by remember { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 101) }
-    var grid by remember(seed) { mutableStateOf(List(8) { List(8) { 0L } }) }
+    fun buildStarterGrid(s: Int): List<List<Long>> {
+        val mutable = MutableList(8) { MutableList(8) { 0L } }
+        val r = Random(s * 53 + 19)
+        val jewelColors = listOf(0xFF38BDF8, 0xFFF59E0B, 0xFF10B981, 0xFFF43F5E, 0xFFA855F7)
+        // Tasteful 10-tile starter jewel mosaic in outer quadrants — leaves wide-open center & edges
+        val coords = listOf(
+            0 to 0, 0 to 1, 1 to 0,
+            0 to 6, 0 to 7,
+            6 to 0, 7 to 0, 7 to 1,
+            6 to 7, 7 to 6, 7 to 7
+        )
+        coords.forEachIndexed { idx, (rr, cc) ->
+            mutable[rr][cc] = jewelColors[(idx + r.nextInt(jewelColors.size)) % jewelColors.size]
+        }
+        return mutable.map { it.toList() }
+    }
+    var grid by remember(seed) { mutableStateOf(buildStarterGrid(seed)) }
     var rngCounter by remember(seed) { mutableStateOf(0) }
     fun dealThree(base: Int): List<BlockShape?> {
         val r = Random(seed * 97 + base * 31)
@@ -259,55 +276,85 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
                 Surface(
-                    modifier = Modifier.size(side),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                    modifier = Modifier.size(side).shadow(16.dp, RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFF0E162B),
+                    border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.45f))
                 ) {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(6.dp)
+                            .padding(8.dp)
                             .onGloballyPositioned { coords ->
                                 boardRootPos = coords.positionInRoot()
                                 boardSizePx = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
                             },
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         for (r in 0..7) {
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 for (c in 0..7) {
                                     val colVal = grid[r][c]
                                     val isGhost = (r to c) in ghostCells
                                     val willClear = r in previewClearRows || c in previewClearCols
+                                    val isFilled = colVal != 0L
                                     val bg = when {
                                         willClear && isGhost -> VaultPalette.Gold
-                                        willClear -> Color(if (colVal != 0L) colVal else 0xFFF59E0B).copy(alpha = 0.85f)
-                                        isGhost && dragValid && activeDragPiece != null -> Color(activeDragPiece.colorHex).copy(alpha = 0.55f)
+                                        willClear -> Color(if (isFilled) colVal else 0xFFF59E0B).copy(alpha = 0.90f)
+                                        isGhost && dragValid && activeDragPiece != null -> Color(activeDragPiece.colorHex).copy(alpha = 0.58f)
                                         isGhost && !dragValid -> VaultPalette.Coral.copy(alpha = 0.35f)
-                                        colVal != 0L -> Color(colVal)
-                                        else -> MaterialTheme.colorScheme.background
+                                        isFilled -> Color(colVal)
+                                        else -> Color(0xFF17223B)
                                     }
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(bg)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(
+                                                if (isFilled || willClear) {
+                                                    Brush.linearGradient(
+                                                        listOf(
+                                                            bg.copy(alpha = 1f),
+                                                            Color(
+                                                                (bg.red * 0.68f).coerceIn(0f, 1f),
+                                                                (bg.green * 0.68f).coerceIn(0f, 1f),
+                                                                (bg.blue * 0.68f).coerceIn(0f, 1f),
+                                                                1f
+                                                            )
+                                                        )
+                                                    )
+                                                } else {
+                                                    Brush.verticalGradient(listOf(bg, Color(0xFF111A30)))
+                                                }
+                                            )
                                             .border(
-                                                if (willClear || isGhost) 1.5.dp else 0.7.dp,
+                                                if (willClear || isGhost || isFilled) 1.4.dp else 0.7.dp,
                                                 when {
                                                     willClear -> VaultPalette.Gold
                                                     isGhost && dragValid -> Color.White.copy(alpha = 0.9f)
                                                     isGhost -> VaultPalette.Coral
-                                                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                                    isFilled -> Color.White.copy(alpha = 0.42f)
+                                                    else -> Color.White.copy(alpha = 0.08f)
                                                 },
-                                                RoundedCornerShape(6.dp)
+                                                RoundedCornerShape(7.dp)
                                             )
                                             .clickable(enabled = !gameOver) {
                                                 commitPlacement(selectedSlot, r, c)
                                             }
-                                    )
+                                    ) {
+                                        if (isFilled || willClear) {
+                                            // Crisp 3D faceted jewel inner highlight
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .fillMaxHeight(0.36f)
+                                                    .padding(horizontal = 3.dp, vertical = 2.dp)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(Color.White.copy(alpha = 0.32f))
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -327,7 +374,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .height(78.dp)
+                            .height(82.dp)
                             .onGloballyPositioned { slotRootPositions[idx] = it.positionInRoot() }
                             .pointerInput(idx, seed, rngCounter) {
                                 detectDragGestures(
@@ -358,22 +405,30 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                             }
                             .clickable(enabled = piece != null) { selectedSlot = idx },
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(if (sel || isDraggingThis) 2.dp else 1.dp, if (sel || isDraggingThis) VaultPalette.Gold else MaterialTheme.colorScheme.outline)
+                        color = Color(0xFF131D36),
+                        border = BorderStroke(if (sel || isDraggingThis) 2.dp else 1.dp, if (sel || isDraggingThis) VaultPalette.Gold else Color.White.copy(alpha = 0.14f))
                     ) {
                         Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
                             if (piece != null && !isDraggingThis) {
                                 val maxR = piece.cells.maxOf { it.first } + 1
                                 val maxC = piece.cells.maxOf { it.second } + 1
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                val pCol = Color(piece.colorHex)
+                                Column(verticalArrangement = Arrangement.spacedBy(2.5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     for (pr in 0 until maxR) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
                                             for (pc in 0 until maxC) {
                                                 val filled = (pr to pc) in piece.cells
                                                 Box(
-                                                    Modifier.size(13.dp)
-                                                        .clip(RoundedCornerShape(3.dp))
-                                                        .background(if (filled) Color(piece.colorHex) else Color.Transparent)
+                                                    Modifier.size(14.dp)
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(
+                                                            if (filled) Brush.verticalGradient(listOf(pCol, pCol.copy(alpha = 0.72f)))
+                                                            else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                                        )
+                                                        .then(
+                                                            if (filled) Modifier.border(0.8.dp, Color.White.copy(alpha = 0.48f), RoundedCornerShape(4.dp))
+                                                            else Modifier
+                                                        )
                                                 )
                                             }
                                         }
@@ -391,7 +446,7 @@ private fun BlockClearDragMode(state: TopGamesUiState, store: TopGamesStore, mod
                     onClick = { seed += 1 },
                     shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.height(78.dp)
+                    modifier = Modifier.height(82.dp)
                 ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = "Restart")
                 }
@@ -1224,8 +1279,9 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val rows = vials.indices.chunked(if (vials.size <= 4) 4 else if (vials.size <= 6) 3 else 4)
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(verticalArrangement = Arrangement.spacedBy(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 rows.forEach { rowIndices ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Bottom) {
                         rowIndices.forEach { idx ->
                             val tube = vials[idx]
@@ -1271,11 +1327,12 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
                                     if (added > 0.01f) add(pour.colorIdx to added)
                                 }
                             }
+                            val topTint = renderLayers.lastOrNull()?.let { Color(palette[it.first % palette.size]) } ?: Color(0xFF38BDF8)
 
                             Box(
                                 modifier = Modifier
-                                    .width(62.dp)
-                                    .height(166.dp)
+                                    .width(64.dp)
+                                    .height(172.dp)
                                     .offset(y = liftDp)
                                     .graphicsLayer { rotationZ = tiltDeg }
                                     .clickable(enabled = !solved && activePour == null) {
@@ -1290,6 +1347,16 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
                                     },
                                 contentAlignment = Alignment.BottomCenter
                             ) {
+                                if (renderLayers.isNotEmpty()) {
+                                    // AGSL liquid caustic shimmer clipped tightly to curved U-bottom glass interior
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(start = 11.dp, end = 11.dp, top = 22.dp, bottom = 7.dp)
+                                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp, bottomStart = 24.dp, bottomEnd = 24.dp))
+                                            .agslLiquidWave(timeSec = wavePhase, tint = topTint, amplitude = if (isPourTarget) 0.022f else 0.012f)
+                                    )
+                                }
                                 Canvas(Modifier.fillMaxSize()) {
                                     val w = size.width
                                     val h = size.height
@@ -1423,6 +1490,16 @@ fun LiquidSortGame(state: TopGamesUiState, store: TopGamesStore) {
                                 }
                             }
                         }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .width((rowIndices.size * 76 + 18).dp)
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF334155), Color(0xFF0F172A))))
+                            .border(1.dp, VaultPalette.Gold.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+                    )
                     }
                 }
             }

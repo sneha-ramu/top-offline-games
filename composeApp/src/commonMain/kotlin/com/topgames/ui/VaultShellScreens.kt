@@ -1457,7 +1457,7 @@ private fun MobileVaultBottomBar(activeTab: VaultTab, onSelect: (VaultTab) -> Un
                         else -> Icons.Rounded.Spa
                     }
                     val shortLbl = when (tab) {
-                        VaultTab.HOME -> "All 5K"
+                        VaultTab.HOME -> "All 100"
                         VaultTab.ACTION -> "Arcade"
                         VaultTab.BOARD -> "Board"
                         VaultTab.LOGIC -> "Logic"
@@ -2046,9 +2046,9 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
             Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.size(88.dp)) {
                 Image(painterResource(Res.drawable.app_icon_vault), "Top Offline Games", contentScale = ContentScale.Crop)
             }
-            Text("Own All $totalGames Offline Games Forever", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text("Own All $totalGames Handcrafted Offline Games", fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
-                "Free Tier includes 30+ full games with ZERO ads forever. Upgrade once (${TopGamesStore.LIFETIME_PRICE}) to unlock all $totalGames games, 40 core engines, 3D skins & unlimited daily seeds — zero subscriptions, zero Wi-Fi.",
+                "Zero filler, zero reskins, zero ads forever. Every single game is individually handcrafted with console-grade visuals, 120fps physics, 3D audio, and unlimited procedural levels.",
                 fontSize = 13.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -2060,8 +2060,8 @@ private fun VaultPaywallScreen(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("• 5,000+ Playable Offline Games across 10 Studio Pillars", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
-                    Text("• 120Hz Smooth Gestures, 3D Dice, Pool & AGSL Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• 100 Distinct Handcrafted Games (Zero Clones, Unlimited Levels)", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                    Text("• 10 Bespoke Console Worlds, 120fps Gestures, 3D Dice & Shaders", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     Text("• Zero Ads, Zero Tracking SDKs, Zero Internet Permission", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Emerald)
                 }
             }

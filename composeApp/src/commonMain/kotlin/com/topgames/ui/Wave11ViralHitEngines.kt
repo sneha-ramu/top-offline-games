@@ -311,7 +311,7 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        // Player's Interactive Scrollable Card Fan
+        // Player's Interactive Scrollable Card Fan (Sculpted Corner Pips + AGSL Holographic Foil on Wild Cards!)
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -320,28 +320,50 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             myHand.forEach { card ->
                 val playable = turn == 0 && !finished && pendingWildCard == null && canPlay(card)
                 val bg = cardColors[card.colorIdx]
+                val isWild = card.colorIdx == 4
                 Surface(
                     onClick = {
                         if (!playable) { store.playError(); return@Surface }
-                        if (card.colorIdx == 4) pendingWildCard = card else commitCard(0, card, card.colorIdx)
+                        if (isWild) pendingWildCard = card else commitCard(0, card, card.colorIdx)
                     },
-                    shape = RoundedCornerShape(13.dp),
-                    color = if (playable) bg else bg.copy(alpha = 0.45f),
-                    border = BorderStroke(if (playable) 2.5.dp else 1.dp, if (playable) Color.White else Color.White.copy(alpha = 0.25f)),
-                    shadowElevation = if (playable) 6.dp else 1.dp,
-                    modifier = Modifier.width(60.dp).height(88.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (playable) bg else bg.copy(alpha = 0.48f),
+                    border = BorderStroke(if (playable) 2.5.dp else 1.dp, if (isWild && playable) VaultPalette.Gold else if (playable) Color.White else Color.White.copy(alpha = 0.25f)),
+                    shadowElevation = if (playable) 8.dp else 1.dp,
+                    modifier = Modifier
+                        .width(64.dp)
+                        .height(94.dp)
+                        .then(if (isWild) Modifier.agslHolographicFoil(timeSec = card.uid * 0.4f, intensity = 0.36f) else Modifier)
                 ) {
-                    Box(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
-                        Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(38.dp)) {
+                    Box(Modifier.fillMaxSize().padding(5.dp)) {
+                        Text(
+                            card.kind,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.TopStart)
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.94f),
+                            modifier = Modifier.size(38.dp).align(Alignment.Center)
+                        ) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(
                                     card.kind,
-                                    fontSize = if (card.kind.length > 2) 11.sp else 17.sp,
+                                    fontSize = if (card.kind.length > 2) 10.5.sp else 17.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = if (card.colorIdx == 4) Color(0xFF0F172A) else bg
+                                    color = if (isWild) Color(0xFF0F172A) else bg
                                 )
                             }
                         }
+                        Text(
+                            card.kind,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                        )
                     }
                 }
             }
@@ -386,11 +408,20 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
 
     var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
     val targetScore = 400 + level * 220
-    var fruits by remember(game.id, level) { mutableStateOf<List<FruitOrb>>(emptyList()) }
+    var fruits by remember(game.id, level) {
+        mutableStateOf(
+            listOf(
+                FruitOrb(101L, 0, 0.28f, 0.93f, 0f, 0f),
+                FruitOrb(102L, 2, 0.45f, 0.91f, 0f, 0f),
+                FruitOrb(103L, 3, 0.68f, 0.90f, 0f, 0f),
+                FruitOrb(104L, 1, 0.56f, 0.80f, 0f, 0f)
+            )
+        )
+    }
     var aimX by remember(game.id, level) { mutableStateOf(0.50f) }
     var nextTier by remember(game.id, level) { mutableStateOf(0) }
     var score by remember(game.id, level) { mutableStateOf(0) }
-    var uidSeq by remember(game.id, level) { mutableStateOf(1L) }
+    var uidSeq by remember(game.id, level) { mutableStateOf(200L) }
     var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
     var dropCount by remember(game.id, level) { mutableStateOf(0) }
     var overflowed by remember(game.id, level) { mutableStateOf(false) }
@@ -542,12 +573,20 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
                         }
                 ) {
                     val gw = size.width; val gh = size.height
+                    // Beveled glass jar vertical specular highlights
+                    drawLine(Color.White.copy(alpha = 0.14f), Offset(12f, gh * 0.14f), Offset(12f, gh * 0.94f), strokeWidth = 5f, cap = StrokeCap.Round)
+                    drawLine(Color.White.copy(alpha = 0.08f), Offset(gw - 12f, gh * 0.14f), Offset(gw - 12f, gh * 0.94f), strokeWidth = 3f, cap = StrokeCap.Round)
                     // Danger overflow line
                     drawLine(
-                        VaultPalette.Coral.copy(alpha = 0.45f),
+                        VaultPalette.Coral.copy(alpha = 0.50f),
                         Offset(10f, gh * 0.18f), Offset(gw - 10f, gh * 0.18f),
                         strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
                     )
+                    // Fruit Evolution Ring preview at top of jar
+                    fruitColors.forEachIndexed { idx, fc ->
+                        val ex = gw * (0.09f + idx * 0.09f)
+                        drawCircle(fc, radius = 4.5f + idx * 0.55f, center = Offset(ex, gh * 0.042f))
+                    }
                     // Aim vertical drop guideline + poised glossy fruit preview!
                     if (!overflowed) {
                         val ax = aimX * gw
@@ -555,29 +594,33 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
                         val nr = fruitRadii[nextTier] * gw
                         val nc = fruitColors[nextTier]
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), nc), center = Offset(ax - nr * 0.3f, gh * 0.10f - nr * 0.3f), radius = nr * 1.4f),
-                            radius = nr, center = Offset(ax, gh * 0.10f)
+                            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.65f), nc), center = Offset(ax - nr * 0.3f, gh * 0.11f - nr * 0.3f), radius = nr * 1.4f),
+                            radius = nr, center = Offset(ax, gh * 0.11f)
                         )
                     }
-                    // Draw all 3D glossy physics fruit orbs!
+                    // Draw all 3D glossy illustrated physics fruits with leaves & cute expressions!
                     fruits.forEach { f ->
                         val r = fruitRadii[f.tier] * gw
                         val cx = f.x * gw; val cy = f.y * gh
                         val col = fruitColors[f.tier]
-                        drawCircle(Color.Black.copy(alpha = 0.30f), radius = r, center = Offset(cx + 2f, cy + 3f))
+                        drawCircle(Color.Black.copy(alpha = 0.34f), radius = r, center = Offset(cx + 2f, cy + 4f))
                         drawCircle(
                             brush = Brush.radialGradient(
-                                listOf(Color.White.copy(alpha = 0.58f), col, col.copy(alpha = 0.72f)),
+                                listOf(Color.White.copy(alpha = 0.65f), col, col.copy(alpha = 0.72f)),
                                 center = Offset(cx - r * 0.32f, cy - r * 0.32f),
-                                radius = r * 1.35f
+                                radius = r * 1.38f
                             ),
                             radius = r, center = Offset(cx, cy)
                         )
-                        drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.22f, center = Offset(cx - r * 0.32f, cy - r * 0.32f))
-                        // Cute leaf stem on top of larger fruits
-                        if (f.tier >= 3) {
-                            drawOval(Color(0xFF22C55E), topLeft = Offset(cx - r * 0.12f, cy - r * 1.12f), size = Size(r * 0.35f, r * 0.20f))
-                        }
+                        drawOval(Color.White.copy(alpha = 0.55f), topLeft = Offset(cx - r * 0.52f, cy - r * 0.58f), size = Size(r * 0.42f, r * 0.24f))
+                        // Green leaf & stem
+                        drawLine(Color(0xFF78350F), Offset(cx, cy - r * 0.92f), Offset(cx + r * 0.10f, cy - r * 1.18f), 2.5f, cap = StrokeCap.Round)
+                        drawOval(Color(0xFF22C55E), topLeft = Offset(cx + r * 0.02f, cy - r * 1.18f), size = Size(r * 0.38f, r * 0.20f))
+                        // Cute kawaii eyes & smile
+                        drawCircle(Color(0xFF1E293B), radius = (r * 0.10f).coerceAtLeast(1.8f), center = Offset(cx - r * 0.26f, cy - r * 0.04f))
+                        drawCircle(Color(0xFF1E293B), radius = (r * 0.10f).coerceAtLeast(1.8f), center = Offset(cx + r * 0.26f, cy - r * 0.04f))
+                        drawCircle(Color.White, radius = (r * 0.04f).coerceAtLeast(0.8f), center = Offset(cx - r * 0.28f, cy - r * 0.07f))
+                        drawCircle(Color.White, radius = (r * 0.04f).coerceAtLeast(0.8f), center = Offset(cx + r * 0.24f, cy - r * 0.07f))
                     }
                     drawJuiceParticles(particles)
                 }
@@ -609,7 +652,7 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
     var cubeRot by remember(game.id, level) { mutableStateOf(0f) }
     var distance by remember(game.id, level) { mutableStateOf(0) }
     var obstacles by remember(game.id, level) {
-        mutableStateOf(listOf(DashObstacle(0.85f, false, 0.10f), DashObstacle(1.35f, true, 0.12f), DashObstacle(1.85f, false, 0.10f)))
+        mutableStateOf(listOf(DashObstacle(0.82f, false, 0.10f), DashObstacle(1.30f, true, 0.12f), DashObstacle(1.80f, false, 0.10f)))
     }
     var trail by remember(game.id, level) { mutableStateOf<List<Offset>>(emptyList()) }
     var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
@@ -630,7 +673,6 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
             tick++
             if (particles.isNotEmpty()) particles = stepJuiceParticles(particles, gravity = 0.0012f)
 
-            // Cube gravity & spin in air!
             var ny = cubeY + cubeVy
             var nvy = cubeVy - 0.0021f
             if (ny <= 0f) {
@@ -640,7 +682,7 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
                 cubeRot += 6.2f
             }
             cubeY = ny; cubeVy = nvy
-            trail = (trail + Offset(0.22f, 0.76f - ny)).takeLast(12)
+            trail = (trail + Offset(0.22f, 0.76f - ny)).takeLast(14)
 
             val spd = 0.015f + (level * 0.0012f).coerceAtMost(0.010f)
             val moved = obstacles.map { it.copy(x = it.x - spd) }.filter { it.x > -0.15f }.toMutableList()
@@ -649,7 +691,6 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
                 moved += DashObstacle(1.12f + rng.nextFloat() * 0.25f, isBlock = rng.nextBoolean(), h = 0.095f + rng.nextFloat() * 0.035f)
             }
 
-            // Collision with spikes / blocks
             val hit = moved.any { o ->
                 abs(o.x - 0.22f) < 0.055f && ny < o.h * 0.85f
             }
@@ -691,49 +732,67 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
             ) {
                 val w = size.width; val h = size.height
                 val groundY = h * 0.80f
-                // Neon grid horizon backdrop
-                for (i in 1..6) {
-                    drawLine(accent.copy(alpha = 0.10f), Offset(0f, groundY - i * h * 0.11f), Offset(w, groundY - i * h * 0.11f), strokeWidth = 1.2f)
+                // Synthwave twilight sky gradient + glowing retro sun
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF0E0929), Color(0xFF1B1245), Color(0xFF0A0D1E))), size = Size(w, groundY))
+                drawCircle(
+                    Brush.radialGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.45f), Color.Transparent), Offset(w * 0.72f, groundY * 0.45f), w * 0.34f),
+                    radius = w * 0.34f, center = Offset(w * 0.72f, groundY * 0.45f)
+                )
+                // Parallax cyber skyline silhouette with lit neon windows
+                val bWidths = listOf(0.14f, 0.11f, 0.16f, 0.12f, 0.15f, 0.13f, 0.19f)
+                val bHeights = listOf(0.28f, 0.42f, 0.22f, 0.36f, 0.30f, 0.46f, 0.25f)
+                var bx = -((distance * 0.8f) % (w * 0.28f))
+                bWidths.forEachIndexed { idx, bwFrac ->
+                    val bw = w * bwFrac
+                    val bh = groundY * bHeights[idx]
+                    drawRect(Color(0xFF101633), Offset(bx, groundY - bh), Size(bw - 4f, bh))
+                    drawRect(accent.copy(alpha = 0.25f), Offset(bx, groundY - bh), Size(bw - 4f, bh), style = Stroke(1.2f))
+                    bx += bw
                 }
-                // Glowing neon floor
+                // Glowing neon floor + reflection grid
                 drawRect(Color(0xFF151C36), Offset(0f, groundY), Size(w, h - groundY))
-                drawLine(accent, Offset(0f, groundY), Offset(w, groundY), strokeWidth = 4f)
+                for (k in -4..4) {
+                    drawLine(accent.copy(alpha = 0.22f), Offset(w * 0.5f + k * w * 0.08f, groundY), Offset(w * 0.5f + k * w * 0.25f, h), 1.4f)
+                }
+                drawLine(accent, Offset(0f, groundY), Offset(w, groundY), strokeWidth = 4.5f)
 
-                // Spikes & glowing blocks
+                // Spikes & glowing plasma blocks
                 obstacles.forEach { o ->
                     val ox = o.x * w
                     val oh = o.h * h
                     if (o.isBlock) {
+                        drawRoundRect(VaultPalette.Coral.copy(alpha = 0.32f), Offset(ox - 22f, groundY - oh - 4f), Size(44f, oh + 4f), CornerRadius(8f, 8f))
                         drawRoundRect(VaultPalette.Coral, Offset(ox - 18f, groundY - oh), Size(36f, oh), CornerRadius(6f, 6f))
-                        drawRoundRect(Color.White.copy(alpha = 0.65f), Offset(ox - 18f, groundY - oh), Size(36f, oh), CornerRadius(6f, 6f), style = Stroke(2f))
+                        drawRoundRect(Color.White.copy(alpha = 0.75f), Offset(ox - 18f, groundY - oh), Size(36f, oh), CornerRadius(6f, 6f), style = Stroke(2f))
                     } else {
                         val spike = Path().apply {
                             moveTo(ox, groundY - oh)
-                            lineTo(ox + 18f, groundY)
-                            lineTo(ox - 18f, groundY)
+                            lineTo(ox + 19f, groundY)
+                            lineTo(ox - 19f, groundY)
                             close()
                         }
                         drawPath(spike, VaultPalette.Coral)
-                        drawPath(spike, Color.White.copy(alpha = 0.8f), style = Stroke(2f))
+                        drawPath(spike, Color.White.copy(alpha = 0.85f), style = Stroke(2.2f))
                     }
                 }
 
                 // Glowing ribbon trail
                 trail.forEachIndexed { idx, pt ->
                     val f = (idx + 1).toFloat() / (trail.size + 1)
-                    drawCircle(accent.copy(alpha = f * 0.45f), radius = 12f * f, center = Offset(pt.x * w, pt.y * h))
+                    drawCircle(accent.copy(alpha = f * 0.52f), radius = 14f * f, center = Offset(pt.x * w, pt.y * h))
                 }
 
-                // Rotating 3D-shaded Neon Cube
-                val cubeSize = 36f
+                // Rotating 3D-shaded Neon Cube with aura halo
+                val cubeSize = 38f
                 val cx = w * 0.22f
                 val cy = groundY - cubeSize / 2f - cubeY * h
+                drawCircle(accent.copy(alpha = 0.26f), radius = cubeSize * 0.9f, center = Offset(cx, cy))
                 rotate(degrees = cubeRot, pivot = Offset(cx, cy)) {
-                    drawRoundRect(accent, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(7f, 7f))
-                    drawRoundRect(Color.White, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(7f, 7f), style = Stroke(2.5f))
-                    // Cute expressive cube eyes
-                    drawCircle(Color(0xFF0F172A), radius = 4f, center = Offset(cx + 5f, cy - 4f))
-                    drawCircle(Color(0xFF0F172A), radius = 4f, center = Offset(cx - 5f, cy - 4f))
+                    drawRoundRect(accent, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(8f, 8f))
+                    drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(cx - cubeSize / 2f + 3f, cy - cubeSize / 2f + 3f), Size(cubeSize - 6f, cubeSize * 0.32f), CornerRadius(5f, 5f))
+                    drawRoundRect(Color.White, Offset(cx - cubeSize / 2f, cy - cubeSize / 2f), Size(cubeSize, cubeSize), CornerRadius(8f, 8f), style = Stroke(2.6f))
+                    drawCircle(Color(0xFF0F172A), radius = 4.2f, center = Offset(cx + 6f, cy - 3f))
+                    drawCircle(Color(0xFF0F172A), radius = 4.2f, center = Offset(cx - 6f, cy - 3f))
                 }
                 drawJuiceParticles(particles)
             }
@@ -744,7 +803,7 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
     }
 }
 
-// ==================== WAVE 11 ENGINE 31: SKY TOWER STACK (60FPS OSCILLATING SLAB + OVERHANG SLICE) ====================
+// ==================== WAVE 11 ENGINE 31: SKY TOWER STACK 3D (ISOMETRIC EXTRUDED PRISM SLABS) ====================
 private data class StackSlab(val x: Float, val width: Float, val color: Color)
 
 @Composable
@@ -758,8 +817,16 @@ fun SkyTowerStackEngine(game: VaultGame, store: TopGamesStore) {
     }
     var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
     val goalFloors = 12 + level * 3
-    var stack by remember(game.id, level) { mutableStateOf(listOf(StackSlab(0.50f, 0.56f, palette[0]))) }
-    var moverX by remember(game.id, level) { mutableStateOf(0.25f) }
+    var stack by remember(game.id, level) {
+        mutableStateOf(
+            listOf(
+                StackSlab(0.50f, 0.56f, palette[0]),
+                StackSlab(0.50f, 0.54f, palette[1]),
+                StackSlab(0.50f, 0.52f, palette[2])
+            )
+        )
+    }
+    var moverX by remember(game.id, level) { mutableStateOf(0.28f) }
     var moverDir by remember(game.id, level) { mutableStateOf(1f) }
     var perfectStreak by remember(game.id, level) { mutableStateOf(0) }
     var particles by remember(game.id, level) { mutableStateOf<List<JuiceParticle>>(emptyList()) }
@@ -779,7 +846,8 @@ fun SkyTowerStackEngine(game: VaultGame, store: TopGamesStore) {
 
     fun dropSlab() {
         if (failed) {
-            stack = listOf(StackSlab(0.50f, 0.56f, palette[0])); failed = false; perfectStreak = 0
+            stack = listOf(StackSlab(0.50f, 0.56f, palette[0]), StackSlab(0.50f, 0.54f, palette[1]))
+            failed = false; perfectStreak = 0
             return
         }
         val top = stack.last()
@@ -799,7 +867,7 @@ fun SkyTowerStackEngine(game: VaultGame, store: TopGamesStore) {
         stack = stack + StackSlab(finalX, finalW, col)
         if (isPerfect) {
             perfectStreak++
-            particles = (particles + spawnJuiceBurst(finalX, 0.36f, VaultPalette.Gold, count = 16, speed = 0.016f, seed = stack.size * 19)).takeLast(80)
+            particles = (particles + spawnJuiceBurst(finalX, 0.36f, VaultPalette.Gold, count = 18, speed = 0.017f, seed = stack.size * 19)).takeLast(80)
             store.playCandyCascade(perfectStreak.coerceAtMost(7))
         } else {
             perfectStreak = 0
@@ -829,26 +897,56 @@ fun SkyTowerStackEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height
+                // Rising twilight sky gradient + starlight
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF1E1148), Color(0xFF15193D), Color(0xFF0B1022))))
+                for (i in 0..12) {
+                    drawCircle(Color.White.copy(alpha = 0.25f), 2f + (i % 2), Offset(w * ((i * 29 + 11) % 92 + 4) / 100f, h * ((i * 19 + 7) % 45 + 4) / 100f))
+                }
                 val slabH = h * 0.068f
+                val depthDx = 14f
+                val depthDy = 10f
                 val visible = stack.takeLast(10)
                 val baseY = h * 0.90f
+
+                fun draw3DExtrudedSlab(sx: Float, y: Float, sw: Float, col: Color, highlightBorder: Boolean) {
+                    // Right 3D shaded side face
+                    val sideFace = Path().apply {
+                        moveTo(sx + sw, y)
+                        lineTo(sx + sw + depthDx, y - depthDy)
+                        lineTo(sx + sw + depthDx, y + slabH - 4f - depthDy)
+                        lineTo(sx + sw, y + slabH - 4f)
+                        close()
+                    }
+                    // Top bright illuminated isometric cap
+                    val topFace = Path().apply {
+                        moveTo(sx, y)
+                        lineTo(sx + depthDx, y - depthDy)
+                        lineTo(sx + sw + depthDx, y - depthDy)
+                        lineTo(sx + sw, y)
+                        close()
+                    }
+                    drawPath(sideFace, col.copy(alpha = 0.52f))
+                    drawPath(topFace, Color.White.copy(alpha = 0.34f))
+                    drawPath(topFace, col.copy(alpha = 0.88f))
+                    drawRoundRect(col, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(4f, 4f))
+                    drawLine(Color.White.copy(alpha = 0.45f), Offset(sx + 2f, y + 1.5f), Offset(sx + sw - 2f, y + 1.5f), 2f)
+                    if (highlightBorder) {
+                        drawRoundRect(Color.White, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(4f, 4f), style = Stroke(2.2f))
+                    }
+                }
+
                 visible.forEachIndexed { idx, s ->
                     val y = baseY - (idx + 1) * slabH
                     val sw = s.width * w
-                    val sx = s.x * w - sw / 2f
-                    drawRoundRect(Color.Black.copy(alpha = 0.3f), Offset(sx + 3f, y + 4f), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
-                    drawRoundRect(s.color, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
-                    drawRoundRect(Color.White.copy(alpha = 0.35f), Offset(sx + 4f, y + 2f), Size(sw - 8f, slabH * 0.28f), CornerRadius(4f, 4f))
+                    val sx = s.x * w - sw / 2f - depthDx * 0.4f
+                    draw3DExtrudedSlab(sx, y, sw, s.color, highlightBorder = false)
                 }
-                // Oscillating active slab ready to drop!
                 if (!failed) {
                     val top = stack.last()
                     val y = baseY - (visible.size + 1) * slabH
                     val sw = top.width * w
-                    val sx = moverX * w - sw / 2f
-                    val activeCol = palette[stack.size % palette.size]
-                    drawRoundRect(activeCol, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f))
-                    drawRoundRect(Color.White, Offset(sx, y), Size(sw, slabH - 4f), CornerRadius(8f, 8f), style = Stroke(2.2f))
+                    val sx = moverX * w - sw / 2f - depthDx * 0.4f
+                    draw3DExtrudedSlab(sx, y, sw, palette[stack.size % palette.size], highlightBorder = true)
                 }
                 drawJuiceParticles(particles)
             }
