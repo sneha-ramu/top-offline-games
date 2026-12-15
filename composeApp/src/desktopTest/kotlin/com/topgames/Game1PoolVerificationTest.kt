@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 70 verified Play-Store-grade games
-        assertEquals(70, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 70 polished games")
+        // Verify Home Hub Polished showcase contains all 80 verified Play-Store-grade games
+        assertEquals(80, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 80 polished games")
 
         // Verify zero duplicate, zero padded prefix/country clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -240,8 +240,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(116, unique.size, "Player-facing catalog must contain exactly 116 real, distinct games (zero padding)")
-        assertEquals(116, flagships.size, "Studio Flagships tier must contain 116 zero-twin real games")
+        assertEquals(126, unique.size, "Player-facing catalog must contain exactly 126 real, distinct games (zero padding)")
+        assertEquals(126, flagships.size, "Studio Flagships tier must contain 126 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -620,6 +620,66 @@ class Game1PoolVerificationTest {
         capture("g65_scratch_cards") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SCRATCH_CARDS)!!)
+        }
+
+        // 70. Super Over Cricket — India #1 6-Ball Chase
+        capture("g66_super_over_cricket") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CRICKET)!!)
+        }
+
+        // 71. Pub Snooker 147 — UK Cue-Sport Classic
+        capture("g67_pub_snooker") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SNOOKER)!!)
+        }
+
+        // 72. Bingo 75-Ball Hall — UK & US Classic
+        capture("g68_bingo_75") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_BINGO_75)!!)
+        }
+
+        // 73. Pro Football Field Goal — US Stadium Kick
+        capture("g69_football_fg") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_FOOTBALL_FG)!!)
+        }
+
+        // 74. Baseball Home Run Derby — US Stadium Derby
+        capture("g70_baseball_hr") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_BASEBALL_HR)!!)
+        }
+
+        // 75. Teen Patti Classic — India #1 3-Card Game
+        capture("g71_teen_patti") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TEEN_PATTI)!!)
+        }
+
+        // 76. Indian Rummy Classic — Pure Sequence & Meld
+        capture("g72_indian_rummy") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_INDIAN_RUMMY)!!)
+        }
+
+        // 77. Classic Craps Dice — Vegas 3D Dice
+        capture("g73_classic_craps") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CRAPS)!!)
+        }
+
+        // 78. Keno 80 Lucky Draw — 40-Spot Casino Draw
+        capture("g74_keno_80") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_KENO)!!)
+        }
+
+        // 79. Wheel of Dice Sic Bo — Macau 3-Dice Table
+        capture("g75_sic_bo") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SIC_BO)!!)
         }
     }
 }

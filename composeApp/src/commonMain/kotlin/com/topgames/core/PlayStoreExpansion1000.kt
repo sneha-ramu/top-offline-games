@@ -30,6 +30,16 @@ object PlayStoreExpansion1000 {
     const val ID_HILO_STREAK = "hilo_card_streak"
     const val ID_BACCARAT = "royal_baccarat"
     const val ID_SCRATCH_CARDS = "golden_scratch_cards"
+    const val ID_CRICKET = "super_over_cricket"
+    const val ID_SNOOKER = "pub_snooker_147"
+    const val ID_BINGO_75 = "bingo_75_hall"
+    const val ID_FOOTBALL_FG = "american_football_fg"
+    const val ID_BASEBALL_HR = "baseball_homerun_derby"
+    const val ID_TEEN_PATTI = "teen_patti_classic"
+    const val ID_INDIAN_RUMMY = "indian_rummy_13"
+    const val ID_CRAPS = "classic_craps_dice"
+    const val ID_KENO = "keno_80_draw"
+    const val ID_SIC_BO = "sic_bo_dice"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -284,6 +294,126 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap golden foil tiles (or Scratch All) to reveal hidden gems & crowns.",
                     "Match 3 or more identical symbols to win up to ×15!"
+                )
+            ),
+            VaultGame(
+                id = ID_CRICKET, number = n++, title = "Super Over Cricket",
+                subtitle = "India's #1 sport — 6-ball Super Over chase, Loft/Drive timing & huge sixers!",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "CRICKET",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BOWLING_PINS,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "SUPER_OVER_CRICKET",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Choose Loft (Six/Risk) or Drive (Four/Safe) and tap SWING in the Gold Crease.",
+                    "Chase the target score in 6 balls before losing 2 wickets!"
+                )
+            ),
+            VaultGame(
+                id = ID_SNOOKER, number = n++, title = "Pub Snooker 147",
+                subtitle = "UK cue-sport classic — pot Reds (1) & Colors (2–7) with dotted cue aim",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF15803D, badge = "UK CUE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.ARCHERY_TARGET,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "PUB_SNOOKER",
+                isQuick2Min = false, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to aim the dotted cue line and release to pot Red & Colored snooker balls.",
+                    "Build high breaks (Blue 5, Black 7) to clear each frame!"
+                )
+            ),
+            VaultGame(
+                id = ID_BINGO_75, number = n++, title = "Bingo 75-Ball Hall",
+                subtitle = "UK & US classic 5×5 B-I-N-G-O hall with live ball caller & gold dauber",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0284C7, badge = "BINGO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "BINGO_75",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap NEXT BALL to call numbers and tap matching squares on your 5×5 card.",
+                    "Complete any row, column, or diagonal to shout BINGO!"
+                )
+            ),
+            VaultGame(
+                id = ID_FOOTBALL_FG, number = n++, title = "Pro Football Field Goal",
+                subtitle = "US stadium kicking challenge — beat crosswinds from 25 to 50 yards!",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFD97706, badge = "US SPORTS",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "FOOTBALL_FG",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Check the stadium wind arrow and tap KICK when the aim line clears the uprights.",
+                    "Make 3 of 5 field goals to win the level!"
+                )
+            ),
+            VaultGame(
+                id = ID_BASEBALL_HR, number = n++, title = "Baseball Home Run Derby",
+                subtitle = "US stadium derby — time fastballs in the golden strike ring for 450ft bombs!",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFDC2626, badge = "DERBY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BRICK_PADDLE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "BASEBALL_HR",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap PITCH BALL, then tap SWING right as the ball enters the golden ring.",
+                    "Crush 4 Home Runs before 3 Outs!"
+                )
+            ),
+            VaultGame(
+                id = ID_TEEN_PATTI, number = n++, title = "Teen Patti Classic",
+                subtitle = "India's #1 3-card game — Blind/Seen, Chaal, Show & Trail/Pure Sequence",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "INDIA #1",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "TEEN_PATTI",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Play Blind or tap SEE CARDS, raise with CHAAL, and tap SHOW to beat both bots.",
+                    "100% free virtual chips with Trail, Pure Sequence, Sequence, Color & Pair!"
+                )
+            ),
+            VaultGame(
+                id = ID_INDIAN_RUMMY, number = n++, title = "Indian Rummy Classic",
+                subtitle = "Draw & discard to meld a Pure Sequence + Set and Declare Rummy!",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF059669, badge = "RUMMY",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "INDIAN_RUMMY",
+                isQuick2Min = false, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw a card from the Closed Deck or Open Discard pile, then discard one card.",
+                    "Form 1 Pure Sequence + 1 Set/Sequence and tap DECLARE RUMMY!"
+                )
+            ),
+            VaultGame(
+                id = ID_CRAPS, number = n++, title = "Classic Craps Dice",
+                subtitle = "Vegas Craps with bottom-center 3D ivory dice, Pass Line, Field & Any 7",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0EA5E9, badge = "VEGAS",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.DICE_PAIR,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "CLASSIC_CRAPS",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Pick Pass Line, Field, or Any 7 (×4) and tap the 3D ivory dice to roll.",
+                    "7 or 11 wins the Come-Out roll, or hit your Point before a 7!"
+                )
+            ),
+            VaultGame(
+                id = ID_KENO, number = n++, title = "Keno 80 Lucky Draw",
+                subtitle = "Pick 6 lucky numbers & draw 10 golden casino balls for up to ×50!",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF6366F1, badge = "KENO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.MATH_EQUATION,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "KENO_80",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Select 6 lucky numbers on the board and tap DRAW 10 BALLS.",
+                    "Match 2 to 6 numbers for up to ×50 free virtual chips!"
+                )
+            ),
+            VaultGame(
+                id = ID_SIC_BO, number = n++, title = "Wheel of Dice Sic Bo",
+                subtitle = "Macau's #1 3-dice casino table — Small, Big & Triple ×30 with free chips",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFBE123C, badge = "MACAU",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.HEX_TERRITORY,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "SIC_BO",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Bet Small (4–10 ×2), Big (11–17 ×2), or Any Triple (×30).",
+                    "Tap the 3 ivory dice at the bottom to roll!"
                 )
             )
         )
