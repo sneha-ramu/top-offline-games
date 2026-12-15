@@ -59,6 +59,11 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "THREE_TILES_ZEN" -> { ThreeTilesZenMatchEngine(game, state, store); return }
         "ROYAL_KINGDOM" -> { RoyalKingdomCastleEngine(game, state, store); return }
         "TOWNSHIP_FARM" -> { TownshipFarmCityEngine(game, state, store); return }
+        "GIN_RUMMY" -> { GinRummyClassicEngine(game, state, store); return }
+        "CLASSIC_SPADES" -> { ClassicSpades4PEngine(game, state, store); return }
+        "HEARTS_MOONSHOT" -> { HeartsMoonshotEngine(game, state, store); return }
+        "CRAZY_EIGHTS" -> { CrazyEightsParlorEngine(game, state, store); return }
+        "TILE_RUMMY" -> { TileRummyEngine(game, state, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

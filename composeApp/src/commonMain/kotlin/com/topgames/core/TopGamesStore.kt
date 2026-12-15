@@ -761,6 +761,14 @@ class TopGamesStore(
         soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = isGameAudioActive)
     }
 
+    /** Crisp tactile linen-card snap & soft parlor acoustic pluck when playing or drawing a card. */
+    fun playCardSnap() {
+        soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = isGameAudioActive)
+        if (isGameAudioActive) {
+            sound.playTone(440.0 + (nextUnit() * 60.0), 34)
+        }
+    }
+
     fun playChipClink() {
         soundBank.play(FoleyEffect.CHIP_CLINK, enabled = isGameAudioActive)
     }

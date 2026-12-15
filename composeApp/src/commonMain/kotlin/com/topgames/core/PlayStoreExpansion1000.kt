@@ -53,6 +53,11 @@ object PlayStoreExpansion1000 {
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
+    const val ID_GIN_RUMMY = "gin_rummy_classic"
+    const val ID_CLASSIC_SPADES = "classic_spades_4p"
+    const val ID_HEARTS_MOONSHOT = "hearts_moonshot_4p"
+    const val ID_CRAZY_EIGHTS = "crazy_eights_parlor"
+    const val ID_TILE_RUMMY = "tile_rummy_walnut"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -583,6 +588,66 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap soil plots to plant Wheat, Corn, or Carrots — crops ripen in 3 seconds with zero wait timers!",
                     "Bake Golden Bread and dispatch Express Train & Helicopter orders to grow your town!"
+                )
+            ),
+            VaultGame(
+                id = ID_GIN_RUMMY, number = n++, title = "Gin Rummy Classic",
+                subtitle = "10-card emerald parlor draw & discard — build Sets & Runs to Knock or declare Gin!",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "GIN RUMMY",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "GIN_RUMMY",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw from Stock or Discard, then discard a high deadwood card.",
+                    "Form Sets & Runs to drop Deadwood below the Knock limit — or hit 0 for GIN!"
+                )
+            ),
+            VaultGame(
+                id = ID_CLASSIC_SPADES, number = n++, title = "Classic Spades 4P",
+                subtitle = "4-player partnership Bid & Spades-Trump trick-taking with lifted playable cards",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF38BDF8, badge = "4P CARDS",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "CLASSIC_SPADES",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Lead any lifted card to win tricks with your North partner.",
+                    "Spades ♠ always trump — hit your team bid to advance!"
+                )
+            ),
+            VaultGame(
+                id = ID_HEARTS_MOONSHOT, number = n++, title = "Hearts Moonshot",
+                subtitle = "Classic 4-player Hearts parlor — duck ♥ Hearts & the dreaded Queen of Spades ♠Q",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFEF4444, badge = "HEARTS",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "HEARTS_MOONSHOT",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Play low safe cards to avoid winning tricks containing ♥ Hearts (1pt) or ♠Q (13pts).",
+                    "Finish the hand under the penalty limit to clear each level!"
+                )
+            ),
+            VaultGame(
+                id = ID_CRAZY_EIGHTS, number = n++, title = "Crazy Eights Parlor",
+                subtitle = "Fast shedding card classic with Wild 8 Suit Picker & lifted playable cards",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFF59E0B, badge = "WILD 8S",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.COLOR_MATCH_CARDS, variantTag = "CRAZY_EIGHTS",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Play any lifted card matching the top card's suit or rank, or drop an 8 to switch suits!",
+                    "Empty your hand before the Rival Bot to win!"
+                )
+            ),
+            VaultGame(
+                id = ID_TILE_RUMMY, number = n++, title = "Tile Rummy Classic",
+                subtitle = "Warm walnut tabletop tile melds — lay 3+ color Runs & Sets to clear your rack",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFD97706, badge = "TILES",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.MAHJONG_STACK,
+                engineFamily = EngineFamily.TILE_MATCH_3D, variantTag = "TILE_RUMMY",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Select 3+ tiles on your wooden rack forming a same-color Run (5-6-7) or Set (9-9-9).",
+                    "Tap LAY MELD to place them on the walnut table and empty your rack!"
                 )
             )
         )

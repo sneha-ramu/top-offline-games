@@ -110,9 +110,9 @@
 | #096 | Kite Fighter Basant | India/South Asia — Cut Rival Kite Strings in Sky Duel | Portrait 393×852 + Haptics | — | PENDING |
 | #097 | UK 9-Ball Pool | Fast Rotation 1-to-9 Pocket Billiards | Portrait 393×852 + Haptics | — | PENDING |
 | #098 | Cribbage Pegging Board | UK/US Classic 15-2, Runs & Wooden Peg Board | Portrait 393×852 + Haptics | — | PENDING |
-| #099 | Classic Spades 4P | US #1 Partnership Bid & Nil Trick-Taking | Portrait 393×852 + Haptics | — | PENDING |
-| #100 | Hearts Moonshot | US/Global — Avoid Queen of Spades or Shoot the Moon | Portrait 393×852 + Haptics | — | PENDING |
-| #101 | Gin Rummy Knock | US Classic 10-Card Deadwood & Undercut | Portrait 393×852 + Haptics | — | PENDING |
+| #099 | Classic Spades 4P | 4P Partnership Bid & Spades-Trump + Lifted Playable Cards (`docs/validation/G099_spades.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #100 | Hearts Moonshot | 4P Hearts Parlor — Duck ♥ & ♠Q (`docs/validation/G100_hearts.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #101 | Gin Rummy Classic | 10-Card Emerald Parlor Draw/Discard, Melds & Knock/Gin (`docs/validation/G101_gin_rummy.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #102 | Euchre Trump 4P | US Midwest/UK — Right & Left Bower 24-Card Classic | Portrait 393×852 + Haptics | — | PENDING |
 | #103 | Shogi Japanese Chess | Japan — Captured Piece Drop-Back Strategy | Portrait 393×852 + Haptics | — | PENDING |
 | #104 | Xiangqi Chinese Chess | China/East Asia — River, Palace & Cannon Rules | Portrait 393×852 + Haptics | — | PENDING |
@@ -199,7 +199,7 @@
 | #185 | Canfield Solitaire | Reserve Pile & Wrap-Around Foundations | Portrait 393×852 + Haptics | — | PENDING |
 | #186 | Forty Thieves Solitaire | Double-Deck 10-Column Classic Challenge | Portrait 393×852 + Haptics | — | PENDING |
 | #187 | Clock Solitaire | 12-Hour Dial Card Flipping Patience | Portrait 393×852 + Haptics | — | PENDING |
-| #188 | Crazy Eights Parlor | Classic Suit-Changing Shedding Card Table | Portrait 393×852 + Haptics | — | PENDING |
+| #188 | Crazy Eights Parlor | Wild 8 Suit Picker + Lifted Playable Cards (`docs/validation/G188_crazy_eights.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #189 | President / Scum 4P | Climb Ranks by Beating Last Card Combo | Portrait 393×852 + Haptics | — | PENDING |
 | #190 | Old Maid Match | Fast Family Pair-Dropping Card Game | Portrait 393×852 + Haptics | — | PENDING |
 | #191 | Go Fish Ocean | Ask AI Rivals for Rank Books | Portrait 393×852 + Haptics | — | PENDING |

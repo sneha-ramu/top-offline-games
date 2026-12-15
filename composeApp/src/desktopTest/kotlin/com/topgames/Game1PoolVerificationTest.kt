@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 93 verified Play-Store-grade games
-        assertEquals(93, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 93 polished games")
+        // Verify Home Hub Polished showcase contains all 98 verified Play-Store-grade games
+        assertEquals(98, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 98 polished games")
 
         // Verify Points-to-Chips Free Virtual Bank conversion & free house refill
         val bankStore = freshStore()
@@ -252,8 +252,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(139, unique.size, "Player-facing catalog must contain exactly 139 real, distinct games (zero padding)")
-        assertEquals(139, flagships.size, "Studio Flagships tier must contain 139 zero-twin real games")
+        assertEquals(144, unique.size, "Player-facing catalog must contain exactly 144 real, distinct games (zero padding)")
+        assertEquals(144, flagships.size, "Studio Flagships tier must contain 144 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -776,6 +776,36 @@ class Game1PoolVerificationTest {
         capture("g89_neon_cube_jump") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId("neon_cube_jump")!!)
+        }
+
+        // 94. Gin Rummy Classic — Emerald Parlor Felt
+        capture("g90_gin_rummy") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_GIN_RUMMY)!!)
+        }
+
+        // 95. Classic Spades 4P — Partnership Trick-Taking
+        capture("g91_classic_spades") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CLASSIC_SPADES)!!)
+        }
+
+        // 96. Hearts Moonshot — 4P Hearts Parlor
+        capture("g92_hearts_moonshot") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_HEARTS_MOONSHOT)!!)
+        }
+
+        // 97. Crazy Eights Parlor — Wild 8 Suit Picker
+        capture("g93_crazy_eights") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CRAZY_EIGHTS)!!)
+        }
+
+        // 98. Tile Rummy Classic — Walnut Tabletop Rummikub
+        capture("g94_tile_rummy") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TILE_RUMMY)!!)
         }
     }
 }

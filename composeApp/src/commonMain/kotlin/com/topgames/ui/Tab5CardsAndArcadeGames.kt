@@ -77,6 +77,7 @@ internal fun MiniCardChip(
     card: PlayingCard?,
     selected: Boolean = false,
     hinted: Boolean = false,
+    playable: Boolean = true,
     placeholder: String = "",
     compact: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -101,18 +102,21 @@ internal fun MiniCardChip(
         showBack -> VaultPalette.Gold.copy(alpha = 0.78f)
         else -> Color(0xFFD5CCBC)
     }
-    val surfaceMod = (if (onClick != null) modifier.clickable { onClick() } else modifier).graphicsLayer {
+    val liftY = if (selected) -7f else if (playable && onClick != null) -2f else 0f
+    val surfaceMod = (if (onClick != null && playable) modifier.clickable { onClick() } else modifier).graphicsLayer {
         if (card != null) {
             rotationY = flipDeg
+            translationY = liftY
+            alpha = if (playable || showBack) 1f else 0.56f
             cameraDistance = 14f * density
         }
     }
 
     Surface(
         modifier = surfaceMod,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(9.dp),
         color = bg,
-        shadowElevation = if (card != null) (if (selected || hinted) 10.dp else 5.dp) else 0.dp,
+        shadowElevation = if (card != null) (if (selected || hinted) 12.dp else if (playable) 6.dp else 2.dp) else 0.dp,
         border = BorderStroke(if (selected || hinted) 2.2.dp else 1.1.dp, border)
     ) {
         if (card == null) {
