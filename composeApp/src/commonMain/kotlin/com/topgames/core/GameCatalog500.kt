@@ -184,6 +184,25 @@ object GameCatalog500 {
 
     val flagships100: List<VaultGame> by lazy { allGames.take(100) }
 
+    /**
+     * Authoritative list of games upgraded & visually QA-verified to Play Store Studio standard
+     * (Art-Deco Victory Card, native OS Share Sheet, SFX-on/Music-off, infinite Easy -> Master levels).
+     * Add each game ID here one by one as it finishes full Play Store polish!
+     */
+    val POLISHED_READY_IDS: List<String> = listOf(
+        GameId.POOL_8_BALL.id,
+        GameId.CARROM_FLICK.id,
+        GameId.AIR_HOCKEY_2P.id,
+        GameId.CHESS_BOT.id,
+        GameId.SUDOKU_CLASSIC.id,
+        GameId.LIQUID_SORT.id,
+        "star_blaster_wing"
+    )
+
+    val polishedReadyGames: List<VaultGame> by lazy {
+        POLISHED_READY_IDS.mapNotNull { id -> byId(id) }
+    }
+
     private val byIdMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.id } }
     private val byWorldCodeMap: Map<String, VaultGame> by lazy { allGames.associateBy { it.worldCode } }
 

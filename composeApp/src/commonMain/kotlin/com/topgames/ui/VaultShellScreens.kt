@@ -419,17 +419,28 @@ private fun VaultHomeHubScreen(
 ) {
     val allCatalogGames = remember { GameCatalog500.allGames }
     val flagship100Games = remember { GameCatalog500.flagships100 }
+    val polishedReadyGames = remember { GameCatalog500.polishedReadyGames }
     val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
     val botSkill = BotSkillLevel.fromId(state.config.botSkillId)
     val isKidsLocked = state.config.kidsSafeModeEnabled
     var searchQuery by remember { mutableStateOf("") }
-    var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.FLAGSHIPS_100) }
+    var discoveryFilter by remember { mutableStateOf(QuickDiscoveryFilter.POLISHED_READY) }
     var mobileCategoryFilter by remember { mutableStateOf<GameCategory?>(null) }
     var sortOrder by remember { mutableStateOf(VaultSortOrder.FEATURED) }
     var showParentExitDialog by remember { mutableStateOf(false) }
 
     val dailyGames = remember(state.config.lastPlayedEpochDay) { store.todaysDailyLineup() }
+    val activeHeroGame = remember(discoveryFilter, state.config.recentGameIds, polishedReadyGames) {
+        if (discoveryFilter == QuickDiscoveryFilter.POLISHED_READY) {
+            val recentPolished = state.config.recentGameIds
+                .firstOrNull { id -> polishedReadyGames.any { it.id == id } }
+                ?.let { id -> polishedReadyGames.firstOrNull { it.id == id } }
+            recentPolished ?: polishedReadyGames.firstOrNull() ?: GameCatalog500.allGames.first()
+        } else {
+            store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.allGames.first()
+        }
+    }
     val filteredGames = remember(
         state.activeTab,
         searchQuery,
@@ -438,7 +449,8 @@ private fun VaultHomeHubScreen(
         sortOrder,
         isKidsLocked,
         state.config.favoriteGameIds,
-        state.config.statsByGame
+        state.config.statsByGame,
+        activeHeroGame
     ) {
         val baseList = if (isKidsLocked) {
             allCatalogGames.filter { it.isKidsSafe }
@@ -455,10 +467,15 @@ private fun VaultHomeHubScreen(
                 when (state.activeTab) {
                     VaultTab.HOME -> {
                         if (mobileCategoryFilter != null) {
-                            val scope = if (discoveryFilter == QuickDiscoveryFilter.ALL) allCatalogGames else flagship100Games
+                            val scope = when (discoveryFilter) {
+                                QuickDiscoveryFilter.ALL -> allCatalogGames
+                                QuickDiscoveryFilter.POLISHED_READY -> polishedReadyGames
+                                else -> flagship100Games
+                            }
                             scope.filter { it.category == mobileCategoryFilter!! }
                         } else {
                             when (discoveryFilter) {
+                                QuickDiscoveryFilter.POLISHED_READY -> polishedReadyGames
                                 QuickDiscoveryFilter.FLAGSHIPS_100 -> flagship100Games
                                 QuickDiscoveryFilter.ALL -> allCatalogGames
                                 QuickDiscoveryFilter.QUICK_2MIN -> flagship100Games.filter { it.isQuick2Min }
@@ -475,9 +492,9 @@ private fun VaultHomeHubScreen(
             }
         }
         val heroId = if (state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && !isKidsLocked &&
-            (discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 || discoveryFilter == QuickDiscoveryFilter.ALL)
+            (discoveryFilter == QuickDiscoveryFilter.POLISHED_READY || discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 || discoveryFilter == QuickDiscoveryFilter.ALL)
         ) {
-            store.recentAndTopStudioHits(limit = 1).firstOrNull()?.id
+            activeHeroGame.id
         } else null
 
         val sorted = when (sortOrder) {
@@ -517,7 +534,7 @@ private fun VaultHomeHubScreen(
                     onSearchChange = { searchQuery = it },
                     onSelectTab = {
                         searchQuery = ""
-                        discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
+                        discoveryFilter = QuickDiscoveryFilter.POLISHED_READY
                         mobileCategoryFilter = null
                         store.selectTab(it)
                     },
@@ -556,6 +573,8 @@ private fun VaultHomeHubScreen(
                                 Text(
                                     when {
                                         isKidsLocked -> "${filteredGames.size} Safe Games • 0 Ads"
+                                        state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.POLISHED_READY ->
+                                            "${polishedReadyGames.size} Polished • Ready to Test • ${state.config.dailyStreak}d"
                                         state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 ->
                                             "100 Flagships • 5,000 Games • ${state.config.dailyStreak}d"
                                         state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.ALL ->
@@ -748,10 +767,10 @@ private fun VaultHomeHubScreen(
                             }
                         }
 
-                        // Level Mastery Hero & Curated 100-Flagship Toggle on Home Tab
+                        // Level Mastery Hero & 3-Way Catalog Scope Bar (Polished Ready | 100 Flagships | All 5,000)
                         if (state.activeTab == VaultTab.HOME && searchQuery.isBlank()) {
                             item(span = { GridItemSpan(columns) }) {
-                                val heroGame = store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.allGames.first()
+                                val heroGame = activeHeroGame
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     ContinuePlayingHeroBanner(
                                         game = heroGame,
@@ -760,18 +779,22 @@ private fun VaultHomeHubScreen(
                                         onPlay = { store.openVaultGame(heroGame) },
                                         onPreview = { store.openVaultGame(heroGame) }
                                     )
-                                    DailyChallengeHeroStrip(
-                                        dailyGames = dailyGames,
-                                        store = store,
-                                        streak = state.config.dailyStreak,
-                                        botSkill = botSkill
-                                    )
+                                    if (discoveryFilter != QuickDiscoveryFilter.POLISHED_READY) {
+                                        DailyChallengeHeroStrip(
+                                            dailyGames = dailyGames,
+                                            store = store,
+                                            streak = state.config.dailyStreak,
+                                            botSkill = botSkill
+                                        )
+                                    }
                                 }
                             }
 
-                            // Clean Catalog Scope Segmented Pill: "100 Flagships" | "All 5,000 World Variants"
+                            // Clean 3-Way Catalog Scope Segmented Bar: "★ Polished (7)" | "100 Flagships" | "All 5000"
                             item(span = { GridItemSpan(columns) }) {
+                                val isPolished = discoveryFilter == QuickDiscoveryFilter.POLISHED_READY
                                 val isWorldAll = discoveryFilter == QuickDiscoveryFilter.ALL
+                                val isFlagships = !isPolished && !isWorldAll
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     color = MaterialTheme.colorScheme.surface,
@@ -780,24 +803,45 @@ private fun VaultHomeHubScreen(
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        Surface(
+                                            onClick = {
+                                                mobileCategoryFilter = null
+                                                discoveryFilter = QuickDiscoveryFilter.POLISHED_READY
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isPolished) VaultPalette.Gold else Color.Transparent,
+                                            modifier = Modifier.weight(1.08f).height(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    "★ Polished (${polishedReadyGames.size})",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (isPolished) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
                                         Surface(
                                             onClick = {
                                                 mobileCategoryFilter = null
                                                 discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
                                             },
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (!isWorldAll) VaultPalette.Gold else Color.Transparent,
+                                            color = if (isFlagships) VaultPalette.Gold else Color.Transparent,
                                             modifier = Modifier.weight(1f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "★ 100 Flagships",
-                                                    fontSize = 12.sp,
+                                                    "100 Flagships",
+                                                    fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
-                                                    color = if (!isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1
+                                                    color = if (isFlagships) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -808,15 +852,16 @@ private fun VaultHomeHubScreen(
                                             },
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isWorldAll) VaultPalette.Gold else Color.Transparent,
-                                            modifier = Modifier.weight(1f).height(36.dp)
+                                            modifier = Modifier.weight(0.92f).height(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "All $totalGames World Variants",
-                                                    fontSize = 12.sp,
+                                                    "All $totalGames",
+                                                    fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     color = if (isWorldAll) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -824,34 +869,40 @@ private fun VaultHomeHubScreen(
                                 }
                             }
 
-                            // Sort Pill + Mood Filter Pills + Category Pills
-                            item(span = { GridItemSpan(columns) }) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    FilterChipPill(
-                                        label = "⇅ ${sortOrder.label}",
-                                        selected = sortOrder != VaultSortOrder.FEATURED
+                            // Sort Pill + Mood Filter Pills + Category Pills (shown when browsing 100 Flagships or All 5000)
+                            if (discoveryFilter != QuickDiscoveryFilter.POLISHED_READY) {
+                                item(span = { GridItemSpan(columns) }) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        val allSorts = VaultSortOrder.entries
-                                        sortOrder = allSorts[(allSorts.indexOf(sortOrder) + 1) % allSorts.size]
-                                    }
-                                    QuickDiscoveryFilter.entries
-                                        .filter { it != QuickDiscoveryFilter.FLAGSHIPS_100 && it != QuickDiscoveryFilter.ALL }
-                                        .forEach { pill ->
-                                            val isSel = mobileCategoryFilter == null && discoveryFilter == pill
-                                            FilterChipPill(pill.label, isSel) {
-                                                mobileCategoryFilter = null
-                                                discoveryFilter = if (discoveryFilter == pill) QuickDiscoveryFilter.FLAGSHIPS_100 else pill
-                                            }
+                                        FilterChipPill(
+                                            label = "⇅ ${sortOrder.label}",
+                                            selected = sortOrder != VaultSortOrder.FEATURED
+                                        ) {
+                                            val allSorts = VaultSortOrder.entries
+                                            sortOrder = allSorts[(allSorts.indexOf(sortOrder) + 1) % allSorts.size]
                                         }
-                                    GameCategory.entries.forEach { cat ->
-                                        val scope = if (discoveryFilter == QuickDiscoveryFilter.ALL) allCatalogGames else flagship100Games
-                                        val count = scope.count { it.category == cat }
-                                        FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
-                                            mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
+                                        QuickDiscoveryFilter.entries
+                                            .filter {
+                                                it != QuickDiscoveryFilter.POLISHED_READY &&
+                                                    it != QuickDiscoveryFilter.FLAGSHIPS_100 &&
+                                                    it != QuickDiscoveryFilter.ALL
+                                            }
+                                            .forEach { pill ->
+                                                val isSel = mobileCategoryFilter == null && discoveryFilter == pill
+                                                FilterChipPill(pill.label, isSel) {
+                                                    mobileCategoryFilter = null
+                                                    discoveryFilter = if (discoveryFilter == pill) QuickDiscoveryFilter.FLAGSHIPS_100 else pill
+                                                }
+                                            }
+                                        GameCategory.entries.forEach { cat ->
+                                            val scope = if (discoveryFilter == QuickDiscoveryFilter.ALL) allCatalogGames else flagship100Games
+                                            val count = scope.count { it.category == cat }
+                                            FilterChipPill("${cat.label} ($count)", mobileCategoryFilter == cat) {
+                                                mobileCategoryFilter = if (mobileCategoryFilter == cat) null else cat
+                                            }
                                         }
                                     }
                                 }
@@ -932,7 +983,7 @@ private fun VaultHomeHubScreen(
                         activeTab = state.activeTab,
                         onSelect = {
                             searchQuery = ""
-                            discoveryFilter = QuickDiscoveryFilter.FLAGSHIPS_100
+                            discoveryFilter = QuickDiscoveryFilter.POLISHED_READY
                             mobileCategoryFilter = null
                             store.selectTab(it)
                         }
