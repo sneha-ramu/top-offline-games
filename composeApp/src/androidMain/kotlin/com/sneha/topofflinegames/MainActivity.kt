@@ -72,4 +72,24 @@ class MainActivity : ComponentActivity() {
             TopOfflineGamesApp(store = store)
         }
     }
+
+    override fun onPause() {
+        super.onPause()
+        if (::store.isInitialized) store.onAppBackgrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (::store.isInitialized) store.onAppBackgrounded()
+    }
+
+    override fun onDestroy() {
+        if (::store.isInitialized) store.onAppBackgrounded()
+        super.onDestroy()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::store.isInitialized) store.onAppForegrounded()
+    }
 }

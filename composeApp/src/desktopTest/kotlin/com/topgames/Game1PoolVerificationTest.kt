@@ -56,34 +56,40 @@ class Game1PoolVerificationTest {
         store.openHome()
         assertNull(store.activeGameMusicProfile, "Returning Home must stay silent")
 
-        // 2. Opening Game #1 (8-Ball Pocket Pool) starts its dedicated CASINO_VELVET theme & enables foley
+        // 2. Opening Game #1 (8-Ball Pocket Pool) enables studio SFX (ball clacks, pocket drops) with ZERO distracting background music by default
         val pool = GameCatalog500.fromLegacy(GameId.POOL_8_BALL)
         store.openVaultGame(pool)
         assertEquals(VaultScreen.GAME, store.state.value.currentScreen)
-        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "8-Ball Pool must play CASINO_VELVET stem")
+        assertTrue(store.state.value.config.soundEnabled, "Game SFX must be ON by default")
+        assertFalse(store.state.value.config.musicEnabled, "Background lounge music must be OFF by default")
+        assertNull(store.activeGameMusicProfile, "No background music plays until user explicitly turns Background Music ON")
 
         val beforeShotFoley = store.foleyTriggerCount
         store.playBilliardClack(0.9)
         store.playPocketDrop()
-        assertTrue(store.foleyTriggerCount > beforeShotFoley, "Active gameplay must play studio foley")
+        assertTrue(store.foleyTriggerCount > beforeShotFoley, "Active gameplay must play crisp billiard SFX by default")
 
-        // 3. Single global Sound & Music ON/OFF switch controls BOTH music & sound together
-        assertTrue(store.state.value.config.musicEnabled && store.state.value.config.soundEnabled)
-        store.toggleGlobalAudio()
-        assertFalse(store.state.value.config.musicEnabled, "Global toggle OFF must disable music")
-        assertFalse(store.state.value.config.soundEnabled, "Global toggle OFF must disable sound")
-        assertNull(store.activeGameMusicProfile, "Global toggle OFF must immediately stop game music")
-
+        // 3. Tapping the top-bar Sound Effects button toggles SFX cleanly without starting unwanted music
+        store.toggleSound()
+        assertFalse(store.state.value.config.soundEnabled, "toggleSound OFF must mute game SFX")
         val mutedFoleyCount = store.foleyTriggerCount
         store.playBilliardClack(0.95)
-        assertEquals(mutedFoleyCount, store.foleyTriggerCount, "Muted global toggle must silence foley")
+        assertEquals(mutedFoleyCount, store.foleyTriggerCount, "Muted SFX must silence billiard hits")
+        store.toggleSound()
+        assertTrue(store.state.value.config.soundEnabled, "toggleSound ON restores billiard SFX")
+        assertNull(store.activeGameMusicProfile, "Restoring SFX must NOT auto-enable background music")
 
-        // Turning Global toggle back ON while inside active game resumes music
-        store.toggleGlobalAudio()
-        assertTrue(store.state.value.config.musicEnabled && store.state.value.config.soundEnabled)
-        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Global toggle ON in game resumes game music")
+        // 4. Optional Background Music toggle plays ONLY inside active games & stops IMMEDIATELY when app is minimized or Back is pressed!
+        store.toggleMusic()
+        assertTrue(store.state.value.config.musicEnabled)
+        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Optional music starts CASINO_VELVET inside Pool")
 
-        // 4. Tapping Back to Home stops game music immediately
+        store.onAppBackgrounded()
+        assertNull(store.activeGameMusicProfile, "Minimizing the app must immediately stop background music")
+
+        store.onAppForegrounded()
+        assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Returning to active game resumes optional music")
+
         store.openHome()
         assertEquals(VaultScreen.HOME, store.state.value.currentScreen)
         assertNull(store.activeGameMusicProfile, "Back to Home Hub must immediately stop game music")
@@ -130,7 +136,7 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(pool)
             assertNull(store.state.value.activeOutcome, "Next Level must dismiss popup")
             assertTrue(store.state.value.gameSessionKey > prevKey, "Next Level must bump session key for fresh rack")
-            assertEquals(GameMusicProfile.CASINO_VELVET, store.activeGameMusicProfile, "Game music must stay active on Next Level")
+            assertNull(store.activeGameMusicProfile, "Background music stays OFF by default while SFX remain ON")
         }
 
         assertEquals(8, store.statsFor(GameId.POOL_8_BALL).currentLevel)

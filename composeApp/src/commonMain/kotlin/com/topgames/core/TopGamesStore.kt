@@ -117,19 +117,37 @@ class TopGamesStore(
         }
     }
 
+    /** Immediately silences any active game audio when the app is minimized, locked, or destroyed. */
+    fun onAppBackgrounded() {
+        stopGameMusicCleanly()
+    }
+
+    /** Restores optional game music only if returning directly into an active game with music enabled. */
+    fun onAppForegrounded() {
+        val s = _state.value
+        if (s.currentScreen == VaultScreen.GAME && s.config.musicEnabled) {
+            syncActiveGameMusic(s.activeVaultGame)
+        } else {
+            stopGameMusicCleanly()
+        }
+    }
+
     private fun loadInitialConfig(): TopGamesConfig {
         val raw = storage.loadConfigJson()
         val today = currentEpochDay()
         if (raw.isNullOrBlank()) {
-            return TopGamesConfig(lastPlayedEpochDay = today, dailyStreak = 1)
+            return TopGamesConfig(lastPlayedEpochDay = today, dailyStreak = 1, audioPrefsVersion = 2)
         }
-        val parsed = runCatching { json.decodeFromString<TopGamesConfig>(raw) }.getOrElse { TopGamesConfig() }
+        val parsed = runCatching { json.decodeFromString<TopGamesConfig>(raw) }.getOrElse { TopGamesConfig(audioPrefsVersion = 2) }
         val newStreak = when {
             parsed.lastPlayedEpochDay == today -> parsed.dailyStreak.coerceAtLeast(1)
             parsed.lastPlayedEpochDay == today - 1L -> parsed.dailyStreak + 1
             else -> 1
         }
-        return parsed.copy(lastPlayedEpochDay = today, dailyStreak = newStreak)
+        val migrated = if (parsed.audioPrefsVersion < 2) {
+            parsed.copy(soundEnabled = true, musicEnabled = false, audioPrefsVersion = 2)
+        } else parsed
+        return migrated.copy(lastPlayedEpochDay = today, dailyStreak = newStreak)
     }
 
     private fun persist(updated: TopGamesConfig) {
@@ -379,20 +397,33 @@ class TopGamesStore(
         showToast("AI Opponent: ${skill.label} (${skill.eloTag})")
     }
 
-    /** Single unified global Sound & Music ON/OFF switch (Home Hub & menus stay 100% silent; music & foley play only inside games). */
-    fun toggleMusic() = toggleGlobalAudio()
-
-    fun toggleSound() = toggleGlobalAudio()
-
-    fun toggleGlobalAudio() {
-        val next = !(_state.value.config.musicEnabled && _state.value.config.soundEnabled)
-        persist(_state.value.config.copy(musicEnabled = next, soundEnabled = next))
+    /** Optional per-game background music switch (default OFF; Home Hub & menus always stay 100% silent). */
+    fun toggleMusic() {
+        val next = !_state.value.config.musicEnabled
+        persist(_state.value.config.copy(musicEnabled = next))
         if (next && _state.value.currentScreen == VaultScreen.GAME) {
             syncActiveGameMusic(_state.value.activeVaultGame)
         } else {
             stopGameMusicCleanly()
         }
-        showToast(if (next) "Game Sound & Music: ON" else "Game Sound & Music: OFF")
+        showToast(if (next) "Background Music: ON" else "Background Music: OFF")
+    }
+
+    /** Primary in-game Sound Effects switch (ball clacks, pocket drops, card snaps, wood moves — default ON, silent on menus). */
+    fun toggleSound() {
+        val next = !_state.value.config.soundEnabled
+        persist(_state.value.config.copy(soundEnabled = next))
+        showToast(if (next) "Game Sound Effects: ON" else "Game Sound Effects: OFF")
+    }
+
+    /** Quick global mute toggle (silences/restores SFX and stops background music when muted). */
+    fun toggleGlobalAudio() {
+        val next = !_state.value.config.soundEnabled
+        persist(_state.value.config.copy(soundEnabled = next, musicEnabled = if (!next) false else _state.value.config.musicEnabled))
+        if (!next) {
+            stopGameMusicCleanly()
+        }
+        showToast(if (next) "Game Sound Effects: ON" else "Game Sound Effects: OFF")
     }
 
     fun toggleHaptics() {

@@ -189,6 +189,8 @@ actual class VaultSoundEngine actual constructor() {
         synchronized(musicLock) {
             musicRunning = false
             runCatching {
+                musicTrack?.pause()
+                musicTrack?.flush()
                 musicTrack?.stop()
                 musicTrack?.release()
             }

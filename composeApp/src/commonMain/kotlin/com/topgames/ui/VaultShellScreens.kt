@@ -521,7 +521,7 @@ private fun VaultHomeHubScreen(
                         mobileCategoryFilter = null
                         store.selectTab(it)
                     },
-                    onToggleSound = { store.toggleMusic() },
+                    onToggleSound = { store.toggleSound() },
                     onCycleTheme = { store.cycleThemeMode() },
                     onOpenSettings = { store.openSettings() },
                     onEnterKidsLock = { store.setKidsSafeMode(true) },
@@ -594,9 +594,9 @@ private fun VaultHomeHubScreen(
                                     onClick = { store.setKidsSafeMode(true) }
                                 )
                                 SmallCircleIconBtn(
-                                    icon = if (state.config.musicEnabled && state.config.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                                    desc = "Toggle game sound & music",
-                                    onClick = { store.toggleGlobalAudio() }
+                                    icon = if (state.config.soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                                    desc = "Toggle game sound effects",
+                                    onClick = { store.toggleSound() }
                                 )
                                 SmallCircleIconBtn(
                                     icon = Icons.Rounded.Palette,
@@ -1583,7 +1583,7 @@ private fun DesktopVaultSidebar(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val audioOn = state.config.musicEnabled && state.config.soundEnabled
+                        val audioOn = state.config.soundEnabled
                         OutlinedButton(
                             onClick = onToggleSound,
                             shape = RoundedCornerShape(12.dp),
@@ -1592,7 +1592,7 @@ private fun DesktopVaultSidebar(
                         ) {
                             Icon(if (audioOn) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (audioOn) "Sound" else "Muted", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text(if (audioOn) "SFX On" else "Muted", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
                             onClick = onCycleTheme,
@@ -1998,7 +1998,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     world = world,
                     stats = displayedStats,
                     botSkill = botSkill,
-                    musicEnabled = state.config.musicEnabled && state.config.soundEnabled,
+                    musicEnabled = state.config.soundEnabled,
                     isDesktopStage = isDesktopStage,
                     onBack = { store.openHome() },
                     onCycleBot = {
@@ -2006,7 +2006,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                         store.setBotSkill(all[(all.indexOf(botSkill) + 1) % all.size])
                     },
                     onOpenRules = { showHowToPlay = true },
-                    onToggleMusic = { store.toggleGlobalAudio() },
+                    onToggleMusic = { store.toggleSound() },
                     onCycleTheme = { store.cycleThemeMode() }
                 )
 
@@ -2412,10 +2412,18 @@ private fun VaultSettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                     Text("Audio, Privacy & Vault Pass", fontSize = 14.5.sp, fontWeight = FontWeight.Black)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Game Sound & Music (Global)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
-                            Text("Home Hub stays 100% silent — per-game music & studio foley play only inside games", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Game Sound Effects (SFX)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Ball clacks, pocket drops, card snaps & wood moves (Home Hub stays silent)", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = state.config.musicEnabled && state.config.soundEnabled, onCheckedChange = { store.toggleGlobalAudio() })
+                        Switch(checked = state.config.soundEnabled, onCheckedChange = { store.toggleSound() })
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Background Music (Optional)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Soft per-game lounge music — OFF by default & stops automatically when minimized", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = state.config.musicEnabled, onCheckedChange = { store.toggleMusic() })
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
