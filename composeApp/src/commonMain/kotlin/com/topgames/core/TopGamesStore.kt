@@ -407,6 +407,37 @@ class TopGamesStore(
         setThemeMode(modes[(modes.indexOf(cur) + 1) % modes.size])
     }
 
+    /** Convert earned gameplay points (from leveling up in any game) into 100% free virtual Casino Chips. */
+    fun convertPointsToChips(pointsCost: Int, chipsGain: Int): Boolean {
+        val cfg = _state.value.config
+        if (cfg.totalScorePoints < pointsCost) {
+            showToast("Need $pointsCost pts (play any game to earn points!)")
+            return false
+        }
+        persist(
+            cfg.copy(
+                totalScorePoints = (cfg.totalScorePoints - pointsCost).coerceAtLeast(0),
+                casinoChips = cfg.casinoChips + chipsGain
+            )
+        )
+        playChipClink()
+        showToast("Exchanged $pointsCost pts → +£$chipsGain Free Chips!")
+        return true
+    }
+
+    /** Free offline house top-up when players run low — zero real money, zero ads. */
+    fun claimFreeHouseChips(amount: Int = 250) {
+        val cfg = _state.value.config
+        persist(cfg.copy(casinoChips = cfg.casinoChips + amount))
+        playChipClink()
+        showToast("+£$amount Free Virtual Chips added!")
+    }
+
+    fun adjustCasinoChips(delta: Int) {
+        val cfg = _state.value.config
+        persist(cfg.copy(casinoChips = (cfg.casinoChips + delta).coerceAtLeast(0)))
+    }
+
     fun setBotSkill(skill: BotSkillLevel) {
         persist(_state.value.config.copy(botSkillId = skill.id))
         showToast("AI Opponent: ${skill.label} (${skill.eloTag})")

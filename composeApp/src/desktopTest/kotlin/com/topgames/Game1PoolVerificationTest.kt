@@ -228,8 +228,20 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 80 verified Play-Store-grade games
-        assertEquals(80, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 80 polished games")
+        // Verify Home Hub Polished showcase contains all 90 verified Play-Store-grade games
+        assertEquals(90, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 90 polished games")
+
+        // Verify Points-to-Chips Free Virtual Bank conversion & free house refill
+        val bankStore = freshStore()
+        bankStore.completeOnboarding()
+        val initialChips = bankStore.state.value.config.casinoChips
+        assertEquals(1000, initialChips, "Fresh players start with £1,000 free virtual chips")
+        assertFalse(bankStore.convertPointsToChips(100, 500), "Cannot convert points when balance is 0")
+        bankStore.recordWin(GameId.POOL_8_BALL, score = 250)
+        assertTrue(bankStore.convertPointsToChips(100, 500), "Converting 100 earned pts must succeed")
+        assertEquals(1500, bankStore.state.value.config.casinoChips, "Chips should increase by +£500")
+        bankStore.claimFreeHouseChips(250)
+        assertEquals(1750, bankStore.state.value.config.casinoChips, "Free house refill should add +£250")
 
         // Verify zero duplicate, zero padded prefix/country clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -240,8 +252,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(126, unique.size, "Player-facing catalog must contain exactly 126 real, distinct games (zero padding)")
-        assertEquals(126, flagships.size, "Studio Flagships tier must contain 126 zero-twin real games")
+        assertEquals(136, unique.size, "Player-facing catalog must contain exactly 136 real, distinct games (zero padding)")
+        assertEquals(136, flagships.size, "Studio Flagships tier must contain 136 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -680,6 +692,66 @@ class Game1PoolVerificationTest {
         capture("g75_sic_bo") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SIC_BO)!!)
+        }
+
+        // 80. Color Cannon Blast — Rotating Color Ring Cannon
+        capture("g76_color_cannon") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_COLOR_CANNON)!!)
+        }
+
+        // 81. One Net Fish Reef — Underwater Net Casting
+        capture("g77_one_net_fish") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_ONE_NET_FISH)!!)
+        }
+
+        // 82. Save the Doggy — Draw-a-Shield vs Swarming Bees
+        capture("g78_save_the_doggy") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SAVE_DOGGY)!!)
+        }
+
+        // 83. Trap Path Hex — 9x9 Hex Meadow Fox Trap
+        capture("g79_trap_path_hex") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TRAP_PATH)!!)
+        }
+
+        // 84. Archery Wind Master — Olympic Bullseye Range
+        capture("g80_archery_wind") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_ARCHERY_WIND)!!)
+        }
+
+        // 85. Texas Hold'em Poker Club — 5-Card Community Board
+        capture("g81_texas_holdem") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TEXAS_HOLDEM)!!)
+        }
+
+        // 86. Casino Mines Grid — 5x5 Gem Multiplier
+        capture("g82_casino_mines") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_CASINO_MINES)!!)
+        }
+
+        // 87. Limbo Target Multiplier — Multiplier Rocket
+        capture("g83_limbo_mult") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_LIMBO_MULT)!!)
+        }
+
+        // 88. Dragon Tiger Casino — Crimson & Gold 1-Card Duel
+        capture("g84_dragon_tiger") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_DRAGON_TIGER)!!)
+        }
+
+        // 89. Party Tug of War 2P — Rope-Pull Arena
+        capture("g85_tug_of_war") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TUG_OF_WAR)!!)
         }
     }
 }

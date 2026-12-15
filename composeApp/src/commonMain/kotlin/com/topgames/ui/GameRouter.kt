@@ -46,6 +46,16 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "CLASSIC_CRAPS" -> { ClassicCrapsDiceEngine(game, store); return }
         "KENO_80" -> { Keno80DrawEngine(game, store); return }
         "SIC_BO" -> { SicBoDiceEngine(game, store); return }
+        "COLOR_CANNON" -> { ColorCannonBlastEngine(game, state, store); return }
+        "ONE_NET_FISH" -> { OneNetFishEngine(game, state, store); return }
+        "SAVE_THE_DOGGY" -> { SaveTheDoggyEngine(game, state, store); return }
+        "TRAP_PATH_HEX" -> { TrapPathHexEngine(game, state, store); return }
+        "ARCHERY_WIND" -> { ArcheryWindMasterEngine(game, state, store); return }
+        "TEXAS_HOLDEM" -> { TexasHoldemPokerEngine(game, state, store); return }
+        "CASINO_MINES" -> { CasinoMinesGridEngine(game, state, store); return }
+        "LIMBO_MULT" -> { LimboMultiplierEngine(game, state, store); return }
+        "DRAGON_TIGER" -> { DragonTigerCasinoEngine(game, state, store); return }
+        "TUG_OF_WAR" -> { PartyTugOfWarEngine(game, state, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

@@ -429,6 +429,7 @@ private fun VaultHomeHubScreen(
     var mobileCategoryFilter by remember { mutableStateOf<GameCategory?>(null) }
     var sortOrder by remember { mutableStateOf(VaultSortOrder.FEATURED) }
     var showParentExitDialog by remember { mutableStateOf(false) }
+    var showChipBankDialog by remember { mutableStateOf(false) }
 
     val dailyGames = remember(state.config.lastPlayedEpochDay) { store.todaysDailyLineup() }
     val activeHeroGame = remember(discoveryFilter, state.config.recentGameIds, polishedReadyGames) {
@@ -599,6 +600,11 @@ private fun VaultHomeHubScreen(
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SmallCircleIconBtn(
+                                    icon = Icons.Rounded.Savings,
+                                    desc = "Free Points to Chips Bank",
+                                    onClick = { showChipBankDialog = true }
+                                )
                                 SmallCircleIconBtn(
                                     icon = Icons.Rounded.ChildCare,
                                     desc = "Enable Kids Safe Mode",
@@ -984,7 +990,123 @@ private fun VaultHomeHubScreen(
                 }
             )
         }
+
+        if (showChipBankDialog) {
+            PointsToChipsBankDialog(
+                points = state.config.totalScorePoints,
+                chips = state.config.casinoChips,
+                onConvert100 = { store.convertPointsToChips(100, 500) },
+                onConvert500 = { store.convertPointsToChips(500, 3000) },
+                onClaimFreeRefill = { store.claimFreeHouseChips(250) },
+                onDismiss = { showChipBankDialog = false }
+            )
+        }
     }
+}
+
+@Composable
+private fun PointsToChipsBankDialog(
+    points: Int,
+    chips: Int,
+    onConvert100: () -> Unit,
+    onConvert500: () -> Unit,
+    onClaimFreeRefill: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0E1528),
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = VaultPalette.Gold.copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Savings, null, tint = VaultPalette.Gold, modifier = Modifier.size(20.dp))
+                    }
+                }
+                Column {
+                    Text("Points → Free Chips Bank", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Text("100% Free Virtual Chips • Zero Real Money", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                }
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF16203A),
+                        border = BorderStroke(1.dp, Color(0xFF334155)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("EARNED POINTS", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
+                            Text("$points pts", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFF38BDF8))
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF1F1B0E),
+                        border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("CASINO CHIPS", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Gold)
+                            Text("£$chips", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(0xFFFDE047))
+                        }
+                    }
+                }
+                Text(
+                    "Level up in any offline game to earn Points, then trade them here for Free Casino Chips across Poker, Roulette, Slots, Mines & Blackjack.",
+                    fontSize = 12.sp,
+                    color = Color(0xFFCBD5E1),
+                    lineHeight = 16.sp
+                )
+                Button(
+                    onClick = onConvert100,
+                    enabled = points >= 100,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981), contentColor = Color(0xFF042F2E)),
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                ) {
+                    Text("Trade 100 pts → +£500 Free Chips", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                }
+                Button(
+                    onClick = onConvert500,
+                    enabled = points >= 500,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF1E1B08)),
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                ) {
+                    Text("Trade 500 pts → +£3,000 Free Chips", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                }
+                OutlinedButton(
+                    onClick = onClaimFreeRefill,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                ) {
+                    Text("Low on Chips? Claim +£250 Free Refill", fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color(0xFF7DD3FC))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Done", fontWeight = FontWeight.Bold, color = VaultPalette.Gold)
+            }
+        }
+    )
 }
 
 @Composable

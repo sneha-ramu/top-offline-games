@@ -40,6 +40,16 @@ object PlayStoreExpansion1000 {
     const val ID_CRAPS = "classic_craps_dice"
     const val ID_KENO = "keno_80_draw"
     const val ID_SIC_BO = "sic_bo_dice"
+    const val ID_COLOR_CANNON = "color_cannon_blast"
+    const val ID_ONE_NET_FISH = "one_net_fish_reef"
+    const val ID_SAVE_DOGGY = "save_the_doggy_bees"
+    const val ID_TRAP_PATH = "trap_path_hex_fox"
+    const val ID_ARCHERY_WIND = "archery_wind_master"
+    const val ID_TEXAS_HOLDEM = "texas_holdem_club"
+    const val ID_CASINO_MINES = "casino_mines_grid"
+    const val ID_LIMBO_MULT = "limbo_target_mult"
+    const val ID_DRAGON_TIGER = "dragon_tiger_duel"
+    const val ID_TUG_OF_WAR = "party_tug_of_war"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -414,6 +424,126 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Bet Small (4–10 ×2), Big (11–17 ×2), or Any Triple (×30).",
                     "Tap the 3 ivory dice at the bottom to roll!"
+                )
+            ),
+            VaultGame(
+                id = ID_COLOR_CANNON, number = n++, title = "Color Cannon Blast",
+                subtitle = "Center turret fires color orbs into matching rotating ring chains",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF38BDF8, badge = "VIRAL HIT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BUBBLE_CANNON,
+                engineFamily = EngineFamily.BUBBLE_CANNON, variantTag = "COLOR_CANNON",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap anywhere to shoot colored orbs into matching segments of the spinning ring.",
+                    "Pop adjacent matching chains and clear full waves to level up!"
+                )
+            ),
+            VaultGame(
+                id = ID_ONE_NET_FISH, number = n++, title = "One Net Fish Reef",
+                subtitle = "Cast an expanding golden fishing net across swimming coral schools & golden koi",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "REEF HIT",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "ONE_NET_FISH",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Wait for colorful fish and 50-pt Golden Koi to cluster together.",
+                    "Tap the water to cast your expanding net and hit the catch goal!"
+                )
+            ),
+            VaultGame(
+                id = ID_SAVE_DOGGY, number = n++, title = "Save the Doggy",
+                subtitle = "Draw a golden shield dome around the puppy & defend against swarming bees for 5s",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFFF59E0B, badge = "DRAW PUZZLE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "SAVE_THE_DOGGY",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Draw a continuous golden shield barrier around the puppy with your finger.",
+                    "Tap DEFEND PUPPY and keep every bee away for 5 full seconds!"
+                )
+            ),
+            VaultGame(
+                id = ID_TRAP_PATH, number = n++, title = "Trap Path Hex",
+                subtitle = "Drop meadow fences on a 9×9 hex grid to surround the clever escaping fox",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF22C55E, badge = "HEX LOGIC",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.HEX_TERRITORY,
+                engineFamily = EngineFamily.HEX_TERRITORY, variantTag = "TRAP_PATH_HEX",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Tap empty green hexes to place wooden fences before the fox steps.",
+                    "Cut off every shortest path to the border to trap the fox!"
+                )
+            ),
+            VaultGame(
+                id = ID_ARCHERY_WIND, number = n++, title = "Archery Wind Master",
+                subtitle = "Olympic 5-arrow bullseye range with live crosswind drift & moving crosshair",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFEF4444, badge = "ARCHERY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.ARCHERY_TARGET,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "ARCHERY_WIND",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Check the live wind arrow, aim slightly upwind, and tap LOOSE ARROW.",
+                    "Score bullseyes across 5 arrows to beat the target score!"
+                )
+            ),
+            VaultGame(
+                id = ID_TEXAS_HOLDEM, number = n++, title = "Texas Hold'em Poker Club",
+                subtitle = "2 hole cards + 5-card Flop/Turn/River showdown vs AI with shared free chips",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "HOLD'EM",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "TEXAS_HOLDEM",
+                isQuick2Min = false, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Check/Call or Raise across Pre-Flop, Flop, Turn, and River using free virtual chips.",
+                    "Trade earned gameplay points for extra free chips anytime!"
+                )
+            ),
+            VaultGame(
+                id = ID_CASINO_MINES, number = n++, title = "Casino Mines Grid",
+                subtitle = "5×5 obsidian gem grid — climb rising multipliers & Cash Out before a bomb",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF059669, badge = "MINES",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "CASINO_MINES",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Tap tiles to reveal emerald gems and multiply your free-chip stake.",
+                    "Tap CASH OUT anytime before hitting a hidden bomb!"
+                )
+            ),
+            VaultGame(
+                id = ID_LIMBO_MULT, number = n++, title = "Limbo Target Multiplier",
+                subtitle = "Pick your target (1.5× to 10×) and roll the live multiplier rocket",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFA855F7, badge = "LIMBO",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.FIREWORKS_ZEN,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "LIMBO_MULT",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Choose a target multiplier (1.5×, 2×, 5×, or 10×) with 100% free chips.",
+                    "Tap ROLL LIMBO — if the roll clears your target, you win!"
+                )
+            ),
+            VaultGame(
+                id = ID_DRAGON_TIGER, number = n++, title = "Dragon Tiger Casino",
+                subtitle = "High-speed crimson & gold 1-card showdown: Dragon ×2, Tiger ×2, Tie ×8",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFDC2626, badge = "SHOWDOWN",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "DRAGON_TIGER",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Pick DRAGON (×2), TIGER (×2), or TIE (×8) using shared free chips.",
+                    "Higher card wins instantly — Ace is high!"
+                )
+            ),
+            VaultGame(
+                id = ID_TUG_OF_WAR, number = n++, title = "Party Tug of War 2P",
+                subtitle = "Rapid-tap 2-Player pass-and-play or vs AI rope-pull stadium duel",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF0284C7, badge = "2P PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "TUG_OF_WAR",
+                isQuick2Min = true, isTwoPlayer = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Play solo against the AI Bot or switch to 2P Party Duel on one screen.",
+                    "Tap rapidly to pull the golden ribbon across your goal line!"
                 )
             )
         )

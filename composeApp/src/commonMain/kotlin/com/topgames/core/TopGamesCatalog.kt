@@ -840,6 +840,7 @@ data class TopGamesConfig(
     val dailyStreak: Int = 1,
     val lastPlayedEpochDay: Long = 0L,
     val totalScorePoints: Int = 0,
+    val casinoChips: Int = 1000,
     val completedDailyKeys: List<String> = emptyList(),
     val favoriteGameIds: List<String> = listOf(
         GameId.CHESS_BOT.id,
