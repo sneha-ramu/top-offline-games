@@ -40,6 +40,14 @@ data class GameOutcomeBanner(
     val subtitle: String
 )
 
+data class StudioJuicePulse(
+    val id: Long,
+    val burstCount: Int = 14,
+    val colorHex: Long = 0xFF38BDF8,
+    val shakePx: Float = 0f,
+    val hitStopSec: Float = 0f
+)
+
 data class TopGamesUiState(
     val config: TopGamesConfig = TopGamesConfig(),
     val currentScreen: VaultScreen = VaultScreen.SPLASH,
@@ -58,6 +66,21 @@ class TopGamesStore(
     companion object {
         const val LIFETIME_PRICE = "£9.99"
         const val PRODUCT_ID = "topofflinegames_pro_lifetime"
+    }
+
+    val soundBank: StudioSoundBank = StudioSoundBank(sound, maxConcurrentStreams = 12)
+    private val _juicePulse = MutableStateFlow<StudioJuicePulse?>(null)
+    val juicePulse: StateFlow<StudioJuicePulse?> = _juicePulse.asStateFlow()
+    private var juiceSeq = 1L
+
+    fun emitJuice(burstCount: Int, colorHex: Long, shakePx: Float = 0f, hitStopSec: Float = 0f) {
+        _juicePulse.value = StudioJuicePulse(
+            id = juiceSeq++,
+            burstCount = burstCount,
+            colorHex = colorHex,
+            shakePx = shakePx,
+            hitStopSec = hitStopSec
+        )
     }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -160,6 +183,7 @@ class TopGamesStore(
 
     fun recordVaultWin(game: VaultGame, score: Int = 100, message: String? = null) {
         if (_state.value.config.soundEnabled) sound.playWin()
+        emitJuice(burstCount = 52, colorHex = 0xFFF59E0B, shakePx = 9.5f, hitStopSec = 0.038f)
         val cfg = _state.value.config
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         val updatedGame = prev.copy(
@@ -377,16 +401,19 @@ class TopGamesStore(
 
     fun playWoodPieceThud() {
         playVariedFoley(sfxWoodThud)
+        emitJuice(burstCount = 8, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.8f, hitStopSec = 0f)
     }
 
     fun playBilliardClack(intensity: Double = 0.85) {
-        if (!_state.value.config.soundEnabled) return
         val clip = when {
             intensity < 0.55 -> sfxBilliardSoft
             intensity < 0.85 -> sfxBilliardMid
             else -> sfxBilliardHard
         }
         playVariedFoley(clip)
+        if (intensity >= 0.70) {
+            emitJuice(burstCount = 16, colorHex = 0xFFFDE047, shakePx = (intensity * 7.5).toFloat(), hitStopSec = 0.026f)
+        }
     }
 
     fun playCushionThud() {
@@ -395,10 +422,12 @@ class TopGamesStore(
 
     fun playPocketDrop() {
         playVariedFoley(sfxPocket)
+        emitJuice(burstCount = 24, colorHex = 0xFF10B981, shakePx = 6f, hitStopSec = 0.032f)
     }
 
     fun playDiceRattle() {
         playVariedFoley(sfxDiceRoll)
+        emitJuice(burstCount = 10, colorHex = 0xFFF59E0B, shakePx = 2.5f, hitStopSec = 0f)
     }
 
     fun playCardSlide() {
@@ -407,28 +436,38 @@ class TopGamesStore(
 
     fun playLiquidPour() {
         playVariedFoley(sfxLiquidPour)
+        emitJuice(burstCount = 12, colorHex = 0xFF38BDF8, shakePx = 1.5f, hitStopSec = 0f)
     }
 
     fun playCandyCascade(comboStep: Int = 0) {
-        if (!_state.value.config.soundEnabled) return
         val base = sfxCandySteps[comboStep.coerceIn(0, sfxCandySteps.lastIndex)]
         playVariedFoley(base, comboStreak = comboStep)
+        emitJuice(
+            burstCount = 18 + comboStep.coerceAtMost(6) * 4,
+            colorHex = _state.value.activeVaultGame.accentHex,
+            shakePx = (3.5f + comboStep * 0.9f).coerceAtMost(9f),
+            hitStopSec = if (comboStep >= 2) 0.030f else 0.015f
+        )
     }
 
     fun playLadderClimb() {
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 523.25, 659.25, 783.99, 1046.50), 54)
+        emitJuice(burstCount = 24, colorHex = 0xFF22C55E, shakePx = 4f, hitStopSec = 0.02f)
     }
 
     fun playSnakeSlide() {
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(740.0, 622.25, 523.25, 415.30, 311.13, 233.08), 55)
+        emitJuice(burstCount = 16, colorHex = 0xFFEF4444, shakePx = 5f, hitStopSec = 0.02f)
     }
 
     fun playBubblePop(comboStreak: Int = 0) {
         playVariedFoley(sfxBubblePop, comboStreak = comboStreak)
+        emitJuice(burstCount = 10, colorHex = _state.value.activeVaultGame.accentHex, shakePx = 1.6f, hitStopSec = 0f)
     }
 
     fun playGood(comboStreak: Int = 1) {
         playVariedFoley(sfxCandySteps[2], comboStreak = comboStreak)
+        emitJuice(burstCount = 18, colorHex = 0xFF10B981, shakePx = 3.5f, hitStopSec = 0.02f)
     }
 
     fun playSad() {

@@ -1585,7 +1585,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
 
-            // Elevated Desktop Studio Stage vs Full-Screen Mobile
+            // Elevated Desktop Studio Stage vs Full-Screen Mobile (ALL 5,000 games inherit Unity-level 120fps Juice & AGSL Lighting!)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1596,8 +1596,10 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 contentAlignment = Alignment.TopCenter
             ) {
                 val content: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                        RenderVaultGame(game = game, state = state, store = store)
+                    GlobalUnityGameJuiceWrapper(game = game, store = store) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            RenderVaultGame(game = game, state = state, store = store)
+                        }
                     }
                 }
                 if (isDesktopStage) {
@@ -1624,6 +1626,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         if (showHowToPlay) {
+            val renderTier = HybridRuntimeRouter.tierFor(game)
             AlertDialog(
                 onDismissRequest = { showHowToPlay = false },
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -1637,6 +1640,19 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = VaultPalette.Emerald.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, VaultPalette.Emerald.copy(alpha = 0.4f))
+                        ) {
+                            Text(
+                                "${renderTier.label} • Engine #${game.engineFamily.ordinal + 1}/40",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = VaultPalette.Emerald,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                         game.howToPlay.forEachIndexed { idx, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), modifier = Modifier.size(22.dp)) {

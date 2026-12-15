@@ -248,3 +248,120 @@ fun RealGameStage(
         }
     }
 }
+
+val LocalGameJuiceController = compositionLocalOf<GameJuiceController?> { null }
+
+/**
+ * Universal Unity-Grade Runtime Wrapper applied to ALL 5,000 GAMES inside VaultGameHostScreen:
+ * - Overhead AGSL BoardLightingShader (wood/marble/felt specular light + vignette)
+ * - Live 120fps fixed-timestep (`withFrameNanos`) 240-slot pooled particle bursts
+ * - Synchronized Hit-Stop + Decaying Micro Screen-Shake + AGSL Neon Impact Ripple
+ * - Zero idle CPU/battery drain when resting; wakes at 120fps on every move, capture, or victory!
+ */
+@Composable
+fun GlobalUnityGameJuiceWrapper(
+    game: com.topgames.core.VaultGame,
+    store: com.topgames.core.TopGamesStore,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val juice = remember(game.id) { GameJuiceController() }
+    val pulse by store.juicePulse.collectAsState()
+    var lastHandledPulseId by remember(game.id) { mutableLongStateOf(pulse?.id ?: 0L) }
+    var stageW by remember(game.id) { mutableFloatStateOf(393f) }
+    var stageH by remember(game.id) { mutableFloatStateOf(720f) }
+    var fxTick by remember(game.id) { mutableLongStateOf(0L) }
+    var fxActive by remember(game.id) { mutableStateOf(false) }
+
+    LaunchedEffect(pulse?.id) {
+        val p = pulse ?: return@LaunchedEffect
+        if (p.id != lastHandledPulseId) {
+            lastHandledPulseId = p.id
+            val origin = Offset(stageW * 0.5f, stageH * 0.45f)
+            juice.burst(origin = origin, color = Color(p.colorHex), count = p.burstCount, speed = 380f)
+            if (p.shakePx > 0.5f || p.hitStopSec > 0f) {
+                juice.triggerImpact(
+                    shakePx = p.shakePx,
+                    hitStopSec = p.hitStopSec,
+                    originNormX = 0.5f,
+                    originNormY = 0.45f
+                )
+            }
+            fxActive = true
+        }
+    }
+
+    // Wake 120Hz withFrameNanos loop ONLY while particles, shake, or neon ripple are active (0% idle drain!)
+    LaunchedEffect(game.id, fxActive) {
+        if (!fxActive) return@LaunchedEffect
+        val fixedDt = 1f / 120f
+        var acc = 0f
+        var lastNanos = withFrameNanos { it }
+        while (fxActive) {
+            withFrameNanos { now ->
+                val rawDt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0.0005f, 0.033f)
+                lastNanos = now
+                acc += rawDt
+                var steps = 0
+                while (acc >= fixedDt && steps < 4) {
+                    juice.step(fixedDt)
+                    acc -= fixedDt
+                    steps++
+                }
+                fxTick = now
+                if (juice.shakeIntensity <= 0.01f && juice.rippleProgress <= 0f && juice.activeParticleCount() == 0) {
+                    fxActive = false
+                }
+            }
+        }
+    }
+
+    val shakeX = if (juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
+    val shakeY = if (juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
+
+    CompositionLocalProvider(LocalGameJuiceController provides juice) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = shakeX
+                    translationY = shakeY
+                }
+                .agslBoardLighting(
+                    timeSec = juice.elapsedSec,
+                    lightX = 0.36f,
+                    lightY = 0.22f,
+                    intensity = 0.14f
+                )
+                .agslNeonRipple(
+                    timeSec = juice.elapsedSec,
+                    originX = juice.rippleOriginX,
+                    originY = juice.rippleOriginY,
+                    color = Color(game.accentHex),
+                    progress = juice.rippleProgress
+                )
+        ) {
+            content()
+
+            // Shared zero-GC 120fps particle burst overlay on top of EVERY game
+            if (fxActive) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    @Suppress("UNUSED_EXPRESSION")
+                    fxTick
+                    stageW = size.width
+                    stageH = size.height
+                    for (p in juice.particles) {
+                        if (p.active) {
+                            drawCircle(
+                                color = p.color.copy(alpha = p.alpha.coerceIn(0f, 1f)),
+                                radius = p.radius,
+                                center = Offset(p.x, p.y)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

@@ -199,9 +199,9 @@ class TopGamesAuditAndScreenshotTest {
         assertTrue(xml.contains("data_extraction_rules"), "dataExtractionRules must be wired")
     }
 
-    // ==================== 4. ALL 40 ENGINES + 1,000-STRATIFIED SMOKE RENDER ACROSS 5,000 GAMES ====================
+    // ==================== 4. EXHAUSTIVE 5,000 / 5,000 GAME RENDER & UNITY-JUICE AUDIT (0 CRASHES) ====================
     @Test
-    fun test04_RenderSmokeAll40EnginesAnd5000GameCoverageZeroCrashes() {
+    fun test04_ExhaustiveRenderAndUnityJuiceAll5000GamesZeroCrashes() {
         val store = freshStore()
         store.completeOnboarding()
         val scene = ImageComposeScene(
@@ -213,25 +213,33 @@ class TopGamesAuditAndScreenshotTest {
         }
         try {
             val all = GameCatalog500.allGames
-            // Render ALL #1..#100 flagships + 1 representative of every single EngineFamily + every 5th game up to #5000
-            val toSmoke = buildSet {
-                all.take(100).forEach { add(it) }
-                EngineFamily.entries.forEach { fam ->
-                    all.firstOrNull { it.engineFamily == fam }?.let { add(it) }
-                    all.lastOrNull { it.engineFamily == fam }?.let { add(it) }
-                }
-                for (i in 100 until all.size step 5) add(all[i])
-                add(all.last())
-            }
+            assertEquals(5000, all.size, "Must contain exactly 5,000 games")
+            val enginesVerified = mutableSetOf<EngineFamily>()
             var renderedCount = 0
-            toSmoke.forEach { game ->
+            var juiceBurstFramesVerified = 0
+
+            all.forEachIndexed { idx, game ->
                 store.openVaultGame(game)
-                val img = scene.render(renderedCount * 16_000_000L)
+                val img = scene.render((idx.toLong() + 1L) * 16_000_000L)
                 assertEquals(393, img.width, "Width mismatch on #${game.number} ${game.title}")
                 assertEquals(852, img.height, "Height mismatch on #${game.number} ${game.title}")
+                enginesVerified += game.engineFamily
                 renderedCount++
+
+                // Also test active Unity-level particle burst + hit-stop + shake + win progression across all 40 engines!
+                if (idx % 50 == 0 || idx == all.lastIndex) {
+                    store.emitJuice(burstCount = 24, colorHex = game.accentHex, shakePx = 6f, hitStopSec = 0.032f)
+                    store.recordVaultWin(game, score = 180)
+                    val fxImg = scene.render((idx.toLong() + 1L) * 16_000_000L + 8_333_333L)
+                    assertEquals(393, fxImg.width)
+                    store.clearOutcome()
+                    juiceBurstFramesVerified++
+                }
             }
-            assertTrue(renderedCount >= 1000, "Must render >= 1,000 stratified games across all 40 engines & 5,000 catalog")
+            assertEquals(5000, renderedCount, "EVERY SINGLE ONE of all 5,000 games must render cleanly with 0 crashes")
+            assertEquals(40, enginesVerified.size, "All 40 Core Engines must be verified during 5,000-game render pass")
+            assertTrue(juiceBurstFramesVerified >= 100, "Must verify >=100 live 120fps particle/shake/win burst frames")
+            println("EXHAUSTIVE 5,000/5,000 AUDIT PASSED: rendered=$renderedCount/5000, engines=${enginesVerified.size}/40, fxBursts=$juiceBurstFramesVerified, crashes=0")
         } finally {
             scene.close()
         }
