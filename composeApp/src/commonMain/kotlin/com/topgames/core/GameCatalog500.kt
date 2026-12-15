@@ -192,7 +192,7 @@ object GameCatalog500 {
         list
     }
 
-    val flagships100: List<VaultGame> by lazy { allGames.take(105) }
+    val flagships100: List<VaultGame> by lazy { allGames.take(111) }
 
     /** Older legacy twins superseded by upgraded 3D/120fps flagships — excluded from player browsing so zero duplicates appear. */
     private val DUPLICATE_LEGACY_TWIN_IDS: Set<String> = setOf(
@@ -284,7 +284,7 @@ object GameCatalog500 {
             }
         }
         // 3rd: All 1,050 Play Store Expansion + non-suffixed World Base Titles (zero duplicates!)
-        allGames.drop(105).forEach { g ->
+        allGames.drop(111).forEach { g ->
             if (!g.title.contains(" — ") && g.title !in OVERLAPPING_WORLD_BASE_TITLES) {
                 if (seenNormalized.add(norm(g.title))) {
                     result += g
@@ -359,7 +359,15 @@ object GameCatalog500 {
         GameId.BASKETBALL_SWIPE.id,
         GameId.FRUIT_SLICE.id,
         GameId.PENALTY_KICK.id,
-        GameId.MINI_GOLF_9.id
+        GameId.MINI_GOLF_9.id,
+        PlayStoreExpansion1000.ID_METRO_SURFER,
+        PlayStoreExpansion1000.ID_GARDEN_DEFENSE,
+        PlayStoreExpansion1000.ID_SHADOW_SURVIVAL,
+        PlayStoreExpansion1000.ID_BRAIN_RIDDLES,
+        PlayStoreExpansion1000.ID_HOTEL_TYCOON,
+        PlayStoreExpansion1000.ID_PET_BUDDY,
+        "neon_cube_jump",
+        GameId.MINI_CROSSWORD.id
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

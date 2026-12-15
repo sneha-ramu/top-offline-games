@@ -14,6 +14,12 @@ object PlayStoreExpansion1000 {
     const val ID_SLINGSHOT = "slingshot_fortress"
     const val ID_CROSSWALK = "crosswalk_hop"
     const val ID_CROWD_GATE = "crowd_gate_rush"
+    const val ID_METRO_SURFER = "metro_lane_surfer"
+    const val ID_GARDEN_DEFENSE = "garden_lane_defense"
+    const val ID_SHADOW_SURVIVAL = "shadow_blade_survival"
+    const val ID_BRAIN_RIDDLES = "tricky_brain_riddles"
+    const val ID_HOTEL_TYCOON = "pocket_hotel_tycoon"
+    const val ID_PET_BUDDY = "pocket_pet_buddy"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -76,6 +82,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Drag the blue cannon left and right to fire runners through ×2 and +10 gates.",
                     "Overwhelm red defender waves and shatter the rival fortress!"
+                )
+            ),
+            VaultGame(
+                id = ID_METRO_SURFER, number = n++, title = "Metro 3-Lane Surfer",
+                subtitle = "High-speed 3-lane subway rail runner — dodge trains, jump barriers & grab coins",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF38BDF8, badge = "RUNNER",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LANE_RUNNER,
+                engineFamily = EngineFamily.LANE_RUNNER, variantTag = "METRO_SURFER",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Switch between 3 subway tracks to dodge oncoming trains and grab golden coins.",
+                    "Tap JUMP to vault over orange barriers and reach the distance goal!"
+                )
+            ),
+            VaultGame(
+                id = ID_GARDEN_DEFENSE, number = n++, title = "Garden Lane Defense",
+                subtitle = "5-lane backyard tower defense — collect Sun & plant Pea, Sun & Walnut defenders",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF16A34A, badge = "DEFENSE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPACE_SHIP,
+                engineFamily = EngineFamily.TOWER_DEFENSE, variantTag = "GARDEN_DEFENSE",
+                isQuick2Min = false, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Collect Sun and tap any lawn tile to plant Pea Shooters, Sunflowers & Walnut Shields.",
+                    "Defeat every zombie wave before they cross your backyard!"
+                )
+            ),
+            VaultGame(
+                id = ID_SHADOW_SURVIVAL, number = n++, title = "Shadow Blade Survival",
+                subtitle = "Top-down neon action arena — dodge waves, auto-fire blades & upgrade weapons",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFDC2626, badge = "ACTION",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPACE_SHIP,
+                engineFamily = EngineFamily.STAR_BLASTER, variantTag = "SHADOW_SURVIVAL",
+                isQuick2Min = true, isKidsSafe = false,
+                howToPlay = listOf(
+                    "Drag anywhere to steer your warrior across the shadow arena.",
+                    "Auto-aiming plasma blades shred oncoming waves and upgrade as you rack up kills!"
+                )
+            ),
+            VaultGame(
+                id = ID_BRAIN_RIDDLES, number = n++, title = "Tricky Brain Riddles",
+                subtitle = "Clever lateral-thinking brainteasers, trick questions & visual IQ twists",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF8B5CF6, badge = "BRAIN IQ",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "BRAIN_RIDDLES",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Read every tricky riddle carefully — the obvious answer is often a trap!",
+                    "Use Hints whenever stuck and solve all 3 riddles to advance."
+                )
+            ),
+            VaultGame(
+                id = ID_HOTEL_TYCOON, number = n++, title = "Pocket Hotel Tycoon",
+                subtitle = "Cozy offline resort & farm builder — serve guests, upgrade suites & grow income",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFFF59E0B, badge = "TYCOON",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "HOTEL_TYCOON",
+                isQuick2Min = false, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Serve guests for instant cash and upgrade Lobby Suites, Cafe, Garden & Pool.",
+                    "Build passive income per second to hit your 5-star revenue goal!"
+                )
+            ),
+            VaultGame(
+                id = ID_PET_BUDDY, number = n++, title = "Pocket Pet Buddy",
+                subtitle = "Adorable offline virtual pet — feed, play, wash & dress your buddy with hats",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFFEC4899, badge = "PET SIM",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "PET_BUDDY",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Feed, play with, wash, and dress up your virtual pet buddy.",
+                    "Fill Food, Fun, and Clean to 100% to level up!"
                 )
             )
         )

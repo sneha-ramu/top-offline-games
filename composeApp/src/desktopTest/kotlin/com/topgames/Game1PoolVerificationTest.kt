@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 52 verified Play-Store-grade games
-        assertEquals(52, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 52 polished games")
+        // Verify Home Hub Polished showcase contains all 60 verified Play-Store-grade games
+        assertEquals(60, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 60 polished games")
 
         // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
         val unique = GameCatalog500.uniqueGames
@@ -242,7 +242,7 @@ class Game1PoolVerificationTest {
         assertTrue(kids.count { it.title.contains("Sticker Farm", ignoreCase = true) } <= 1, "Sticker Farm must appear at most once")
         // Restored full zero-duplicate catalog with 1,000+ Play Store expansion games
         assertTrue(unique.size >= 1300, "Player-facing zero-duplicate catalog must contain 1,300+ unique games, was ${unique.size}")
-        assertEquals(100, flagships.size, "Studio Flagships tier must contain 100 zero-twin flagships")
+        assertEquals(106, flagships.size, "Studio Flagships tier must contain 106 zero-twin flagships")
         // Ordering check: Polished 1st -> Middle Studio Flagships 2nd -> All Expansion Games 3rd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -526,6 +526,42 @@ class Game1PoolVerificationTest {
         capture("g49_mini_golf") { store ->
             store.completeOnboarding()
             store.openGame(GameId.MINI_GOLF_9)
+        }
+
+        // 54. Metro 3-Lane Surfer — 3-Lane Rail Runner, Trains & Jump
+        capture("g50_metro_surfer") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_METRO_SURFER)!!)
+        }
+
+        // 55. Garden Lane Defense — 5x7 Lawn, Sun, Pea/Sun/Wall Plants
+        capture("g51_garden_defense") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_GARDEN_DEFENSE)!!)
+        }
+
+        // 56. Shadow Blade Survival — Top-Down Action Arena & Auto-Blades
+        capture("g52_shadow_survival") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_SHADOW_SURVIVAL)!!)
+        }
+
+        // 57. Tricky Brain Riddles — Lateral-Thinking Brain Test
+        capture("g53_brain_riddles") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_BRAIN_RIDDLES)!!)
+        }
+
+        // 58. Pocket Hotel Tycoon — Cozy Resort & Farm Builder
+        capture("g54_hotel_tycoon") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_HOTEL_TYCOON)!!)
+        }
+
+        // 59. Pocket Pet Buddy — Interactive Virtual Pet Care
+        capture("g55_pet_buddy") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_PET_BUDDY)!!)
         }
     }
 }

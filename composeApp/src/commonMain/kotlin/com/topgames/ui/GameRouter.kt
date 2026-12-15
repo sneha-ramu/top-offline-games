@@ -20,6 +20,12 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "SLINGSHOT" -> { SlingshotFortressEngine(game, store); return }
         "CROSSWALK" -> { CrosswalkHopEngine(game, store); return }
         "CROWD_GATE" -> { CrowdGateRushEngine(game, store); return }
+        "METRO_SURFER" -> { MetroLaneSurferEngine(game, store); return }
+        "GARDEN_DEFENSE" -> { GardenLaneDefenseEngine(game, store); return }
+        "SHADOW_SURVIVAL", "SURVIVAL" -> { ShadowBladeSurvivalEngine(game, store); return }
+        "BRAIN_RIDDLES", "BRAIN_TEST" -> { TrickyBrainRiddlesEngine(game, store); return }
+        "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelTycoonEngine(game, store); return }
+        "PET_BUDDY" -> { PocketPetBuddyEngine(game, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)
