@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -296,9 +297,25 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         com.topgames.core.DifficultyTier.MASTER -> startBankroll + 1400 + (level - 13) * 200
     }
     var chips by remember(game.id, sessionKey) { mutableStateOf(startBankroll) }
+    var borrowedCredit by remember(game.id, sessionKey) { mutableStateOf(0) }
     var wonLevel by remember(game.id, sessionKey) { mutableStateOf(false) }
     var activeBet by remember(game.id, sessionKey) { mutableStateOf(50) }
     var dealSeq by remember(game.id, sessionKey) { mutableStateOf(1) }
+    var coinFlySeq by remember(game.id, sessionKey) { mutableStateOf(0) }
+    var lastWinDelta by remember(game.id, sessionKey) { mutableStateOf(0) }
+    val coinFlyProgress = remember { Animatable(1f) }
+    val displayChips by animateIntAsState(
+        targetValue = chips,
+        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
+        label = "blackjackBankrollRoll"
+    )
+
+    LaunchedEffect(coinFlySeq) {
+        if (coinFlySeq > 0) {
+            coinFlyProgress.snapTo(0f)
+            coinFlyProgress.animateTo(1f, animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing))
+        }
+    }
 
     fun freshDeck(seed: Int): List<ClassicCard> =
         (0..3).flatMap { s -> (1..13).map { r -> ClassicCard(r, s) } }.shuffled(Random(seed))
@@ -345,9 +362,13 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         status = msg
         roundOver = true
         dealerDrawing = false
-        if (win) {
+        if (win && delta > 0) {
+            lastWinDelta = delta
+            coinFlySeq++
             store.playChipClink()
             store.playGood()
+        } else if (win) {
+            store.playChipClink()
         } else {
             store.playError()
         }
@@ -408,36 +429,70 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         playerHand.size == 2 && playerHand[0].bjValue == playerHand[1].bjValue && chips >= betHand1 * 2
     val canDouble = isBlackjackMode && !roundOver && !dealerDrawing &&
         (if (activeSplitIdx == 0) playerHand.size == 2 else (splitHand?.size == 2)) && chips >= betHand1 * 2
-    val bankrollProgress = ((chips - startBankroll).toFloat() / (targetChips - startBankroll).coerceAtLeast(1)).coerceIn(0f, 1f)
+    val bankrollProgress = ((displayChips - startBankroll).toFloat() / (targetChips - startBankroll).coerceAtLeast(1)).coerceIn(0f, 1f)
+    val canBorrowCredit = chips < 500 && !dealerDrawing
 
+    Box(modifier = Modifier.widthIn(max = 520.dp).fillMaxSize()) {
     Column(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "£$chips / £$targetChips", "Bet" to "£$activeBet"))
-        // Live Emerald & Gold Bankroll Goal Bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(CircleShape)
-                .background(Color(0xFF0A2419))
-                .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), CircleShape)
+        VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "£$displayChips / £$targetChips", "Bet" to "£$activeBet"))
+        // Live Emerald & Gold Bankroll Goal Bar + Instant +£250 House Credit Borrow Button when low!
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(bankrollProgress.coerceAtLeast(0.04f))
-                    .fillMaxHeight()
+                    .weight(1f)
+                    .height(7.dp)
                     .clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(Color(0xFF10B981), VaultPalette.Gold)))
-            )
+                    .background(Color(0xFF0A2419))
+                    .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(bankrollProgress.coerceAtLeast(0.04f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF10B981), VaultPalette.Gold)))
+                )
+            }
+            Surface(
+                onClick = {
+                    if (canBorrowCredit) {
+                        chips += 250
+                        borrowedCredit += 250
+                        lastWinDelta = 250
+                        coinFlySeq++
+                        store.playChipClink()
+                        status = "Borrowed £250 House Credit (Total Credit: £$borrowedCredit)"
+                    }
+                },
+                enabled = canBorrowCredit,
+                shape = CircleShape,
+                color = if (canBorrowCredit) Color(0xFF14532D) else Color(0xFF151B26),
+                border = BorderStroke(1.dp, if (canBorrowCredit) VaultPalette.Gold else Color.White.copy(alpha = 0.14f))
+            ) {
+                Text(
+                    "+£250 Borrow",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (canBorrowCredit) VaultPalette.Gold else Color(0xFF64748B),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
         Text(
             status,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (canSplit) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -752,9 +807,9 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         modifier = Modifier.weight(0.95f).height(46.dp), shape = RoundedCornerShape(12.dp)
                     ) { Text("2× Dbl", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (canDouble) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
 
-                    OutlinedButton(
+                    Button(
                         onClick = {
-                            if (!canSplit) return@OutlinedButton
+                            if (!canSplit) return@Button
                             val c1 = playerHand[0]; val c2 = playerHand[1]
                             val n1 = deck[deckPtr % deck.size]; deckPtr++
                             val n2 = deck[deckPtr % deck.size]; deckPtr++
@@ -766,11 +821,80 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             status = "Pair Split! Playing Hand 1 first (£$betHand1 each)."
                         },
                         enabled = canSplit,
-                        border = BorderStroke(1.2.dp, if (canSplit) VaultPalette.Emerald else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (canSplit) Color(0xFF10B981) else Color(0xFF151B26),
+                            contentColor = if (canSplit) Color(0xFF061B12) else Color(0xFF64748B),
+                            disabledContainerColor = Color(0xFF151B26),
+                            disabledContentColor = Color(0xFF64748B)
+                        ),
+                        border = BorderStroke(
+                            if (canSplit) 2.dp else 1.dp,
+                            if (canSplit) VaultPalette.Gold else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        ),
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.weight(0.95f).height(46.dp), shape = RoundedCornerShape(12.dp)
-                    ) { Text("Split", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (canSplit) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+                    ) {
+                        Text(
+                            if (canSplit) "★ Split" else "Split",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
+            }
+        }
+    }
+
+        // Animated 3D Gold Coins soaring from Center Felt Pot directly into Top Bankroll Counter!
+        val flyT = coinFlyProgress.value
+        if (flyT < 0.99f && lastWinDelta > 0) {
+            Canvas(modifier = Modifier.fillMaxSize().zIndex(20f)) {
+                val startX = size.width * 0.50f
+                val startY = size.height * 0.50f
+                val endX = size.width * 0.50f
+                val endY = 26.dp.toPx()
+                for (i in 0 until 9) {
+                    val delayFrac = i * 0.045f
+                    val lt = ((flyT - delayFrac) / (1f - delayFrac * 1.1f)).coerceIn(0f, 1f)
+                    if (lt <= 0f || lt >= 1f) continue
+                    val arcSpread = (i - 4) * 26.dp.toPx() * kotlin.math.sin(lt * PI).toFloat()
+                    val cx = startX + (endX - startX) * lt + arcSpread
+                    val cy = startY + (endY - startY) * (lt * lt * (3f - 2f * lt))
+                    val alpha = if (lt < 0.15f) lt / 0.15f else if (lt > 0.85f) (1f - lt) / 0.15f else 1f
+                    val r = 11.dp.toPx() * (1f - lt * 0.25f)
+                    drawCircle(Color.Black.copy(alpha = 0.35f * alpha), radius = r * 1.05f, center = Offset(cx + 2f, cy + 3f))
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)),
+                            center = Offset(cx - r * 0.3f, cy - r * 0.3f),
+                            radius = r * 1.4f
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                        alpha = alpha
+                    )
+                    drawCircle(Color.White.copy(alpha = 0.85f * alpha), radius = r * 0.65f, center = Offset(cx, cy), style = Stroke(1.5f))
+                }
+            }
+            // Floating +£X Win Pop Badge drifting toward Bankroll
+            Surface(
+                shape = CircleShape,
+                color = Color(0xE614532D),
+                border = BorderStroke(1.6.dp, VaultPalette.Gold),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = (52 + ((1f - flyT) * 140)).dp)
+                    .zIndex(21f)
+            ) {
+                Text(
+                    "+£$lastWinDelta",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                )
             }
         }
     }

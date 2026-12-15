@@ -27,13 +27,17 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.topgames.core.GameId
+import com.topgames.core.InfiniteLevelDifficulty
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import kotlinx.coroutines.delay
@@ -1696,135 +1701,409 @@ fun YatzyDiceGame(state: TopGamesUiState, store: TopGamesStore) {
 // ==================== #48 BRICK BREAKER CHAIN (REAL-TIME ARCADE) ====================
 private data class BrickBlock(val r: Int, val c: Int, val hp: Int, val color: Color)
 
+private data class ActiveBreakerBall(
+    val x: Float,
+    val y: Float,
+    val vx: Float,
+    val vy: Float,
+    val active: Boolean = true
+)
+
+private fun buildBrickFormationForLevel(level: Int): List<BrickBlock> {
+    val palette = listOf(
+        Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFF22C55E),
+        Color(0xFFF59E0B), Color(0xFFA855F7), Color(0xFFEF4444)
+    )
+    val baseHp = (1 + (level - 1) / 2).coerceAtMost(6)
+    val out = mutableListOf<BrickBlock>()
+    val pattern = (level - 1) % 4
+    for (r in 0..3) {
+        for (c in 0..5) {
+            val include = when (pattern) {
+                0 -> (r + c) % 2 == 0 || r == 0 // Classic diamond weave (12-15 bricks)
+                1 -> (r == 0 || r == 3 || c == 0 || c == 5 || (r == 1 && c in 2..3)) // Neon Fortress
+                2 -> (c in r..(5 - r)) || r == 2 // Inverted Pyramid
+                else -> (r != 2 || c % 2 == 0) // Twin Towers
+            }
+            if (include) {
+                val hp = (baseHp + (if (r == 0) 1 else 0)).coerceAtMost(8)
+                out += BrickBlock(r, c, hp, palette[(r * 2 + c + level) % palette.size])
+            }
+        }
+    }
+    return out
+}
+
 @Composable
 fun BrickBreakerGame(state: TopGamesUiState, store: TopGamesStore) {
-    val cols = 6
-    val rows = 6
-    var wave by remember { mutableStateOf(1) }
-    var score by remember { mutableStateOf(0) }
-    var aimDeg by remember { mutableStateOf(-72f) } // -155.. -25 degrees upward
-    var launching by remember { mutableStateOf(false) }
-    var ballX by remember { mutableStateOf(0.5f) }
-    var ballY by remember { mutableStateOf(0.92f) }
-    var bricks by remember {
-        mutableStateOf(
-            listOf(
-                BrickBlock(0, 0, 2, VaultPalette.Pink),
-                BrickBlock(0, 2, 3, VaultPalette.Indigo),
-                BrickBlock(0, 4, 2, VaultPalette.Sky),
-                BrickBlock(1, 1, 1, VaultPalette.Emerald),
-                BrickBlock(1, 3, 2, VaultPalette.Gold),
-                BrickBlock(1, 5, 1, VaultPalette.Violet)
-            )
-        )
+    val activeLevel = remember(state.activeVaultGame.id, state.gameSessionKey) {
+        store.statsFor(state.activeVaultGame).currentLevel.coerceAtLeast(1)
     }
+    val profile = remember(activeLevel) { InfiniteLevelDifficulty.forLevel(activeLevel, gameNumber = 48) }
+    val cols = 6
+    val rows = 7
+    val volleyBalls = remember(activeLevel) { (4 + (activeLevel - 1) / 2).coerceAtMost(8) }
+    val textMeasurer = rememberTextMeasurer()
+
+    var score by remember(activeLevel, state.gameSessionKey) { mutableStateOf(0) }
+    var turnCount by remember(activeLevel, state.gameSessionKey) { mutableStateOf(1) }
+    var aimDeg by remember(activeLevel, state.gameSessionKey) { mutableStateOf(-72f) } // -158..-22 deg
+    var launching by remember(activeLevel, state.gameSessionKey) { mutableStateOf(false) }
+    var launchX by remember(activeLevel, state.gameSessionKey) { mutableStateOf(0.5f) }
+    var liveBalls by remember(activeLevel, state.gameSessionKey) { mutableStateOf<List<ActiveBreakerBall>>(emptyList()) }
+    var bricks by remember(activeLevel, state.gameSessionKey) { mutableStateOf(buildBrickFormationForLevel(activeLevel)) }
+    val initialBrickCount = remember(activeLevel, state.gameSessionKey) { bricks.size.coerceAtLeast(1) }
+    var finished by remember(activeLevel, state.gameSessionKey) { mutableStateOf(false) }
 
     LaunchedEffect(launching) {
-        if (!launching) return@LaunchedEffect
+        if (!launching || finished) return@LaunchedEffect
         val rad = aimDeg * (kotlin.math.PI / 180.0)
-        var vx = (cos(rad) * 0.024).toFloat()
-        var vy = (sin(rad) * 0.024).toFloat()
-        var bx = ballX
-        var by = ballY
+        val speed = 0.025f
+        val initVx = (cos(rad) * speed).toFloat()
+        val initVy = (sin(rad) * speed).toFloat()
+        val balls = MutableList(volleyBalls) {
+            ActiveBreakerBall(launchX, 0.92f, initVx, initVy, active = false)
+        }
         var curBricks = bricks
-        var steps = 0
-        while (steps < 260) {
-            steps++
-            bx += vx
-            by += vy
-            if (bx <= 0.03f || bx >= 0.97f) { vx = -vx; bx = bx.coerceIn(0.03f, 0.97f) }
-            if (by <= 0.03f) { vy = -vy; by = 0.03f }
-            // Check brick collision
-            val cellW = 1f / cols
-            val cellH = 0.65f / rows
-            val hitIdx = curBricks.indexOfFirst { br ->
-                val x0 = br.c * cellW; val x1 = x0 + cellW
-                val y0 = 0.06f + br.r * cellH; val y1 = y0 + cellH
-                bx in x0..x1 && by in y0..y1
+        var nextLaunchX: Float? = null
+        var frame = 0
+        val cellW = 1f / cols
+        val cellH = 0.66f / rows
+
+        while (frame < 520) {
+            frame++
+            // Stagger launch of each ball in the volley every 5 frames!
+            val toActivate = (frame - 1) / 5
+            if (toActivate in balls.indices && !balls[toActivate].active && (frame - 1) % 5 == 0) {
+                balls[toActivate] = balls[toActivate].copy(active = true)
             }
-            if (hitIdx >= 0) {
-                val hit = curBricks[hitIdx]
-                vy = -vy
-                score += 10
-                store.playClack()
-                curBricks = if (hit.hp <= 1) curBricks.filterIndexed { i, _ -> i != hitIdx }
-                else curBricks.mapIndexed { i, b -> if (i == hitIdx) b.copy(hp = b.hp - 1) else b }
-                bricks = curBricks
+
+            var anyMoving = false
+            for (i in balls.indices) {
+                val b = balls[i]
+                if (!b.active) {
+                    if (i > toActivate) anyMoving = true
+                    continue
+                }
+                var nx = b.x + b.vx
+                var ny = b.y + b.vy
+                var nvx = b.vx
+                var nvy = b.vy
+
+                if (nx <= 0.03f || nx >= 0.97f) {
+                    nvx = -nvx
+                    nx = nx.coerceIn(0.03f, 0.97f)
+                }
+                if (ny <= 0.03f) {
+                    nvy = -nvy
+                    ny = 0.03f
+                }
+
+                // Brick collision with proper X/Y bounce reflection
+                val hitIdx = curBricks.indexOfFirst { br ->
+                    val x0 = br.c * cellW; val x1 = x0 + cellW
+                    val y0 = 0.06f + br.r * cellH; val y1 = y0 + cellH
+                    nx in x0..x1 && ny in y0..y1
+                }
+                if (hitIdx >= 0) {
+                    val hit = curBricks[hitIdx]
+                    val x0 = hit.c * cellW; val x1 = x0 + cellW
+                    val y0 = 0.06f + hit.r * cellH; val y1 = y0 + cellH
+                    val overlapX = minOf(nx - x0, x1 - nx)
+                    val overlapY = minOf(ny - y0, y1 - ny)
+                    if (overlapX < overlapY) nvx = -nvx else nvy = -nvy
+                    score += 15
+                    store.playBubblePop(comboStreak = (frame % 6))
+                    curBricks = if (hit.hp <= 1) curBricks.filterIndexed { idx, _ -> idx != hitIdx }
+                    else curBricks.mapIndexed { idx, br -> if (idx == hitIdx) br.copy(hp = br.hp - 1) else br }
+                    bricks = curBricks
+                }
+
+                if (ny >= 0.93f && nvy > 0f) {
+                    if (nextLaunchX == null) nextLaunchX = nx.coerceIn(0.14f, 0.86f)
+                    balls[i] = b.copy(x = nx, y = 0.92f, active = false)
+                } else {
+                    balls[i] = ActiveBreakerBall(nx, ny, nvx, nvy, active = true)
+                    anyMoving = true
+                }
             }
-            ballX = bx; ballY = by
-            if (by >= 0.94f && vy > 0f) break
+            liveBalls = balls.filter { it.active }
+            if (curBricks.isEmpty()) break
+            if (!anyMoving) break
             delay(16L)
         }
-        // Advance wave & drop new top bricks
-        val palette = listOf(VaultPalette.Pink, VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Violet)
-        wave++
-        val shifted = curBricks.map { it.copy(r = it.r + 1) }.filter { it.r < rows }
-        val newTop = (0 until cols).filter { Random.nextBoolean() }.ifEmpty { listOf(2, 3) }.map { c ->
-            BrickBlock(0, c, wave.coerceAtMost(5), palette[(wave + c) % palette.size])
+
+        liveBalls = emptyList()
+        if (nextLaunchX != null) launchX = nextLaunchX!!
+        store.updateVaultBestScore(state.activeVaultGame, score)
+
+        if (curBricks.isEmpty()) {
+            finished = true
+            store.recordVaultWin(
+                state.activeVaultGame,
+                score = score.coerceAtLeast(220 + activeLevel * 55),
+                message = "Wave Lv.$activeLevel Cleared!"
+            )
+        } else {
+            // Advance existing bricks down 1 row (check danger zone!)
+            val shifted = curBricks.map { it.copy(r = it.r + 1) }
+            if (shifted.any { it.r >= rows }) {
+                finished = true
+                bricks = shifted.filter { it.r < rows }
+                store.recordVaultLoss(
+                    state.activeVaultGame,
+                    title = "Bricks Reached Base!",
+                    subtitle = "Scored $score pts on Lv.$activeLevel — aim steeper for bounce chains!"
+                )
+            } else {
+                bricks = shifted
+                turnCount++
+            }
         }
-        bricks = shifted + newTop
-        ballX = bx.coerceIn(0.15f, 0.85f)
-        ballY = 0.92f
-        store.updateBestScore(GameId.BRICK_BREAKER, score)
-        if (wave % 5 == 0) store.recordWin(GameId.BRICK_BREAKER, score = score)
         launching = false
     }
 
+    val clearedPct = ((initialBrickCount - bricks.size).toFloat() / initialBrickCount).coerceIn(0f, 1f)
+
     Column(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Score" to "$score", "Wave" to "#$wave", "Bricks" to "${bricks.size}"))
+        VaultStatBar(
+            listOf(
+                "Level" to "Lv.$activeLevel",
+                "Volley" to "×$volleyBalls Balls",
+                "Bricks" to "${bricks.size} Left"
+            )
+        )
+
+        // Wave Clear Progress Bar
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${profile.tier.label} • Drag arena to aim & release",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${(clearedPct * 100).toInt()}% Cleared",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFCBD5E1),
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            Box(
+                Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(clearedPct.coerceAtLeast(0.04f)).fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.horizontalGradient(listOf(VaultPalette.Pink, VaultPalette.Sky, VaultPalette.Gold)))
+                )
+            }
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 380.dp)
+            val side = minOf(maxWidth, maxHeight, 390.dp)
+            val latestLaunching by rememberUpdatedState(launching)
+            val latestFinished by rememberUpdatedState(finished)
+            val latestLaunchX by rememberUpdatedState(launchX)
+
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF0A1022),
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF070C1A),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 16.dp
             ) {
-                Canvas(Modifier.fillMaxSize()) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(activeLevel, state.gameSessionKey) {
+                            detectDragGestures(
+                                onDragStart = { pos ->
+                                    if (latestLaunching || latestFinished) return@detectDragGestures
+                                    val ox = latestLaunchX * size.width
+                                    val oy = 0.92f * size.height
+                                    val dx = pos.x - ox
+                                    val dy = (pos.y - oy).coerceAtMost(-18f)
+                                    val deg = (kotlin.math.atan2(dy.toDouble(), dx.toDouble()) * 180.0 / kotlin.math.PI).toFloat()
+                                    aimDeg = deg.coerceIn(-158f, -22f)
+                                },
+                                onDrag = { change, _ ->
+                                    if (latestLaunching || latestFinished) return@detectDragGestures
+                                    change.consume()
+                                    val pos = change.position
+                                    val ox = latestLaunchX * size.width
+                                    val oy = 0.92f * size.height
+                                    val dx = pos.x - ox
+                                    val dy = (pos.y - oy).coerceAtMost(-18f)
+                                    val deg = (kotlin.math.atan2(dy.toDouble(), dx.toDouble()) * 180.0 / kotlin.math.PI).toFloat()
+                                    aimDeg = deg.coerceIn(-158f, -22f)
+                                },
+                                onDragEnd = {
+                                    if (!latestLaunching && !latestFinished) {
+                                        store.playTap()
+                                        launching = true
+                                    }
+                                }
+                            )
+                        }
+                ) {
                     val cellW = size.width / cols
-                    val cellH = (size.height * 0.65f) / rows
+                    val cellH = (size.height * 0.66f) / rows
+
+                    // Subtle neon arena grid + danger threshold line
+                    val dangerY = size.height * 0.06f + rows * cellH
+                    drawLine(
+                        color = Color(0xFFEF4444).copy(alpha = 0.45f),
+                        start = Offset(12f, dangerY),
+                        end = Offset(size.width - 12f, dangerY),
+                        strokeWidth = 2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+                    )
+
+                    // 3D Glossy Beveled Bricks with HP Numbers
                     bricks.forEach { br ->
                         val left = br.c * cellW + 4f
                         val top = size.height * 0.06f + br.r * cellH + 4f
+                        val bw = cellW - 8f
+                        val bh = cellH - 8f
+                        // Cast drop shadow
                         drawRoundRect(
-                            color = br.color,
-                            topLeft = Offset(left, top),
-                            size = Size(cellW - 8f, cellH - 8f),
+                            color = Color.Black.copy(alpha = 0.42f),
+                            topLeft = Offset(left + 2f, top + 3.5f),
+                            size = Size(bw, bh),
                             cornerRadius = CornerRadius(10f, 10f)
                         )
+                        // Base 3D body gradient
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(br.color.copy(alpha = 0.98f), br.color.copy(alpha = 0.72f)),
+                                startY = top,
+                                endY = top + bh
+                            ),
+                            topLeft = Offset(left, top),
+                            size = Size(bw, bh),
+                            cornerRadius = CornerRadius(10f, 10f)
+                        )
+                        // Top glossy specular strip
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.34f),
+                            topLeft = Offset(left + 3f, top + 2.5f),
+                            size = Size(bw - 6f, bh * 0.28f),
+                            cornerRadius = CornerRadius(6f, 6f)
+                        )
+                        // Rim stroke
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.50f),
+                            topLeft = Offset(left, top),
+                            size = Size(bw, bh),
+                            cornerRadius = CornerRadius(10f, 10f),
+                            style = Stroke(width = 1.5f)
+                        )
+                        val hpLayout = textMeasurer.measure(
+                            text = "${br.hp}",
+                            style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                        )
+                        drawText(
+                            textLayoutResult = hpLayout,
+                            topLeft = Offset(
+                                left + (bw - hpLayout.size.width) * 0.5f,
+                                top + (bh - hpLayout.size.height) * 0.5f
+                            )
+                        )
                     }
-                    // Aim guideline when idle
-                    if (!launching) {
+
+                    // Dotted Plasma Laser Aim Guide stopping cleanly at the first hit brick or wall!
+                    val origin = Offset(launchX * size.width, 0.92f * size.height)
+                    if (!launching && !finished) {
                         val rad = aimDeg * (kotlin.math.PI / 180.0)
-                        val start = Offset(ballX * size.width, ballY * size.height)
-                        val end = Offset(start.x + (cos(rad) * 140).toFloat(), start.y + (sin(rad) * 140).toFloat())
-                        drawLine(Color.White.copy(alpha = 0.45f), start, end, strokeWidth = 3f)
+                        val ux = cos(rad).toFloat()
+                        val uy = sin(rad).toFloat()
+                        val tx = if (ux > 0.001f) (size.width * 0.97f - origin.x) / ux else if (ux < -0.001f) (size.width * 0.03f - origin.x) / ux else 9999f
+                        val ty = if (uy < -0.001f) (size.height * 0.03f - origin.y) / uy else 9999f
+                        var bestT = minOf(tx, ty, size.height * 0.78f * profile.aimGuideScale).coerceAtLeast(24f)
+                        // Slab ray-AABB test against every brick so laser stops cleanly OUTSIDE the first hit brick
+                        val padR = 8f
+                        bricks.forEach { br ->
+                            val minX = br.c * cellW + 4f - padR
+                            val maxX = (br.c + 1) * cellW - 4f + padR
+                            val minY = size.height * 0.06f + br.r * cellH + 4f - padR
+                            val maxY = size.height * 0.06f + (br.r + 1) * cellH - 4f + padR
+                            val t1 = if (kotlin.math.abs(ux) > 0.0001f) (minX - origin.x) / ux else if (origin.x in minX..maxX) -9999f else 9999f
+                            val t2 = if (kotlin.math.abs(ux) > 0.0001f) (maxX - origin.x) / ux else if (origin.x in minX..maxX) 9999f else -9999f
+                            val t3 = if (kotlin.math.abs(uy) > 0.0001f) (minY - origin.y) / uy else if (origin.y in minY..maxY) -9999f else 9999f
+                            val t4 = if (kotlin.math.abs(uy) > 0.0001f) (maxY - origin.y) / uy else if (origin.y in minY..maxY) 9999f else -9999f
+                            val tNear = maxOf(minOf(t1, t2), minOf(t3, t4))
+                            val tFar = minOf(maxOf(t1, t2), maxOf(t3, t4))
+                            if (tFar >= tNear && tNear > 12f && tNear < bestT) {
+                                bestT = tNear
+                            }
+                        }
+                        val endPt = Offset(origin.x + ux * bestT, origin.y + uy * bestT)
+                        drawLine(
+                            color = VaultPalette.Gold.copy(alpha = 0.88f),
+                            start = Offset(origin.x + ux * 11f, origin.y + uy * 11f),
+                            end = endPt,
+                            strokeWidth = 3.0f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                            cap = StrokeCap.Round
+                        )
+                        drawCircle(VaultPalette.Gold.copy(alpha = 0.85f), radius = 5.5f, center = endPt)
+                        // Launcher halo
+                        drawCircle(VaultPalette.Sky.copy(alpha = 0.28f), radius = 17f, center = origin)
+                        drawCircle(Color.White, radius = 9.5f, center = origin)
+                        drawCircle(VaultPalette.Gold, radius = 9.5f, center = origin, style = Stroke(2.2f))
                     }
-                    // Glowing ball
-                    drawCircle(Color.White, radius = 9f, center = Offset(ballX * size.width, ballY * size.height))
+
+                    // Active 60fps Glowing Plasma Balls
+                    liveBalls.forEach { b ->
+                        val c = Offset(b.x * size.width, b.y * size.height)
+                        drawCircle(VaultPalette.Sky.copy(alpha = 0.36f), radius = 14f, center = c)
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(Color.White, VaultPalette.Sky), center = c, radius = 9f),
+                            radius = 8.5f,
+                            center = c
+                        )
+                    }
                 }
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Aim", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Slider(
-                value = aimDeg,
-                onValueChange = { if (!launching) aimDeg = it },
-                valueRange = -155f..-25f,
-                modifier = Modifier.weight(1f)
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { if (!launching) { store.playTap(); launching = true } },
-                enabled = !launching,
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
-            ) { Text("Fire!", fontSize = 12.sp, fontWeight = FontWeight.Black) }
+                onClick = { if (!launching && !finished) { store.playTap(); launching = true } },
+                enabled = !launching && !finished,
+                colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1.4f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Bolt, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Fire ×$volleyBalls Volley", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            }
+            OutlinedButton(
+                onClick = {
+                    store.playTap()
+                    score = 0; turnCount = 1; launching = false; finished = false; liveBalls = emptyList()
+                    bricks = buildBrickFormationForLevel(activeLevel)
+                },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(0.9f).height(38.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) {
+                Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }

@@ -2832,7 +2832,7 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
     val secret = FIVE_LETTER_WORDS[round]
     var guesses by remember(sessionKey) { mutableStateOf<List<String>>(emptyList()) }
     var current by remember(sessionKey) { mutableStateOf("") }
-    var hintedIndex by remember(sessionKey) { mutableStateOf<Int?>(null) }
+    var hintedIndices by remember(sessionKey) { mutableStateOf<Set<Int>>(emptySet()) }
     var outcomeRecorded by remember(sessionKey) { mutableStateOf(false) }
     val won = guesses.any { it == secret }
     val lost = !won && guesses.size >= 6
@@ -2844,6 +2844,10 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
         return 0
     }
 
+    val clueSummary = if (hintedIndices.isNotEmpty()) {
+        hintedIndices.sorted().joinToString(" • ") { "#${it + 1}=${secret[it]}" }
+    } else if (won) "Solved!" else if (lost) secret else levelProfile.tier.label
+
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2853,7 +2857,7 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
             listOf(
                 "Level" to "Lv.$currentLevel",
                 "Tries" to "${guesses.size}/6",
-                "Clue" to (hintedIndex?.let { "#${it + 1} = ${secret[it]}" } ?: if (won) "Solved!" else if (lost) secret else levelProfile.tier.label)
+                "Clue" to clueSummary
             )
         )
 
@@ -2876,7 +2880,7 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (col in 0..4) {
                             val ch = word.getOrNull(col)?.toString() ?: ""
-                            val isHintGhost = !submitted && row == guesses.size && ch.isEmpty() && hintedIndex == col
+                            val isHintGhost = !submitted && row == guesses.size && ch.isEmpty() && col in hintedIndices
                             val flipDeg by animateFloatAsState(
                                 targetValue = if (submitted) 180f else 0f,
                                 animationSpec = tween(durationMillis = 340, delayMillis = col * 110, easing = FastOutSlowInEasing),
@@ -2929,7 +2933,7 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
                                             text = if (ch.isNotEmpty()) ch else if (isHintGhost) "${secret[col]}" else "",
                                             fontSize = 21.sp,
                                             fontWeight = FontWeight.Black,
-                                            color = if (isHintGhost) VaultPalette.Gold.copy(alpha = 0.72f) else Color(0xFFF8FAFC)
+                                            color = if (isHintGhost) VaultPalette.Gold.copy(alpha = 0.78f) else Color(0xFFF8FAFC)
                                         )
                                     }
                                 }
@@ -2940,34 +2944,49 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Compact Hint Bar (1 free letter reveal per level!)
+        // Always-Available Smart Hint Bar (Reveals next unsolved letter anytime player is stuck!)
+        val unhintedRemaining = (0..4).count { idx -> idx !in hintedIndices && guesses.none { g -> g[idx] == secret[idx] } }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                if (hintedIndex != null) "Gold Clue: Letter #${hintedIndex!! + 1} is '${secret[hintedIndex!!]}'"
-                else "Green = exact spot • Gold = in word",
+                if (hintedIndices.isNotEmpty()) "Gold Clues: $clueSummary"
+                else "Green = exact • Gold = in word • Tap Hint anytime",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = if (hintedIndex != null) VaultPalette.Gold else Color(0xFF94A3B8)
+                color = if (hintedIndices.isNotEmpty()) VaultPalette.Gold else Color(0xFF94A3B8),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
             OutlinedButton(
                 onClick = {
                     val alreadySolved = (0..4).filter { idx -> guesses.any { g -> g[idx] == secret[idx] } }.toSet()
-                    val candidate = (0..4).firstOrNull { it !in alreadySolved } ?: 0
-                    hintedIndex = candidate
-                    store.playGood()
+                    val candidate = (0..4).firstOrNull { it !in alreadySolved && it !in hintedIndices }
+                        ?: (0..4).firstOrNull { it !in hintedIndices }
+                    if (candidate != null) {
+                        hintedIndices = hintedIndices + candidate
+                        store.playGood()
+                    }
                 },
-                enabled = hintedIndex == null && !won && !lost,
+                enabled = unhintedRemaining > 0 && !won && !lost,
+                border = BorderStroke(1.2.dp, if (unhintedRemaining > 0 && !won && !lost) VaultPalette.Gold else Color.White.copy(alpha = 0.2f)),
                 modifier = Modifier.height(30.dp),
                 shape = CircleShape,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
                 Icon(Icons.Rounded.Lightbulb, null, modifier = Modifier.size(13.dp), tint = VaultPalette.Gold)
                 Spacer(Modifier.width(4.dp))
-                Text("Free Hint", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(
+                    if (hintedIndices.isEmpty()) "Hint" else "Next Hint",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = VaultPalette.Gold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
 

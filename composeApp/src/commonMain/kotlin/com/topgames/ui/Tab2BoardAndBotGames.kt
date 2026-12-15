@@ -1082,117 +1082,278 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #14 FOUR-IN-A-ROW VS ALPHA-BETA BOT ====================
+// ==================== #14 FOUR-IN-A-ROW — 3D SAPPHIRE RACK, GRAVITY DROP BOUNCE & INFINITE AI LADDER ====================
+private fun fourInRowWinningCells(grid: List<List<Int>>): Set<Pair<Int, Int>> {
+    val dirs = listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)
+    for (r in 0..5) {
+        for (c in 0..6) {
+            val v = grid[r][c]
+            if (v == 0) continue
+            for ((dr, dc) in dirs) {
+                val line = (0..3).map { k -> (r + dr * k) to (c + dc * k) }
+                if (line.all { (nr, nc) -> nr in 0..5 && nc in 0..6 && grid[nr][nc] == v }) {
+                    return line.toSet()
+                }
+            }
+        }
+    }
+    return emptySet()
+}
+
 @Composable
 fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
-    val skill = BotSkillLevel.fromId(state.config.botSkillId)
+    val activeLevel = remember(state.activeVaultGame.id, state.gameSessionKey) {
+        store.statsFor(state.activeVaultGame).currentLevel.coerceAtLeast(1)
+    }
+    val profile = remember(activeLevel) { InfiniteLevelDifficulty.forLevel(activeLevel, gameNumber = 14) }
+    val skill = remember(activeLevel) {
+        when {
+            activeLevel <= 3 -> BotSkillLevel.CASUAL
+            activeLevel <= 7 -> BotSkillLevel.CLUB
+            else -> BotSkillLevel.GRANDMASTER
+        }
+    }
     var vsBot by remember { mutableStateOf(true) }
-    var grid by remember { mutableStateOf(List(6) { List(7) { 0 } }) }
-    var p1Turn by remember { mutableStateOf(true) }
-    var winner by remember { mutableStateOf(0) } // 0 = playing, 1 = Gold, 2 = Bot/Coral, 3 = Draw
+    var grid by remember(activeLevel, state.gameSessionKey) { mutableStateOf(List(6) { List(7) { 0 } }) }
+    var p1Turn by remember(activeLevel, state.gameSessionKey) { mutableStateOf(true) }
+    var winner by remember(activeLevel, state.gameSessionKey) { mutableStateOf(0) } // 0 = playing, 1 = Gold, 2 = Ruby, 3 = Draw
+    var lastDrop by remember(activeLevel, state.gameSessionKey) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var dropAnimTick by remember(activeLevel, state.gameSessionKey) { mutableStateOf(0) }
+    val dropProgress = remember { Animatable(1f) }
+    var winCells by remember(activeLevel, state.gameSessionKey) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
 
     fun toMutable(g: List<List<Int>>) = g.map { it.toIntArray() }
 
+    LaunchedEffect(dropAnimTick) {
+        if (dropAnimTick > 0) {
+            dropProgress.snapTo(0f)
+            dropProgress.animateTo(
+                1f,
+                animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f)
+            )
+        }
+    }
+
     LaunchedEffect(grid, p1Turn, vsBot, winner) {
         if (vsBot && !p1Turn && winner == 0) {
-            delay(240L)
+            delay(280L)
             val m = toMutable(grid)
             val col = FourInRowBot.bestColumn(m, skill)
             if (col >= 0) {
                 val r = FourInRowBot.dropRow(m, col)
                 m[r][col] = 2
+                val nextGrid = m.map { it.toList() }
                 val w = FourInRowBot.checkWinner(m)
                 val full = m.all { row -> row.all { it != 0 } }
-                grid = m.map { it.toList() }
+                grid = nextGrid
+                lastDrop = r to col
+                dropAnimTick++
+                winCells = if (w != 0) fourInRowWinningCells(nextGrid) else emptySet()
                 winner = if (w != 0) w else if (full) 3 else 0
                 p1Turn = true
-                store.playClack()
-                if (w == 2) store.recordLoss(GameId.FOUR_IN_ROW_BOT, "Thinking Bot Wins Four-in-a-Row!", "Bot connected 4 discs — try blocking the center!")
-                else if (w == 0 && full) store.recordDraw(GameId.FOUR_IN_ROW_BOT, "Four-in-a-Row Draw!", "Board completely full — rematch?")
+                store.playWoodPieceThud()
+                if (w == 2) store.recordVaultLoss(state.activeVaultGame, "AI Connects Four!", "Try controlling the center columns on Lv.$activeLevel!")
+                else if (w == 0 && full) store.recordVaultDraw(state.activeVaultGame, "Four-in-a-Row Draw!", "Every slot filled — ready for a rematch?")
             }
         }
     }
 
+    val goldCount = grid.sumOf { row -> row.count { it == 1 } }
+    val rubyCount = grid.sumOf { row -> row.count { it == 2 } }
+
     Column(
-        modifier = Modifier.widthIn(max = 580.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 580.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(onClick = { vsBot = true; grid = List(6) { List(7) { 0 } }; p1Turn = true; winner = 0 }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Thinking Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            Surface(
+                onClick = {
+                    store.playTap()
+                    vsBot = true
+                    grid = List(6) { List(7) { 0 } }
+                    p1Turn = true; winner = 0; lastDrop = null; winCells = emptySet()
+                },
+                shape = CircleShape,
+                color = if (vsBot) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.dp, if (vsBot) VaultPalette.Gold else Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "vs ${profile.tier.label} AI",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (vsBot) Color(0xFF0B0E14) else Color(0xFFE2E8F0),
+                        maxLines = 1, softWrap = false
+                    )
+                }
             }
-            Surface(onClick = { vsBot = false; grid = List(6) { List(7) { 0 } }; p1Turn = true; winner = 0 }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(34.dp)) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Pass & Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) }
+            Surface(
+                onClick = {
+                    store.playTap()
+                    vsBot = false
+                    grid = List(6) { List(7) { 0 } }
+                    p1Turn = true; winner = 0; lastDrop = null; winCells = emptySet()
+                },
+                shape = CircleShape,
+                color = if (!vsBot) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.dp, if (!vsBot) VaultPalette.Gold else Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "2P Pass & Play",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (!vsBot) Color(0xFF0B0E14) else Color(0xFFE2E8F0),
+                        maxLines = 1, softWrap = false
+                    )
+                }
             }
         }
-        Text(
-            when (winner) {
-                1 -> "Gold Wins Four-in-a-Row!"
-                2 -> if (vsBot) "Thinking Bot Wins!" else "Player 2 (Coral) Wins!"
-                3 -> "Board Full — Draw!"
-                else -> if (p1Turn) "Tap any column to drop a Gold disc!" else if (vsBot) "Bot calculating…" else "Player 2 (Coral) to drop!"
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = when (winner) { 1 -> VaultPalette.Emerald; 2 -> VaultPalette.Coral; else -> MaterialTheme.colorScheme.onSurfaceVariant }
+
+        VaultStatBar(
+            listOf(
+                "Gold (You)" to "$goldCount",
+                "Level" to "Lv.$activeLevel ${profile.tier.label}",
+                (if (vsBot) "Ruby AI" else "Ruby P2") to "$rubyCount"
+            )
         )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val w = minOf(maxWidth, maxHeight * 1.15f)
-            Surface(
-                modifier = Modifier.width(w).aspectRatio(7f / 6f),
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF1D4ED8),
-                border = BorderStroke(2.dp, Color(0xFF3B82F6)),
-                shadowElevation = 6.dp
+        // Active Turn Pill
+        Surface(
+            shape = CircleShape,
+            color = Color(0xFF151B26),
+            border = BorderStroke(1.2.dp, if (p1Turn) VaultPalette.Gold else VaultPalette.Coral),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(Modifier.fillMaxSize().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (c in 0..6) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f).fillMaxHeight()
-                                .clickable(enabled = winner == 0 && (p1Turn || !vsBot)) {
-                                    val m = toMutable(grid)
-                                    val r = FourInRowBot.dropRow(m, c)
-                                    if (r >= 0) {
-                                        val token = if (p1Turn) 1 else 2
-                                        m[r][c] = token
-                                        val wRes = FourInRowBot.checkWinner(m)
-                                        val full = m.all { row -> row.all { it != 0 } }
-                                        grid = m.map { it.toList() }
-                                        winner = if (wRes != 0) wRes else if (full) 3 else 0
-                                        p1Turn = !p1Turn
-                                        store.playClack()
-                                        if (wRes == 1) store.recordWin(GameId.FOUR_IN_ROW_BOT, 260, if (vsBot) "Four-in-a-Row Victory!" else "Player 1 (Gold) Wins!")
-                                        else if (wRes == 2) store.recordWin(GameId.FOUR_IN_ROW_BOT, 260, "Player 2 (Coral) Wins!")
-                                        else if (full) store.recordDraw(GameId.FOUR_IN_ROW_BOT, "Four-in-a-Row Draw!", "Every slot filled — rematch?")
-                                    } else store.playError()
-                                },
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            for (r in 0..5) {
-                                val cell = grid[r][c]
-                                Box(
-                                    modifier = Modifier.weight(1f).fillMaxWidth().aspectRatio(1f)
-                                        .clip(CircleShape)
-                                        .background(
-                                            when (cell) {
-                                                1 -> Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)))
-                                                2 -> Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B)))
-                                                else -> Brush.radialGradient(listOf(Color(0xFF0B0E14), Color(0xFF151C2C)))
-                                            }
-                                        )
-                                        .border(
-                                            1.5.dp,
-                                            when (cell) {
-                                                1 -> Color(0xAAFFFFFF)
-                                                2 -> Color(0x99FFFFFF)
-                                                else -> Color(0xFF1E3A8A)
-                                            },
-                                            CircleShape
-                                        )
+                Box(
+                    Modifier.size(10.dp).clip(CircleShape)
+                        .background(if (p1Turn) VaultPalette.Gold else VaultPalette.Coral)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    when (winner) {
+                        1 -> "Gold Connects Four!"
+                        2 -> if (vsBot) "Ruby AI Wins!" else "Ruby Player 2 Wins!"
+                        3 -> "Board Full — Draw!"
+                        else -> if (p1Turn) "GOLD TURN • Tap any column to drop" else if (vsBot) "RUBY AI THINKING…" else "RUBY TURN • Tap any column to drop"
+                    },
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White,
+                    maxLines = 1, softWrap = false
+                )
+            }
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val w = minOf(maxWidth, maxHeight * 1.12f, 390.dp)
+            val animT = dropProgress.value
+            Surface(
+                modifier = Modifier.width(w).aspectRatio(7f / 6.35f),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF0E2559),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+                shadowElevation = 16.dp
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF1E40AF), Color(0xFF172554), Color(0xFF0B1437))))
+                ) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        for (c in 0..6) {
+                            val colHasSpace = grid[0][c] == 0
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f).fillMaxHeight()
+                                    .clickable(enabled = winner == 0 && (p1Turn || !vsBot) && colHasSpace) {
+                                        val m = toMutable(grid)
+                                        val r = FourInRowBot.dropRow(m, c)
+                                        if (r >= 0) {
+                                            val token = if (p1Turn) 1 else 2
+                                            m[r][c] = token
+                                            val nextGrid = m.map { it.toList() }
+                                            val wRes = FourInRowBot.checkWinner(m)
+                                            val full = m.all { row -> row.all { it != 0 } }
+                                            grid = nextGrid
+                                            lastDrop = r to colOrSelf(c)
+                                            dropAnimTick++
+                                            winCells = if (wRes != 0) fourInRowWinningCells(nextGrid) else emptySet()
+                                            winner = if (wRes != 0) wRes else if (full) 3 else 0
+                                            p1Turn = !p1Turn
+                                            store.playWoodPieceThud()
+                                            if (wRes == 1) store.recordVaultWin(state.activeVaultGame, 260 + activeLevel * 50, if (vsBot) "Four-in-a-Row Lv.$activeLevel Won!" else "Player 1 (Gold) Wins!")
+                                            else if (wRes == 2) store.recordVaultWin(state.activeVaultGame, 260 + activeLevel * 50, "Player 2 (Ruby) Wins!")
+                                            else if (full) store.recordVaultDraw(state.activeVaultGame, "Four-in-a-Row Draw!", "Every slot filled — rematch?")
+                                        } else store.playError()
+                                    },
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                // Subtle top drop chevron
+                                Text(
+                                    "▾",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (colHasSpace && winner == 0) (if (p1Turn) VaultPalette.Gold else VaultPalette.Coral).copy(alpha = 0.80f) else Color.White.copy(alpha = 0.14f)
                                 )
+                                for (r in 0..5) {
+                                    val cell = grid[r][c]
+                                    val isWinning = (r to c) in winCells
+                                    val isJustDropped = lastDrop == (r to c)
+                                    val yDropOffset = if (isJustDropped) (-((r + 1) * 44f) * (1f - animT)) else 0f
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(CircleShape)
+                                            .background(Brush.radialGradient(listOf(Color(0xFF060913), Color(0xFF0E162B))))
+                                            .border(
+                                                if (isWinning) 2.6.dp else 1.4.dp,
+                                                if (isWinning) Color(0xFFFDE047) else Color(0xFF3B82F6).copy(alpha = 0.45f),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (cell != 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize(0.88f)
+                                                    .graphicsLayer { translationY = yDropOffset }
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (cell == 1) {
+                                                            Brush.radialGradient(listOf(Color(0xFFFEF9C3), VaultPalette.Gold, Color(0xFFB45309)))
+                                                        } else {
+                                                            Brush.radialGradient(listOf(Color(0xFFFECACA), Color(0xFFEF4444), Color(0xFF991B1B)))
+                                                        }
+                                                    )
+                                                    .border(
+                                                        1.5.dp,
+                                                        Color.White.copy(alpha = if (isWinning) 0.95f else 0.55f),
+                                                        CircleShape
+                                                    )
+                                            ) {
+                                                // Concentric turned-disc inner lathe ring
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.Center)
+                                                        .fillMaxSize(0.62f)
+                                                        .border(1.4.dp, Color.White.copy(alpha = 0.34f), CircleShape)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1200,16 +1361,24 @@ fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Button(
-            onClick = { grid = List(6) { List(7) { 0 } }; p1Turn = true; winner = 0 },
-            modifier = Modifier.fillMaxWidth().height(40.dp),
+        OutlinedButton(
+            onClick = {
+                store.playTap()
+                grid = List(6) { List(7) { 0 } }
+                p1Turn = true; winner = 0; lastDrop = null; winCells = emptySet()
+            },
+            modifier = Modifier.fillMaxWidth().height(38.dp),
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(0.dp)
         ) {
-            Text("Play Again", fontSize = 12.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Reset Rack", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }
+
+private fun colOrSelf(c: Int): Int = c
 
 // ==================== #15 DOTS & BOXES VS SMART BOT ====================
 @Composable
@@ -2367,7 +2536,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
 
         // BOTTOM-CENTER 3D IVORY & GOLD DICE DOCK — Right below Red & Blue for effortless one-thumb tapping!
         Box(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 74.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
@@ -2807,7 +2976,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
 
         // BOTTOM-CENTER 3D IVORY & GOLD DICE DOCK — Right below the board for effortless 1-thumb tapping!
         Box(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 74.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(

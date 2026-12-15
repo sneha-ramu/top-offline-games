@@ -417,8 +417,8 @@ private fun VaultHomeHubScreen(
     store: TopGamesStore,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState
 ) {
-    val allCatalogGames = remember { GameCatalog500.allGames }
-    val flagship100Games = remember { GameCatalog500.flagships100 }
+    val allCatalogGames = remember { GameCatalog500.uniqueGames }
+    val flagship100Games = remember { GameCatalog500.uniqueFlagships }
     val polishedReadyGames = remember { GameCatalog500.polishedReadyGames }
     val totalGames = allCatalogGames.size
     val themeMode = VaultThemeMode.fromId(state.config.themeModeId)
@@ -436,9 +436,9 @@ private fun VaultHomeHubScreen(
             val recentPolished = state.config.recentGameIds
                 .firstOrNull { id -> polishedReadyGames.any { it.id == id } }
                 ?.let { id -> polishedReadyGames.firstOrNull { it.id == id } }
-            recentPolished ?: polishedReadyGames.firstOrNull() ?: GameCatalog500.allGames.first()
+            recentPolished ?: polishedReadyGames.firstOrNull() ?: GameCatalog500.uniqueGames.first()
         } else {
-            store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.allGames.first()
+            store.recentAndTopStudioHits(limit = 1).firstOrNull() ?: GameCatalog500.uniqueGames.first()
         }
     }
     val filteredGames = remember(
@@ -453,7 +453,7 @@ private fun VaultHomeHubScreen(
         activeHeroGame
     ) {
         val baseList = if (isKidsLocked) {
-            allCatalogGames.filter { it.isKidsSafe }
+            GameCatalog500.uniqueKidsSafeGames
         } else {
             val q = searchQuery.trim()
             if (q.isNotEmpty()) {
@@ -481,7 +481,7 @@ private fun VaultHomeHubScreen(
                                 QuickDiscoveryFilter.QUICK_2MIN -> flagship100Games.filter { it.isQuick2Min }
                                 QuickDiscoveryFilter.TWO_PLAYER -> flagship100Games.filter { it.isTwoPlayer }
                                 QuickDiscoveryFilter.ANTISTRESS -> flagship100Games.filter { it.category == GameCategory.ANTISTRESS_ZEN }
-                                QuickDiscoveryFilter.KIDS_SAFE -> flagship100Games.filter { it.isKidsSafe }
+                                QuickDiscoveryFilter.KIDS_SAFE -> GameCatalog500.uniqueKidsSafeGames
                                 QuickDiscoveryFilter.BRAINTEASERS -> flagship100Games.filter { it.isBrainteaser }
                                 QuickDiscoveryFilter.FAVORITES -> allCatalogGames.filter { it.id in state.config.favoriteGameIds }
                             }
@@ -836,7 +836,7 @@ private fun VaultHomeHubScreen(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
-                                                    "100 Flagships",
+                                                    "${flagship100Games.size} Flagships",
                                                     fontSize = 11.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     color = if (isFlagships) Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1498,7 +1498,7 @@ private fun DesktopVaultSidebar(
     onEnterKidsLock: () -> Unit,
     onRequestParentExit: () -> Unit
 ) {
-    val totalGames = GameCatalog500.allGames.size
+    val totalGames = GameCatalog500.uniqueGames.size
     val isKidsLocked = state.config.kidsSafeModeEnabled
 
     Row(modifier = Modifier.width(256.dp).fillMaxHeight()) {

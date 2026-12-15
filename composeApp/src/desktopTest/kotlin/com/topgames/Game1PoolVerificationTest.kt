@@ -228,16 +228,26 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 17 verified Play-Store-grade games
-        assertEquals(17, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 17 polished games")
+        // Verify Home Hub Polished showcase contains all 22 verified Play-Store-grade games
+        assertEquals(22, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 22 polished games")
 
-        // 8. Ludo Classic — Center 3D Ivory Die + 3D Sculpted Teardrop Pawns + Entry Arrows + Lv.1 Easy (0/2)
+        // Verify zero duplicate or suffixed reskin clones in player-facing uniqueGames & Kids Safe catalog
+        val unique = GameCatalog500.uniqueGames
+        val kids = GameCatalog500.uniqueKidsSafeGames
+        assertTrue(unique.none { it.title.contains(" — ") }, "uniqueGames must contain ZERO suffixed reskin clones")
+        assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
+        assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
+        assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
+        assertTrue(kids.count { it.title.contains("Sticker Farm", ignoreCase = true) } <= 1, "Sticker Farm must appear at most once")
+        println("CATALOG DEDUP VERIFIED: uniqueFlagships=${GameCatalog500.uniqueFlagships.size}, uniqueGames=${unique.size}, uniqueKidsSafe=${kids.size}")
+
+        // 8. Ludo Classic — Board Up + Raised Bottom-Center 3D Ivory Die + 3D Sculpted Teardrop Pawns
         capture("g4_ludo_3d_polished") { store ->
             store.completeOnboarding()
             store.openGame(GameId.LUDO_RACE)
         }
 
-        // 9. Snakes & Ladders 3D Shadows under Wooden Ladders & Glossy Snakes + Mahogany Frame
+        // 9. Snakes & Ladders — Board Up + Raised Bottom-Center 3D Ivory Die + 3D Shadows
         capture("g5_snakes_3d_shadows") { store ->
             store.completeOnboarding()
             store.openGame(GameId.SNAKES_LADDERS)
@@ -249,7 +259,7 @@ class Game1PoolVerificationTest {
             store.openGame(GameId.BLOCK_CLEAR)
         }
 
-        // 11. Sugar Pop Match-3 with 3D Sculpted Candies + Golden Goal Bar + 5-Flavor Easy Tier
+        // 11. Sugar Pop Match-3 with 3D Sculpted Candies + Fixed Praise Slot + 5-Flavor Easy Tier
         capture("g7_sugar_pop_match3_goal") { store ->
             store.completeOnboarding()
             store.openGame(GameId.GEM_CRUSH)
@@ -279,17 +289,54 @@ class Game1PoolVerificationTest {
             store.openGame(GameId.TILE_2048)
         }
 
-        // 16. Five-Letter Word Guess 3D Flip Tiles + Free Hint Bar
+        // 16. Five-Letter Word Guess 3D Flip Tiles + Always-Available Smart Hint Bar
         capture("g12_word_guess_3d") { store ->
             store.completeOnboarding()
             store.openGame(GameId.FIVE_LETTER_GUESS)
         }
 
-        // 17. Club 21 Blackjack Luxury Felt + Bankroll Goal Bar + Split/Double/Stepper
+        // 17. Club 21 Blackjack Luxury Felt + Bankroll Goal Bar + +£250 Borrow + Split/Double/Stepper
         capture("g13_blackjack_club21") { store ->
             store.completeOnboarding()
             val bj = GameCatalog500.byId("club_21_blackjack")!!
             store.openVaultGame(bj)
+        }
+
+        // 18. Minesweeper 3D Slate Tiles + Progressive 7x7 Easy + Safe Hint + Swept Progress Bar
+        capture("g14_minesweeper_3d") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.MINESWEEPER)
+        }
+
+        // 19. Four-in-a-Row 3D Sapphire Rack + Turned Gold/Ruby Discs + Infinite AI Tier
+        capture("g15_four_in_row_3d") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.FOUR_IN_ROW_BOT)
+        }
+
+        // 20. Color Flow Neon Glass Pipes + 3D Glowing Gem Nodes + Coverage Bar
+        capture("g16_color_flow_neon") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.COLOR_FLOW)
+        }
+
+        // 21. Brick Breaker Chain Multi-Ball Volley + 3D Glossy HP Bricks + Dotted Laser Aim
+        capture("g17_brick_breaker_volley") { store ->
+            store.completeOnboarding()
+            store.openGame(GameId.BRICK_BREAKER)
+        }
+
+        // 22. Color Match 4P Cards Burgundy Velvet Lounge + Lifted Playable Cards + Corner Pips
+        capture("g18_color_match_4p_club") { store ->
+            store.completeOnboarding()
+            val uno = GameCatalog500.byId("color_match_4p_classic")!!
+            store.openVaultGame(uno)
+        }
+
+        // 23. Kids Safe Mode Deduplicated Hub (Zero Duplicate Clones + Distinct Artwork)
+        capture("g19_kids_safe_deduped") { store ->
+            store.completeOnboarding()
+            store.setKidsSafeMode(true)
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.TopGamesStore
@@ -58,7 +59,10 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
     val colorNames = remember { listOf("Red", "Blue", "Green", "Gold", "Wild") }
     val seatNames = remember { listOf("You", "West", "North", "East") }
 
-    var roundSeed by remember(game.id) { mutableStateOf(1) }
+    val sessionKey = store.state.value.gameSessionKey
+    val activeLevel = remember(game.id, sessionKey) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val levelProfile = remember(activeLevel) { com.topgames.core.InfiniteLevelDifficulty.forLevel(activeLevel, gameNumber = game.number) }
+    var roundSeed by remember(game.id, sessionKey) { mutableStateOf(activeLevel * 17 + 1) }
 
     fun freshDeck(seed: Int): MutableList<ColorCard> {
         val list = mutableListOf<ColorCard>()
@@ -75,21 +79,22 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
         return list
     }
 
-    var deck by remember(game.id, roundSeed) { mutableStateOf(freshDeck(roundSeed).drop(29)) }
-    var hands by remember(game.id, roundSeed) {
+    var deck by remember(game.id, sessionKey, roundSeed) { mutableStateOf(freshDeck(roundSeed).drop(29)) }
+    var hands by remember(game.id, sessionKey, roundSeed) {
         val d = freshDeck(roundSeed)
-        mutableStateOf(listOf(d.subList(0, 7).toList(), d.subList(7, 14).toList(), d.subList(14, 21).toList(), d.subList(21, 28).toList()))
+        val playerCards = if (activeLevel <= 2) 6 else 7
+        mutableStateOf(listOf(d.subList(0, playerCards).toList(), d.subList(7, 14).toList(), d.subList(14, 21).toList(), d.subList(21, 28).toList()))
     }
-    var topCard by remember(game.id, roundSeed) {
+    var topCard by remember(game.id, sessionKey, roundSeed) {
         val first = freshDeck(roundSeed)[28]
         mutableStateOf(if (first.colorIdx == 4) first.copy(colorIdx = 0, kind = "5") else first)
     }
-    var activeColor by remember(game.id, roundSeed) { mutableStateOf(topCard.colorIdx.coerceIn(0, 3)) }
-    var turn by remember(game.id, roundSeed) { mutableStateOf(0) }
-    var direction by remember(game.id, roundSeed) { mutableStateOf(1) } // 1=CW, -1=CCW
-    var pendingWildCard by remember(game.id, roundSeed) { mutableStateOf<ColorCard?>(null) }
-    var finished by remember(game.id, roundSeed) { mutableStateOf(false) }
-    var status by remember(game.id, roundSeed) { mutableStateOf("Match color, number, or drop a Wild card to empty your hand.") }
+    var activeColor by remember(game.id, sessionKey, roundSeed) { mutableStateOf(topCard.colorIdx.coerceIn(0, 3)) }
+    var turn by remember(game.id, sessionKey, roundSeed) { mutableStateOf(0) }
+    var direction by remember(game.id, sessionKey, roundSeed) { mutableStateOf(1) } // 1=CW, -1=CCW
+    var pendingWildCard by remember(game.id, sessionKey, roundSeed) { mutableStateOf<ColorCard?>(null) }
+    var finished by remember(game.id, sessionKey, roundSeed) { mutableStateOf(false) }
+    var status by remember(game.id, sessionKey, roundSeed) { mutableStateOf("Lv.$activeLevel ${levelProfile.tier.label} • Tap any lifted glowing card to play!") }
 
     fun canPlay(card: ColorCard): Boolean =
         card.colorIdx == 4 || card.colorIdx == activeColor || card.kind == topCard.kind
@@ -113,10 +118,10 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             finished = true
             if (seat == 0) {
                 status = "You Emptied Your Hand — 4P Club Champion!"
-                store.recordVaultWin(game, 340, "${game.title} Victory!")
+                store.recordVaultWin(game, 340 + activeLevel * 55, "${game.title} Lv.$activeLevel Won!")
             } else {
                 status = "${seatNames[seat]} cleared their hand first!"
-                store.recordVaultLoss(game, "${seatNames[seat]} Won!")
+                store.recordVaultLoss(game, "${seatNames[seat]} Won!", "Empty your hand first on Lv.$activeLevel!")
             }
             return
         }
@@ -147,18 +152,25 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             "WILD" -> status = "${seatNames[seat]} switched suit to ${colorNames[chosenColor]}!"
             else -> status = "${seatNames[seat]} played ${colorNames[chosenColor]} ${card.kind}"
         }
-        if (nextHands[seat].size == 1) status += " • LAST CARD!"
+        if (nextHands[seat].size == 1) {
+            status += " • LAST CARD!"
+            store.playGood(comboStreak = 2)
+        }
         turn = (seat + nextDir * step + 8) % 4
     }
 
-    // Smart 3-Seat Turn Loop
-    LaunchedEffect(turn, finished, roundSeed) {
+    // Smart 3-Seat Turn Loop (Scales speed & aggressiveness with levelProfile.tier!)
+    LaunchedEffect(turn, finished, sessionKey, roundSeed) {
         if (!finished && turn != 0) {
-            delay(560L)
+            delay(if (activeLevel <= 3) 640L else 500L)
             val oppHand = hands[turn]
             val playable = oppHand.filter { canPlay(it) }
             if (playable.isNotEmpty()) {
-                val pick = playable.firstOrNull { it.kind in listOf("+4", "+2", "SKIP", "REV") } ?: playable.first()
+                val pick = if (activeLevel <= 2) {
+                    playable.firstOrNull { it.kind !in listOf("+4", "+2") } ?: playable.first()
+                } else {
+                    playable.firstOrNull { it.kind in listOf("+4", "+2", "SKIP", "REV") } ?: playable.first()
+                }
                 val preferredColor = if (pick.colorIdx == 4) {
                     (0..3).maxByOrNull { c -> oppHand.count { it.colorIdx == c } } ?: 0
                 } else pick.colorIdx
@@ -175,25 +187,25 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
     val myHand = hands[0]
 
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
             listOf(
+                "Table" to "Lv.$activeLevel ${levelProfile.tier.label}",
                 "You (S)" to "${hands[0].size} cards",
-                "W / N / E" to "${hands[1].size} / ${hands[2].size} / ${hands[3].size}",
                 "Active" to "${colorNames[activeColor]} ${if (direction > 0) "↻" else "↺"}"
             )
         )
         Text(
             status,
             fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
-            color = if (turn == 0 && !finished) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center, maxLines = 2
+            color = if (turn == 0 && !finished) VaultPalette.Gold else Color(0xFFCBD5E1),
+            textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
 
-        // Luxury Mahogany-Rimmed Burgundy/Emerald Velvet 4-Seat Lounge Table
+        // Luxury Mahogany-Rimmed Burgundy Velvet 4-Seat Lounge Table
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(26.dp),
@@ -206,8 +218,8 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                     .fillMaxSize()
                     .padding(7.dp)
                     .clip(RoundedCornerShape(19.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFF5A162B), Color(0xFF360B18), Color(0xFF1D060D))))
-                    .border(2.dp, cardColors[activeColor].copy(alpha = 0.85f), RoundedCornerShape(19.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF63172F), Color(0xFF360B18), Color(0xFF1A050B))))
+                    .border(2.2.dp, cardColors[activeColor].copy(alpha = 0.88f), RoundedCornerShape(19.dp))
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(12.dp),
@@ -218,11 +230,11 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Surface(
                             shape = CircleShape,
-                            color = if (turn == 2) VaultPalette.Gold.copy(alpha = 0.25f) else Color(0x990B0E14),
-                            border = BorderStroke(1.dp, if (turn == 2) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
+                            color = if (turn == 2) VaultPalette.Gold.copy(alpha = 0.28f) else Color(0xAA0B0E14),
+                            border = BorderStroke(if (turn == 2) 1.6.dp else 1.dp, if (turn == 2) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
                         ) {
                             Text(
-                                "N • North • ${hands[2].size} cards",
+                                "N • North AI • ${hands[2].size} cards${if (hands[2].size == 1) " ★ LAST!" else ""}",
                                 fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = Color.White,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             )
@@ -240,7 +252,7 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                         }
                     }
 
-                    // Middle Row: West — Center Draw + Active Suit Medallion + Discard — East
+                    // Middle Row: West — Center Draw + Corner-Indexed Discard — East
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,17 +260,18 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (turn == 1) VaultPalette.Gold.copy(alpha = 0.25f) else Color(0x990B0E14),
-                            border = BorderStroke(1.dp, if (turn == 1) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
+                            color = if (turn == 1) VaultPalette.Gold.copy(alpha = 0.28f) else Color(0xAA0B0E14),
+                            border = BorderStroke(if (turn == 1) 1.6.dp else 1.dp, if (turn == 1) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
                         ) {
-                            Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("W", fontSize = 10.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                                Text("${hands[1].size}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("W AI", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                Text("${hands[1].size}", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White)
                             }
                         }
 
-                        // Draw Deck (Burgundy & Gold) + Active Discard Card
+                        // Draw Deck (Burgundy & Gold) + Active 3D Corner-Indexed Discard Card
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val playerHasNoPlayable = turn == 0 && !finished && myHand.none { canPlay(it) }
                             Surface(
                                 onClick = {
                                     if (turn == 0 && !finished && pendingWildCard == null) {
@@ -270,61 +283,63 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color(0xFF4A1222),
-                                border = BorderStroke(2.dp, VaultPalette.Gold),
-                            shadowElevation = 6.dp,
-                            modifier = Modifier.width(68.dp).height(98.dp)
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("DRAW", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                                    Text("${deck.size}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
-                                }
-                            }
-                        }
-
-                        val discardBg = cardColors[activeColor]
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = discardBg,
-                            border = BorderStroke(3.dp, Color.White),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier.width(74.dp).height(106.dp)
-                        ) {
-                            Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
-                                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(46.dp)) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text(topCard.kind, fontSize = if (topCard.kind.length > 2) 13.sp else 20.sp, fontWeight = FontWeight.Black, color = discardBg)
+                                border = BorderStroke(if (playerHasNoPlayable) 2.8.dp else 2.dp, if (playerHasNoPlayable) Color(0xFFFDE047) else VaultPalette.Gold),
+                                shadowElevation = if (playerHasNoPlayable) 10.dp else 6.dp,
+                                modifier = Modifier.width(68.dp).height(98.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("DRAW", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                        Text("${deck.size}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.78f))
                                     }
                                 }
                             }
+
+                            val discardBg = cardColors[activeColor]
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = discardBg,
+                                border = BorderStroke(3.dp, Color.White),
+                                shadowElevation = 10.dp,
+                                modifier = Modifier.width(78.dp).height(110.dp)
+                            ) {
+                                Box(Modifier.fillMaxSize().padding(6.dp)) {
+                                    Text(topCard.kind, fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.align(Alignment.TopStart))
+                                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.94f), modifier = Modifier.size(48.dp).align(Alignment.Center)) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text(topCard.kind, fontSize = if (topCard.kind.length > 2) 13.sp else 21.sp, fontWeight = FontWeight.Black, color = discardBg)
+                                        }
+                                    }
+                                    Text(topCard.kind, fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd))
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (turn == 3) VaultPalette.Gold.copy(alpha = 0.28f) else Color(0xAA0B0E14),
+                            border = BorderStroke(if (turn == 3) 1.6.dp else 1.dp, if (turn == 3) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
+                        ) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("E AI", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                Text("${hands[3].size}", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White)
+                            }
                         }
                     }
 
+                    // Active Turn & Direction Medallion Pill
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (turn == 3) VaultPalette.Gold.copy(alpha = 0.25f) else Color(0x990B0E14),
-                        border = BorderStroke(1.dp, if (turn == 3) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f))
+                        shape = CircleShape,
+                        color = Color(0xAA0B0E14),
+                        border = BorderStroke(1.2.dp, cardColors[activeColor].copy(alpha = 0.88f))
                     ) {
-                        Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("E", fontSize = 10.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                            Text("${hands[3].size}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
-                        }
+                        Text(
+                            "${if (direction == 1) "↻ Clockwise" else "↺ Counter-Clockwise"} • Active: ${colorNames[activeColor]}",
+                            fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
                     }
                 }
-
-                // Active Turn & Direction Medallion Pill
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0x990B0E14),
-                    border = BorderStroke(1.dp, cardColors[activeColor].copy(alpha = 0.85f))
-                ) {
-                    Text(
-                        "${if (direction == 1) "↻ Clockwise" else "↺ Counter-Clockwise"} • Active: ${colorNames[activeColor]}",
-                        fontSize = 10.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
-                }
-            }
             }
         }
 
@@ -342,11 +357,11 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        // Player's Interactive Scrollable Card Fan (Sculpted Corner Pips + AGSL Holographic Foil on Wild Cards!)
+        // Player's Interactive Scrollable Card Fan (Lifted Playable Cards + Corner Pips + Holographic Foil on Wilds!)
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth().height(108.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Bottom
         ) {
             myHand.forEach { card ->
                 val playable = turn == 0 && !finished && pendingWildCard == null && canPlay(card)
@@ -358,18 +373,19 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                         if (isWild) pendingWildCard = card else commitCard(0, card, card.colorIdx)
                     },
                     shape = RoundedCornerShape(14.dp),
-                    color = if (playable) bg else bg.copy(alpha = 0.48f),
+                    color = if (playable) bg else bg.copy(alpha = 0.46f),
                     border = BorderStroke(if (playable) 2.5.dp else 1.dp, if (isWild && playable) VaultPalette.Gold else if (playable) Color.White else Color.White.copy(alpha = 0.25f)),
-                    shadowElevation = if (playable) 8.dp else 1.dp,
+                    shadowElevation = if (playable) 10.dp else 1.dp,
                     modifier = Modifier
-                        .width(64.dp)
-                        .height(94.dp)
+                        .padding(bottom = if (playable) 10.dp else 0.dp)
+                        .width(66.dp)
+                        .height(96.dp)
                         .then(if (isWild) Modifier.agslHolographicFoil(timeSec = card.uid * 0.4f, intensity = 0.36f) else Modifier)
                 ) {
                     Box(Modifier.fillMaxSize().padding(5.dp)) {
                         Text(
                             card.kind,
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             modifier = Modifier.align(Alignment.TopStart)

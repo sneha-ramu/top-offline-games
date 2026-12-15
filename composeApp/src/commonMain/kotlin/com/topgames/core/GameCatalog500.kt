@@ -184,6 +184,101 @@ object GameCatalog500 {
 
     val flagships100: List<VaultGame> by lazy { allGames.take(100) }
 
+    /** Older legacy twins superseded by upgraded 3D/120fps flagships — excluded from player browsing so zero duplicates appear. */
+    private val DUPLICATE_LEGACY_TWIN_IDS: Set<String> = setOf(
+        GameId.STACK_TOWER.id,
+        GameId.TANK_BATTLE_2P.id,
+        GameId.SUMO_RING_2P.id,
+        GameId.NEWTON_CRADLE_ZEN.id,
+        GameId.ZEN_SAND_GARDEN.id
+    )
+
+    /** World catalog base titles that duplicate an already-present handcrafted Flagship — excluded from player browsing. */
+    private val OVERLAPPING_WORLD_BASE_TITLES: Set<String> = setOf(
+        "International Chess",
+        "American Checkers",
+        "Reversi Classic 8x8",
+        "Classic 4-Player Ludo",
+        "Snakes & Ladders Temple",
+        "Kalah Classic",
+        "Indian Carrom Classic",
+        "International Backgammon",
+        "Dots & Boxes Classic",
+        "Gomoku Five-in-a-Row",
+        "Hex Connection 11x11",
+        "Tank Ricochet 2P",
+        "Sumo Ring Push 2P",
+        "Infinite Bubble Pop",
+        "Newton's Steel Cradle",
+        "Bamboo Wind Chimes",
+        "ABC Letter Tracing",
+        "123 Number Tracing",
+        "9-Piece Kids Jigsaw",
+        "Animal Coloring Book",
+        "Minesweeper Beginner",
+        "Klondike Draw-1",
+        "Spider 1-Suit",
+        "FreeCell Classic",
+        "TriPeaks Resort",
+        "Classic 9x9 Sudoku",
+        "Mini 6x6 Sudoku",
+        "Kakuro Cross-Sums",
+        "Nonogram 10x10",
+        "Slitherlink Fences",
+        "Mahjong Shanghai",
+        "Block Dominoes",
+        "Draw Dominoes",
+        "8-Ball Billiards",
+        "Air Hockey 2P",
+        "Brick Breaker Neon",
+        "Snake Classic",
+        "Flappy Tap Wing",
+        "Water Sort Classic",
+        "2048 Classic",
+        "Block Blast 8x8",
+        "Wordle 5-Letter",
+        "Crossword Mini 5x5",
+        "Word Search Classic",
+        "Blackjack 21 Classic",
+        "Yatzy 5-Dice"
+    )
+
+    /** 95 genuinely distinct Flagship games with zero legacy twins. */
+    val uniqueFlagships: List<VaultGame> by lazy {
+        flagships100.filterNot { it.id in DUPLICATE_LEGACY_TWIN_IDS }
+    }
+
+    /**
+     * 100% Deduplicated player-facing catalog:
+     *  - All 95 distinct Flagships (zero legacy twins)
+     *  - ONLY non-suffixed, non-overlapping distinct world base titles (removes all 4,500+ "— Master / — Tokyo Club / — London Lounge" reskin clones!)
+     */
+    val uniqueGames: List<VaultGame> by lazy {
+        val seenNormalized = HashSet<String>(512)
+        val result = ArrayList<VaultGame>(420)
+        fun norm(title: String): String = title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+
+        uniqueFlagships.forEach { g ->
+            if (seenNormalized.add(norm(g.title))) {
+                result += g
+            }
+        }
+        allGames.drop(100).forEach { g ->
+            // Drop every suffixed reskin clone ("— Master", "— Zen", "— Tokyo Club", etc.) & flagship overlap
+            if (!g.title.contains(" — ") && g.title !in OVERLAPPING_WORLD_BASE_TITLES) {
+                if (seenNormalized.add(norm(g.title))) {
+                    result += g
+                }
+            }
+        }
+        result
+    }
+
+    /** Zero-duplicate Kids Safe collection with distinct icons and categories. */
+    val uniqueKidsSafeGames: List<VaultGame> by lazy {
+        uniqueGames.filter { it.isKidsSafe }
+    }
+
     /**
      * Authoritative list of games upgraded & visually QA-verified to Play Store Studio standard
      * (Art-Deco Victory Card, native OS Share Sheet, SFX-on/Music-off, infinite Easy -> Master levels).
@@ -206,7 +301,12 @@ object GameCatalog500 {
         GameId.REVERSI_BOT.id,
         GameId.TILE_2048.id,
         GameId.FIVE_LETTER_GUESS.id,
-        "club_21_blackjack"
+        "club_21_blackjack",
+        GameId.MINESWEEPER.id,
+        GameId.FOUR_IN_ROW_BOT.id,
+        GameId.COLOR_FLOW.id,
+        GameId.BRICK_BREAKER.id,
+        "color_match_4p_classic"
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
@@ -219,9 +319,9 @@ object GameCatalog500 {
     fun byId(id: String): VaultGame? = byIdMap[id] ?: byWorldCodeMap[id]
     fun fromId(id: String): VaultGame = byId(id) ?: allGames.first()
     fun fromLegacy(gameId: GameId): VaultGame = byIdMap[gameId.id] ?: allGames.first()
-    fun byCategory(category: GameCategory): List<VaultGame> = allGames.filter { it.category == category }
+    fun byCategory(category: GameCategory): List<VaultGame> = uniqueGames.filter { it.category == category }
     fun byTab(tab: VaultTab): List<VaultGame> = when (tab) {
-        VaultTab.HOME -> allGames
-        else -> allGames.filter { it.category.tab == tab }
+        VaultTab.HOME -> uniqueGames
+        else -> uniqueGames.filter { it.category.tab == tab }
     }
 }

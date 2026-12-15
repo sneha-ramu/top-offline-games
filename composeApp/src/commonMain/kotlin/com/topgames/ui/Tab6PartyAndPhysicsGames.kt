@@ -2602,35 +2602,138 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
                             )
                         } else if (!aiTurn) {
+                            val rStriker = w * 0.050f
+                            val rCoin = w * 0.039f
+                            val combinedR = rStriker + rCoin
                             val (defX, defY) = defaultAimVec(activeSeat)
                             val vx = if (s != null && e != null) (s.x - e.x) else defX * w * 0.30f
                             val vy = if (s != null && e != null) (s.y - e.y) else defY * h * 0.30f
                             val len = hypot(vx, vy).coerceAtLeast(1f)
                             val ux = vx / len; val uy = vy / len
-                            val minB = w * 0.07f; val maxB = w * 0.93f
+                            val minB = w * 0.07f + rStriker
+                            val maxB = w * 0.93f - rStriker
                             val tx = if (ux > 0.001f) (maxB - pt.x) / ux else if (ux < -0.001f) (minB - pt.x) / ux else 9999f
                             val ty = if (uy > 0.001f) (maxB - pt.y) / uy else if (uy < -0.001f) (minB - pt.y) / uy else 9999f
-                            val maxReach = (if (s != null && e != null) len * 2.2f else w * 0.28f) * levelProfile.aimGuideScale
-                            val tWall = minOf(tx, ty, maxReach).coerceAtLeast(10f)
-                            val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
-                            drawLine(
-                                color = if (s != null) seatColors[activeSeat] else seatColors[activeSeat].copy(alpha = 0.65f),
-                                start = pt,
-                                end = hit,
-                                strokeWidth = if (s != null) 3.5f else 2.2f,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
-                            )
-                            if (s != null && levelProfile.aimGuideScale >= 0.72f && tWall < len * 2.15f) {
-                                val rux = if (tx <= ty) -ux else ux
-                                val ruy = if (ty < tx) -uy else uy
-                                val reflLen = (w * 0.28f) * levelProfile.aimGuideScale
-                                drawLine(
-                                    VaultPalette.Gold.copy(alpha = 0.90f),
-                                    hit,
-                                    Offset((hit.x + rux * reflLen).coerceIn(minB, maxB), (hit.y + ruy * reflLen).coerceIn(minB, maxB)),
-                                    strokeWidth = 2.6f,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
+                            val maxReach = (if (s != null && e != null) w * 1.15f else w * 0.36f) * levelProfile.aimGuideScale
+                            val tWall = minOf(tx, ty, maxReach).coerceAtLeast(rStriker + 4f)
+
+                            // Exact ray-circle collision against all active Carrom coins (matches 8-Ball Pocket Pool!)
+                            var bestT = Float.MAX_VALUE
+                            var hitCoin: CarromDisc? = null
+                            discs.forEach { coin ->
+                                if (coin.id == 0 || coin.pocketed) return@forEach
+                                val cx = coin.x * w
+                                val cy = coin.y * h
+                                val ocX = cx - pt.x
+                                val ocY = cy - pt.y
+                                val proj = ocX * ux + ocY * uy
+                                if (proj <= 0f) return@forEach
+                                val perpSq = (ocX * ocX + ocY * ocY) - proj * proj
+                                val rSq = combinedR * combinedR
+                                if (perpSq < rSq) {
+                                    val tHit = proj - kotlin.math.sqrt(rSq - perpSq)
+                                    if (tHit > rStriker * 0.4f && tHit < bestT) {
+                                        bestT = tHit
+                                        hitCoin = coin
+                                    }
+                                }
+                            }
+
+                            val rayStart = Offset(pt.x + ux * rStriker, pt.y + uy * rStriker)
+                            val aimColor = if (s != null) seatColors[activeSeat] else seatColors[activeSeat].copy(alpha = 0.72f)
+                            val targetCoin = hitCoin
+
+                            if (targetCoin != null && bestT <= tWall) {
+                                // Stop cleanly at the ghost-striker impact center OUTSIDE the coin!
+                                val ghostCenter = Offset(pt.x + ux * bestT, pt.y + uy * bestT)
+                                if (bestT > rStriker + 2f) {
+                                    drawLine(
+                                        color = aimColor,
+                                        start = rayStart,
+                                        end = ghostCenter,
+                                        strokeWidth = if (s != null) 3.2f else 2.2f,
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
+                                    )
+                                }
+                                // Ghost striker contact circle (8-Ball Pool style)
+                                drawCircle(
+                                    color = Color.White.copy(alpha = if (s != null) 0.22f else 0.12f),
+                                    radius = rStriker,
+                                    center = ghostCenter
                                 )
+                                drawCircle(
+                                    color = Color.White.copy(alpha = if (s != null) 0.90f else 0.62f),
+                                    radius = rStriker,
+                                    center = ghostCenter,
+                                    style = Stroke(width = if (s != null) 2.2f else 1.5f)
+                                )
+                                // Predicted coin deflection line starting strictly OUTSIDE the hit coin
+                                val coinPos = Offset(targetCoin.x * w, targetCoin.y * h)
+                                val dnx = coinPos.x - ghostCenter.x
+                                val dny = coinPos.y - ghostCenter.y
+                                val dnLen = hypot(dnx, dny).coerceAtLeast(1f)
+                                val nx = dnx / dnLen
+                                val ny = dny / dnLen
+                                val deflLen = (if (s != null) w * 0.26f else w * 0.14f) * levelProfile.aimGuideScale
+                                val coinEdgeStart = Offset(coinPos.x + nx * rCoin, coinPos.y + ny * rCoin)
+                                val coinWallMin = w * 0.06f
+                                val coinWallMax = w * 0.94f
+                                val coinEnd = Offset(
+                                    (coinEdgeStart.x + nx * deflLen).coerceIn(coinWallMin, coinWallMax),
+                                    (coinEdgeStart.y + ny * deflLen).coerceIn(coinWallMin, coinWallMax)
+                                )
+                                drawLine(
+                                    color = Color.White.copy(alpha = if (s != null) 0.94f else 0.68f),
+                                    start = coinEdgeStart,
+                                    end = coinEnd,
+                                    strokeWidth = if (s != null) 3.0f else 2.0f,
+                                    cap = StrokeCap.Round
+                                )
+                                // Short striker tangent deflection indicator when aiming actively
+                                if (s != null && levelProfile.aimGuideScale >= 0.72f) {
+                                    var txVec = -ny
+                                    var tyVec = nx
+                                    if (txVec * ux + tyVec * uy < 0f) {
+                                        txVec = -txVec
+                                        tyVec = -tyVec
+                                    }
+                                    val dotTan = kotlin.math.abs(txVec * ux + tyVec * uy)
+                                    if (dotTan > 0.18f) {
+                                        val sTick = w * 0.10f * dotTan * levelProfile.aimGuideScale
+                                        drawLine(
+                                            color = aimColor.copy(alpha = 0.75f),
+                                            start = ghostCenter,
+                                            end = Offset(
+                                                (ghostCenter.x + txVec * sTick).coerceIn(minB, maxB),
+                                                (ghostCenter.y + tyVec * sTick).coerceIn(minB, maxB)
+                                            ),
+                                            strokeWidth = 2.0f,
+                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))
+                                        )
+                                    }
+                                }
+                            } else {
+                                // Open path to rail — draw clean ray to wall + single bank reflection
+                                val hit = Offset(pt.x + ux * tWall, pt.y + uy * tWall)
+                                drawLine(
+                                    color = aimColor,
+                                    start = rayStart,
+                                    end = hit,
+                                    strokeWidth = if (s != null) 3.2f else 2.2f,
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))
+                                )
+                                if (s != null && levelProfile.aimGuideScale >= 0.72f && tWall < maxReach - 2f) {
+                                    val rux = if (tx <= ty) -ux else ux
+                                    val ruy = if (ty < tx) -uy else uy
+                                    val reflLen = (w * 0.22f) * levelProfile.aimGuideScale
+                                    drawLine(
+                                        VaultPalette.Gold.copy(alpha = 0.85f),
+                                        hit,
+                                        Offset((hit.x + rux * reflLen).coerceIn(minB, maxB), (hit.y + ruy * reflLen).coerceIn(minB, maxB)),
+                                        strokeWidth = 2.4f,
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 7f))
+                                    )
+                                }
                             }
                         }
                     }

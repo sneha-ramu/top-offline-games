@@ -485,25 +485,80 @@ object WorldCatalog5000 {
 
                 val (eng, legacyId) = engineForVariant(bp, vIdx)
                 val code = "G${num.toString().padStart(4, '0')}"
+                // Give distinct Kids, Jigsaw, and ASMR/Sprint titles their own authentic icon, category & color!
+                val resolvedArt: GameArtworkKind = when (base) {
+                    "60s Speed Arithmetic" -> GameArtworkKind.MATH_EQUATION
+                    "Blindfold Grid Memory" -> GameArtworkKind.BRAIN_SPARK
+                    "10-Second Reflex Test" -> GameArtworkKind.LANE_RUNNER
+                    "Bamboo Wind Chimes" -> GameArtworkKind.PIANO_KEYS
+                    "Newton's Steel Cradle" -> GameArtworkKind.BALLZ_BOUNCE
+                    "Mechanical Key Tester" -> GameArtworkKind.BEAT_GRID
+                    "Wooden Fidget Cubes" -> GameArtworkKind.MAHJONG_STACK
+                    "Infinite Bubble Pop" -> GameArtworkKind.BUBBLE_CANNON
+                    "Space Rocket Coloring" -> GameArtworkKind.SPACE_SHIP
+                    "ABC Letter Tracing" -> GameArtworkKind.WORD_WHEEL
+                    "123 Number Tracing" -> GameArtworkKind.LOGIC_NUMBERS
+                    "Shape & Color Match" -> GameArtworkKind.FLIP_LIGHTS
+                    "Rainbow Xylophone" -> GameArtworkKind.PIANO_KEYS
+                    "Sticker Farm Diorama" -> GameArtworkKind.HEX_TERRITORY
+                    "Dinosaur Paint" -> GameArtworkKind.ARCHERY_TARGET
+                    "Animal Memory Pairs" -> GameArtworkKind.SOLITAIRE_FAN
+                    "Shadow Match" -> GameArtworkKind.NODE_BRIDGES
+                    "16-Piece World Landmarks" -> GameArtworkKind.TRIVIA_GLOBE
+                    "25-Piece Wildlife" -> GameArtworkKind.GOMOKU_STONES
+                    "36-Piece Classic Art" -> GameArtworkKind.ANAGRAM_TILES
+                    else -> bp.artworkKind
+                }
+                val resolvedCategory: GameCategory = when (base) {
+                    "60s Speed Arithmetic", "Blindfold Grid Memory", "Shape & Color Match", "ABC Letter Tracing", "123 Number Tracing" -> GameCategory.BRAIN_MEMORY
+                    "10-Second Reflex Test" -> GameCategory.ACTION_ARCADE
+                    else -> bp.category
+                }
+                val resolvedAccent: Long = when (base) {
+                    "60s Speed Arithmetic" -> 0xFF38BDF8
+                    "Blindfold Grid Memory" -> 0xFF8B5CF6
+                    "10-Second Reflex Test" -> 0xFFF97316
+                    "Bamboo Wind Chimes" -> 0xFF10B981
+                    "Rainbow Xylophone" -> 0xFFF43F5E
+                    "Space Rocket Coloring" -> 0xFF6366F1
+                    "Dinosaur Paint" -> 0xFF22C55E
+                    "Sticker Farm Diorama" -> 0xFFF59E0B
+                    "Shape & Color Match" -> 0xFFEC4899
+                    "Animal Memory Pairs" -> 0xFFEC4899
+                    "Shadow Match" -> 0xFF06B6D4
+                    "16-Piece World Landmarks" -> 0xFF0EA5E9
+                    "25-Piece Wildlife" -> 0xFF16A34A
+                    "36-Piece Classic Art" -> 0xFFA855F7
+                    "Mechanical Key Tester" -> 0xFF64748B
+                    "Wooden Fidget Cubes" -> 0xFFD97706
+                    else -> bp.accentHex
+                }
+                val resolvedEngine: EngineFamily = when (base) {
+                    "60s Speed Arithmetic" -> EngineFamily.MATH_BLITZ
+                    "Blindfold Grid Memory", "10-Second Reflex Test" -> EngineFamily.COGNITIVE_GYM
+                    "Bamboo Wind Chimes", "Rainbow Xylophone" -> EngineFamily.MUSIC_INSTRUMENT
+                    "ABC Letter Tracing", "123 Number Tracing" -> EngineFamily.KIDS_TRACING_PAD
+                    else -> eng
+                }
                 out += VaultGame(
                     id = "w_${code.lowercase()}",
                     number = num,
                     title = title,
                     subtitle = "${bp.pillar} • $modeDesc",
-                    category = bp.category,
-                    accentHex = bp.accentHex,
+                    category = resolvedCategory,
+                    accentHex = resolvedAccent,
                     badge = if (bp.isTwoPlayer || modeName == "2-Player") "2P Pass" else if (bp.isKidsSafe) "Kids Safe" else modeName,
                     musicProfile = bp.musicProfile,
-                    artworkKind = bp.artworkKind,
-                    engineFamily = eng,
+                    artworkKind = resolvedArt,
+                    engineFamily = resolvedEngine,
                     legacyGameId = legacyId,
                     variantIndex = vIdx + 1,
                     variantTag = bp.variantTag,
-                    supportsThinkingBot = bp.category == GameCategory.BOARD_BOT,
+                    supportsThinkingBot = resolvedCategory == GameCategory.BOARD_BOT,
                     isTwoPlayer = bp.isTwoPlayer || modeName == "2-Player",
                     isQuick2Min = modeName == "Blitz" || modeName == "Pocket Mini",
                     isKidsSafe = bp.isKidsSafe,
-                    isBrainteaser = bp.isBrainteaser,
+                    isBrainteaser = bp.isBrainteaser || resolvedCategory == GameCategory.BRAIN_MEMORY,
                     howToPlay = listOf(
                         "Play $title offline — $modeDesc with instant restart and unlimited levels.",
                         "Tap, drag, or flick pieces directly on the board. Beat your personal best to advance."

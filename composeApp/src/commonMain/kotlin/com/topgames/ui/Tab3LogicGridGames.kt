@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.topgames.core.GameId
+import com.topgames.core.InfiniteLevelDifficulty
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import com.topgames.core.currentEpochDay
@@ -629,17 +630,36 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #25 MINESWEEPER — 2.5D BEVELED SLATE TILES & BRUSHED GOLD FLAGS ====================
+// ==================== #25 MINESWEEPER — 3D BEVELED SLATE TILES, CHORDING & INFINITE EASY -> MASTER LADDER ====================
 @Composable
 fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
-    val size = 8
-    val mineTotal = 10
-    var round by remember { mutableStateOf(if (state.dailyModeActive) currentEpochDay().toInt() else 1) }
+    val activeLevel = remember(state.activeVaultGame.id, state.gameSessionKey) {
+        store.statsFor(state.activeVaultGame).currentLevel.coerceAtLeast(1)
+    }
+    val profile = remember(activeLevel) { InfiniteLevelDifficulty.forLevel(activeLevel, gameNumber = 25) }
+    val size = remember(activeLevel) {
+        when {
+            activeLevel <= 2 -> 7
+            activeLevel <= 5 -> 8
+            else -> 9
+        }
+    }
+    val mineTotal = remember(activeLevel, size) {
+        when {
+            activeLevel == 1 -> 6
+            activeLevel == 2 -> 7
+            activeLevel <= 4 -> 9
+            activeLevel == 5 -> 11
+            else -> (12 + (activeLevel - 6)).coerceAtMost(18)
+        }
+    }
+    var round by remember(activeLevel, state.gameSessionKey) { mutableStateOf(activeLevel * 13 + (if (state.dailyModeActive) currentEpochDay().toInt() else 1)) }
     var mines by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
     var revealed by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
     var flagged by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
-    var flagMode by remember { mutableStateOf(false) }
-    var status by remember(round) { mutableStateOf("Tap any beveled stone tile — your first sweep is always safe.") }
+    var flagMode by remember(round) { mutableStateOf(false) }
+    var hintsLeft by remember(round) { mutableStateOf(if (activeLevel <= 3) 2 else 1) }
+    var status by remember(round) { mutableStateOf("Lv.$activeLevel ${profile.tier.label} • Tap any slate tile — first sweep is always safe!") }
     var gameOver by remember(round) { mutableStateOf(false) }
     var won by remember(round) { mutableStateOf(false) }
 
@@ -671,56 +691,121 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
         return rev
     }
 
+    fun ensureMines(safeCenter: Pair<Int, Int>): Set<Pair<Int, Int>> {
+        if (mines.isNotEmpty()) return mines
+        val (r, c) = safeCenter
+        val safeZone = (-1..1).flatMap { dr -> (-1..1).map { dc -> (r + dr) to (c + dc) } }.toSet()
+        val candidates = (0 until size).flatMap { ri -> (0 until size).map { ci -> ri to ci } }
+            .filterNot { it in safeZone }
+            .shuffled(Random(round * 37 + r * 9 + c))
+        return candidates.take(mineTotal).toSet().also { mines = it }
+    }
+
+    fun checkVictory(nextRev: Set<Pair<Int, Int>>) {
+        if (nextRev.size >= size * size - mineTotal) {
+            won = true
+            status = "Minefield Swept Clean!"
+            store.recordVaultWin(state.activeVaultGame, score = 200 + activeLevel * 50, message = "Minefield Lv.$activeLevel Cleared!")
+        }
+    }
+
+    fun triggerDetonation() {
+        gameOver = true
+        status = "Mine detonated — try again!"
+        store.playError()
+        store.recordVaultLoss(
+            state.activeVaultGame,
+            title = "Mine Detonated!",
+            subtitle = "Cleared ${revealed.size}/${size * size - mineTotal} safe tiles on Lv.$activeLevel."
+        )
+    }
+
     val numColors = listOf(
         Color.Transparent, Color(0xFF2563EB), Color(0xFF059669), Color(0xFFDC2626),
         Color(0xFF4F46E5), Color(0xFFB45309), Color(0xFF0D9488), Color(0xFF1E293B), Color(0xFF64748B)
     )
+    val safeTarget = size * size - mineTotal
+    val progress = (revealed.size.toFloat() / safeTarget.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
             listOf(
+                "Level" to "Lv.$activeLevel",
                 "Mines" to "${(mineTotal - flagged.size).coerceAtLeast(0)}",
-                "Cleared" to "${revealed.size}/${size * size - mineTotal}",
-                "Tool" to if (flagMode) "Flag" else "Sweep"
+                "Safe" to "${revealed.size}/$safeTarget"
             )
-        )
-        Text(
-            status,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = when {
-                won -> VaultPalette.Emerald
-                gameOver -> VaultPalette.Coral
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            textAlign = TextAlign.Center
         )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !flagMode,
+        // Swept progress bar
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "${profile.tier.label} • ${size}×${size} Field • $mineTotal Mines",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold
+                )
+                Text(
+                    "${(progress * 100).roundToInt()}% Swept",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFCBD5E1)
+                )
+            }
+            Box(
+                Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(progress.coerceAtLeast(0.03f)).fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.horizontalGradient(listOf(VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold)))
+                )
+            }
+        }
+
+        // Tactile Tool Segmented Bar: Sweep / Gold Flag
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
                 onClick = { store.playTap(); flagMode = false },
-                label = { Text("Sweep Tile", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            )
-            FilterChip(
-                selected = flagMode,
+                shape = RoundedCornerShape(12.dp),
+                color = if (!flagMode) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.2.dp, if (!flagMode) VaultPalette.Gold else Color.White.copy(alpha = 0.16f)),
+                modifier = Modifier.weight(1f).height(36.dp)
+            ) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.TouchApp, null, tint = if (!flagMode) Color(0xFF0B0E14) else Color(0xFFCBD5E1), modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Sweep Tile", fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (!flagMode) Color(0xFF0B0E14) else Color(0xFFE2E8F0))
+                }
+            }
+            Surface(
                 onClick = { store.playTap(); flagMode = true },
-                label = { Text("Gold Flag", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            )
+                shape = RoundedCornerShape(12.dp),
+                color = if (flagMode) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.2.dp, if (flagMode) VaultPalette.Gold else Color.White.copy(alpha = 0.16f)),
+                modifier = Modifier.weight(1f).height(36.dp)
+            ) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Flag, null, tint = if (flagMode) Color(0xFF0B0E14) else VaultPalette.Gold, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Gold Flag", fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (flagMode) Color(0xFF0B0E14) else Color(0xFFE2E8F0))
+                }
+            }
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight)
+            val side = minOf(maxWidth, maxHeight, 384.dp)
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF0B0E14),
-                border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
-                shadowElevation = 12.dp
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 14.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     for (r in 0 until size) {
@@ -732,25 +817,25 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val isFlag = cell in flagged
                                 val count = if (mines.isNotEmpty()) adjCount(mines, r, c) else 0
                                 val tileBrush = when {
-                                    gameOver && isMine -> Brush.verticalGradient(listOf(Color(0xFFEF4444), Color(0xFF991B1B)))
-                                    isRev -> Brush.verticalGradient(listOf(Color(0xFFF7F3EB), Color(0xFFECE5D6)))
-                                    isFlag -> Brush.verticalGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
-                                    else -> Brush.verticalGradient(listOf(Color(0xFF3A465C), Color(0xFF222B3B)))
+                                    gameOver && isMine -> Brush.verticalGradient(listOf(Color(0xFFEF4444), Color(0xFF7F1D1D)))
+                                    isRev -> Brush.verticalGradient(listOf(Color(0xFFF9F6EE), Color(0xFFEAE2D0)))
+                                    isFlag -> Brush.verticalGradient(listOf(Color(0xFF334155), Color(0xFF172033)))
+                                    else -> Brush.verticalGradient(listOf(Color(0xFF475569), Color(0xFF283449), Color(0xFF1A2333)))
                                 }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(7.dp))
                                         .background(tileBrush)
                                         .border(
-                                            if (!isRev && isFlag) 1.5.dp else 1.dp,
+                                            if (!isRev && isFlag) 1.6.dp else 1.dp,
                                             when {
                                                 !isRev && isFlag -> VaultPalette.Gold
-                                                isRev -> Color(0xFFD6CCB8)
-                                                else -> Color.White.copy(alpha = 0.24f)
+                                                isRev -> Color(0xFFD4C9B2)
+                                                else -> Color.White.copy(alpha = 0.28f)
                                             },
-                                            RoundedCornerShape(6.dp)
+                                            RoundedCornerShape(7.dp)
                                         )
                                         .clickable(enabled = !gameOver && !won) {
                                             if (flagMode) {
@@ -758,38 +843,56 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
                                                     store.playTap()
                                                     flagged = if (isFlag) flagged - cell else flagged + cell
                                                 }
+                                            } else if (isRev && count > 0) {
+                                                // Smart Chord: if matching flags surround this number, sweep remaining neighbors!
+                                                val neighbors = (-1..1).flatMap { dr -> (-1..1).map { dc -> (r + dr) to (c + dc) } }
+                                                    .filter { (nr, nc) -> (nr != r || nc != c) && nr in 0 until size && nc in 0 until size }
+                                                val adjFlags = neighbors.count { it in flagged }
+                                                if (adjFlags == count) {
+                                                    var nextRev = revealed
+                                                    var boom = false
+                                                    neighbors.filterNot { it in flagged || it in revealed }.forEach { nCell ->
+                                                        if (nCell in mines) boom = true
+                                                        else nextRev = floodReveal(mines, nCell, nextRev)
+                                                    }
+                                                    if (boom) triggerDetonation()
+                                                    else if (nextRev != revealed) {
+                                                        revealed = nextRev
+                                                        store.playClack()
+                                                        checkVictory(nextRev)
+                                                    }
+                                                }
                                             } else {
                                                 if (isFlag || isRev) return@clickable
-                                                val activeMines = if (mines.isEmpty()) {
-                                                    val safeZone = (-1..1).flatMap { dr -> (-1..1).map { dc -> (r + dr) to (c + dc) } }.toSet()
-                                                    val candidates = (0 until size).flatMap { ri -> (0 until size).map { ci -> ri to ci } }
-                                                        .filterNot { it in safeZone }
-                                                        .shuffled(Random(round * 37 + r * 9 + c))
-                                                    candidates.take(mineTotal).toSet().also { mines = it }
-                                                } else mines
-
+                                                val activeMines = ensureMines(cell)
                                                 if (cell in activeMines) {
-                                                    gameOver = true
-                                                    status = "Mine detonated — tap New Minefield to retry."
-                                                    store.playError()
+                                                    triggerDetonation()
                                                 } else {
                                                     val nextRev = floodReveal(activeMines, cell, revealed)
                                                     revealed = nextRev
                                                     store.playClack()
-                                                    if (nextRev.size >= size * size - mineTotal) {
-                                                        won = true
-                                                        status = "Minefield Swept Clean!"
-                                                        store.recordWin(GameId.MINESWEEPER, score = 180)
-                                                    }
+                                                    checkVictory(nextRev)
                                                 }
                                             }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    // Subtle 3D bottom ledge on unrevealed slate tiles
+                                    if (!isRev && !(gameOver && isMine)) {
+                                        Box(
+                                            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp)
+                                                .background(Color.Black.copy(alpha = 0.34f))
+                                        )
+                                    }
                                     when {
-                                        gameOver && isMine -> Icon(Icons.Rounded.BrightnessHigh, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        isRev && count > 0 -> Text("$count", fontSize = 15.sp, fontWeight = FontWeight.Black, color = numColors[count])
-                                        !isRev && isFlag -> Icon(Icons.Rounded.Flag, null, tint = VaultPalette.Gold, modifier = Modifier.size(16.dp))
+                                        gameOver && isMine -> Icon(Icons.Rounded.BrightnessHigh, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                        isRev && count > 0 -> Text(
+                                            "$count",
+                                            fontSize = if (size <= 7) 17.sp else 15.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = numColors[count]
+                                        )
+                                        !isRev && isFlag -> Icon(Icons.Rounded.Flag, null, tint = VaultPalette.Gold, modifier = Modifier.size(17.dp))
                                     }
                                 }
                             }
@@ -799,21 +902,52 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        Button(
-            onClick = { store.playTap(); round++ },
-            modifier = Modifier.height(36.dp),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
-        ) { Text("New Minefield", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    if (hintsLeft <= 0 || won || gameOver) return@OutlinedButton
+                    val activeMines = if (mines.isEmpty()) ensureMines(size / 2 to size / 2) else mines
+                    val safePick = (0 until size).flatMap { ri -> (0 until size).map { ci -> ri to ci } }
+                        .firstOrNull { it !in activeMines && it !in revealed && it !in flagged }
+                    if (safePick != null) {
+                        hintsLeft--
+                        val nextRev = floodReveal(activeMines, safePick, revealed)
+                        revealed = nextRev
+                        store.playGood()
+                        checkVictory(nextRev)
+                    }
+                },
+                enabled = hintsLeft > 0 && !won && !gameOver,
+                modifier = Modifier.weight(1f).height(38.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Lightbulb, null, tint = VaultPalette.Gold, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Safe Hint ($hintsLeft)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+            OutlinedButton(
+                onClick = { store.playTap(); round++ },
+                modifier = Modifier.weight(1f).height(38.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("New Field", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
-// ==================== #26 COLOR FLOW (NUMBERLINK) ====================
+// ==================== #26 COLOR FLOW — GLOWING NEON PIPES & INFINITE SOLVABLE LEVEL LADDER ====================
 private data class FlowPuzzle(
     val size: Int,
     val pairs: List<Pair<Pair<Int, Int>, Pair<Int, Int>>>
 )
 
 private val FLOW_PUZZLES = listOf(
+    // 5×5 Easy Starters (100% verified non-crossing solutions)
     FlowPuzzle(
         5, listOf(
             (0 to 0) to (4 to 1),
@@ -838,20 +972,81 @@ private val FLOW_PUZZLES = listOf(
             (1 to 2) to (4 to 4),
             (2 to 1) to (4 to 0)
         )
+    ),
+    // 6×6 Medium Boards
+    FlowPuzzle(
+        6, listOf(
+            (0 to 0) to (5 to 1),
+            (0 to 2) to (4 to 2),
+            (0 to 5) to (5 to 4),
+            (1 to 3) to (4 to 4),
+            (2 to 1) to (5 to 2)
+        )
+    ),
+    FlowPuzzle(
+        6, listOf(
+            (0 to 0) to (3 to 2),
+            (0 to 5) to (5 to 0),
+            (1 to 2) to (4 to 4),
+            (2 to 0) to (5 to 3),
+            (2 to 4) to (5 to 5)
+        )
+    ),
+    // 7×7 Hard/Master Boards
+    FlowPuzzle(
+        7, listOf(
+            (0 to 0) to (6 to 1),
+            (0 to 3) to (5 to 2),
+            (0 to 6) to (6 to 5),
+            (1 to 2) to (4 to 4),
+            (2 to 5) to (6 to 6),
+            (3 to 1) to (6 to 3)
+        )
     )
 )
 
+private fun transformFlowPuzzle(base: FlowPuzzle, rotQuarter: Int, flipX: Boolean): FlowPuzzle {
+    val n = base.size
+    fun xform(pt: Pair<Int, Int>): Pair<Int, Int> {
+        var r = pt.first
+        var c = pt.second
+        repeat(rotQuarter and 3) {
+            val nr = c
+            val nc = n - 1 - r
+            r = nr; c = nc
+        }
+        if (flipX) c = n - 1 - c
+        return r to c
+    }
+    return FlowPuzzle(n, base.pairs.map { (a, b) -> xform(a) to xform(b) })
+}
+
 @Composable
 fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
-    var levelIdx by remember { mutableStateOf(0) }
-    val puzzle = FLOW_PUZZLES[levelIdx % FLOW_PUZZLES.size]
-    val palette = listOf(VaultPalette.Coral, VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold, VaultPalette.Violet)
+    val activeLevel = remember(state.activeVaultGame.id, state.gameSessionKey) {
+        store.statsFor(state.activeVaultGame).currentLevel.coerceAtLeast(1)
+    }
+    val profile = remember(activeLevel) { InfiniteLevelDifficulty.forLevel(activeLevel, gameNumber = 25) }
+    val puzzle = remember(activeLevel) {
+        val base = when {
+            activeLevel <= 3 -> FLOW_PUZZLES[(activeLevel - 1) % 3]
+            activeLevel <= 6 -> FLOW_PUZZLES[3 + ((activeLevel - 4) % 2)]
+            else -> FLOW_PUZZLES[(activeLevel - 1) % FLOW_PUZZLES.size]
+        }
+        val rot = (activeLevel / 3) % 4
+        val flip = (activeLevel / 6) % 2 == 1
+        transformFlowPuzzle(base, rot, flip)
+    }
+    val palette = listOf(
+        Color(0xFFEF4444), Color(0xFF38BDF8), Color(0xFF22C55E),
+        Color(0xFFF59E0B), Color(0xFFA855F7), Color(0xFFEC4899)
+    )
 
-    var paths by remember(levelIdx) {
+    var paths by remember(activeLevel, state.gameSessionKey) {
         mutableStateOf(puzzle.pairs.indices.associateWith { emptyList<Pair<Int, Int>>() })
     }
-    var activeColor by remember(levelIdx) { mutableStateOf(0) }
-    var won by remember(levelIdx) { mutableStateOf(false) }
+    var activeColor by remember(activeLevel, state.gameSessionKey) { mutableStateOf(0) }
+    var won by remember(activeLevel, state.gameSessionKey) { mutableStateOf(false) }
 
     fun endpointOwner(cell: Pair<Int, Int>): Int? =
         puzzle.pairs.indexOfFirst { (a, b) -> a == cell || b == cell }.takeIf { it >= 0 }
@@ -889,23 +1084,18 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
         val last = cur.lastOrNull() ?: return
         if (cell == last) return
 
-        // Backtrack smoothly if finger moves back onto own pipe
         val backIdx = cur.indexOf(cell)
         if (backIdx >= 0) {
             paths = paths + (colorIdx to cur.take(backIdx + 1))
             store.playTap()
             return
         }
-
-        // Stop extending once both endpoints of this color are already connected
         if (isPairComplete(colorIdx, paths)) return
-
-        // Only step orthogonally (or interpolate single orthogonal bridge if dragged quickly)
         val dist = abs(last.first - cell.first) + abs(last.second - cell.second)
         if (dist != 1) return
 
         val ep = endpointOwner(cell)
-        if (ep != null && ep != colorIdx) return // Never overwrite another color's dot
+        if (ep != null && ep != colorIdx) return
 
         val cleaned = paths.mapValues { (k, v) ->
             if (k == colorIdx) v + cell
@@ -914,47 +1104,76 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
         }
         paths = cleaned
         if (ep == colorIdx) {
-            store.playGood()
+            store.playGood(comboStreak = puzzle.pairs.indices.count { isPairComplete(it, cleaned) })
             if (puzzle.pairs.indices.all { isPairComplete(it, cleaned) }) {
                 won = true
-                store.recordWin(GameId.COLOR_FLOW, score = 150, message = "All Pipes Connected!")
+                store.recordVaultWin(
+                    state.activeVaultGame,
+                    score = 180 + activeLevel * 45,
+                    message = "Flow Lv.$activeLevel Connected!"
+                )
             }
         } else {
-            store.playClack()
+            store.playSwipeNote(cur.size % 8)
         }
     }
 
     val completedCount = puzzle.pairs.indices.count { isPairComplete(it, paths) }
+    val filledCells = paths.values.flatten().toSet().size
+    val totalCells = puzzle.size * puzzle.size
+    val pipeProgress = (completedCount.toFloat() / puzzle.pairs.size.coerceAtLeast(1)).coerceIn(0f, 1f)
 
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(
             listOf(
-                "Level" to "#${levelIdx + 1}",
-                "Connected" to "$completedCount/${puzzle.pairs.size}",
+                "Level" to "Lv.$activeLevel",
+                "Flows" to "$completedCount / ${puzzle.pairs.size}",
                 "Grid" to "${puzzle.size}×${puzzle.size}"
             )
         )
-        Text(
-            if (won) "All glowing pipes connected cleanly!"
-            else "Press any glowing dot and drag smoothly to its matching twin without crossing pipes.",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
 
+        // Glowing Pipe Progress Bar
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    "${profile.tier.label} • Drag glowing nodes to link all ${puzzle.pairs.size} pairs",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    color = VaultPalette.Gold
+                )
+                Text(
+                    "${((filledCells.toFloat() / totalCells) * 100).roundToInt()}% Pipe",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFCBD5E1)
+                )
+            }
+            Box(
+                Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp))
+                    .background(Color.White.copy(alpha = 0.12f))
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(pipeProgress.coerceAtLeast(0.04f)).fillMaxHeight()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Brush.horizontalGradient(listOf(VaultPalette.Coral, VaultPalette.Sky, VaultPalette.Emerald)))
+                )
+            }
+        }
+
+        // Color Node Status Pills
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             puzzle.pairs.indices.forEach { idx ->
                 val done = isPairComplete(idx, paths)
+                val col = palette[idx % palette.size]
                 Surface(
                     onClick = { store.playTap(); activeColor = idx },
                     shape = CircleShape,
-                    color = palette[idx % palette.size].copy(alpha = if (done) 1f else if (activeColor == idx) 0.9f else 0.4f),
-                    border = BorderStroke(if (activeColor == idx) 2.dp else 1.dp, Color.White.copy(alpha = 0.85f)),
+                    color = col.copy(alpha = if (done) 1f else if (activeColor == idx) 0.92f else 0.36f),
+                    border = BorderStroke(if (activeColor == idx || done) 2.dp else 1.dp, if (done) VaultPalette.Gold else Color.White.copy(alpha = 0.85f)),
                     modifier = Modifier.size(30.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -965,7 +1184,7 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 370.dp)
+            val side = minOf(maxWidth, maxHeight, 384.dp)
             val latestPaths by rememberUpdatedState(paths)
             val latestActive by rememberUpdatedState(activeColor)
             val latestWon by rememberUpdatedState(won)
@@ -973,15 +1192,16 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
 
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF0F172A),
-                border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(20.dp),
+                color = Color(0xFF0A0F1C),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.70f)),
+                shadowElevation = 14.dp
             ) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(10.dp)
-                        .pointerInput(levelIdx, gridN) {
+                        .pointerInput(activeLevel, state.gameSessionKey, gridN) {
                             var dragColor: Int? = null
                             detectDragGestures(
                                 onDragStart = { offset ->
@@ -1004,7 +1224,7 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
                                 }
                             )
                         }
-                        .pointerInput(levelIdx, gridN) {
+                        .pointerInput(activeLevel, state.gameSessionKey, gridN) {
                             detectTapGestures { offset ->
                                 if (latestWon) return@detectTapGestures
                                 val c = ((offset.x / size.width) * gridN).toInt().coerceIn(0, gridN - 1)
@@ -1029,29 +1249,29 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
                     val cellH = size.height / gridN
                     val cellMin = minOf(cellW, cellH)
 
-                    // 1. Subtle recessed grid cells
+                    // 1. Recessed 3D Dark-Obsidian Channels with ambient pipe tint
                     for (r in 0 until gridN) {
                         for (c in 0 until gridN) {
                             val cell = r to c
                             val pathOwner = paths.entries.firstOrNull { cell in it.value }?.key
-                            val tint = pathOwner?.let { palette[it % palette.size].copy(alpha = 0.16f) } ?: Color(0xFF1E293B)
+                            val tint = pathOwner?.let { palette[it % palette.size].copy(alpha = 0.20f) } ?: Color(0xFF141E33)
                             drawRoundRect(
                                 color = tint,
                                 topLeft = Offset(c * cellW + 3f, r * cellH + 3f),
                                 size = androidx.compose.ui.geometry.Size(cellW - 6f, cellH - 6f),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(11f, 11f)
                             )
                             drawRoundRect(
-                                color = Color(0xFF334155),
+                                color = pathOwner?.let { palette[it % palette.size].copy(alpha = 0.42f) } ?: Color(0xFF24324D),
                                 topLeft = Offset(c * cellW + 3f, r * cellH + 3f),
                                 size = androidx.compose.ui.geometry.Size(cellW - 6f, cellH - 6f),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
-                                style = Stroke(width = 1.2f)
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(11f, 11f),
+                                style = Stroke(width = 1.3f)
                             )
                         }
                     }
 
-                    // 2. Smooth Glowing Pipe Tubes
+                    // 2. 3D Neon Glass Pipe Tubes with Shadow & Inner Specular Core
                     paths.forEach { (colorIdx, cellsList) ->
                         if (cellsList.size >= 2) {
                             val col = palette[colorIdx % palette.size]
@@ -1061,40 +1281,52 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
                                     if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
                                 }
                             }
-                            // Outer neon glow
                             drawPath(
                                 path = pipePath,
-                                color = col.copy(alpha = 0.32f),
-                                style = Stroke(width = cellMin * 0.52f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                color = col.copy(alpha = 0.34f),
+                                style = Stroke(width = cellMin * 0.54f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
-                            // Main solid tube
                             drawPath(
                                 path = pipePath,
                                 color = col,
-                                style = Stroke(width = cellMin * 0.30f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                style = Stroke(width = cellMin * 0.31f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
-                            // Center bright specular filament
                             drawPath(
                                 path = pipePath,
-                                color = Color.White.copy(alpha = 0.38f),
-                                style = Stroke(width = cellMin * 0.10f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                color = Color.White.copy(alpha = 0.46f),
+                                style = Stroke(width = cellMin * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                         }
                     }
 
-                    // 3. Glossy Endpoint Nodes
+                    // 3. 3D Sculpted Glowing Gem Endpoints
                     puzzle.pairs.forEachIndexed { idx, (a, b) ->
                         val col = palette[idx % palette.size]
                         val done = isPairComplete(idx, paths)
                         listOf(a, b).forEach { (r, c) ->
                             val center = Offset((c + 0.5f) * cellW, (r + 0.5f) * cellH)
-                            val rad = cellMin * 0.34f
+                            val rad = cellMin * 0.35f
+                            // Cast drop shadow
+                            drawCircle(Color.Black.copy(alpha = 0.45f), radius = rad * 1.06f, center = Offset(center.x + 2f, center.y + 3.5f))
                             if (done) {
-                                drawCircle(col.copy(alpha = 0.35f), radius = rad * 1.32f, center = center)
+                                drawCircle(col.copy(alpha = 0.42f), radius = rad * 1.38f, center = center)
                             }
-                            drawCircle(Color.White.copy(alpha = 0.9f), radius = rad * 1.05f, center = center)
-                            drawCircle(col, radius = rad * 0.88f, center = center)
-                            drawCircle(Color.White.copy(alpha = 0.55f), radius = rad * 0.28f, center = Offset(center.x - rad * 0.28f, center.y - rad * 0.28f))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    listOf(Color.White.copy(alpha = 0.65f), col, Color(0xFF090D16).copy(alpha = 0.42f)),
+                                    center = Offset(center.x - rad * 0.28f, center.y - rad * 0.28f),
+                                    radius = rad * 1.4f
+                                ),
+                                radius = rad,
+                                center = center
+                            )
+                            drawCircle(
+                                if (done) VaultPalette.Gold else Color.White.copy(alpha = 0.85f),
+                                radius = rad,
+                                center = center,
+                                style = Stroke(width = if (done) 2.4f else 1.8f)
+                            )
+                            drawCircle(Color.White.copy(alpha = 0.72f), radius = rad * 0.26f, center = Offset(center.x - rad * 0.28f, center.y - rad * 0.28f))
                         }
                     }
                 }
@@ -1103,25 +1335,19 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { if (levelIdx > 0) { store.playTap(); levelIdx-- } },
-                enabled = levelIdx > 0,
-                modifier = Modifier.weight(1f).height(36.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) { Text("Prev", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            OutlinedButton(
                 onClick = {
                     store.playTap()
                     paths = puzzle.pairs.indices.associateWith { emptyList<Pair<Int, Int>>() }
                     won = false
                 },
-                modifier = Modifier.weight(1f).height(36.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-            ) { Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            Button(
-                onClick = { store.playTap(); levelIdx++ },
-                modifier = Modifier.weight(1.3f).height(36.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-            ) { Text(if (won) "Next Board" else "Next", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+                modifier = Modifier.weight(1f).height(38.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+            ) {
+                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Clear Pipes", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
