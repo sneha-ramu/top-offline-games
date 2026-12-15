@@ -420,6 +420,72 @@ class TopGamesAuditAndScreenshotTest {
             it.openGame(GameId.GEM_CRUSH)
         }
 
+        // Wave v4 Play Store Aramith Pool, TopDiceTrayBar, Batch 2/3 & Centered StudioVictoryPopup Captures
+        capture(phone, "v4_01_pool_8ball_aramith") {
+            it.completeOnboarding()
+            it.openGame(GameId.POOL_8_BALL)
+        }
+        capture(phone, "v4_02_pool_8ball_victory_popup", frameMs = 950L) {
+            it.completeOnboarding()
+            it.openGame(GameId.POOL_8_BALL)
+            it.recordWin(GameId.POOL_8_BALL, score = 1450, message = "15-Ball Rack Cleared!")
+        }
+        capture(phone, "v4_03_chess_victory_popup", frameMs = 950L) {
+            it.completeOnboarding()
+            it.openGame(GameId.CHESS_BOT)
+            it.recordWin(GameId.CHESS_BOT, score = 880, message = "Checkmate in 18 Moves!")
+        }
+        capture(phone, "v4_04_block_clear_victory_popup", frameMs = 950L) {
+            it.completeOnboarding()
+            it.openGame(GameId.BLOCK_CLEAR)
+            it.recordWin(GameId.BLOCK_CLEAR, score = 2100, message = "Line Clear Master!")
+        }
+        capture(phone, "v4_05_solitaire_victory_popup", frameMs = 950L) {
+            it.completeOnboarding()
+            it.openGame(GameId.KLONDIKE_SOLITAIRE)
+            it.recordWin(GameId.KLONDIKE_SOLITAIRE, score = 1240, message = "Foundation Cascade Complete!")
+        }
+        capture(phone, "v4_06_blackjack_split_stepper") {
+            it.completeOnboarding()
+            it.openVaultGame(GameCatalog500.fromId("G0094"))
+        }
+        capture(phone, "v4_07_ludo_top_dice_pod") {
+            it.completeOnboarding()
+            it.openGame(GameId.LUDO_RACE)
+        }
+        capture(phone, "v4_08_snakes_top_dice_pod") {
+            it.completeOnboarding()
+            it.openGame(GameId.SNAKES_LADDERS)
+        }
+        capture(phone, "v4_09_backgammon_top_dice_pod") {
+            it.completeOnboarding()
+            it.openGame(GameId.BACKGAMMON_CLASSIC)
+        }
+        capture(phone, "v4_10_penalty_kick_striker") {
+            it.completeOnboarding()
+            it.openGame(GameId.PENALTY_KICK)
+        }
+        capture(phone, "v4_11_yatzy_burgundy_tray") {
+            it.completeOnboarding()
+            it.openGame(GameId.YATZY_DICE)
+        }
+        capture(phone, "v4_12_mancala_rosewood_agate") {
+            it.completeOnboarding()
+            it.openGame(GameId.MANCALA_KALAH)
+        }
+        capture(phone, "v4_13_word_guess_3d_flip") {
+            it.completeOnboarding()
+            it.openGame(GameId.FIVE_LETTER_GUESS)
+        }
+        capture(phone, "v4_14_crossword_sticky_clue") {
+            it.completeOnboarding()
+            it.openGame(GameId.MINI_CROSSWORD)
+        }
+        capture(phone, "v4_15_home_hub_100_flagships") {
+            it.completeOnboarding()
+            it.openHome()
+        }
+
         // Accessibility 150% font scale verification
         capture(large150, "home_hub_a11y_150") {
             it.completeOnboarding()

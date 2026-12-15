@@ -38,7 +38,10 @@ data class GameOutcomeBanner(
     val kind: OutcomeKind,
     val title: String,
     val subtitle: String,
-    val winCelebration: WinCelebration = WinCelebration.GOLDEN_CONFETTI
+    val winCelebration: WinCelebration = WinCelebration.GOLDEN_CONFETTI,
+    val scoreEarned: Int = 250,
+    val levelCleared: Int = 1,
+    val coinsEarned: Int = 150
 )
 
 data class StudioJuicePulse(
@@ -271,7 +274,10 @@ class TopGamesStore(
                 kind = OutcomeKind.WIN,
                 title = title,
                 subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • ${dna.winCelebration.label}",
-                winCelebration = dna.winCelebration
+                winCelebration = dna.winCelebration,
+                scoreEarned = score.coerceAtLeast(100),
+                levelCleared = (updatedGame.currentLevel - 1).coerceAtLeast(1),
+                coinsEarned = (score.coerceAtLeast(100) / 2).coerceIn(100, 500)
             )
         )
     }
@@ -280,6 +286,7 @@ class TopGamesStore(
         recordVaultLoss(GameCatalog500.fromLegacy(game), title, subtitle)
 
     fun recordVaultLoss(game: VaultGame, title: String = "AI Opponent Wins!", subtitle: String = "Tough match — ready for a rematch?") {
+        if (_state.value.activeOutcome != null) return
         playSad()
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
@@ -295,6 +302,7 @@ class TopGamesStore(
         recordVaultDraw(GameCatalog500.fromLegacy(game), title, subtitle)
 
     fun recordVaultDraw(game: VaultGame, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap Replay to go again.") {
+        if (_state.value.activeOutcome != null) return
         if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 440.0), 80)
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(

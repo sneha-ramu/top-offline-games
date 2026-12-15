@@ -1330,68 +1330,121 @@ fun YatzyDiceGame(state: TopGamesUiState, store: TopGamesStore) {
     var seed by remember { mutableStateOf(1) }
     var dice by remember(seed) { mutableStateOf(List(5) { Random(seed * 13 + it).nextInt(1, 7) }) }
     var held by remember(seed) { mutableStateOf(List(5) { false }) }
+    var rollSeqs by remember(seed) { mutableStateOf(List(5) { 0 }) }
     var rollsLeft by remember(seed) { mutableStateOf(2) }
     var playerScores by remember(seed) { mutableStateOf<Map<YatzySlot, Int>>(emptyMap()) }
-    var botScore by remember(seed) { mutableStateOf(0) }
+    var aiScore by remember(seed) { mutableStateOf(0) }
     var finished by remember(seed) { mutableStateOf(false) }
 
     val playerTotal = playerScores.values.sum()
 
+    fun rollUnheldDice() {
+        if (rollsLeft <= 0 || finished) return
+        dice = dice.mapIndexed { i, cur -> if (held[i]) cur else Random.nextInt(1, 7) }
+        rollSeqs = rollSeqs.mapIndexed { i, seq -> if (held[i]) seq else seq + 1 }
+        rollsLeft--
+        store.playDiceRattle()
+    }
+
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("You" to "$playerTotal", "Thinking Bot" to "$botScore", "Rolls Left" to "$rollsLeft"))
+        VaultStatBar(listOf("You" to "$playerTotal", "AI Rival" to "$aiScore", "Rolls Left" to "$rollsLeft"))
 
-        // 5 Dice Row
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dice.forEachIndexed { idx, v ->
-                val isHeld = held[idx]
-                Surface(
-                    onClick = {
-                        store.playTap()
-                        held = held.mapIndexed { i, h -> if (i == idx) !h else h }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isHeld) VaultPalette.Gold else Color(0xFFFDFBF7),
-                    border = BorderStroke(2.dp, if (isHeld) Color.White else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(56.dp)
+        // Burgundy Velvet Casino Dice Tray with 5 Brushed-Gold Ivory 3D Dice + Brass LOCKED Hold Slots
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF4A1221),
+            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+            shadowElevation = 10.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.radialGradient(listOf(Color(0xFF6B1830), Color(0xFF3E0E1B), Color(0xFF240710))))
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$v", fontSize = 24.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                        if (isHeld) Text("HELD", fontSize = 8.sp, fontWeight = FontWeight.Black, color = Color(0xFF1E1B4B))
+                    dice.forEachIndexed { idx, v ->
+                        val isHeld = held[idx]
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (isHeld) VaultPalette.Gold.copy(alpha = 0.22f) else Color.Transparent)
+                                    .border(
+                                        width = if (isHeld) 1.6.dp else 0.dp,
+                                        color = if (isHeld) VaultPalette.Gold else Color.Transparent,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                            ) {
+                                PhysicsLockedPremiumDie3D(
+                                    targetValue = v,
+                                    rollTriggerId = rollSeqs[idx],
+                                    onRollRequest = {
+                                        store.playTap()
+                                        held = held.mapIndexed { i, h -> if (i == idx) !h else h }
+                                    },
+                                    onImpactSound = { if (idx == 0) store.playWoodPieceThud() },
+                                    dieSize = 44.dp
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isHeld) VaultPalette.Gold else Color(0x440B0E14),
+                                border = BorderStroke(0.8.dp, if (isHeld) Color.White else VaultPalette.Gold.copy(alpha = 0.35f))
+                            ) {
+                                Text(
+                                    if (isHeld) "LOCKED" else "HOLD",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (isHeld) Color(0xFF0B0E14) else Color(0xFFE2E8F0),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { rollUnheldDice() },
+                        enabled = rollsLeft > 0 && !finished,
+                        modifier = Modifier.weight(1.3f).height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) { Text("Roll Unheld ($rollsLeft left)", fontSize = 12.sp, fontWeight = FontWeight.Black) }
+                    OutlinedButton(
+                        onClick = { store.playTap(); seed++ },
+                        modifier = Modifier.weight(0.9f).height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+                    ) { Text("New Match", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFDF8EE)) }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    if (rollsLeft > 0 && !finished) {
-                        dice = dice.mapIndexed { i, cur -> if (held[i]) cur else Random.nextInt(1, 7) }
-                        rollsLeft--
-                        store.playClack()
-                    }
-                },
-                enabled = rollsLeft > 0 && !finished,
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
-            ) { Text("Roll Dice ($rollsLeft left)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            OutlinedButton(
-                onClick = { store.playTap(); seed++ },
-                modifier = Modifier.height(36.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-            ) { Text("New Match", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-        }
-
-        // Scorecard Grid (2 columns × 5 rows)
+        // Editorial Parchment Scorecard Grid (2 columns × 5 rows)
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xFFF7F3EB),
+            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+            shadowElevation = 6.dp
         ) {
             Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 YatzySlot.entries.chunked(2).forEach { pair ->
@@ -1404,37 +1457,38 @@ fun YatzyDiceGame(state: TopGamesUiState, store: TopGamesStore) {
                                     if (locked != null || finished) return@Surface
                                     val nextMap = playerScores + (slot to preview)
                                     playerScores = nextMap
-                                    // Bot rolls a turn and takes best score
-                                    botScore += Random.nextInt(8, 24)
-                                    // Reset dice for next turn
+                                    aiScore += Random.nextInt(8, 24)
                                     dice = List(5) { Random.nextInt(1, 7) }
                                     held = List(5) { false }
+                                    rollSeqs = rollSeqs.map { it + 1 }
                                     rollsLeft = 2
                                     store.playGood()
                                     if (nextMap.size == YatzySlot.entries.size) {
                                         finished = true
                                         val finalP = nextMap.values.sum()
-                                        if (finalP >= botScore) {
-                                            store.recordWin(GameId.YATZY_DICE, score = finalP, message = "You beat Bot $finalP – $botScore!")
+                                        if (finalP >= aiScore) {
+                                            store.recordWin(GameId.YATZY_DICE, score = finalP, message = "Yatzy Champion $finalP – $aiScore!")
+                                        } else {
+                                            store.recordLoss(GameId.YATZY_DICE, "AI Rival Won $aiScore – $finalP!")
                                         }
                                     }
                                 },
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (locked != null) VaultPalette.Emerald.copy(alpha = 0.16f) else MaterialTheme.colorScheme.background,
-                                border = BorderStroke(1.dp, if (locked != null) VaultPalette.Emerald else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                color = if (locked != null) Color(0xFFDCFCE7) else Color(0xFFFFFDF9),
+                                border = BorderStroke(1.2.dp, if (locked != null) VaultPalette.Emerald else Color(0xFFD6CEBE))
                             ) {
                                 Row(
                                     Modifier.fillMaxSize().padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(slot.label, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(slot.label, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
                                         if (locked != null) "$locked" else "+$preview",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = if (locked != null) VaultPalette.Emerald else MaterialTheme.colorScheme.primary
+                                        color = if (locked != null) Color(0xFF15803D) else Color(0xFFB45309)
                                     )
                                 }
                             }

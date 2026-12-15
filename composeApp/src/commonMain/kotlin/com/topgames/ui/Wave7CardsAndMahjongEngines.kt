@@ -317,6 +317,11 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         )
     }
 
+    var splitHand by remember(game.id, dealSeq) { mutableStateOf<List<ClassicCard>?>(null) }
+    var activeSplitIdx by remember(game.id, dealSeq) { mutableStateOf(0) } // 0 = Hand 1, 1 = Hand 2
+    var betHand1 by remember(game.id, dealSeq) { mutableStateOf(activeBet) }
+    var betHand2 by remember(game.id, dealSeq) { mutableStateOf(activeBet) }
+
     // Play crisp studio card deal sound on every fresh hand
     LaunchedEffect(dealSeq) {
         if (dealSeq > 1) {
@@ -327,7 +332,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
     }
 
     fun awardChips(delta: Int, msg: String, win: Boolean) {
-        chips = (chips + delta).coerceAtLeast(0)
+        chips = (chips + delta).coerceAtLeast(25)
         status = msg
         roundOver = true
         dealerDrawing = false
@@ -343,15 +348,67 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         }
     }
 
+    fun runDealerAndResolve(hand1: List<ClassicCard>, hand2: List<ClassicCard>?) {
+        dealerDrawing = true
+        scope.launch {
+            store.playCardSlide() // Flip dealer hole card sound
+            delay(260L)
+            var dHand = dealerHand
+            while (handTotal(dHand) < 17) {
+                dHand = dHand + deck[deckPtr % deck.size]
+                deckPtr++
+                dealerHand = dHand
+                store.playCardSlide()
+                delay(260L)
+            }
+            val dt = handTotal(dHand)
+            fun settleOne(hand: List<ClassicCard>, wager: Int): Int {
+                val pt = handTotal(hand)
+                return when {
+                    pt > 21 -> -wager
+                    dt > 21 || pt > dt -> if (pt == 21 && hand.size == 2 && hand2 == null) (wager * 3) / 2 else wager
+                    pt < dt -> -wager
+                    else -> 0
+                }
+            }
+            if (hand2 != null) {
+                val d1 = settleOne(hand1, betHand1)
+                val d2 = settleOne(hand2, betHand2)
+                val net = d1 + d2
+                val msg = when {
+                    net > 0 -> "Split Win vs Dealer ($dt)! +£$net"
+                    net < 0 -> "Dealer ($dt) took Split (£$net)."
+                    else -> "Split Even vs Dealer ($dt) — Push!"
+                }
+                awardChips(net, msg, net >= 0)
+            } else {
+                val pt = handTotal(hand1)
+                val delta = settleOne(hand1, betHand1)
+                when {
+                    delta > 0 -> awardChips(delta, "You Beat Dealer ($pt vs $dt)! +£$delta", true)
+                    delta < 0 -> awardChips(delta, "Dealer Wins ($dt vs $pt).", false)
+                    else -> awardChips(0, "Push ($pt–$dt) — Bet returned!", true)
+                }
+            }
+        }
+    }
+
+    val isBlackjackMode = mode != "HILO" && mode != "REDBLACK"
+    val canAdjustBet = !dealerDrawing && (roundOver || (playerHand.size == 2 && splitHand == null))
+    val canSplit = isBlackjackMode && !roundOver && !dealerDrawing && splitHand == null &&
+        playerHand.size == 2 && playerHand[0].bjValue == playerHand[1].bjValue && chips >= betHand1 * 2
+    val canDouble = isBlackjackMode && !roundOver && !dealerDrawing &&
+        (if (activeSplitIdx == 0) playerHand.size == 2 else (splitHand?.size == 2)) && chips >= betHand1 * 2
+
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Table" to "Lv.$level", "Chips" to "£$chips / £$targetChips", "Hand" to "${handTotal(playerHand)}"))
+        VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "£$chips / £$targetChips", "Bet" to "£$activeBet"))
         Text(
             status,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -364,7 +421,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             shape = RoundedCornerShape(24.dp),
             color = Color(0xFF3E2311),
-            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.75f)),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
             shadowElevation = 14.dp
         ) {
             Box(
@@ -375,16 +432,13 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     .background(Brush.radialGradient(listOf(Color(0xFF155E40), Color(0xFF0B3826), Color(0xFF061E14))))
                     .border(1.4.dp, VaultPalette.Gold.copy(alpha = 0.45f), RoundedCornerShape(17.dp))
             ) {
-                // Casino Felt Table Markings + Top-Right Angled 3D Dealer Shoe Canvas
                 Canvas(Modifier.fillMaxSize()) {
                     val w = size.width; val h = size.height
-                    // Overhead warm lamp spotlight
                     drawCircle(
                         brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), Offset(w * 0.5f, h * 0.42f), w * 0.58f),
                         radius = w * 0.58f,
                         center = Offset(w * 0.5f, h * 0.42f)
                     )
-                    // Classic semicircular gold table arcs
                     drawArc(
                         color = VaultPalette.Gold.copy(alpha = 0.34f),
                         startAngle = 14f,
@@ -403,24 +457,19 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         size = Size(w * 0.78f, h * 0.38f),
                         style = Stroke(1.3f)
                     )
-                    // Central betting circle
-                    drawCircle(VaultPalette.Gold.copy(alpha = 0.34f), radius = 26f, center = Offset(w * 0.5f, h * 0.53f), style = Stroke(2.2f))
-                    drawCircle(VaultPalette.Gold.copy(alpha = 0.10f), radius = 20f, center = Offset(w * 0.5f, h * 0.53f))
-
-                    // Top-Right 3D Angled Dealer Card Shoe / Deck Stack
                     val shoeW = 36f; val shoeH = 50f
                     val sx = w - shoeW - 14f; val sy = 12f
                     for (stack in 4 downTo 0) {
                         val off = stack * 2.2f
                         drawRoundRect(
-                            color = if (stack == 0) Color(0xFF7F1D1D) else Color(0xFFE5DEC9),
+                            color = if (stack == 0) Color(0xFF6B1528) else Color(0xFFE5DEC9),
                             topLeft = Offset(sx + off, sy + off),
                             size = Size(shoeW, shoeH),
                             cornerRadius = CornerRadius(6f, 6f)
                         )
                     }
                     drawRoundRect(
-                        color = VaultPalette.Gold.copy(alpha = 0.72f),
+                        color = VaultPalette.Gold.copy(alpha = 0.78f),
                         topLeft = Offset(sx + 3f, sy + 3f),
                         size = Size(shoeW - 6f, shoeH - 6f),
                         cornerRadius = CornerRadius(4f, 4f),
@@ -429,13 +478,12 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                 }
 
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 10.dp),
+                    Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     // DEALER ZONE
-                    val isBlackjackMode = mode != "HILO" && mode != "REDBLACK"
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Surface(shape = CircleShape, color = Color(0xB30B0E14), border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.50f))) {
                             val dealerShown = if (roundOver || dealerDrawing || !isBlackjackMode) handTotal(dealerHand) else dealerHand.first().bjValue
                             Text(
@@ -454,68 +502,127 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         )
                     }
 
-                    // CENTER TABLE PLAQUE + INTERACTIVE 3D CHIP STACKS
+                    // CENTER TABLE PLAQUE + INTERACTIVE -/+ WAGER STEPPER + 3D CHIP STACKS
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             "BLACKJACK PAYS 3 TO 2 • DEALER STANDS ON 17",
-                            fontSize = 9.sp,
+                            fontSize = 8.5.sp,
                             fontWeight = FontWeight.Black,
                             color = VaultPalette.Gold.copy(alpha = 0.74f),
-                            letterSpacing = 0.7.sp,
+                            letterSpacing = 0.6.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Explicit - £25 Decrease Bet Button
+                            Surface(
+                                onClick = {
+                                    if (canAdjustBet && activeBet > 25) {
+                                        activeBet = (activeBet - 25).coerceAtLeast(25)
+                                        betHand1 = activeBet; betHand2 = activeBet
+                                        store.playChipClink()
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = Color(0xCC0B0E14),
+                                border = BorderStroke(1.2.dp, VaultPalette.Gold.copy(alpha = if (canAdjustBet && activeBet > 25) 0.85f else 0.25f)),
+                                modifier = Modifier.size(34.dp)
+                            ) { Box(contentAlignment = Alignment.Center) { Text("−", fontSize = 18.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold) } }
+
                             CasinoChipStack(25, Color(0xFFDC2626), Color(0xFFFCA5A5), 2, activeBet == 25) {
-                                activeBet = 25; store.playChipClink()
+                                if (canAdjustBet) { activeBet = 25; betHand1 = 25; betHand2 = 25; store.playChipClink() }
                             }
                             CasinoChipStack(50, Color(0xFF059669), Color(0xFF6EE7B7), 3, activeBet == 50) {
-                                activeBet = 50; store.playChipClink()
+                                if (canAdjustBet) { activeBet = 50; betHand1 = 50; betHand2 = 50; store.playChipClink() }
                             }
-                            CasinoChipStack(100, Color(0xFF1E293B), VaultPalette.Gold, 4, activeBet == 100) {
-                                activeBet = 100; store.playChipClink()
+                            CasinoChipStack(100, Color(0xFF1E293B), VaultPalette.Gold, 4, activeBet >= 100) {
+                                if (canAdjustBet) {
+                                    val next = (if (activeBet >= 100) activeBet + 50 else 100).coerceAtMost(chips.coerceAtLeast(25))
+                                    activeBet = next; betHand1 = next; betHand2 = next; store.playChipClink()
+                                }
                             }
+
+                            // Explicit + £25 Increase Bet Button
+                            Surface(
+                                onClick = {
+                                    if (canAdjustBet && activeBet + 25 <= chips) {
+                                        activeBet = (activeBet + 25).coerceAtMost(chips)
+                                        betHand1 = activeBet; betHand2 = activeBet
+                                        store.playChipClink()
+                                    }
+                                },
+                                shape = CircleShape,
+                                color = Color(0xCC0B0E14),
+                                border = BorderStroke(1.2.dp, VaultPalette.Gold.copy(alpha = if (canAdjustBet && activeBet + 25 <= chips) 0.85f else 0.25f)),
+                                modifier = Modifier.size(34.dp)
+                            ) { Box(contentAlignment = Alignment.Center) { Text("+", fontSize = 18.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold) } }
                         }
                     }
 
-                    // PLAYER ZONE
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        FannedCasinoHand(
-                            cards = playerHand,
-                            hideSecondCard = false,
-                            dealSeq = dealSeq,
-                            handKey = "player"
-                        )
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xB30B0E14),
-                            border = BorderStroke(1.dp, if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White.copy(alpha = 0.40f))
-                        ) {
-                            Text(
-                                "YOUR HAND • ${handTotal(playerHand)}",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Black,
-                                color = if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
+                    // PLAYER ZONE (Supports Single Hand OR Split Pair Hand 1 & Hand 2!)
+                    val secondHand = splitHand
+                    if (secondHand == null) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FannedCasinoHand(
+                                cards = playerHand,
+                                hideSecondCard = false,
+                                dealSeq = dealSeq,
+                                handKey = "player"
                             )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xB30B0E14),
+                                border = BorderStroke(1.dp, if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White.copy(alpha = 0.40f))
+                            ) {
+                                Text(
+                                    "YOUR HAND • ${handTotal(playerHand)}  (£$betHand1)",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                FannedCasinoHand(playerHand, false, dealSeq, "split1")
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xCC0B0E14),
+                                    border = BorderStroke(if (activeSplitIdx == 0) 1.8.dp else 1.dp, if (activeSplitIdx == 0) VaultPalette.Gold else Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Text("H1 • ${handTotal(playerHand)} (£$betHand1)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 0) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                }
+                            }
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                FannedCasinoHand(secondHand, false, dealSeq, "split2")
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xCC0B0E14),
+                                    border = BorderStroke(if (activeSplitIdx == 1) 1.8.dp else 1.dp, if (activeSplitIdx == 1) VaultPalette.Gold else Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Text("H2 • ${handTotal(secondHand)} (£$betHand2)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 1) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // Bottom Action Controls — Always 100% visible with zero bottom clipping!
+        // Bottom Casino Controls — Hit | Stand | Double 2x | Split (Always 100% unclipped!)
         Box(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             if (roundOver) {
                 Button(
                     onClick = { dealSeq++ },
                     colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(14.dp)
-                ) { Text("Deal Next Hand", fontSize = 14.sp, fontWeight = FontWeight.Black) }
+                ) { Text("Deal Next Hand (£$activeBet)", fontSize = 14.sp, fontWeight = FontWeight.Black) }
             } else if (mode == "HILO" || mode == "REDBLACK") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -527,7 +634,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +£$activeBet" else "Missed! -£${activeBet / 2}", win)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
-                        modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
                     ) { Text(if (mode == "HILO") "Higher ↑" else "Red ♥♦", fontWeight = FontWeight.Black) }
                     Button(
                         onClick = {
@@ -537,53 +644,105 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             val win = if (mode == "HILO") nextC.rank <= playerHand.first().rank else !nextC.isRed
                             awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +£$activeBet" else "Missed! -£${activeBet / 2}", win)
                         },
-                        modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
                     ) { Text(if (mode == "HILO") "Lower ↓" else "Black ♠♣", fontWeight = FontWeight.Black) }
                 }
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Button(
                         onClick = {
                             if (dealerDrawing) return@Button
-                            val next = playerHand + deck[deckPtr % deck.size]
-                            deckPtr++; playerHand = next
+                            val nextCard = deck[deckPtr % deck.size]; deckPtr++
                             store.playCardSlide()
-                            if (handTotal(next) > 21) {
-                                awardChips(-activeBet, "Bust (${handTotal(next)})! Dealer wins.", false)
+                            val sh = splitHand
+                            if (sh == null) {
+                                val next = playerHand + nextCard
+                                playerHand = next
+                                if (handTotal(next) > 21) awardChips(-betHand1, "Bust (${handTotal(next)})! Dealer wins.", false)
+                            } else if (activeSplitIdx == 0) {
+                                val next = playerHand + nextCard
+                                playerHand = next
+                                if (handTotal(next) >= 21) {
+                                    activeSplitIdx = 1
+                                    status = "Hand 1 done (${handTotal(next)}) — playing Hand 2."
+                                }
+                            } else {
+                                val next2 = sh + nextCard
+                                splitHand = next2
+                                if (handTotal(next2) >= 21) runDealerAndResolve(playerHand, next2)
                             }
                         },
                         enabled = !dealerDrawing,
                         colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
-                        modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
-                    ) { Text("Hit +Card", fontWeight = FontWeight.Black) }
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1.1f).height(46.dp), shape = RoundedCornerShape(12.dp)
+                    ) { Text("Hit", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+
                     Button(
                         onClick = {
                             if (dealerDrawing) return@Button
-                            dealerDrawing = true
-                            // Staggered real-casino Dealer reveal + card-by-card slide + sound!
-                            scope.launch {
-                                store.playCardSlide() // Flip hole card sound
-                                delay(260L)
-                                var dHand = dealerHand
-                                while (handTotal(dHand) < 17) {
-                                    dHand = dHand + deck[deckPtr % deck.size]
-                                    deckPtr++
-                                    dealerHand = dHand
-                                    store.playCardSlide()
-                                    delay(260L)
-                                }
-                                val pt = handTotal(playerHand); val dt = handTotal(dHand)
-                                val payout = if (pt == 21 && playerHand.size == 2) (activeBet * 3) / 2 else activeBet * 2
-                                when {
-                                    dt > 21 || pt > dt -> awardChips(payout, "You Beat Dealer ($pt vs $dt)! +£$payout", true)
-                                    pt < dt -> awardChips(-activeBet, "Dealer Wins ($dt vs $pt).", false)
-                                    else -> awardChips(0, "Push ($pt–$dt) — Bet returned!", true)
-                                }
+                            val sh = splitHand
+                            if (sh != null && activeSplitIdx == 0) {
+                                activeSplitIdx = 1
+                                store.playTap()
+                                status = "Standing on Hand 1 — playing Hand 2."
+                            } else {
+                                runDealerAndResolve(playerHand, sh)
                             }
                         },
                         enabled = !dealerDrawing,
-                        modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
-                    ) { Text(if (dealerDrawing) "Dealer…" else "Stand", fontWeight = FontWeight.Black) }
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.weight(1.1f).height(46.dp), shape = RoundedCornerShape(12.dp)
+                    ) { Text(if (dealerDrawing) "Dealer…" else "Stand", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (!canDouble) return@OutlinedButton
+                            store.playChipClink()
+                            val nextCard = deck[deckPtr % deck.size]; deckPtr++
+                            store.playCardSlide()
+                            val sh = splitHand
+                            if (sh == null) {
+                                betHand1 *= 2
+                                val next = playerHand + nextCard
+                                playerHand = next
+                                if (handTotal(next) > 21) awardChips(-betHand1, "Double Bust (${handTotal(next)})!", false)
+                                else runDealerAndResolve(next, null)
+                            } else if (activeSplitIdx == 0) {
+                                betHand1 *= 2
+                                playerHand = playerHand + nextCard
+                                activeSplitIdx = 1
+                            } else {
+                                betHand2 *= 2
+                                val next2 = sh + nextCard
+                                splitHand = next2
+                                runDealerAndResolve(playerHand, next2)
+                            }
+                        },
+                        enabled = canDouble,
+                        border = BorderStroke(1.2.dp, if (canDouble) VaultPalette.Gold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(0.95f).height(46.dp), shape = RoundedCornerShape(12.dp)
+                    ) { Text("2× Dbl", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (canDouble) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+
+                    OutlinedButton(
+                        onClick = {
+                            if (!canSplit) return@OutlinedButton
+                            val c1 = playerHand[0]; val c2 = playerHand[1]
+                            val n1 = deck[deckPtr % deck.size]; deckPtr++
+                            val n2 = deck[deckPtr % deck.size]; deckPtr++
+                            playerHand = listOf(c1, n1)
+                            splitHand = listOf(c2, n2)
+                            activeSplitIdx = 0
+                            betHand2 = betHand1
+                            store.playCardRiffle()
+                            status = "Pair Split! Playing Hand 1 first (£$betHand1 each)."
+                        },
+                        enabled = canSplit,
+                        border = BorderStroke(1.2.dp, if (canSplit) VaultPalette.Emerald else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                        contentPadding = PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.weight(0.95f).height(46.dp), shape = RoundedCornerShape(12.dp)
+                    ) { Text("Split", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (canSplit) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
                 }
             }
         }
@@ -661,6 +820,7 @@ fun SolitaireVariantsEngine(game: VaultGame, store: TopGamesStore) {
                                     CrispPlayingCard(
                                         card = card,
                                         selected = selectedIdx == idx,
+                                        animateDealFromShoe = false,
                                         modifier = Modifier.weight(1f).fillMaxHeight(),
                                         onClick = {
                                             when (rule) {

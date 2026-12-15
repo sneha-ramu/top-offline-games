@@ -2,12 +2,14 @@ package com.topgames.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -55,18 +58,20 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
     var p1Turn by remember(game.id) { mutableStateOf(true) }
     var done by remember(game.id) { mutableStateOf(false) }
     var lastMove by remember(game.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var hoverCell by remember(game.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var winLine by remember(game.id) { mutableStateOf<Pair<Pair<Int, Int>, Pair<Int, Int>>?>(null) }
 
-    fun hasWin(b: List<List<Int>>, r: Int, c: Int, p: Int): Boolean {
+    fun findWinSegment(b: List<List<Int>>, r: Int, c: Int, p: Int): Pair<Pair<Int, Int>, Pair<Int, Int>>? {
         val dirs = listOf(0 to 1, 1 to 0, 1 to 1, 1 to -1)
         for ((dr, dc) in dirs) {
-            var count = 1
-            var k = 1
-            while (r + dr * k in 0 until gridDim && c + dc * k in 0 until gridDim && b[r + dr * k][c + dc * k] == p) { count++; k++ }
-            k = 1
-            while (r - dr * k in 0 until gridDim && c - dc * k in 0 until gridDim && b[r - dr * k][c - dc * k] == p) { count++; k++ }
-            if (count >= winLen) return true
+            var r1 = r; var c1 = c
+            while (r1 - dr in 0 until gridDim && c1 - dc in 0 until gridDim && b[r1 - dr][c1 - dc] == p) { r1 -= dr; c1 -= dc }
+            var r2 = r; var c2 = c
+            while (r2 + dr in 0 until gridDim && c2 + dc in 0 until gridDim && b[r2 + dr][c2 + dc] == p) { r2 += dr; c2 += dc }
+            val len = maxOf(abs(r2 - r1), abs(c2 - c1)) + 1
+            if (len >= winLen) return (r1 to c1) to (r2 to c2)
         }
-        return false
+        return null
     }
 
     fun botBestMove(b: List<List<Int>>): Pair<Int, Int>? {
@@ -105,11 +110,13 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
         if (done || r !in 0 until gridDim || c !in 0 until gridDim || board[r][c] != 0) return
         val who = if (p1Turn) 1 else 2
         val next = board.mapIndexed { ri, row -> if (ri == r) row.mapIndexed { ci, v -> if (ci == c) who else v } else row }
-        board = next; lastMove = r to c; store.playClack()
-        if (hasWin(next, r, c, who)) {
+        board = next; lastMove = r to c; hoverCell = null; store.playClack()
+        val seg = findWinSegment(next, r, c, who)
+        if (seg != null) {
+            winLine = seg
             done = true
             if (who == 1 || !vsBot) store.recordVaultWin(game, 240, if (vsBot) "You Connected $winLen!" else "Player $who Wins!")
-            else store.recordVaultLoss(game, "Thinking Bot Connected $winLen!")
+            else store.recordVaultLoss(game, "AI Opponent Connected $winLen!")
             return
         }
         if (next.all { row -> row.all { it != 0 } }) {
@@ -126,7 +133,7 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
     }
 
     fun reset(botMode: Boolean = vsBot) {
-        vsBot = botMode; board = List(gridDim) { List(gridDim) { 0 } }; p1Turn = true; done = false; lastMove = null; store.clearOutcome()
+        vsBot = botMode; board = List(gridDim) { List(gridDim) { 0 } }; p1Turn = true; done = false; lastMove = null; hoverCell = null; winLine = null; store.clearOutcome()
     }
 
     Column(
@@ -136,85 +143,128 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(onClick = { reset(true) }, shape = CircleShape, color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(33.dp)) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Thinking Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface) }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs AI Opponent", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface) }
             }
             Surface(onClick = { reset(false) }, shape = CircleShape, color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, modifier = Modifier.weight(1f).height(33.dp)) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("2P Pass & Play", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (!vsBot) Color.White else MaterialTheme.colorScheme.onSurface) }
             }
         }
-        VaultStatBar(listOf("Goal" to "$winLen in a Row", "Board" to "${gridDim}×${gridDim}", "Turn" to if (p1Turn) "Black" else "White"))
+        VaultStatBar(listOf("Goal" to "$winLen in a Row", "Board" to "${gridDim}×${gridDim}", "Turn" to if (p1Turn) "Slate Black" else "Clam White"))
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 396.dp)
-            val isWood = game.variantIndex % 3 == 0
-            val boardBg = if (isWood) Color(0xFFD9A66C) else if (game.variantIndex % 3 == 1) Color(0xFF0E2920) else Color(0xFF141B30)
-            val boardEdge = if (isWood) Color(0xFFB37B3E) else if (game.variantIndex % 3 == 1) Color(0xFF071712) else Color(0xFF0B1020)
-            val lineCol = if (isWood) Color(0xFF4A2B0E) else Color.White.copy(alpha = 0.28f)
+            // Signature Kaya-wood block (#D8A657) or warm walnut studio variation
+            val boardBg = Color(0xFFD8A657)
+            val boardEdge = Color(0xFFB58038)
+            val lineCol = Color(0xFF2B1B0C)
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF3E2311),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.65f)),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
                 shadowElevation = 14.dp
             ) {
                 Canvas(
-                    modifier = Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(12.dp)).pointerInput(game.id, gridDim, p1Turn, vsBot, done) {
-                        detectTapGestures { off ->
-                            if (done || (vsBot && !p1Turn)) return@detectTapGestures
-                            val step = size.width / gridDim
-                            place((off.y / step).toInt(), (off.x / step).toInt())
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .pointerInput(game.id, gridDim, p1Turn, vsBot, done) {
+                            detectTapGestures { off ->
+                                if (done || (vsBot && !p1Turn)) return@detectTapGestures
+                                val step = size.width / gridDim
+                                place((off.y / step).toInt(), (off.x / step).toInt())
+                            }
                         }
-                    }
+                        .pointerInput(game.id, gridDim, p1Turn, vsBot, done) {
+                            detectDragGestures(
+                                onDragStart = { off ->
+                                    if (done || (vsBot && !p1Turn)) return@detectDragGestures
+                                    val step = size.width / gridDim
+                                    val liftedY = (off.y - 28.dp.toPx()).coerceIn(0f, size.height - 1f)
+                                    hoverCell = (liftedY / step).toInt().coerceIn(0, gridDim - 1) to (off.x / step).toInt().coerceIn(0, gridDim - 1)
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    if (done || (vsBot && !p1Turn)) return@detectDragGestures
+                                    val step = size.width / gridDim
+                                    val liftedY = (change.position.y - 28.dp.toPx()).coerceIn(0f, size.height - 1f)
+                                    hoverCell = (liftedY / step).toInt().coerceIn(0, gridDim - 1) to (change.position.x / step).toInt().coerceIn(0, gridDim - 1)
+                                },
+                                onDragEnd = {
+                                    hoverCell?.let { (hr, hc) -> place(hr, hc) }
+                                    hoverCell = null
+                                },
+                                onDragCancel = { hoverCell = null }
+                            )
+                        }
                 ) {
                     val step = size.width / gridDim
-                    // Kaya wood / velvet radial sheen surface
+                    // Thick golden Kaya-wood radial sheen surface
                     drawRect(
                         Brush.radialGradient(
                             colors = listOf(boardBg, boardEdge),
-                            center = Offset(size.width * 0.45f, size.height * 0.35f),
+                            center = Offset(size.width * 0.44f, size.height * 0.34f),
                             radius = size.maxDimension * 0.85f
                         )
                     )
-                    // Subtle wood grain lines
-                    if (isWood) {
-                        for (g in 0 until 22) {
-                            val gy = (g + 0.5f) * (size.height / 22f)
-                            drawLine(Color(0x185C3A16), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.4f)
-                        }
+                    // Fine kaya wood grain lines
+                    for (g in 0 until 26) {
+                        val gy = (g + 0.5f) * (size.height / 26f)
+                        drawLine(Color(0x1A5C3A16), Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1.3f)
                     }
-                    // Grid lines
+                    // India-ink grid lines
                     for (i in 0 until gridDim) {
                         val p = (i + 0.5f) * step
-                        drawLine(lineCol, Offset(step * 0.5f, p), Offset(size.width - step * 0.5f, p), strokeWidth = 1.7f)
-                        drawLine(lineCol, Offset(p, step * 0.5f), Offset(p, size.height - step * 0.5f), strokeWidth = 1.7f)
+                        drawLine(lineCol.copy(alpha = 0.78f), Offset(step * 0.5f, p), Offset(size.width - step * 0.5f, p), strokeWidth = 1.6f)
+                        drawLine(lineCol.copy(alpha = 0.78f), Offset(p, step * 0.5f), Offset(p, size.height - step * 0.5f), strokeWidth = 1.6f)
                     }
                     // Traditional Hoshi star points
                     val mid = gridDim / 2
                     val hoshi = if (gridDim >= 9) listOf(2 to 2, 2 to (gridDim - 3), (gridDim - 3) to 2, (gridDim - 3) to (gridDim - 3), mid to mid) else listOf(mid to mid)
                     hoshi.forEach { (hr, hc) ->
-                        drawCircle(lineCol, radius = 3.8f, center = Offset((hc + 0.5f) * step, (hr + 0.5f) * step))
+                        drawCircle(lineCol, radius = 4.2f, center = Offset((hc + 0.5f) * step, (hr + 0.5f) * step))
                     }
-                    // 4-Layer 3D Shaded Go/Gomoku Stones
+                    // Finger-offset hover placement reticle (28dp above fingertip so thumb never hides intersection)
+                    hoverCell?.let { (hr, hc) ->
+                        if (board[hr][hc] == 0) {
+                            val hx = (hc + 0.5f) * step; val hy = (hr + 0.5f) * step; val rad = step * 0.45f
+                            drawLine(VaultPalette.Gold.copy(alpha = 0.55f), Offset(step * 0.5f, hy), Offset(size.width - step * 0.5f, hy), strokeWidth = 2f)
+                            drawLine(VaultPalette.Gold.copy(alpha = 0.55f), Offset(hx, step * 0.5f), Offset(hx, size.height - step * 0.5f), strokeWidth = 2f)
+                            drawCircle(if (p1Turn) Color(0x990F172A) else Color(0xCCFFFFFF), radius = rad, center = Offset(hx, hy))
+                            drawCircle(VaultPalette.Gold, radius = rad * 1.06f, center = Offset(hx, hy), style = Stroke(2.4f))
+                        }
+                    }
+                    // 3-Layer Biconvex Slate-Black & Clam-Shell White Stones
                     for (r in 0 until gridDim) for (c in 0 until gridDim) {
                         val v = board[r][c]
                         if (v != 0) {
                             val cx = (c + 0.5f) * step; val cy = (r + 0.5f) * step; val rad = step * 0.44f
-                            // 1. Cast shadow
-                            drawCircle(Color.Black.copy(alpha = 0.42f), radius = rad * 1.02f, center = Offset(cx + 2.2f, cy + 3.2f))
-                            // 2. Curved dome radial fill
+                            // Layer 1: Cast drop shadow
+                            drawCircle(Color.Black.copy(alpha = 0.44f), radius = rad * 1.04f, center = Offset(cx + 2.4f, cy + 3.4f))
+                            // Layer 2: Biconvex stone dome gradient
                             val stoneBrush = if (v == 1) {
-                                Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF1E293B), Color(0xFF090D16)), center = Offset(cx - rad * 0.3f, cy - rad * 0.3f), radius = rad * 1.35f)
+                                Brush.radialGradient(listOf(Color(0xFF526074), Color(0xFF1A2230), Color(0xFF06090F)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
                             } else {
-                                Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)), center = Offset(cx - rad * 0.3f, cy - rad * 0.3f), radius = rad * 1.35f)
+                                Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6F1E5), Color(0xFFC5BDA8)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
                             }
                             drawCircle(stoneBrush, radius = rad, center = Offset(cx, cy))
-                            // 3. Specular reflection crescent
-                            drawCircle(Color.White.copy(alpha = if (v == 1) 0.28f else 0.72f), radius = rad * 0.24f, center = Offset(cx - rad * 0.28f, cy - rad * 0.28f))
-                            // 4. Last move gold halo
+                            // Layer 3: 1dp top-edge specular rim & overhead catchlight
+                            drawCircle(Color.White.copy(alpha = if (v == 1) 0.24f else 0.55f), radius = rad * 0.94f, center = Offset(cx, cy), style = Stroke(1.1f))
+                            drawCircle(Color.White.copy(alpha = if (v == 1) 0.34f else 0.78f), radius = rad * 0.22f, center = Offset(cx - rad * 0.30f, cy - rad * 0.30f))
+                            // Last move radial ripple + gold marker
                             if (lastMove == (r to c)) {
-                                drawCircle(VaultPalette.Gold, radius = rad * 0.38f, center = Offset(cx, cy), style = Stroke(2.4f))
+                                drawCircle(VaultPalette.Gold.copy(alpha = 0.35f), radius = rad * 1.18f, center = Offset(cx, cy), style = Stroke(1.8f))
+                                drawCircle(VaultPalette.Gold, radius = rad * 0.36f, center = Offset(cx, cy), style = Stroke(2.4f))
                             }
                         }
+                    }
+                    // Glowing Gold Winning Laser Line (Mill / 5-in-a-row)
+                    winLine?.let { (a, b) ->
+                        val pA = Offset((a.second + 0.5f) * step, (a.first + 0.5f) * step)
+                        val pB = Offset((b.second + 0.5f) * step, (b.first + 0.5f) * step)
+                        drawLine(VaultPalette.Gold.copy(alpha = 0.36f), pA, pB, strokeWidth = 10f, cap = StrokeCap.Round)
+                        drawLine(VaultPalette.Gold, pA, pB, strokeWidth = 4f, cap = StrokeCap.Round)
                     }
                 }
             }
@@ -602,41 +652,54 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
     }
 }
 
-// ==================== WAVE 4 ENGINE 10: TRUE 3D TUMBLING DICE STRATEGY (FARKLE / PIG / SHUTBOX) ====================
+// ==================== WAVE 4 ENGINE 10: SHUT THE BOX & 3D DICE TRAY (HINGED WOODEN FLAPS + 3D IVORY DICE) ====================
 @Composable
 fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
     val scope = rememberCoroutineScope()
     val accent = Color(game.accentHex)
     var level by remember(game.id) { mutableStateOf(store.statsFor(game).currentLevel) }
     val targetGoal = 100 + (level - 1) * 35
-    val diceCount = if (game.variantTag == "PIG" || game.variantTag == "SHUTBOX" || game.variantTag == "SEVEN") 2 else 5
+    val isShutBox = game.variantTag == "SHUTBOX" || game.title.contains("Shut", ignoreCase = true)
+    val diceCount = if (game.variantTag == "PIG" || isShutBox || game.variantTag == "SEVEN") 2 else 5
 
     var banked by remember(game.id, level) { mutableStateOf(0) }
     var turnPot by remember(game.id, level) { mutableStateOf(0) }
     var dice by remember(game.id, level) { mutableStateOf(List(diceCount) { (it % 6) + 1 }) }
+    var shutFlaps by remember(game.id, level) { mutableStateOf<Set<Int>>(emptySet()) }
+    var remainingSum by remember(game.id, level) { mutableStateOf(0) }
     var rolling by remember(game.id) { mutableStateOf(false) }
     var rollSeq by remember(game.id) { mutableStateOf(0) }
-    var msg by remember(game.id, level) { mutableStateOf("Tap Roll to toss 3D wooden dice — Bank before hitting a Bust!") }
+    var msg by remember(game.id, level) {
+        mutableStateOf(
+            if (isShutBox) "Roll the ivory dice, then tap wooden flaps summing to your roll!"
+            else "Roll the 3D ivory dice — Bank before hitting a Bust!"
+        )
+    }
 
     fun rollNow() {
         if (rolling) return
         rolling = true
-        val rng = Random(currentEpochMillis().toInt() + banked * 17 + turnPot * 7 + rollSeq * 31)
-        val rolled = List(diceCount) { rng.nextInt(1, 7) }
+        val rolled = List(diceCount) { Random.Default.nextInt(1, 7) }
         dice = rolled
         rollSeq++
         store.playDiceRattle()
         scope.launch {
-            delay(540L)
+            delay(420L)
             rolling = false
             val sum = rolled.sum()
-            val bust = if (diceCount == 2) (1 in rolled && rolled[0] != rolled[1]) else (rolled.count { it == 1 } == 0 && rolled.count { it == 5 } == 0 && rolled.distinct().size == diceCount)
-            if (bust) {
-                turnPot = 0; msg = "Bust! Lost turn pot — roll fresh!"; store.playError()
-            } else {
-                val gain = if (diceCount == 2) sum * 2 else (rolled.count { it == 1 } * 15 + rolled.count { it == 5 } * 10 + (if (rolled.groupingBy { it }.eachCount().values.any { it >= 3 }) 45 else sum))
-                turnPot += gain; msg = "Hot Roll! +$gain in pot ($turnPot total) — Roll again or Bank!"
+            if (isShutBox) {
+                remainingSum = sum
+                msg = "Rolled $sum! Slam wooden flaps totaling $sum."
                 store.playGood()
+            } else {
+                val bust = if (diceCount == 2) (1 in rolled && rolled[0] != rolled[1]) else (rolled.count { it == 1 } == 0 && rolled.count { it == 5 } == 0 && rolled.distinct().size == diceCount)
+                if (bust) {
+                    turnPot = 0; msg = "Bust! Turn pot cleared — roll again."; store.playError()
+                } else {
+                    val gain = if (diceCount == 2) sum * 2 else (rolled.count { it == 1 } * 15 + rolled.count { it == 5 } * 10 + (if (rolled.groupingBy { it }.eachCount().values.any { it >= 3 }) 45 else sum))
+                    turnPot += gain; msg = "Hot Roll! +$gain in pot ($turnPot total) — Roll or Bank!"
+                    store.playGood()
+                }
             }
         }
     }
@@ -652,46 +715,128 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
 
     Column(
         modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Level" to "Lv.$level", "Banked" to "$banked / $targetGoal", "Turn Pot" to "+$turnPot"))
+        VaultStatBar(
+            if (isShutBox) listOf("Level" to "Lv.$level", "Shut" to "${shutFlaps.size} / 9", "To Match" to "$remainingSum")
+            else listOf("Level" to "Lv.$level", "Banked" to "$banked / $targetGoal", "Turn Pot" to "+$turnPot")
+        )
         Text(msg, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
+        // Top Recessed Emerald Felt & Gold Dice Tray (zero-snap landing before flaps unlock)
+        TopDiceTrayBar(
+            playerLabel = if (isShutBox) "SHUT THE BOX • LV.$level" else "DICE ROLLER • LV.$level",
+            subtitle = if (rolling) "Tumbling ivory dice…" else if (isShutBox && remainingSum > 0) "Tap flaps summing to $remainingSum" else "Tap die to roll",
+            dieValue = dice.firstOrNull() ?: 6,
+            secondDieValue = if (dice.size >= 2) dice[1] else null,
+            rollTriggerId = rollSeq,
+            enabled = !rolling && (!isShutBox || remainingSum == 0),
+            accentColor = VaultPalette.Gold,
+            onRollClick = { rollNow() },
+            onImpactSound = { store.playWoodPieceThud() }
+        )
+
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            // Mahogany Dice Box with Green Baize Tray & 3D Hinged Wooden Number Flaps (1..9)
             Surface(
                 shape = RoundedCornerShape(26.dp),
                 color = Color(0xFF3E2311),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
                 shadowElevation = 14.dp,
-                modifier = Modifier.fillMaxWidth().height(236.dp)
+                modifier = Modifier.fillMaxWidth().height(if (isShutBox) 256.dp else 196.dp)
             ) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(10.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.radialGradient(
-                                listOf(Color(0xFF14533A), Color(0xFF0A2E20), Color(0xFF061B12))
-                            )
-                        )
-                        .border(1.5.dp, VaultPalette.Gold.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
+                        .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                        .border(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        dice.forEachIndexed { idx, face ->
-                            Real3DTumblingDie(
-                                value = face,
-                                rolling = rolling,
-                                rollSeq = rollSeq + idx * 0,
-                                accent = accent,
-                                enabled = !rolling,
-                                size = if (diceCount == 2) 96.dp else 62.dp,
-                                onRoll = { rollNow() }
+                    if (isShutBox) {
+                        // Hinged Wooden Number Flaps (1..9) stamped in Gold Foil with 3D rotationX slam!
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(76.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            for (n in 1..9) {
+                                val isShut = n in shutFlaps
+                                val flapAngle by animateFloatAsState(
+                                    targetValue = if (isShut) 78f else 0f,
+                                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                                    label = "flap_$n"
+                                )
+                                val canShut = !isShut && !rolling && remainingSum >= n
+                                Surface(
+                                    onClick = {
+                                        if (canShut) {
+                                            shutFlaps = shutFlaps + n
+                                            remainingSum -= n
+                                            store.playWoodPieceThud()
+                                            if (shutFlaps.size == 9) {
+                                                store.recordVaultWin(game, 300 + level * 40, "Box Shut Cleanly!")
+                                                level += 1; shutFlaps = emptySet(); remainingSum = 0
+                                            } else if (remainingSum == 0) {
+                                                msg = "Clean slam! Roll again to shut remaining flaps."
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (isShut) Color(0xFF2B1408) else Color(0xFF6B3216),
+                                    border = BorderStroke(
+                                        if (canShut) 1.8.dp else 1.dp,
+                                        if (canShut) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f)
+                                    ),
+                                    shadowElevation = if (isShut) 1.dp else 7.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .graphicsLayer {
+                                            rotationX = flapAngle
+                                            cameraDistance = 12f * density
+                                            alpha = if (isShut) 0.50f else 1f
+                                        }
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .background(Brush.verticalGradient(listOf(Color(0xFF8C4620), Color(0xFF5A2A10)))),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .align(Alignment.TopCenter)
+                                                .fillMaxWidth()
+                                                .height(4.dp)
+                                                .background(VaultPalette.Gold.copy(alpha = 0.65f))
+                                        )
+                                        Text("$n", fontSize = 18.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Baize Tray Sum Readout
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                if (isShutBox && remainingSum > 0) "REMAINING: $remainingSum" else "SUM: ${dice.sum()}",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black,
+                                color = VaultPalette.Gold,
+                                letterSpacing = 1.2.sp
+                            )
+                            Text(
+                                if (isShutBox) "${9 - shutFlaps.size} wooden flaps standing" else "Roll dice to beat the high mark",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFD1FAE5)
                             )
                         }
                     }
@@ -700,11 +845,28 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { rollNow() }, enabled = !rolling, modifier = Modifier.weight(1.3f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
-                Text("🎲 Toss 3D Dice", fontSize = 14.sp, fontWeight = FontWeight.Black)
+            Button(
+                onClick = { rollNow() },
+                enabled = !rolling,
+                colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
+                modifier = Modifier.weight(1.3f).height(46.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Toss 3D Dice", fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
-            OutlinedButton(onClick = { bankNow() }, enabled = turnPot > 0 && !rolling, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
-                Text("Bank +$turnPot", fontSize = 13.sp, fontWeight = FontWeight.Black)
+            if (isShutBox) {
+                OutlinedButton(
+                    onClick = { shutFlaps = emptySet(); remainingSum = 0; msg = "Flaps reset! Toss the dice." },
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Reset Box", fontSize = 13.sp, fontWeight = FontWeight.Black) }
+            } else {
+                OutlinedButton(
+                    onClick = { bankNow() },
+                    enabled = turnPot > 0 && !rolling,
+                    modifier = Modifier.weight(1f).height(46.dp),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Bank +$turnPot", fontSize = 13.sp, fontWeight = FontWeight.Black) }
             }
         }
     }

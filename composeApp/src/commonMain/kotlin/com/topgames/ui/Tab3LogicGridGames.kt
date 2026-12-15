@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -475,12 +476,12 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Black,
                                     textAlign = TextAlign.Center,
-                                    color = if (colDone) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (colDone) VaultPalette.Emerald.copy(alpha = 0.45f) else VaultPalette.Gold
                                 )
                             }
                         }
                     }
-                    // Row clues + Interactive Drag-Paintable Grid
+                    // Row clues + Interactive Drag-Paintable Editorial Grid
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(Modifier.width(46.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (r in 0 until rowsCount) {
@@ -490,17 +491,20 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                                         rowClues[r].joinToString(" "),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = if (rowDone) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (rowDone) VaultPalette.Emerald.copy(alpha = 0.45f) else VaultPalette.Gold,
                                         modifier = Modifier.padding(end = 4.dp)
                                     )
                                 }
                             }
                         }
-                        // Continuous finger-drag & tap grid
+                        // Continuous finger-drag & tap grid with 3-layer beveled cells
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFF1E2430))
+                                .padding(3.dp)
                                 .pointerInput(levelIdx, rowsCount, colsCount) {
                                     detectTapGestures { offset ->
                                         if (latestWon) return@detectTapGestures
@@ -535,28 +539,36 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                 }
                         ) {
-                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 for (r in 0 until rowsCount) {
-                                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    val majorRowPad = if (rowsCount > 5 && r == 4) 3.dp else 0.dp
+                                    Row(Modifier.fillMaxWidth().weight(1f).padding(bottom = majorRowPad), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         for (c in 0 until colsCount) {
                                             val st = cells[r][c]
+                                            val majorColPad = if (colsCount > 5 && c == 4) 3.dp else 0.dp
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight()
-                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .padding(end = majorColPad)
+                                                    .clip(RoundedCornerShape(6.dp))
                                                     .background(
-                                                        when (st) {
-                                                            1 -> VaultPalette.Violet
-                                                            2 -> MaterialTheme.colorScheme.surfaceVariant
-                                                            else -> MaterialTheme.colorScheme.background
+                                                        when {
+                                                            st == 1 && won -> Brush.verticalGradient(listOf(Color(0xFFFDE68A), VaultPalette.Gold))
+                                                            st == 1 -> Brush.verticalGradient(listOf(Color(0xFF334155), Color(0xFF0F172A)))
+                                                            st == 2 -> Brush.verticalGradient(listOf(Color(0xFFEBE4D6), Color(0xFFE0D7C5)))
+                                                            else -> Brush.verticalGradient(listOf(Color(0xFFFFFDF8), Color(0xFFF5EFE2)))
                                                         }
                                                     )
-                                                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(7.dp)),
+                                                    .border(
+                                                        1.dp,
+                                                        if (st == 1) Color.White.copy(alpha = 0.24f) else Color(0xFFCBBFA8),
+                                                        RoundedCornerShape(6.dp)
+                                                    ),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (st == 2) {
-                                                    Text("×", fontSize = 16.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                    Text("×", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color(0xFF64748B))
                                                 }
                                             }
                                         }
@@ -605,7 +617,7 @@ fun NonogramPicrossGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #25 MINESWEEPER ====================
+// ==================== #25 MINESWEEPER — 2.5D BEVELED SLATE TILES & BRUSHED GOLD FLAGS ====================
 @Composable
 fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
     val size = 8
@@ -614,8 +626,8 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
     var mines by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
     var revealed by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
     var flagged by remember(round) { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
-    var flagMode by remember(round) { mutableStateOf(false) }
-    var status by remember(round) { mutableStateOf("Tap any cell — your first tap is always safe!") }
+    var flagMode by remember { mutableStateOf(false) }
+    var status by remember(round) { mutableStateOf("Tap any beveled stone tile — your first sweep is always safe.") }
     var gameOver by remember(round) { mutableStateOf(false) }
     var won by remember(round) { mutableStateOf(false) }
 
@@ -648,8 +660,8 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 
     val numColors = listOf(
-        Color.Transparent, VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Coral,
-        VaultPalette.Indigo, VaultPalette.Gold, VaultPalette.Pink, VaultPalette.Violet, Color.White
+        Color.Transparent, Color(0xFF2563EB), Color(0xFF059669), Color(0xFFDC2626),
+        Color(0xFF4F46E5), Color(0xFFB45309), Color(0xFF0D9488), Color(0xFF1E293B), Color(0xFF64748B)
     )
 
     Column(
@@ -661,7 +673,7 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
             listOf(
                 "Mines" to "${(mineTotal - flagged.size).coerceAtLeast(0)}",
                 "Cleared" to "${revealed.size}/${size * size - mineTotal}",
-                "Tool" to if (flagMode) "Flag" else "Dig"
+                "Tool" to if (flagMode) "Flag" else "Sweep"
             )
         )
         Text(
@@ -680,12 +692,12 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
             FilterChip(
                 selected = !flagMode,
                 onClick = { store.playTap(); flagMode = false },
-                label = { Text("Dig Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("Sweep Tile", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             )
             FilterChip(
                 selected = flagMode,
                 onClick = { store.playTap(); flagMode = true },
-                label = { Text("Flag Mode", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("Gold Flag", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             )
         }
 
@@ -693,11 +705,12 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
             val side = minOf(maxWidth, maxHeight)
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF0B0E14),
+                border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                shadowElevation = 12.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     for (r in 0 until size) {
                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             for (c in 0 until size) {
@@ -706,19 +719,27 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val isMine = cell in mines
                                 val isFlag = cell in flagged
                                 val count = if (mines.isNotEmpty()) adjCount(mines, r, c) else 0
-                                val bg = when {
-                                    gameOver && isMine -> VaultPalette.Coral.copy(alpha = 0.85f)
-                                    isRev -> MaterialTheme.colorScheme.background
-                                    isFlag -> VaultPalette.Gold.copy(alpha = 0.25f)
-                                    else -> MaterialTheme.colorScheme.surfaceVariant
+                                val tileBrush = when {
+                                    gameOver && isMine -> Brush.verticalGradient(listOf(Color(0xFFEF4444), Color(0xFF991B1B)))
+                                    isRev -> Brush.verticalGradient(listOf(Color(0xFFF7F3EB), Color(0xFFECE5D6)))
+                                    isFlag -> Brush.verticalGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
+                                    else -> Brush.verticalGradient(listOf(Color(0xFF3A465C), Color(0xFF222B3B)))
                                 }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(bg)
-                                        .border(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                        .background(tileBrush)
+                                        .border(
+                                            if (!isRev && isFlag) 1.5.dp else 1.dp,
+                                            when {
+                                                !isRev && isFlag -> VaultPalette.Gold
+                                                isRev -> Color(0xFFD6CCB8)
+                                                else -> Color.White.copy(alpha = 0.24f)
+                                            },
+                                            RoundedCornerShape(6.dp)
+                                        )
                                         .clickable(enabled = !gameOver && !won) {
                                             if (flagMode) {
                                                 if (!isRev) {
@@ -737,7 +758,7 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
 
                                                 if (cell in activeMines) {
                                                     gameOver = true
-                                                    status = "Boom! Mine detonated — tap New Field to retry."
+                                                    status = "Mine detonated — tap New Minefield to retry."
                                                     store.playError()
                                                 } else {
                                                     val nextRev = floodReveal(activeMines, cell, revealed)
@@ -1324,53 +1345,68 @@ fun KakuroSumsGame(state: TopGamesUiState, store: TopGamesStore) {
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                color = Color(0xFF151B26),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 12.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Top sum header row
+                    // Top sum header row (Slate target clue badges)
                     Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(
                             Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                                .background(Color(0xFF0B0E14))
+                                .border(1.dp, VaultPalette.Gold.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("Σ", fontSize = 20.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                            Text("Σ", fontSize = 22.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
                         }
                         for (c in 0..2) {
                             val colVals = (0..2).map { r -> grid[r][c] }
-                            val colOk = colVals.all { it != 0 } && colVals.distinct().size == 3 && colVals.sum() == colTargets[c]
+                            val colSum = colVals.sum()
+                            val colOk = colVals.all { it != 0 } && colVals.distinct().size == 3 && colSum == colTargets[c]
+                            val colOver = colSum > colTargets[c]
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-                                    .background(if (colOk) VaultPalette.Emerald.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant),
+                                    .background(when { colOk -> VaultPalette.Emerald.copy(alpha = 0.25f); colOver -> VaultPalette.Coral.copy(alpha = 0.25f); else -> Color(0xFF1E293B) })
+                                    .border(1.dp, when { colOk -> VaultPalette.Emerald; colOver -> VaultPalette.Coral; else -> VaultPalette.Gold.copy(alpha = 0.35f) }, RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("↓ ${colTargets[c]}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (colOk) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface)
+                                Text("↓ ${colTargets[c]}", fontSize = 15.sp, fontWeight = FontWeight.Black, color = when { colOk -> VaultPalette.Emerald; colOver -> VaultPalette.Coral; else -> VaultPalette.Gold })
                             }
                         }
                     }
-                    // 3 playable rows
+                    // 3 playable Editorial Cream Paper rows with crosshair illumination
                     for (r in 0..2) {
                         val rowVals = grid[r]
-                        val rowOk = rowVals.all { it != 0 } && rowVals.distinct().size == 3 && rowVals.sum() == rowTargets[r]
+                        val rowSum = rowVals.sum()
+                        val rowOk = rowVals.all { it != 0 } && rowVals.distinct().size == 3 && rowSum == rowTargets[r]
+                        val rowOver = rowSum > rowTargets[r]
                         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp))
-                                    .background(if (rowOk) VaultPalette.Emerald.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant),
+                                    .background(when { rowOk -> VaultPalette.Emerald.copy(alpha = 0.25f); rowOver -> VaultPalette.Coral.copy(alpha = 0.25f); else -> Color(0xFF1E293B) })
+                                    .border(1.dp, when { rowOk -> VaultPalette.Emerald; rowOver -> VaultPalette.Coral; else -> VaultPalette.Gold.copy(alpha = 0.35f) }, RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("${rowTargets[r]} →", fontSize = 15.sp, fontWeight = FontWeight.Black, color = if (rowOk) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface)
+                                Text("${rowTargets[r]} →", fontSize = 15.sp, fontWeight = FontWeight.Black, color = when { rowOk -> VaultPalette.Emerald; rowOver -> VaultPalette.Coral; else -> VaultPalette.Gold })
                             }
                             for (c in 0..2) {
                                 val isSel = selected == (r to c)
+                                val inCross = selected.first == r || selected.second == c
                                 val v = grid[r][c]
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else MaterialTheme.colorScheme.background)
-                                        .border(if (isSel) 2.dp else 1.dp, if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
+                                        .background(
+                                            when {
+                                                isSel -> VaultPalette.Gold.copy(alpha = 0.45f)
+                                                inCross -> Color(0xFFEEE5D2)
+                                                else -> Color(0xFFFFFDF8)
+                                            }
+                                        )
+                                        .border(if (isSel) 2.2.dp else 1.dp, if (isSel) VaultPalette.Gold else Color(0xFFCBBFA8), RoundedCornerShape(10.dp))
                                         .clickable(enabled = !won && !(r == 0 && c == 0)) {
                                             store.playTap()
                                             selected = r to c
@@ -1381,7 +1417,7 @@ fun KakuroSumsGame(state: TopGamesUiState, store: TopGamesStore) {
                                         if (v == 0) "" else "$v",
                                         fontSize = 22.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = if (r == 0 && c == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                                        color = if (r == 0 && c == 0) Color(0xFF1E2430) else Color(0xFF1D4ED8)
                                     )
                                 }
                             }
@@ -1639,12 +1675,17 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
 
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF0E1420),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                shadowElevation = 12.dp
             ) {
-                Box(Modifier.fillMaxSize()) {
-                    // Numbers centered inside each cell
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.radialGradient(listOf(Color(0xFF172033), Color(0xFF0B0F1A))))
+                ) {
+                    // Luminous numbers centered inside each circuit cell
                     Column(Modifier.fillMaxSize().padding(28.dp)) {
                         for (r in 0 until n) {
                             Row(Modifier.fillMaxWidth().weight(1f)) {
@@ -1653,16 +1694,36 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
                                     val cnt = cellEdgeCount(hEdges, vEdges, r, c)
                                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                         if (cl != null) {
-                                            Text(
-                                                "$cl",
-                                                fontSize = 26.sp,
-                                                fontWeight = FontWeight.Black,
+                                            Surface(
+                                                shape = CircleShape,
                                                 color = when {
-                                                    cnt == cl -> VaultPalette.Emerald
-                                                    cnt > cl -> VaultPalette.Coral
-                                                    else -> MaterialTheme.colorScheme.onSurface
+                                                    cnt == cl -> VaultPalette.Emerald.copy(alpha = 0.22f)
+                                                    cnt > cl -> VaultPalette.Coral.copy(alpha = 0.22f)
+                                                    else -> Color(0xFF1E293B).copy(alpha = 0.70f)
+                                                },
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    when {
+                                                        cnt == cl -> VaultPalette.Emerald
+                                                        cnt > cl -> VaultPalette.Coral
+                                                        else -> VaultPalette.Gold.copy(alpha = 0.30f)
+                                                    }
+                                                ),
+                                                modifier = Modifier.size(44.dp)
+                                            ) {
+                                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        "$cl",
+                                                        fontSize = 24.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        color = when {
+                                                            cnt == cl -> VaultPalette.Emerald
+                                                            cnt > cl -> VaultPalette.Coral
+                                                            else -> Color(0xFFF8FAFC)
+                                                        }
+                                                    )
                                                 }
-                                            )
+                                            }
                                         }
                                     }
                                 }

@@ -48,42 +48,18 @@ import kotlin.random.Random
  *    3D beveled blocks/tiles, and 3D teardrop Ludo/Snakes pawns with elevation shadow.
  */
 
-// ==================== 1. REAL 3D PERSPECTIVE TUMBLING CUBE DIE ====================
+// ==================== 1. PHOTOREALISTIC GLOSSY IVORY 3D CASINO DIE ====================
 
-private data class Vec3(val x: Float, val y: Float, val z: Float)
-
-private fun rotateVec3(v: Vec3, rx: Float, ry: Float, rz: Float): Vec3 {
-    val cx = cos(rx); val sx = sin(rx)
-    val y1 = v.y * cx - v.z * sx
-    val z1 = v.y * sx + v.z * cx
-    val cy = cos(ry); val sy = sin(ry)
-    val x2 = v.x * cy + z1 * sy
-    val z2 = -v.x * sy + z1 * cy
-    val cz = cos(rz); val sz = sin(rz)
-    val x3 = x2 * cz - y1 * sz
-    val y3 = x2 * sz + y1 * cz
-    return Vec3(x3, y3, z2)
-}
-
-private fun faceTargetAngles(value: Int): Triple<Float, Float, Float> = when (value.coerceIn(1, 6)) {
-    1 -> Triple(0.42f, -0.44f, 0.06f)                      // Front (+Z) = 1
-    6 -> Triple(PI.toFloat() + 0.42f, 0.44f, 0.06f)        // Back (-Z) = 6
-    2 -> Triple(0.42f, -PI.toFloat() / 2f - 0.42f, 0.06f)  // Right (+X) = 2
-    5 -> Triple(0.42f, PI.toFloat() / 2f - 0.42f, 0.06f)   // Left (-X) = 5
-    3 -> Triple(PI.toFloat() / 2f + 0.42f, -0.44f, 0.06f)  // Top (+Y) = 3
-    else -> Triple(-PI.toFloat() / 2f + 0.42f, -0.44f, 0.06f) // Bottom (-Y) = 4
-}
-
-private fun pipCoordsForFace(value: Int): List<Pair<Float, Float>> = when (value) {
+private fun pipCoordsForFace(value: Int): List<Pair<Float, Float>> = when (value.coerceIn(1, 6)) {
     1 -> listOf(0f to 0f)
     2 -> listOf(-0.46f to -0.46f, 0.46f to 0.46f)
     3 -> listOf(-0.48f to -0.48f, 0f to 0f, 0.48f to 0.48f)
     4 -> listOf(-0.46f to -0.46f, 0.46f to -0.46f, -0.46f to 0.46f, 0.46f to 0.46f)
     5 -> listOf(-0.48f to -0.48f, 0.48f to -0.48f, 0f to 0f, -0.48f to 0.48f, 0.48f to 0.48f)
     else -> listOf(
-        -0.46f to -0.52f, 0.46f to -0.52f,
+        -0.46f to -0.50f, 0.46f to -0.50f,
         -0.46f to 0f, 0.46f to 0f,
-        -0.46f to 0.52f, 0.46f to 0.52f
+        -0.46f to 0.50f, 0.46f to 0.50f
     )
 }
 
@@ -97,171 +73,13 @@ fun Real3DTumblingDie(
     size: Dp = 74.dp,
     onRoll: () -> Unit
 ) {
-    val anim = remember { Animatable(1f) }
-    var startAngles by remember { mutableStateOf(faceTargetAngles(value)) }
-    var targetAngles by remember { mutableStateOf(faceTargetAngles(value)) }
-
-    LaunchedEffect(rollSeq) {
-        if (rollSeq > 0) {
-            val (tx, ty, tz) = faceTargetAngles(value)
-            val spinsX = (2 + (rollSeq % 2)) * (2f * PI.toFloat())
-            val spinsY = (2 + ((rollSeq + 1) % 2)) * (2f * PI.toFloat())
-            val spinsZ = (1 + (rollSeq % 2)) * (2f * PI.toFloat())
-            startAngles = Triple(tx - spinsX, ty - spinsY, tz - spinsZ)
-            targetAngles = Triple(tx, ty, tz)
-            anim.snapTo(0f)
-            anim.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
-        }
-    }
-
-    val p = anim.value
-    val rx = startAngles.first + (targetAngles.first - startAngles.first) * p
-    val ry = startAngles.second + (targetAngles.second - startAngles.second) * p
-    val rz = startAngles.third + (targetAngles.third - startAngles.third) * p
-
-    // Realistic double-bounce vertical arc during roll (high toss -> bounce 1 -> settle)
-    val heightLift = if (p < 0.999f) {
-        when {
-            p < 0.60f -> sin((p / 0.60f) * PI.toFloat()) * 0.24f
-            p < 0.85f -> sin(((p - 0.60f) / 0.25f) * PI.toFloat()) * 0.09f
-            else -> sin(((p - 0.85f) / 0.15f) * PI.toFloat()) * 0.03f
-        }
-    } else 0f
-
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clickable(
-                enabled = enabled && !rolling,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onRoll
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-            val cx = w / 2f
-            val baseCy = h * 0.54f
-            val cy = baseCy - heightLift * h
-            val cubeScale = minOf(w, h) * 0.305f
-            val camDist = 4.6f
-
-            // Dynamic soft oval ground shadow (shrinks and softens when cube flies upward)
-            val shadowScale = (1f - heightLift * 1.45f).coerceIn(0.45f, 1f)
-            drawOval(
-                color = Color.Black.copy(alpha = 0.40f * shadowScale),
-                topLeft = Offset(cx - cubeScale * 1.18f * shadowScale, h * 0.77f),
-                size = Size(cubeScale * 2.36f * shadowScale, cubeScale * 0.52f * shadowScale)
-            )
-            // Subtle active turn glow halo beneath die tray
-            if (enabled && !rolling) {
-                drawOval(
-                    color = accent.copy(alpha = 0.32f),
-                    topLeft = Offset(cx - cubeScale * 1.38f, h * 0.73f),
-                    size = Size(cubeScale * 2.76f, cubeScale * 0.68f),
-                    style = Stroke(2.4f)
-                )
-            }
-
-            // 6 cube faces: (faceValue, normal, uAxis, vAxis)
-            data class CubeFace(val num: Int, val n: Vec3, val u: Vec3, val v: Vec3)
-            val faces = listOf(
-                CubeFace(1, Vec3(0f, 0f, 1f), Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f)),
-                CubeFace(6, Vec3(0f, 0f, -1f), Vec3(-1f, 0f, 0f), Vec3(0f, 1f, 0f)),
-                CubeFace(2, Vec3(1f, 0f, 0f), Vec3(0f, 0f, -1f), Vec3(0f, 1f, 0f)),
-                CubeFace(5, Vec3(-1f, 0f, 0f), Vec3(0f, 0f, 1f), Vec3(0f, 1f, 0f)),
-                CubeFace(3, Vec3(0f, -1f, 0f), Vec3(1f, 0f, 0f), Vec3(0f, 0f, 1f)),
-                CubeFace(4, Vec3(0f, 1f, 0f), Vec3(1f, 0f, 0f), Vec3(0f, 0f, -1f))
-            )
-
-            fun project(pt: Vec3): Offset {
-                val f = camDist / (camDist - pt.z)
-                return Offset(cx + pt.x * cubeScale * f, cy + pt.y * cubeScale * f)
-            }
-
-            fun roundedQuadPath(pts: List<Offset>, cornerFrac: Float = 0.22f): Path {
-                val path = Path()
-                for (i in 0..3) {
-                    val prev = pts[(i + 3) % 4]
-                    val curr = pts[i]
-                    val next = pts[(i + 1) % 4]
-                    val pIn = Offset(curr.x + (prev.x - curr.x) * cornerFrac, curr.y + (prev.y - curr.y) * cornerFrac)
-                    val pOut = Offset(curr.x + (next.x - curr.x) * cornerFrac, curr.y + (next.y - curr.y) * cornerFrac)
-                    if (i == 0) path.moveTo(pIn.x, pIn.y) else path.lineTo(pIn.x, pIn.y)
-                    path.quadraticTo(curr.x, curr.y, pOut.x, pOut.y)
-                }
-                path.close()
-                return path
-            }
-
-            // Warm overhead studio key light
-            val light = Vec3(-0.36f, -0.58f, 0.73f)
-
-            // Under-chassis dark rounded silhouette so chamfered corners fuse smoothly into a real 3D rounded cube
-            drawCircle(
-                color = Color(0xFFD6CEBE),
-                radius = cubeScale * 1.12f,
-                center = Offset(cx, cy)
-            )
-
-            val visibleFaces = faces.mapNotNull { face ->
-                val rn = rotateVec3(face.n, rx, ry, rz)
-                if (rn.z <= -0.02f) null
-                else Triple(face, rn, rn.z)
-            }.sortedBy { it.third }
-
-            visibleFaces.forEach { (face, rn, _) ->
-                val corners3D = listOf(
-                    Vec3(face.n.x - face.u.x - face.v.x, face.n.y - face.u.y - face.v.y, face.n.z - face.u.z - face.v.z),
-                    Vec3(face.n.x + face.u.x - face.v.x, face.n.y + face.u.y - face.v.y, face.n.z + face.u.z - face.v.z),
-                    Vec3(face.n.x + face.u.x + face.v.x, face.n.y + face.u.y + face.v.y, face.n.z + face.u.z + face.v.z),
-                    Vec3(face.n.x - face.u.x + face.v.x, face.n.y - face.u.y + face.v.y, face.n.z - face.u.z + face.v.z)
-                ).map { project(rotateVec3(it, rx, ry, rz)) }
-
-                val path = roundedQuadPath(corners3D, cornerFrac = 0.24f)
-
-                // Physically-inspired warm polished ivory shading + subtle specular sheen
-                val dot = (rn.x * light.x + rn.y * light.y + rn.z * light.z).coerceIn(0f, 1f)
-                val shade = 0.74f + dot * 0.26f
-                val ivory = Color(
-                    red = (0.995f * shade).coerceIn(0f, 1f),
-                    green = (0.980f * shade).coerceIn(0f, 1f),
-                    blue = (0.942f * shade).coerceIn(0f, 1f),
-                    alpha = 1f
-                )
-                drawPath(path, color = ivory)
-                drawPath(path, color = Color(0xFFB8AA92).copy(alpha = 0.65f), style = Stroke(width = 1.6f))
-
-                // Subtle recessed circular sheen on front-facing ivory surface
-                val faceCenter = project(rotateVec3(face.n, rx, ry, rz))
-                if (rn.z > 0.35f) {
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.22f * rn.z),
-                        radius = cubeScale * 0.62f * rn.z,
-                        center = Offset(faceCenter.x - cubeScale * 0.14f, faceCenter.y - cubeScale * 0.14f)
-                    )
-                }
-
-                // Recessed glossy 3D pips projected directly onto this rounded cube face
-                val pipColor = if (face.num == 1 || face.num == 6) Color(0xFFDC2626) else Color(0xFF111827)
-                val pipR = (cubeScale * (if (face.num == 1) 0.23f else 0.175f) * (0.68f + 0.32f * rn.z.coerceIn(0f, 1f))).coerceAtLeast(2.3f)
-                pipCoordsForFace(face.num).forEach { (pu, pv) ->
-                    val pt3 = Vec3(
-                        face.n.x + face.u.x * pu + face.v.x * pv,
-                        face.n.y + face.u.y * pu + face.v.y * pv,
-                        face.n.z + face.u.z * pu + face.v.z * pv
-                    )
-                    val pp = project(rotateVec3(pt3, rx, ry, rz))
-                    // Soft recess shadow rim + glossy pip + white specular pinpoint
-                    drawCircle(Color.Black.copy(alpha = 0.26f), radius = pipR * 1.12f, center = Offset(pp.x + 0.7f, pp.y + 1.0f))
-                    drawCircle(pipColor, radius = pipR, center = pp)
-                    drawCircle(Color.White.copy(alpha = 0.48f), radius = pipR * 0.34f, center = Offset(pp.x - pipR * 0.28f, pp.y - pipR * 0.28f))
-                }
-            }
-        }
-    }
+    PhysicsLockedPremiumDie3D(
+        targetValue = value,
+        rollTriggerId = rollSeq,
+        enabled = enabled && !rolling,
+        onRollRequest = onRoll,
+        dieSize = (size * 0.78f).coerceAtLeast(42.dp)
+    )
 }
 
 // ==================== 2. 60FPS PARTICLE BURST & FLOATING SCORE POPUP ENGINE ====================

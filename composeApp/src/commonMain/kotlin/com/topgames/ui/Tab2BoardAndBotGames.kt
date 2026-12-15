@@ -640,8 +640,8 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
         VaultStatBar(
             listOf(
                 (if (vsBot) "You" else "P1 Ivory") to "$myCount",
-                (if (vsBot) "Bot" else "P2 Red") to "$oppCount",
-                "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1 Ivory") else (if (vsBot) "Bot…" else "P2 Red")
+                (if (vsBot) "AI" else "P2 Red") to "$oppCount",
+                "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1 Ivory") else (if (vsBot) "AI…" else "P2 Red")
             )
         )
         Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -652,66 +652,100 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF3E2311),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
                 shadowElevation = 14.dp
             ) {
-                Column(Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(12.dp))) {
-                    for (r in 0..7) {
-                        Row(Modifier.fillMaxWidth().weight(1f)) {
-                            for (c in 0..7) {
-                                val p = board[r][c]
-                                val dark = (r + c) % 2 == 1
-                                val moveHit = selMoves.firstOrNull { it.tr == r && it.tc == c }
-                                val isSel = selected == (r to c)
-                                val canTap = !finished && (playerTurn || !vsBot)
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f).fillMaxHeight()
-                                        .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.65f) else if (dark) Color(0xFF5D3418) else Color(0xFFF3E2C7))
-                                        .clickable(enabled = canTap) {
-                                            if (moveHit != null) {
-                                                board = applyCMove(board, moveHit)
-                                                selected = null
-                                                playerTurn = !playerTurn
-                                                store.playClack()
-                                                if (!vsBot) {
-                                                    status = if (playerTurn) "Player 1 (Ivory) to move" else "Player 2 (Crimson) to move"
+                Box(Modifier.fillMaxSize()) {
+                    // Brass corner brackets
+                    Canvas(Modifier.fillMaxSize()) {
+                        val b = 18f
+                        val gold = VaultPalette.Gold
+                        drawLine(gold, Offset(4f, 4f), Offset(4f + b, 4f), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(4f, 4f), Offset(4f, 4f + b), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(size.width - 4f, 4f), Offset(size.width - 4f - b, 4f), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(size.width - 4f, 4f), Offset(size.width - 4f, 4f + b), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(4f, size.height - 4f), Offset(4f + b, size.height - 4f), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(4f, size.height - 4f), Offset(4f, size.height - 4f - b), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f - b, size.height - 4f), 3.5f, StrokeCap.Round)
+                        drawLine(gold, Offset(size.width - 4f, size.height - 4f), Offset(size.width - 4f, size.height - 4f - b), 3.5f, StrokeCap.Round)
+                    }
+                    Column(Modifier.fillMaxSize().padding(7.dp).clip(RoundedCornerShape(11.dp))) {
+                        for (r in 0..7) {
+                            Row(Modifier.fillMaxWidth().weight(1f)) {
+                                for (c in 0..7) {
+                                    val p = board[r][c]
+                                    val dark = (r + c) % 2 == 1
+                                    val moveHit = selMoves.firstOrNull { it.tr == r && it.tc == c }
+                                    val isSel = selected == (r to c)
+                                    val canTap = !finished && (playerTurn || !vsBot)
+                                    val liftScale by animateFloatAsState(
+                                        targetValue = if (isSel) 1.14f else 1.0f,
+                                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+                                        label = "checkerLift"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f).fillMaxHeight()
+                                            .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.55f) else if (dark) Color(0xFF5D3418) else Color(0xFFF3E2C7))
+                                            .clickable(enabled = canTap) {
+                                                if (moveHit != null) {
+                                                    board = applyCMove(board, moveHit)
+                                                    selected = null
+                                                    playerTurn = !playerTurn
+                                                    store.playClack()
+                                                    if (!vsBot) {
+                                                        status = if (playerTurn) "Player 1 (Ivory) to move" else "Player 2 (Crimson) to move"
+                                                    }
+                                                } else {
+                                                    val isOwn = if (playerTurn) (p == 1 || p == 2) else (p == 3 || p == 4)
+                                                    if (isOwn) {
+                                                        selected = r to c; store.playTap()
+                                                    }
                                                 }
-                                            } else {
-                                                val isOwn = if (playerTurn) (p == 1 || p == 2) else (p == 3 || p == 4)
-                                                if (isOwn) {
-                                                    selected = r to c; store.playTap()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (p != 0) {
+                                            val isIvory = p == 1 || p == 2
+                                            val isKing = p == 2 || p == 4
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = if (isIvory) Color(0xFFF8FAFC) else Color(0xFF991B1B),
+                                                border = BorderStroke(if (isKing || isSel) 2.2.dp else 1.4.dp, if (isKing || isSel) VaultPalette.Gold else Color.White.copy(alpha = 0.24f)),
+                                                shadowElevation = if (isSel) 12.dp else 6.dp,
+                                                modifier = Modifier
+                                                    .fillMaxSize(0.80f)
+                                                    .graphicsLayer {
+                                                        scaleX = liftScale
+                                                        scaleY = liftScale
+                                                        translationY = if (isSel) -5f else 0f
+                                                    }
+                                            ) {
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .background(
+                                                            if (isIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1E8D6), Color(0xFFBCA88A)))
+                                                            else Brush.radialGradient(listOf(Color(0xFFF87171), Color(0xFFB91C1C), Color(0xFF5A0F1B)))
+                                                        )
+                                                        .padding(3.5.dp)
+                                                        .border(1.2.dp, if (isIvory) Color(0x44475569) else Color(0x55FFFFFF), CircleShape)
+                                                        .padding(3.dp)
+                                                        .border(0.8.dp, if (isIvory) Color(0x33475569) else Color(0x44FFFFFF), CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (isKing) Text("♛", fontSize = 15.sp, color = VaultPalette.Gold, fontWeight = FontWeight.Black)
                                                 }
                                             }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (p != 0) {
-                                        val isIvory = p == 1 || p == 2
-                                        val isKing = p == 2 || p == 4
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isIvory) Color(0xFFF8FAFC) else Color(0xFFDC2626),
-                                            border = BorderStroke(2.dp, if (isKing || isSel) VaultPalette.Gold else Color(0x66000000)),
-                                            shadowElevation = if (isSel) 10.dp else 6.dp,
-                                            modifier = Modifier.fillMaxSize(0.80f).weightedBoardPiece(lifted = isSel)
-                                        ) {
+                                        } else if (moveHit != null) {
                                             Box(
                                                 Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        if (isIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)))
-                                                        else Brush.radialGradient(listOf(Color(0xFFFCA5A5), Color(0xFFDC2626), Color(0xFF7F1D1D)))
-                                                    )
-                                                    .padding(4.dp)
-                                                    .border(1.2.dp, if (isIvory) Color(0x44475569) else Color(0x55FFFFFF), CircleShape),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (isKing) Text("♛", fontSize = 15.sp, color = VaultPalette.Gold, fontWeight = FontWeight.Black)
-                                            }
+                                                    .size(if (moveHit.capR != null) 20.dp else 14.dp)
+                                                    .clip(CircleShape)
+                                                    .background(VaultPalette.Emerald.copy(alpha = 0.88f))
+                                                    .border(2.dp, Color.White, CircleShape)
+                                            )
                                         }
-                                    } else if (moveHit != null) {
-                                        Box(Modifier.size(15.dp).clip(CircleShape).background(VaultPalette.Emerald).border(2.dp, Color.White, CircleShape))
                                     }
                                 }
                             }
@@ -732,14 +766,15 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #13 REVERSI / OTHELLO (VS THINKING BOT & 2P PASS & PLAY) ====================
+// ==================== #13 REVERSI / OTHELLO (3D ROTATION-Y CASCADING FLIP WAVE + 2P PASS) ====================
 @Composable
 fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
     var vsBot by remember { mutableStateOf(true) }
     var board by remember { mutableStateOf(ReversiEngine.initialBoard()) }
-    var playerTurn by remember { mutableStateOf(true) } // true = Player 1 (Dark), false = Bot / Player 2 (White)
-    var status by remember { mutableStateOf("Your move (Dark). Tap any gold dot to flip opponent discs!") }
+    var playerTurn by remember { mutableStateOf(true) } // true = Player 1 (Obsidian), false = AI / Player 2 (Ivory)
+    var status by remember { mutableStateOf("Your move (Obsidian). Tap any gold dot to flip discs!") }
     var finished by remember { mutableStateOf(false) }
+    var lastMoveOrigin by remember { mutableStateOf(3 to 3) }
 
     val valid = remember(board, playerTurn) { ReversiEngine.validMoves(board, if (playerTurn) 1 else 2) }
     val p1 = board.sumOf { row -> row.count { it == 1 } }
@@ -753,12 +788,12 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             finished = true
             when {
                 p1 > p2 -> {
-                    status = if (vsBot) "You Win Reversi $p1 – $p2!" else "Player 1 (Dark) Wins $p1 – $p2!"
+                    status = if (vsBot) "You Win Reversi $p1 – $p2!" else "Player 1 (Obsidian) Wins $p1 – $p2!"
                     store.recordWin(GameId.REVERSI_BOT, p1 * 10, status)
                 }
                 p2 > p1 -> {
-                    status = if (vsBot) "Thinking Bot Wins $p2 – $p1!" else "Player 2 (White) Wins $p2 – $p1!"
-                    if (vsBot) store.recordLoss(GameId.REVERSI_BOT, "Thinking Bot Wins Reversi!", "Final discs: Bot $p2 – You $p1. Try locking the corners!")
+                    status = if (vsBot) "AI Opponent Wins $p2 – $p1!" else "Player 2 (Ivory) Wins $p2 – $p1!"
+                    if (vsBot) store.recordLoss(GameId.REVERSI_BOT, "AI Opponent Wins Reversi!", "Final discs: AI $p2 – You $p1. Try locking the corners!")
                     else store.recordWin(GameId.REVERSI_BOT, p2 * 10, status)
                 }
                 else -> {
@@ -769,7 +804,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             return@LaunchedEffect
         }
         if (playerTurn && m1.isEmpty()) {
-            status = if (vsBot) "No legal moves — passing to Bot…" else "Player 1 has no moves — Player 2's turn!"
+            status = if (vsBot) "No legal moves — passing to AI…" else "Player 1 has no moves — Player 2's turn!"
             delay(400L); playerTurn = false
         } else if (!playerTurn && !vsBot && m2.isEmpty()) {
             status = "Player 2 has no moves — Player 1's turn!"
@@ -778,10 +813,11 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             delay(280L)
             val pick = ReversiEngine.bestBotMove(board)
             if (pick != null) {
+                lastMoveOrigin = pick
                 board = ReversiEngine.applyMove(board, pick.first, pick.second, 2)
                 store.playClack()
-                status = "Bot played (${pick.first + 1}, ${pick.second + 1}). Your turn!"
-            } else status = "Bot passes — your turn!"
+                status = "AI played (${pick.first + 1}, ${pick.second + 1}). Your turn!"
+            } else status = "AI passes — your turn!"
             playerTurn = true
         }
     }
@@ -793,14 +829,14 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                onClick = { vsBot = true; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "Your move (Dark) vs Thinking Bot!" },
+                onClick = { vsBot = true; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "Your move (Obsidian) vs AI Opponent!" },
                 shape = CircleShape,
                 color = if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (vsBot) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
                 modifier = Modifier.weight(1f).height(34.dp)
-            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs Thinking Bot", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) } }
+            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("vs AI Opponent", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (vsBot) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false) } }
             Surface(
-                onClick = { vsBot = false; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "2P Pass & Play — Player 1 (Dark) starts!" },
+                onClick = { vsBot = false; board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = "2P Pass & Play — Player 1 (Obsidian) starts!" },
                 shape = CircleShape,
                 color = if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, if (!vsBot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
@@ -810,9 +846,9 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
 
         VaultStatBar(
             listOf(
-                (if (vsBot) "You (Dark)" else "P1 (Dark)") to "$p1",
-                (if (vsBot) "Bot (White)" else "P2 (White)") to "$p2",
-                "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1 Dark") else (if (vsBot) "Bot…" else "P2 White")
+                (if (vsBot) "You (Obsidian)" else "P1 (Obsidian)") to "$p1",
+                (if (vsBot) "AI (Ivory)" else "P2 (Ivory)") to "$p2",
+                "Turn" to if (playerTurn) (if (vsBot) "Yours" else "P1") else (if (vsBot) "AI…" else "P2")
             )
         )
         Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -823,7 +859,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFF3E2311),
-                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.68f)),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
                 shadowElevation = 14.dp
             ) {
                 Column(
@@ -831,7 +867,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                         .fillMaxSize()
                         .padding(6.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF053D2C))
+                        .background(Color(0xFF062C20))
                         .padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(2.5.dp)
                 ) {
@@ -841,42 +877,71 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                 val cell = board[r][c]
                                 val humanCanPlay = !finished && (playerTurn || !vsBot)
                                 val isValid = humanCanPlay && (r to c) in valid
+                                val distFromOrigin = maxOf(abs(r - lastMoveOrigin.first), abs(c - lastMoveOrigin.second))
+                                val flipDeg by animateFloatAsState(
+                                    targetValue = if (cell == 2) 180f else 0f,
+                                    animationSpec = tween(durationMillis = 320, delayMillis = (distFromOrigin * 45).coerceAtMost(280), easing = FastOutSlowInEasing),
+                                    label = "reversiFlip_${r}_$c"
+                                )
+                                val showIvory = flipDeg > 90f
+
                                 Box(
                                     modifier = Modifier
                                         .weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(5.dp))
-                                        .background(Brush.radialGradient(listOf(Color(0xFF0A8761), Color(0xFF046648))))
+                                        .background(Brush.radialGradient(listOf(Color(0xFF0E6E4E), Color(0xFF074934))))
                                         .clickable(enabled = isValid) {
                                             val token = if (playerTurn) 1 else 2
+                                            lastMoveOrigin = r to c
                                             board = ReversiEngine.applyMove(board, r, c, token)
                                             playerTurn = !playerTurn
                                             store.playClack()
                                             if (!vsBot) {
-                                                status = if (playerTurn) "Player 1 (Dark) to move" else "Player 2 (White) to move"
+                                                status = if (playerTurn) "Player 1 (Obsidian) to move" else "Player 2 (Ivory) to move"
                                             }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    when (cell) {
-                                        1 -> Surface(
+                                    // Recessed circular disc well
+                                    Box(
+                                        Modifier
+                                            .fillMaxSize(0.86f)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.14f))
+                                            .border(0.6.dp, Color.White.copy(alpha = 0.08f), CircleShape)
+                                    )
+                                    if (cell != 0) {
+                                        Surface(
                                             shape = CircleShape,
-                                            color = Color(0xFF0F172A),
-                                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.25f)),
-                                            shadowElevation = 6.dp,
-                                            modifier = Modifier.fillMaxSize(0.82f)
+                                            color = if (showIvory) Color(0xFFFFFDF7) else Color(0xFF0F172A),
+                                            border = BorderStroke(1.6.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+                                            shadowElevation = 7.dp,
+                                            modifier = Modifier
+                                                .fillMaxSize(0.82f)
+                                                .graphicsLayer {
+                                                    rotationY = flipDeg
+                                                    cameraDistance = 12f * density
+                                                }
                                         ) {
-                                            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF111827), Color(0xFF05070C)))))
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .background(
+                                                        if (showIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD), Color(0xFFC2B79E)))
+                                                        else Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF131A26), Color(0xFF05070C)))
+                                                    )
+                                                    .padding(3.dp)
+                                                    .border(0.9.dp, Color.White.copy(alpha = if (showIvory) 0.55f else 0.22f), CircleShape)
+                                            )
                                         }
-                                        2 -> Surface(
-                                            shape = CircleShape,
-                                            color = Color(0xFFF8FAFC),
-                                            border = BorderStroke(1.5.dp, Color(0xFF94A3B8)),
-                                            shadowElevation = 6.dp,
-                                            modifier = Modifier.fillMaxSize(0.82f)
-                                        ) {
-                                            Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF94A3B8)))))
-                                        }
-                                        else -> if (isValid) Box(Modifier.size(12.dp).clip(CircleShape).background(VaultPalette.Gold.copy(alpha = 0.85f)).border(1.5.dp, Color.White, CircleShape))
+                                    } else if (isValid) {
+                                        Box(
+                                            Modifier
+                                                .size(12.dp)
+                                                .clip(CircleShape)
+                                                .background(VaultPalette.Gold.copy(alpha = 0.88f))
+                                                .border(1.5.dp, Color.White, CircleShape)
+                                        )
                                     }
                                 }
                             }
@@ -886,7 +951,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
         Button(
-            onClick = { board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = if (vsBot) "Fresh Reversi match!" else "2P Match — Player 1 (Dark) starts!" },
+            onClick = { board = ReversiEngine.initialBoard(); playerTurn = true; finished = false; status = if (vsBot) "Fresh Reversi match!" else "2P Match — Player 1 (Obsidian) starts!" },
             modifier = Modifier.fillMaxWidth().height(40.dp),
             shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(0.dp)
@@ -1092,42 +1157,104 @@ fun DotsAndBoxesGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("You" to "$s1", "Bot" to "$s2", "Turn" to if (s1 + s2 == 9) "Finished" else if (p1Turn) "Yours" else "Bot…"))
+        VaultStatBar(listOf("You" to "$s1", "AI" to "$s2", "Turn" to if (s1 + s2 == 9) "Finished" else if (p1Turn) "Yours" else "AI…"))
         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                for (r in 0..3) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        for (c in 0..3) {
-                            Box(Modifier.size(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
-                            if (c < 3) {
-                                val owner = hEdges[r][c]
-                                Box(
-                                    modifier = Modifier.width(68.dp).height(14.dp).clickable(enabled = p1Turn && owner == 0) { claimEdge(true, r, c, 1) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(Modifier.fillMaxWidth().height(if (owner != 0) 6.dp else 3.dp).clip(CircleShape).background(when (owner) { 1 -> VaultPalette.Indigo; 2 -> VaultPalette.Coral; else -> MaterialTheme.colorScheme.outline }))
+            // Editorial Cream Paper (#F7F3EB) Board with Walnut & Brushed Gold Trim
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF3E2311),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+                shadowElevation = 12.dp
+            ) {
+                Box(
+                    Modifier
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFF7F3EB))
+                        .border(1.dp, Color(0xFFD6CCB8), RoundedCornerShape(16.dp))
+                        .padding(18.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        for (r in 0..3) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                for (c in 0..3) {
+                                    // 3-Layer Brushed Brass Anchor Peg
+                                    Box(
+                                        Modifier
+                                            .size(16.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.radialGradient(listOf(Color(0xFFFDE68A), VaultPalette.Gold, Color(0xFF92400E))))
+                                            .border(1.2.dp, Color(0xFF451A03), CircleShape)
+                                    )
+                                    if (c < 3) {
+                                        val owner = hEdges[r][c]
+                                        Box(
+                                            modifier = Modifier.width(66.dp).height(16.dp).clickable(enabled = p1Turn && owner == 0) { claimEdge(true, r, c, 1) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(if (owner != 0) 7.dp else 3.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        when (owner) {
+                                                            1 -> VaultPalette.Emerald
+                                                            2 -> VaultPalette.Coral
+                                                            else -> Color(0xFFD1C7B3)
+                                                        }
+                                                    )
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                        }
-                    }
-                    if (r < 3) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            for (c in 0..3) {
-                                val owner = vEdges[r][c]
-                                Box(
-                                    modifier = Modifier.width(14.dp).height(68.dp).clickable(enabled = p1Turn && owner == 0) { claimEdge(false, r, c, 1) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(Modifier.fillMaxHeight().width(if (owner != 0) 6.dp else 3.dp).clip(CircleShape).background(when (owner) { 1 -> VaultPalette.Indigo; 2 -> VaultPalette.Coral; else -> MaterialTheme.colorScheme.outline }))
-                                }
-                                if (c < 3) {
-                                    val bOwner = boxes[r][c]
-                                    Box(
-                                        modifier = Modifier.size(68.dp).padding(4.dp).clip(RoundedCornerShape(10.dp))
-                                            .background(when (bOwner) { 1 -> VaultPalette.Indigo.copy(alpha = 0.28f); 2 -> VaultPalette.Coral.copy(alpha = 0.28f); else -> Color.Transparent }),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (bOwner != 0) Text(if (bOwner == 1) "YOU" else "BOT", fontSize = 11.sp, fontWeight = FontWeight.Black, color = if (bOwner == 1) VaultPalette.Indigo else VaultPalette.Coral)
+                            if (r < 3) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    for (c in 0..3) {
+                                        val owner = vEdges[r][c]
+                                        Box(
+                                            modifier = Modifier.width(16.dp).height(66.dp).clickable(enabled = p1Turn && owner == 0) { claimEdge(false, r, c, 1) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .width(if (owner != 0) 7.dp else 3.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        when (owner) {
+                                                            1 -> VaultPalette.Emerald
+                                                            2 -> VaultPalette.Coral
+                                                            else -> Color(0xFFD1C7B3)
+                                                        }
+                                                    )
+                                            )
+                                        }
+                                        if (c < 3) {
+                                            val bOwner = boxes[r][c]
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(66.dp)
+                                                    .padding(4.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        when (bOwner) {
+                                                            1 -> VaultPalette.Emerald.copy(alpha = 0.24f)
+                                                            2 -> VaultPalette.Coral.copy(alpha = 0.24f)
+                                                            else -> Color.Transparent
+                                                        }
+                                                    )
+                                                    .border(
+                                                        if (bOwner != 0) 1.dp else 0.dp,
+                                                        if (bOwner == 1) VaultPalette.Emerald.copy(alpha = 0.55f) else if (bOwner == 2) VaultPalette.Coral.copy(alpha = 0.55f) else Color.Transparent,
+                                                        RoundedCornerShape(10.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (bOwner != 0) Text(if (bOwner == 1) "YOU" else "AI", fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (bOwner == 1) Color(0xFF047857) else Color(0xFFB91C1C))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1142,132 +1269,230 @@ fun DotsAndBoxesGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #16 MANCALA (KALAH) VS BOT ====================
+// ==================== #16 MANCALA (KALAH) — ROSEWOOD BOARD, AGATE PEBBLES & SOWING ARC ====================
 @Composable
 fun MancalaKalahGame(state: TopGamesUiState, store: TopGamesStore) {
-    // Indices 0..5 = Player pits, 6 = Player store, 7..12 = Bot pits, 13 = Bot store
+    val scope = rememberCoroutineScope()
+    // Indices 0..5 = Player pits, 6 = Player store, 7..12 = AI pits, 13 = AI store
     var pits by remember { mutableStateOf(listOf(4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0)) }
     var p1Turn by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("Tap one of your bottom wooden pits to sow seeds counter-clockwise!") }
+    var sowing by remember { mutableStateOf(false) }
+    var activeSowPit by remember { mutableStateOf<Int?>(null) }
+    var status by remember { mutableStateOf("Tap any lower wooden bowl to sow glass pebbles counter-clockwise.") }
 
-    fun sow(startIdx: Int, isPlayer: Boolean) {
-        val next = pits.toMutableList()
-        var seeds = next[startIdx]
-        if (seeds <= 0) return
-        next[startIdx] = 0
-        var idx = startIdx
-        val skipStore = if (isPlayer) 13 else 6
-        val myStore = if (isPlayer) 6 else 13
-        while (seeds > 0) {
-            idx = (idx + 1) % 14
-            if (idx == skipStore) continue
-            next[idx] += 1; seeds -= 1
-        }
-        val extraTurn = idx == myStore
-        // Opposite pit capture
-        val landedMine = if (isPlayer) idx in 0..5 else idx in 7..12
-        if (landedMine && next[idx] == 1) {
-            val opp = 12 - idx
-            if (next[opp] > 0) {
-                next[myStore] += next[opp] + 1
-                next[opp] = 0; next[idx] = 0
-                store.playGood()
-            }
-        }
-        // End-of-game sweep
-        if ((0..5).all { next[it] == 0 } || (7..12).all { next[it] == 0 }) {
-            for (i in 0..5) { next[6] += next[i]; next[i] = 0 }
-            for (i in 7..12) { next[13] += next[i]; next[i] = 0 }
-            pits = next
-            status = when {
-                next[6] > next[13] -> "You Win Mancala ${next[6]} – ${next[13]}!"
-                next[13] > next[6] -> "Bot Wins ${next[13]} – ${next[6]}!"
-                else -> "Mancala Draw ${next[6]} – ${next[13]}!"
-            }
-            when {
-                next[6] > next[13] -> store.recordWin(GameId.MANCALA_KALAH, next[6] * 10, "Mancala Victory!")
-                next[13] > next[6] -> store.recordLoss(GameId.MANCALA_KALAH, "Bot Wins Mancala ${next[13]} – ${next[6]}!")
-                else -> store.recordDraw(GameId.MANCALA_KALAH, "Mancala Draw!")
-            }
-            return
-        }
-        pits = next
-        if (!extraTurn) p1Turn = !p1Turn
-        status = if (extraTurn) (if (isPlayer) "Bonus Turn! Landed in your store!" else "Bot earned a bonus turn!")
-        else if (p1Turn) "Your turn!" else "Bot sowing seeds…"
-        store.playClack()
+    val pebblePalette = remember {
+        listOf(
+            Color(0xFF38BDF8), Color(0xFF10B981), Color(0xFFF59E0B),
+            Color(0xFFEF4444), Color(0xFFA855F7), Color(0xFFFDE047), Color(0xFFEC4899)
+        )
     }
 
-    LaunchedEffect(pits, p1Turn) {
-        if (!p1Turn && (7..12).any { pits[it] > 0 }) {
-            delay(320L)
+    fun sowAnimated(startIdx: Int, isPlayer: Boolean) {
+        if (sowing) return
+        val initialSeeds = pits[startIdx]
+        if (initialSeeds <= 0) return
+        sowing = true
+        scope.launch {
+            val next = pits.toMutableList()
+            var seeds = next[startIdx]
+            next[startIdx] = 0
+            pits = next.toList()
+            var idx = startIdx
+            val skipStore = if (isPlayer) 13 else 6
+            val myStore = if (isPlayer) 6 else 13
+            while (seeds > 0) {
+                idx = (idx + 1) % 14
+                if (idx == skipStore) continue
+                activeSowPit = idx
+                next[idx] += 1
+                seeds -= 1
+                pits = next.toList()
+                store.playTap()
+                delay(85L)
+            }
+            activeSowPit = null
+            val extraTurn = idx == myStore
+            val landedMine = if (isPlayer) idx in 0..5 else idx in 7..12
+            if (landedMine && next[idx] == 1) {
+                val opp = 12 - idx
+                if (next[opp] > 0) {
+                    next[myStore] += next[opp] + 1
+                    next[opp] = 0; next[idx] = 0
+                    pits = next.toList()
+                    store.playGood()
+                }
+            }
+            if ((0..5).all { next[it] == 0 } || (7..12).all { next[it] == 0 }) {
+                for (i in 0..5) { next[6] += next[i]; next[i] = 0 }
+                for (i in 7..12) { next[13] += next[i]; next[i] = 0 }
+                pits = next.toList()
+                sowing = false
+                status = when {
+                    next[6] > next[13] -> "You Win Mancala ${next[6]} – ${next[13]}!"
+                    next[13] > next[6] -> "AI Opponent Wins ${next[13]} – ${next[6]}!"
+                    else -> "Mancala Draw ${next[6]} – ${next[13]}!"
+                }
+                when {
+                    next[6] > next[13] -> store.recordWin(GameId.MANCALA_KALAH, next[6] * 10, "Mancala Victory!")
+                    next[13] > next[6] -> store.recordLoss(GameId.MANCALA_KALAH, "AI Opponent Wins Mancala ${next[13]} – ${next[6]}!")
+                    else -> store.recordDraw(GameId.MANCALA_KALAH, "Mancala Draw!")
+                }
+                return@launch
+            }
+            pits = next.toList()
+            if (!extraTurn) p1Turn = !p1Turn
+            status = if (extraTurn) (if (isPlayer) "Bonus Turn! Landed in your storehouse!" else "AI earned a bonus turn!")
+            else if (p1Turn) "Your turn — pick a lower bowl." else "AI sowing pebbles…"
+            store.playClack()
+            sowing = false
+        }
+    }
+
+    LaunchedEffect(pits, p1Turn, sowing) {
+        if (!p1Turn && !sowing && (7..12).any { pits[it] > 0 }) {
+            delay(300L)
             val options = (7..12).filter { pits[it] > 0 }
             val pick = options.firstOrNull { (it + pits[it]) % 14 == 13 } ?: options.maxByOrNull { pits[it] } ?: options.first()
-            sow(pick, false)
+            sowAnimated(pick, false)
+        }
+    }
+
+    @Composable
+    fun AgateBowl(count: Int, pitIndex: Int, isStore: Boolean, clickable: Boolean, accentText: Color, modifier: Modifier, onClick: (() -> Unit)? = null) {
+        val isActive = activeSowPit == pitIndex
+        val shape = if (isStore) RoundedCornerShape(24.dp) else CircleShape
+        val baseMod = if (onClick != null && clickable) modifier.clickable { onClick() } else modifier
+        Surface(
+            shape = shape,
+            color = Color(0xFF2B1206),
+            border = BorderStroke(
+                if (isActive) 2.2.dp else if (clickable) 1.4.dp else 0.9.dp,
+                when {
+                    isActive -> VaultPalette.Gold
+                    clickable -> VaultPalette.Gold.copy(alpha = 0.65f)
+                    else -> Color(0xFF6B3A1E)
+                }
+            ),
+            shadowElevation = if (isActive) 8.dp else 2.dp,
+            modifier = baseMod
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = size.width; val h = size.height
+                    // Deep carved rosewood recess shadow
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(Color(0xFF1F0C04), Color(0xFF3A1A0B), Color(0xFF4F2410)),
+                            center = Offset(w * 0.5f, h * 0.56f),
+                            radius = maxOf(w, h) * 0.65f
+                        )
+                    )
+                    // Translucent glass/agate pebbles resting inside the bowl
+                    val drawCount = count.coerceAtMost(if (isStore) 14 else 9)
+                    val pr = (minOf(w, h) * if (isStore) 0.14f else 0.16f).coerceIn(4.5f, 9.5f)
+                    for (k in 0 until drawCount) {
+                        val angle = k * 2.39996f + pitIndex * 0.7f
+                        val distFrac = if (drawCount == 1) 0f else (0.16f + (k.toFloat() / drawCount) * 0.24f)
+                        val px = w * 0.5f + cos(angle) * w * distFrac
+                        val py = h * 0.5f + sin(angle) * h * (if (isStore) distFrac * 0.78f else distFrac)
+                        val col = pebblePalette[(pitIndex * 3 + k) % pebblePalette.size]
+                        drawCircle(Color.Black.copy(alpha = 0.42f), pr * 1.05f, Offset(px + 1.5f, py + 2f))
+                        drawCircle(
+                            Brush.radialGradient(
+                                listOf(Color.White.copy(alpha = 0.72f), col, Color(0xFF090D16).copy(alpha = 0.48f)),
+                                center = Offset(px - pr * 0.30f, py - pr * 0.30f),
+                                radius = pr * 1.35f
+                            ),
+                            pr,
+                            Offset(px, py)
+                        )
+                        drawCircle(Color.White.copy(alpha = 0.80f), pr * 0.26f, Offset(px - pr * 0.28f, py - pr * 0.28f))
+                    }
+                }
+                // Crisp count pill over pebbles
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xBF0B0E14),
+                    border = BorderStroke(0.8.dp, accentText.copy(alpha = 0.55f))
+                ) {
+                    Text(
+                        "$count",
+                        fontSize = if (isStore) 15.sp else 12.sp,
+                        fontWeight = FontWeight.Black,
+                        color = accentText,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
         }
     }
 
     Column(
         modifier = Modifier.widthIn(max = 620.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Your Store" to "${pits[6]}", "Bot Store" to "${pits[13]}", "Turn" to if (p1Turn) "Yours" else "Bot"))
+        VaultStatBar(listOf("Your Store" to "${pits[6]}", "AI Store" to "${pits[13]}", "Turn" to if (p1Turn) "Yours" else "AI…"))
         Text(status, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            // Hand-Carved Rosewood & Mahogany Folding Board with Central Brass Hinges
             Surface(
-                modifier = Modifier.fillMaxWidth().height(210.dp),
+                modifier = Modifier.fillMaxWidth().height(232.dp),
                 shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF78350F),
-                border = BorderStroke(2.5.dp, Color(0xFFD97706))
+                color = Color(0xFF4A210D),
+                border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.80f)),
+                shadowElevation = 14.dp
             ) {
-                Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Bot Store (13)
-                    Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF451A03), modifier = Modifier.width(56.dp).fillMaxHeight()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("${pits[13]}", fontSize = 24.sp, fontWeight = FontWeight.Black, color = VaultPalette.Coral)
+                Box(Modifier.fillMaxSize()) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawRect(Brush.verticalGradient(listOf(Color(0xFF6B3216), Color(0xFF4A210D), Color(0xFF331507))))
+                        for (g in 0 until 18) {
+                            val gy = (g + 0.5f) * (size.height / 18f)
+                            drawLine(Color(0x201E0A03), Offset(0f, gy), Offset(size.width, gy), 1.5f)
                         }
+                        // Folding board center seam & brass hinges
+                        drawLine(Color(0x66160802), Offset(size.width * 0.5f, 0f), Offset(size.width * 0.5f, size.height), 2.5f)
+                        drawRoundRect(VaultPalette.Gold, Offset(size.width * 0.5f - 8f, 4f), Size(16f, 8f), CornerRadius(3f, 3f))
+                        drawRoundRect(VaultPalette.Gold, Offset(size.width * 0.5f - 8f, size.height - 12f), Size(16f, 8f), CornerRadius(3f, 3f))
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // Top Row: Bot pits 12 downTo 7
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (i in 12 downTo 7) {
-                                Surface(shape = CircleShape, color = Color(0xFF451A03), modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("${pits[i]}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.85f))
-                                    }
+                    Row(Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // AI Storehouse (13)
+                        AgateBowl(pits[13], 13, true, false, VaultPalette.Coral, Modifier.width(56.dp).fillMaxHeight())
+                        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            // Top Row: AI pits 12 downTo 7
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (i in 12 downTo 7) {
+                                    AgateBowl(pits[i], i, false, false, Color(0xFFF8FAFC), Modifier.weight(1f).fillMaxHeight())
+                                }
+                            }
+                            // Bottom Row: Player pits 0..5
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (i in 0..5) {
+                                    AgateBowl(
+                                        count = pits[i],
+                                        pitIndex = i,
+                                        isStore = false,
+                                        clickable = p1Turn && !sowing && pits[i] > 0,
+                                        accentText = VaultPalette.Gold,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        onClick = { sowAnimated(i, true) }
+                                    )
                                 }
                             }
                         }
-                        // Bottom Row: Player pits 0..5
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            for (i in 0..5) {
-                                Surface(
-                                    onClick = { if (p1Turn && pits[i] > 0) sow(i, true) },
-                                    shape = CircleShape,
-                                    color = Color(0xFF92400E),
-                                    border = BorderStroke(1.5.dp, if (p1Turn && pits[i] > 0) VaultPalette.Gold else Color.Transparent),
-                                    modifier = Modifier.weight(1f).fillMaxHeight()
-                                ) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("${pits[i]}", fontSize = 19.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    // Player Store (6)
-                    Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF451A03), modifier = Modifier.width(56.dp).fillMaxHeight()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("${pits[6]}", fontSize = 24.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
-                        }
+                        // Player Storehouse (6)
+                        AgateBowl(pits[6], 6, true, false, VaultPalette.Gold, Modifier.width(56.dp).fillMaxHeight())
                     }
                 }
             }
         }
 
-        Button(onClick = { pits = listOf(4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0); p1Turn = true }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
+        Button(
+            onClick = { if (!sowing) { pits = listOf(4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0); p1Turn = true; activeSowPit = null } },
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
             Text("Reset Mancala", fontWeight = FontWeight.Black)
         }
     }
@@ -1641,24 +1866,17 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         }
     }
 
-    fun triggerRoll(isHumanTap: Boolean) {
-        if (finished || rolling || awaitingMove || animatingHop) return
-        if (isHumanTap && isBotTurn) return
-        rolling = true
-        rollSeq++
-        val rolled = Random.Default.nextInt(1, 7)
-        dieVal = rolled
-        store.playDiceRattle()
+    fun onLudoRollSettled(rolled: Int) {
+        if (!rolling || finished) return
+        rolling = false
+        val curTokens = allTokens[curPlayer]
+        val moves = legalMoves(curTokens, rolled)
+        if (moves.isEmpty()) {
+            status = "${playerNames[curPlayer]} rolled $rolled — no move. Passing turn!"
+            turnIdx = (turnIdx + 1) % activePlayers.size
+            return
+        }
         scope.launch {
-            delay(460L)
-            rolling = false
-            val curTokens = allTokens[curPlayer]
-            val moves = legalMoves(curTokens, rolled)
-            if (moves.isEmpty()) {
-                status = "${playerNames[curPlayer]} rolled $rolled — no move. Passing turn!"
-                turnIdx = (turnIdx + 1) % activePlayers.size
-                return@launch
-            }
             if (isBotTurn) {
                 val pick = moves.maxByOrNull { idx ->
                     val p = curTokens[idx]
@@ -1673,16 +1891,26 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                     }
                     score
                 } ?: moves.first()
-                delay(180L)
+                delay(140L)
                 applyMoveAnimated(curPlayer, pick, rolled)
             } else if (moves.size == 1) {
-                delay(140L)
+                delay(120L)
                 applyMoveAnimated(curPlayer, moves.first(), rolled)
             } else {
                 awaitingMove = true
                 status = "${playerNames[curPlayer]} rolled $rolled! Tap any glowing pin to hop."
             }
         }
+    }
+
+    fun triggerRoll(isHumanTap: Boolean) {
+        if (finished || rolling || awaitingMove || animatingHop) return
+        if (isHumanTap && isBotTurn) return
+        rolling = true
+        val rolled = Random.Default.nextInt(1, 7)
+        dieVal = rolled
+        rollSeq++
+        store.playDiceRattle()
     }
 
     LaunchedEffect(turnIdx, mode, rolling, awaitingMove, animatingHop, finished) {
@@ -1702,7 +1930,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
         awaitingMove = false
         finished = false
         status = when (newMode) {
-            0 -> "4-Player Ludo vs 3 Bots! Tap the spinning die to start."
+            0 -> "4-Player Ludo vs 3 AI Opponents — Tap the top die to roll."
             1 -> "2-Player Classic Ludo (Red vs Yellow) — Pass & Play!"
             else -> "4-Player Pass & Play (Red • Green • Yellow • Blue)!"
         }
@@ -1714,8 +1942,8 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1726,7 +1954,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                     shape = CircleShape,
                     color = if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f).height(33.dp)
+                    modifier = Modifier.weight(1f).height(31.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Black, color = if (sel) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
@@ -1734,12 +1962,23 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
         }
+        // Top-HUD Recessed Emerald & Gold Dice Pod (zero-snap landing before token hop!)
+        TopDiceTrayBar(
+            playerLabel = if (isBotTurn) "${playerNames[curPlayer]} AI Turn" else "${playerNames[curPlayer]} Turn",
+            subtitle = if (awaitingMove) "Tap a glowing pin to move $dieVal" else if (rolling) "Rolling ivory die…" else if (isBotTurn) "AI rolling…" else "Tap die to roll",
+            dieValue = dieVal,
+            rollTriggerId = rollSeq,
+            enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn && !rolling,
+            accentColor = ludoColors[curPlayer],
+            onRollClick = { triggerRoll(isHumanTap = true) },
+            onRollSettled = { settled -> onLudoRollSettled(settled) },
+            onImpactSound = { store.playWoodPieceThud() }
+        )
         VaultStatBar(
             activePlayers.map { pi ->
                 playerNames[pi] to "${allTokens[pi].count { it == 56 }}/4"
             }
         )
-        Text(status, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 390.dp)
@@ -1899,67 +2138,34 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Centered Rounded 3D Ivory Cube Die Tray (Turn Pill | Centered 3D Die | Restart)
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            border = BorderStroke(1.2.dp, ludoColors[curPlayer].copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth()
+        // Compact Bottom Action Row (Die is now in the Top Recessed Felt & Gold Pod!)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                status,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            OutlinedButton(
+                onClick = { resetLudo(mode) },
+                modifier = Modifier.height(34.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = ludoColors[curPlayer].copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, ludoColors[curPlayer].copy(alpha = 0.55f))
-                    ) {
-                        Text(
-                            if (isBotTurn) "${playerNames[curPlayer]} AI" else "${playerNames[curPlayer]} Turn",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = ludoColors[curPlayer],
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
-                    Text(
-                        if (awaitingMove) "Tap glowing pin" else if (isBotTurn) "Rolling…" else "Tap die to roll",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Real3DTumblingDie(
-                    value = dieVal,
-                    rolling = rolling,
-                    rollSeq = rollSeq,
-                    accent = ludoColors[curPlayer],
-                    enabled = !finished && !awaitingMove && !animatingHop && !isBotTurn,
-                    size = 78.dp,
-                    onRoll = { triggerRoll(isHumanTap = true) }
-                )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    OutlinedButton(
-                        onClick = { resetLudo(mode) },
-                        modifier = Modifier.height(38.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        Text("Restart", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                }
+                Text("Restart", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
-// ==================== #19 SNAKES & LADDERS 4P (ANIMATED HOPPING, LADDER CLIMB & SNAKE SLIDE) ====================
+// ==================== #19 SNAKES & LADDERS 4P (TOP GOLD DICE POD + ZERO-SNAP HOPPING + LADDER CLIMB) ====================
 private fun snakeBoardCenter(tile: Int, cell: Float): Offset {
     val idx = (tile.coerceIn(1, 100) - 1)
     val rowFromBottom = idx / 10
@@ -1995,7 +2201,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
     val pawnColors = remember { listOf(Color(0xFF1D4ED8), Color(0xFFDC2626), Color(0xFF16A34A), Color(0xFFEAB308)) }
     val pawnNames = remember { listOf("Blue", "Red", "Green", "Gold") }
 
-    // 0 = vs Bot (2P), 1 = 2P Pass, 2 = 4P Pass
+    // 0 = vs AI (2P), 1 = 2P Pass, 2 = 4P Pass
     var mode by remember { mutableStateOf(0) }
     val playerCount = if (mode == 2) 4 else 2
     var positions by remember { mutableStateOf(listOf(1, 1, 1, 1)) }
@@ -2005,33 +2211,25 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
     var moving by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
     var rollSeq by remember { mutableStateOf(0) }
-    var glideOverlay by remember { mutableStateOf<Pair<Int, Pair<Offset, Offset>>?>(null) } // playerIdx to (fromNorm, toNorm)
+    var glideOverlay by remember { mutableStateOf<Pair<Int, Pair<Offset, Offset>>?>(null) }
     val glideAnim = remember { Animatable(0f) }
-    var log by remember { mutableStateOf("Tap the spinning die to hop, climb wooden ladders & dodge striped snakes!") }
+    var log by remember { mutableStateOf("Tap the top die to roll, climb wooden ladders & dodge striped snakes!") }
 
     val isBotTurn = mode == 0 && turnIdx == 1
 
-    fun triggerRoll(isHumanTap: Boolean) {
-        if (done || rolling || moving) return
-        if (isHumanTap && isBotTurn) return
-        rolling = true
-        rollSeq++
-        val rolled = Random.Default.nextInt(1, 7)
-        dieVal = rolled
-        store.playDiceRattle()
+    fun onSnakesRollSettled(rolled: Int) {
+        if (!rolling || done) return
+        rolling = false
+        moving = true
+        val pIdx = turnIdx
         scope.launch {
-            delay(460L)
-            rolling = false
-            moving = true
-            val pIdx = turnIdx
             val start = positions[pIdx]
             val target = (start + rolled).coerceAtMost(100)
 
-            // Animated tile-by-tile hopping!
             for (step in (start + 1)..target) {
                 positions = positions.toMutableList().apply { this[pIdx] = step }
                 store.playTap()
-                delay(95L)
+                delay(90L)
             }
 
             var finalPos = target
@@ -2063,19 +2261,29 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                 done = true
                 if (pIdx == 0 || mode != 0) {
                     val label = if (mode == 0) "Snakes & Ladders Champion!" else "${pawnNames[pIdx]} Reached 100!"
-                    log = "🎉 $label"
+                    log = label
                     store.recordWin(GameId.SNAKES_LADDERS, 280, label)
                 } else {
-                    log = "😔 Red Bot reached 100 first!"
-                    store.recordLoss(GameId.SNAKES_LADDERS, "Red Bot Reached 100!")
+                    log = "AI Opponent reached 100 first!"
+                    store.recordLoss(GameId.SNAKES_LADDERS, "AI Opponent Reached 100!")
                 }
                 return@launch
             }
             if (note.isEmpty()) store.playClack()
-            val actor = if (mode == 0 && pIdx == 0) "You" else if (mode == 0) "Bot" else pawnNames[pIdx]
+            val actor = if (mode == 0 && pIdx == 0) "You" else if (mode == 0) "AI" else pawnNames[pIdx]
             log = "$actor rolled $rolled → #$finalPos$note"
             if (rolled != 6) turnIdx = (turnIdx + 1) % playerCount else log += " (Bonus roll!)"
         }
+    }
+
+    fun triggerRoll(isHumanTap: Boolean) {
+        if (done || rolling || moving) return
+        if (isHumanTap && isBotTurn) return
+        rolling = true
+        val rolled = Random.Default.nextInt(1, 7)
+        dieVal = rolled
+        rollSeq++
+        store.playDiceRattle()
     }
 
     LaunchedEffect(turnIdx, mode, rolling, moving, done) {
@@ -2094,24 +2302,26 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
         moving = false
         done = false
         glideOverlay = null
-        log = "Tap the spinning die to hop, climb wooden ladders & dodge striped snakes!"
+        log = "Tap the top die to roll, climb wooden ladders & dodge striped snakes!"
         store.clearOutcome()
     }
 
+    val activeCol = pawnColors[turnIdx % pawnColors.size]
+
     Column(
-        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("vs Bot", "2P Pass", "4P Pass").forEachIndexed { idx, lbl ->
+            listOf("vs AI", "2P Pass", "4P Pass").forEachIndexed { idx, lbl ->
                 val sel = mode == idx
                 Surface(
                     onClick = { resetSnakes(idx) },
                     shape = CircleShape,
                     color = if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, if (sel) VaultPalette.Gold else MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.weight(1f).height(33.dp)
+                    modifier = Modifier.weight(1f).height(31.dp)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Black, color = if (sel) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
@@ -2119,15 +2329,26 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
         }
+        // Top Recessed Emerald Felt & Gold Dice Tray (zero-snap landing before pawn hops!)
+        TopDiceTrayBar(
+            playerLabel = if (done) "Match Complete" else if (isBotTurn) "Red AI Turn" else "${pawnNames[turnIdx % pawnNames.size]} Turn",
+            subtitle = if (done) "Tap Reset to rematch" else if (rolling) "Tumbling ivory die…" else if (moving) "Hopping to target…" else if (isBotTurn) "AI rolling…" else "Tap die to roll",
+            dieValue = dieVal,
+            rollTriggerId = rollSeq,
+            enabled = !done && !moving && !rolling && !isBotTurn,
+            accentColor = activeCol,
+            onRollClick = { triggerRoll(isHumanTap = true) },
+            onRollSettled = { settled -> onSnakesRollSettled(settled) },
+            onImpactSound = { store.playWoodPieceThud() }
+        )
         VaultStatBar(
             (0 until playerCount).map { i ->
-                (if (mode == 0 && i == 0) "You" else if (mode == 0) "Bot" else pawnNames[i]) to "#${positions[i]}"
+                (if (mode == 0 && i == 0) "You" else if (mode == 0) "AI" else pawnNames[i]) to "#${positions[i]}"
             }
         )
-        Text(log, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val side = minOf(maxWidth, maxHeight, 390.dp)
+            val side = minOf(maxWidth, maxHeight, 396.dp)
             Surface(
                 modifier = Modifier.size(side),
                 shape = RoundedCornerShape(16.dp),
@@ -2211,7 +2432,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                             drawCircle(Color.Black, radius = cell * 0.038f, center = Offset(head.x + cell * 0.08f, head.y - cell * 0.05f))
                         }
 
-                        // 3. Animated 3D Pawns (supports smooth ladder climb & snake slide interpolation)
+                        // 3. Animated 3D Pawns
                         val offsets = listOf(Offset(-0.16f, -0.14f), Offset(0.16f, -0.14f), Offset(-0.16f, 0.14f), Offset(0.16f, 0.14f))
                         for (i in 0 until playerCount) {
                             val gl = glideOverlay
@@ -2237,62 +2458,27 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        // Centered Rounded 3D Ivory Cube Die Tray (Turn Pill | Centered 3D Die | Reset)
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-            border = BorderStroke(1.2.dp, pawnColors[turnIdx % pawnColors.size].copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Text(
+                log,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            OutlinedButton(
+                onClick = { resetSnakes(mode) },
+                modifier = Modifier.height(34.dp),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
             ) {
-                val activeCol = pawnColors[turnIdx % pawnColors.size]
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = activeCol.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, activeCol.copy(alpha = 0.55f))
-                    ) {
-                        Text(
-                            if (done) "Finished" else if (isBotTurn) "Red AI" else "${pawnNames[turnIdx % pawnNames.size]} Turn",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = activeCol,
-                            maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
-                    Text(
-                        if (done) "Match complete!" else if (isBotTurn) "Rolling…" else "Tap die to roll",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Real3DTumblingDie(
-                    value = dieVal,
-                    rolling = rolling,
-                    rollSeq = rollSeq,
-                    accent = activeCol,
-                    enabled = !done && !moving && !isBotTurn,
-                    size = 78.dp,
-                    onRoll = { triggerRoll(isHumanTap = true) }
-                )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    OutlinedButton(
-                        onClick = { resetSnakes(mode) },
-                        modifier = Modifier.height(38.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                }
+                Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -2378,110 +2564,235 @@ fun NavalGridGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 }
 
-// ==================== #21 BACKGAMMON CLASSIC VS BOT ====================
+// ==================== #21 BACKGAMMON CLASSIC — WALNUT CASE, TRIANGULAR POINTS & MOTHER-OF-PEARL CHECKERS ====================
 @Composable
 fun BackgammonClassicGame(state: TopGamesUiState, store: TopGamesStore) {
-    // Simplified tactile 12-point race Backgammon with twin dice & bearing off!
-    var pCheckers by remember { mutableStateOf(listOf(0, 3, 0, 2, 0, 3, 0, 2, 0, 0, 0, 0)) } // Move toward index 12 (Home)
-    var bCheckers by remember { mutableStateOf(listOf(0, 0, 0, 0, 2, 0, 3, 0, 2, 0, 3, 0)) } // Move toward index -1 (Home)
+    val scope = rememberCoroutineScope()
+    var pCheckers by remember { mutableStateOf(listOf(0, 3, 0, 2, 0, 3, 0, 2, 0, 0, 0, 0)) }
+    var bCheckers by remember { mutableStateOf(listOf(0, 0, 0, 0, 2, 0, 3, 0, 2, 0, 3, 0)) }
     var pHome by remember { mutableStateOf(0) }
     var bHome by remember { mutableStateOf(0) }
     var dice by remember { mutableStateOf(listOf(3, 5)) }
-    var log by remember { mutableStateOf("Tap any of your Gold stacks to advance using your dice!") }
+    var displayDice by remember { mutableStateOf(3 to 5) }
+    var doublingCube by remember { mutableStateOf(2) }
+    var rolling by remember { mutableStateOf(false) }
     var rollSeq by remember { mutableStateOf(0) }
+    var log by remember { mutableStateOf("Tap any Ivory stack to advance using your dice.") }
 
     fun rollTwinDice(): List<Int> {
         rollSeq++
-        val r = Random(currentEpochMillis().toInt() + rollSeq * 43)
-        val a = r.nextInt(1, 7); val b = r.nextInt(1, 7)
+        val a = Random.Default.nextInt(1, 7)
+        val b = Random.Default.nextInt(1, 7)
+        displayDice = a to b
         return if (a == b) listOf(a, a, a, a) else listOf(a, b)
     }
 
-    fun botTurn() {
-        val bDice = rollTwinDice()
-        val nb = bCheckers.toMutableList()
-        var nh = bHome
-        bDice.forEach { d ->
-            val from = nb.indexOfLast { it > 0 }
-            if (from >= 0) {
-                nb[from] -= 1
-                val to = from - d
-                if (to < 0) nh += 1 else nb[to] += 1
+    fun aiTurn() {
+        rolling = true
+        store.playDiceRattle()
+        scope.launch {
+            delay(360L)
+            val bDice = rollTwinDice()
+            val nb = bCheckers.toMutableList()
+            var nh = bHome
+            bDice.forEach { d ->
+                val from = nb.indexOfLast { it > 0 }
+                if (from >= 0) {
+                    nb[from] -= 1
+                    val to = from - d
+                    if (to < 0) nh += 1 else nb[to] += 1
+                }
+            }
+            bCheckers = nb; bHome = nh
+            rolling = false
+            if (nh >= 10) {
+                log = "AI Opponent bore off all 10 checkers first!"
+                store.recordLoss(GameId.BACKGAMMON_CLASSIC, "AI Opponent Wins Backgammon!")
+            } else {
+                dice = rollTwinDice()
+                log = "AI moved. Your roll: ${displayDice.first} & ${displayDice.second}"
             }
         }
-        bCheckers = nb; bHome = nh
-        if (nh >= 10) { log = "Bot bore off all 10 checkers first!"; store.playError() }
-        else { dice = rollTwinDice(); log = "Bot moved. Your new dice: ${dice.joinToString(" & ")}" }
+    }
+
+    @Composable
+    fun BackgammonPoint(pt: Int, isTop: Boolean, mine: Int, opp: Int, modifier: Modifier, onClick: () -> Unit) {
+        val canTap = mine > 0 && !rolling && dice.isNotEmpty()
+        val triColor = if (pt % 2 == 0) Color(0xFF7B241C) else Color(0xFFF3E5C8)
+        Box(
+            modifier = modifier
+                .fillMaxHeight()
+                .clickable(enabled = canTap) { onClick() }
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                // Sharp inlaid triangular Backgammon point
+                val tri = Path().apply {
+                    if (isTop) {
+                        moveTo(2f, 0f); lineTo(w - 2f, 0f); lineTo(w * 0.5f, h * 0.88f); close()
+                    } else {
+                        moveTo(2f, h); lineTo(w - 2f, h); lineTo(w * 0.5f, h * 0.12f); close()
+                    }
+                }
+                drawPath(tri, triColor)
+                drawPath(tri, VaultPalette.Gold.copy(alpha = 0.25f), style = Stroke(1f))
+
+                // Draw stacked 3-layer Mother-of-Pearl (Player) & Burgundy (AI) checkers
+                val r = (w * 0.36f).coerceAtMost(15f)
+                val stepY = r * 1.45f
+                for (k in 0 until mine.coerceAtMost(5)) {
+                    val cy = if (isTop) (r + 4f + k * stepY) else (h - r - 4f - k * stepY)
+                    val cx = w * 0.5f
+                    drawCircle(Color.Black.copy(alpha = 0.42f), r * 1.04f, Offset(cx + 1.5f, cy + 2.5f))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF4ECDB), Color(0xFFBFA985)), Offset(cx - r * 0.3f, cy - r * 0.3f), r * 1.35f),
+                        r,
+                        Offset(cx, cy)
+                    )
+                    drawCircle(if (canTap) VaultPalette.Gold else Color(0xFF94A3B8), r, Offset(cx, cy), style = Stroke(if (canTap) 2f else 1.1f))
+                    drawCircle(Color.White.copy(alpha = 0.65f), r * 0.24f, Offset(cx - r * 0.28f, cy - r * 0.28f))
+                }
+                for (k in 0 until opp.coerceAtMost(5)) {
+                    val cy = if (isTop) (h - r - 4f - k * stepY) else (r + 4f + k * stepY)
+                    val cx = w * 0.5f
+                    drawCircle(Color.Black.copy(alpha = 0.42f), r * 1.04f, Offset(cx + 1.5f, cy + 2.5f))
+                    drawCircle(
+                        Brush.radialGradient(listOf(Color(0xFFF87171), Color(0xFF991B1B), Color(0xFF450A0A)), Offset(cx - r * 0.3f, cy - r * 0.3f), r * 1.35f),
+                        r,
+                        Offset(cx, cy)
+                    )
+                    drawCircle(VaultPalette.Gold.copy(alpha = 0.45f), r, Offset(cx, cy), style = Stroke(1.1f))
+                    drawCircle(Color.White.copy(alpha = 0.40f), r * 0.24f, Offset(cx - r * 0.28f, cy - r * 0.28f))
+                }
+            }
+            if (mine > 5 || opp > 5) {
+                Surface(shape = CircleShape, color = Color(0xCC0B0E14), modifier = Modifier.align(Alignment.Center)) {
+                    Text("×${maxOf(mine, opp)}", fontSize = 9.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
+                }
+            }
+        }
     }
 
     Column(
-        modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.widthIn(max = 600.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Your Home" to "$pHome / 10", "Bot Home" to "$bHome / 10", "Dice" to dice.joinToString(" • ")))
-        Text(log, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        VaultStatBar(listOf("Your Home" to "$pHome / 10", "AI Home" to "$bHome / 10", "Cube" to "×$doublingCube"))
+        Text(log, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
+        // Top Recessed Emerald Felt & Gold Twin-Dice Pod (zero-snap landing before checker moves!)
+        TopDiceTrayBar(
+            playerLabel = if (dice.isEmpty()) "AI OPPONENT TURN" else "YOUR ROLL • CUBE ×$doublingCube",
+            subtitle = if (rolling) "Tumbling twin dice…" else if (dice.isEmpty()) "AI moving…" else "${dice.size} moves left: ${dice.joinToString(" & ")}",
+            dieValue = displayDice.first,
+            secondDieValue = displayDice.second,
+            rollTriggerId = rollSeq,
+            enabled = !rolling && dice.isEmpty(),
+            accentColor = VaultPalette.Gold,
+            onRollClick = { dice = rollTwinDice(); store.playDiceRattle() },
+            onImpactSound = { store.playWoodPieceThud() }
+        )
+
+        // Stitched Leather & Walnut Folding Backgammon Case
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(18.dp),
-            color = Color(0xFF451A03),
-            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.6f))
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF3E2311),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+            shadowElevation = 14.dp
         ) {
-            Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                // Top 6 points (11 downTo 6)
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (pt in 11 downTo 6) {
-                        val mine = pCheckers[pt]; val bot = bCheckers[pt]
-                        Surface(
-                            onClick = {
-                                val d = dice.firstOrNull() ?: return@Surface
-                                if (mine > 0) {
-                                    val np = pCheckers.toMutableList(); np[pt] -= 1
-                                    val target = pt + d
-                                    if (target >= 12) pHome += 1 else np[target] += 1
-                                    pCheckers = np; dice = dice.drop(1); store.playClack()
-                                    if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320, "Backgammon Victory!")
-                                    else if (dice.isEmpty()) botTurn()
-                                }
-                            },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (pt % 2 == 0) Color(0xFF78350F) else Color(0xFF92400E)
-                        ) {
-                            Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                                Text("${pt + 1}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.6f))
-                                if (mine > 0) Surface(shape = CircleShape, color = VaultPalette.Gold, modifier = Modifier.size(28.dp)) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$mine", fontWeight = FontWeight.Black, color = Color(0xFF0F172A)) } }
-                                if (bot > 0) Surface(shape = CircleShape, color = VaultPalette.Coral, modifier = Modifier.size(26.dp)) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$bot", fontWeight = FontWeight.Black, color = Color.White) } }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF145238), Color(0xFF0B3524), Color(0xFF061E14))))
+                    .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.40f), RoundedCornerShape(15.dp))
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                    // Top 6 points (11 downTo 6) with central brass bar
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (pt in 11 downTo 9) {
+                            BackgammonPoint(pt, true, pCheckers[pt], bCheckers[pt], Modifier.weight(1f)) {
+                                val d = dice.firstOrNull() ?: return@BackgammonPoint
+                                val np = pCheckers.toMutableList(); np[pt] -= 1
+                                val target = pt + d
+                                if (target >= 12) pHome += 1 else np[target] += 1
+                                pCheckers = np; dice = dice.drop(1); store.playClack()
+                                if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320 * doublingCube, "Backgammon Victory!")
+                                else if (dice.isEmpty()) aiTurn()
+                            }
+                        }
+                        Box(Modifier.width(12.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF2B1408), Color(0xFF5C2D14), Color(0xFF2B1408)))).border(0.8.dp, VaultPalette.Gold.copy(alpha = 0.55f)))
+                        for (pt in 8 downTo 6) {
+                            BackgammonPoint(pt, true, pCheckers[pt], bCheckers[pt], Modifier.weight(1f)) {
+                                val d = dice.firstOrNull() ?: return@BackgammonPoint
+                                val np = pCheckers.toMutableList(); np[pt] -= 1
+                                val target = pt + d
+                                if (target >= 12) pHome += 1 else np[target] += 1
+                                pCheckers = np; dice = dice.drop(1); store.playClack()
+                                if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320 * doublingCube, "Backgammon Victory!")
+                                else if (dice.isEmpty()) aiTurn()
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                // Bottom 6 points (0..5)
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (pt in 0..5) {
-                        val mine = pCheckers[pt]; val bot = bCheckers[pt]
+
+                    // Center Brass Divider Bar: Interactive Doubling Cube + Turn Guide
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Surface(
-                            onClick = {
-                                val d = dice.firstOrNull() ?: return@Surface
-                                if (mine > 0) {
-                                    val np = pCheckers.toMutableList(); np[pt] -= 1
-                                    val target = pt + d
-                                    if (target >= 12) pHome += 1 else np[target] += 1
-                                    pCheckers = np; dice = dice.drop(1); store.playClack()
-                                    if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320, "Backgammon Victory!")
-                                    else if (dice.isEmpty()) botTurn()
-                                }
-                            },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onClick = { doublingCube = if (doublingCube >= 16) 2 else doublingCube * 2; store.playTap() },
                             shape = RoundedCornerShape(10.dp),
-                            color = if (pt % 2 == 0) Color(0xFF92400E) else Color(0xFF78350F)
+                            color = Color(0xFF151B26),
+                            border = BorderStroke(1.5.dp, VaultPalette.Gold),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-                                if (bot > 0) Surface(shape = CircleShape, color = VaultPalette.Coral, modifier = Modifier.size(26.dp)) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$bot", fontWeight = FontWeight.Black, color = Color.White) } }
-                                if (mine > 0) Surface(shape = CircleShape, color = VaultPalette.Gold, modifier = Modifier.size(28.dp)) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$mine", fontWeight = FontWeight.Black, color = Color(0xFF0F172A)) } }
-                                Text("${pt + 1}", fontSize = 10.sp, color = Color.White.copy(alpha = 0.6f))
+                            Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                Text("Cube ${doublingCube}×", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0x990B0E14),
+                            border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))
+                        ) {
+                            Text(
+                                if (dice.isEmpty()) "AI Moving…" else "Tap Pearl Stack (+${dice.first()})",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = VaultPalette.Gold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Bottom 6 points (0..5) with central brass bar
+                    Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (pt in 0..2) {
+                            BackgammonPoint(pt, false, pCheckers[pt], bCheckers[pt], Modifier.weight(1f)) {
+                                val d = dice.firstOrNull() ?: return@BackgammonPoint
+                                val np = pCheckers.toMutableList(); np[pt] -= 1
+                                val target = pt + d
+                                if (target >= 12) pHome += 1 else np[target] += 1
+                                pCheckers = np; dice = dice.drop(1); store.playClack()
+                                if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320 * doublingCube, "Backgammon Victory!")
+                                else if (dice.isEmpty()) aiTurn()
+                            }
+                        }
+                        Box(Modifier.width(12.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF2B1408), Color(0xFF5C2D14), Color(0xFF2B1408)))).border(0.8.dp, VaultPalette.Gold.copy(alpha = 0.55f)))
+                        for (pt in 3..5) {
+                            BackgammonPoint(pt, false, pCheckers[pt], bCheckers[pt], Modifier.weight(1f)) {
+                                val d = dice.firstOrNull() ?: return@BackgammonPoint
+                                val np = pCheckers.toMutableList(); np[pt] -= 1
+                                val target = pt + d
+                                if (target >= 12) pHome += 1 else np[target] += 1
+                                pCheckers = np; dice = dice.drop(1); store.playClack()
+                                if (pHome >= 10) store.recordWin(GameId.BACKGAMMON_CLASSIC, 320 * doublingCube, "Backgammon Victory!")
+                                else if (dice.isEmpty()) aiTurn()
                             }
                         }
                     }
@@ -2490,13 +2801,46 @@ fun BackgammonClassicGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Button(
-            onClick = { pCheckers = listOf(0, 3, 0, 2, 0, 3, 0, 2, 0, 0, 0, 0); bCheckers = listOf(0, 0, 0, 0, 2, 0, 3, 0, 2, 0, 3, 0); pHome = 0; bHome = 0; dice = rollTwinDice() },
-            modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)
+            onClick = { pCheckers = listOf(0, 3, 0, 2, 0, 3, 0, 2, 0, 0, 0, 0); bCheckers = listOf(0, 0, 0, 0, 2, 0, 3, 0, 2, 0, 3, 0); pHome = 0; bHome = 0; doublingCube = 2; dice = rollTwinDice() },
+            modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(14.dp)
         ) { Text("New Backgammon Match", fontWeight = FontWeight.Black) }
     }
 }
 
-// ==================== #22 DOMINOES DRAW VS BOT ====================
+// ==================== #22 DOMINOES CLUB — GLOSSY IVORY TILES, COLORED PIPS & BRASS SPINNER PIN ====================
+@Composable
+private fun IvoryDominoPipFace(value: Int, modifier: Modifier = Modifier) {
+    val pipCol = when (value) {
+        1 -> Color(0xFFDC2626) // Crimson
+        2 -> Color(0xFF2563EB) // Cobalt
+        3 -> Color(0xFF059669) // Emerald
+        4 -> Color(0xFFD97706) // Amber
+        5 -> Color(0xFF7C3AED) // Royal Violet
+        6 -> Color(0xFF0F172A) // Obsidian
+        else -> Color.Transparent
+    }
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val r = (minOf(w, h) * 0.13f).coerceIn(2.6f, 6.2f)
+        val l = w * 0.24f; val m = w * 0.50f; val ri = w * 0.76f
+        val t = h * 0.24f; val c = h * 0.50f; val b = h * 0.76f
+        val pts = when (value) {
+            1 -> listOf(Offset(m, c))
+            2 -> listOf(Offset(l, t), Offset(ri, b))
+            3 -> listOf(Offset(l, t), Offset(m, c), Offset(ri, b))
+            4 -> listOf(Offset(l, t), Offset(ri, t), Offset(l, b), Offset(ri, b))
+            5 -> listOf(Offset(l, t), Offset(ri, t), Offset(m, c), Offset(l, b), Offset(ri, b))
+            6 -> listOf(Offset(l, t), Offset(ri, t), Offset(l, c), Offset(ri, c), Offset(l, b), Offset(ri, b))
+            else -> emptyList()
+        }
+        pts.forEach { pt ->
+            drawCircle(Color.Black.copy(alpha = 0.22f), r * 1.1f, Offset(pt.x + 0.8f, pt.y + 1.0f))
+            drawCircle(pipCol, r, pt)
+            drawCircle(Color.White.copy(alpha = 0.35f), r * 0.32f, Offset(pt.x - r * 0.25f, pt.y - r * 0.25f))
+        }
+    }
+}
+
 @Composable
 fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
     var seed by remember { mutableStateOf(1) }
@@ -2504,17 +2848,18 @@ fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
         buildList { for (a in 0..6) for (b in a..6) add(a to b) }.shuffled(Random(seed * 67 + 3))
     }
     var myHand by remember(seed) { mutableStateOf(allTiles.take(7)) }
-    var botHand by remember(seed) { mutableStateOf(allTiles.subList(7, 14)) }
+    var aiHand by remember(seed) { mutableStateOf(allTiles.subList(7, 14)) }
     var boneyard by remember(seed) { mutableStateOf(allTiles.drop(14)) }
     var leftEnd by remember(seed) { mutableStateOf(6) }
     var rightEnd by remember(seed) { mutableStateOf(6) }
     var chainCount by remember(seed) { mutableStateOf(1) }
-    var log by remember(seed) { mutableStateOf("Match either end ($leftEnd or $rightEnd) to empty your hand first!") }
+    var bonusScore by remember(seed) { mutableStateOf(0) }
+    var log by remember(seed) { mutableStateOf("Match either open pip end ($leftEnd or $rightEnd) to empty your rack.") }
 
-    fun botPlay(curBot: List<Pair<Int, Int>>, curBone: List<Pair<Int, Int>>, l: Int, r: Int) {
-        val m = curBot.firstOrNull { it.first == l || it.second == l || it.first == r || it.second == r }
+    fun aiPlay(curAi: List<Pair<Int, Int>>, curBone: List<Pair<Int, Int>>, l: Int, r: Int) {
+        val m = curAi.firstOrNull { it.first == l || it.second == l || it.first == r || it.second == r }
         if (m != null) {
-            val nb = curBot - m
+            val nb = curAi - m
             var nl = l; var nr = r
             when {
                 m.first == l -> nl = m.second
@@ -2522,47 +2867,101 @@ fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
                 m.first == r -> nr = m.second
                 else -> nr = m.first
             }
-            botHand = nb; leftEnd = nl; rightEnd = nr; chainCount += 1
-            if (nb.isEmpty()) { log = "Bot emptied its hand first!"; store.playError() }
-            else log = "Bot played [${m.first}|${m.second}]. Match $nl or $nr!"
+            aiHand = nb; leftEnd = nl; rightEnd = nr; chainCount += 1
+            if (nb.isEmpty()) {
+                log = "AI Opponent emptied its rack first!"
+                store.recordLoss(GameId.DOMINOES_DRAW, "AI Opponent Wins Dominoes!")
+            } else log = "AI played [${m.first}|${m.second}]. Match $nl or $nr."
         } else if (curBone.isNotEmpty()) {
-            botHand = curBot + curBone.first(); boneyard = curBone.drop(1)
-            log = "Bot drew from boneyard. Your turn!"
-        } else log = "Bot passed! Your turn!"
+            aiHand = curAi + curBone.first(); boneyard = curBone.drop(1)
+            log = "AI drew from boneyard. Your turn."
+        } else log = "AI passed. Your turn."
     }
 
     Column(
-        modifier = Modifier.widthIn(max = 580.dp).fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.widthIn(max = 580.dp).fillMaxSize().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Your Tiles" to "${myHand.size}", "Bot Tiles" to "${botHand.size}", "Boneyard" to "${boneyard.size}"))
-        Text(log, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        VaultStatBar(listOf("Your Rack" to "${myHand.size}", "AI Rack" to "${aiHand.size}", "All-5s Bonus" to "+$bonusScore"))
+        Text(log, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-        // Open Chain Ends Display
+        // Dark Emerald & Walnut Club Domino Table with Glossy Ivory End Tiles & Brass Center Spinner
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF064E3B),
-            border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.55f))
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF3E2311),
+            border = BorderStroke(2.5.dp, VaultPalette.Gold.copy(alpha = 0.78f)),
+            shadowElevation = 14.dp
         ) {
-            Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("TABLE CHAIN ($chainCount TILES)", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, letterSpacing = 1.sp)
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, modifier = Modifier.size(64.dp), shadowElevation = 4.dp) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$leftEnd", fontSize = 28.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A)) }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(7.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                    .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.40f), RoundedCornerShape(17.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(Modifier.fillMaxSize().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Surface(shape = CircleShape, color = Color(0x990B0E14), border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.50f))) {
+                        Text(
+                            "CLUB CHAIN • $chainCount TILES • BONEYARD ${boneyard.size}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            color = VaultPalette.Gold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
                     }
-                    Text("━━━", fontSize = 20.sp, color = VaultPalette.Gold, fontWeight = FontWeight.Black)
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color.White, modifier = Modifier.size(64.dp), shadowElevation = 4.dp) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("$rightEnd", fontSize = 28.sp, fontWeight = FontWeight.Black, color = Color(0xFF0F172A)) }
+                    Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // Left Open Ivory Tile
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFFFDF8),
+                            border = BorderStroke(2.dp, VaultPalette.Gold),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier.size(width = 76.dp, height = 76.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD))))) {
+                                IvoryDominoPipFace(leftEnd, Modifier.fillMaxSize().padding(6.dp))
+                            }
+                        }
+                        // Center Brass Spinner Link
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier
+                                    .size(width = 58.dp, height = 28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Brush.verticalGradient(listOf(Color(0xFFFFFDF8), Color(0xFFE7DEC8))))
+                                    .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.72f), RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(Modifier.size(9.dp).clip(CircleShape).background(VaultPalette.Gold).border(1.dp, Color(0xFF92400E), CircleShape))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text("ENDS: $leftEnd | $rightEnd", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold)
+                        }
+                        // Right Open Ivory Tile
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFFFDF8),
+                            border = BorderStroke(2.dp, VaultPalette.Gold),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier.size(width = 76.dp, height = 76.dp)
+                        ) {
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD))))) {
+                                IvoryDominoPipFace(rightEnd, Modifier.fillMaxSize().padding(6.dp))
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Your Hand Tiles
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Player Ivory Domino Rack with Color-Coded Recessed Pips & Center Brass Pin
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             myHand.take(7).forEach { tile ->
                 val playable = tile.first == leftEnd || tile.second == leftEnd || tile.first == rightEnd || tile.second == rightEnd
                 Surface(
@@ -2575,23 +2974,39 @@ fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
                             tile.first == nr -> nr = tile.second
                             else -> nr = tile.first
                         }
+                        if ((nl + nr) % 5 == 0 && (nl + nr) > 0) {
+                            bonusScore += (nl + nr)
+                            store.playGood()
+                        }
                         val nextMy = myHand - tile
                         myHand = nextMy; leftEnd = nl; rightEnd = nr; chainCount += 1
                         store.playClack()
                         if (nextMy.isEmpty()) {
-                            log = "Domino! You emptied your hand!"
-                            store.recordWin(GameId.DOMINOES_DRAW, 280, "Dominoes Victory!")
-                        } else botPlay(botHand, boneyard, nl, nr)
+                            log = "Domino! You cleared your rack!"
+                            store.recordWin(GameId.DOMINOES_DRAW, 280 + bonusScore, "Dominoes Victory!")
+                        } else aiPlay(aiHand, boneyard, nl, nr)
                     },
-                    modifier = Modifier.weight(1f).height(66.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (playable) Color.White else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(if (playable) 2.dp else 1.dp, if (playable) VaultPalette.Gold else MaterialTheme.colorScheme.outline)
+                    modifier = Modifier.weight(1f).height(84.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (playable) Color(0xFFFFFDF8) else Color(0xFF1F2633),
+                    shadowElevation = if (playable) 8.dp else 2.dp,
+                    border = BorderStroke(if (playable) 1.8.dp else 1.dp, if (playable) VaultPalette.Gold else Color.White.copy(alpha = 0.14f))
                 ) {
-                    Column(Modifier.fillMaxSize().padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                        Text("${tile.first}", fontSize = 16.sp, fontWeight = FontWeight.Black, color = if (playable) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurfaceVariant)
-                        HorizontalDivider(color = Color(0xFFCBD5E1))
-                        Text("${tile.second}", fontSize = 16.sp, fontWeight = FontWeight.Black, color = if (playable) Color(0xFF0F172A) else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(
+                                if (playable) Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD)))
+                                else Brush.verticalGradient(listOf(Color(0xFF283040), Color(0xFF1B222E)))
+                            )
+                    ) {
+                        Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            IvoryDominoPipFace(tile.first, Modifier.fillMaxWidth().weight(1f))
+                            Box(Modifier.fillMaxWidth(0.84f).height(1.4.dp).background(Color(0xFF94A3B8).copy(alpha = 0.65f)))
+                            IvoryDominoPipFace(tile.second, Modifier.fillMaxWidth().weight(1f))
+                        }
+                        // Brass center spinner pin
+                        Box(Modifier.align(Alignment.Center).size(5.dp).clip(CircleShape).background(VaultPalette.Gold))
                     }
                 }
             }
@@ -2602,11 +3017,11 @@ fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
                 onClick = {
                     if (boneyard.isNotEmpty()) {
                         myHand = myHand + boneyard.first(); boneyard = boneyard.drop(1); store.playTap()
-                    } else botPlay(botHand, boneyard, leftEnd, rightEnd)
+                    } else aiPlay(aiHand, boneyard, leftEnd, rightEnd)
                 },
-                modifier = Modifier.weight(1f).height(44.dp), shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.weight(1f).height(42.dp), shape = RoundedCornerShape(12.dp)
             ) { Text(if (boneyard.isNotEmpty()) "Draw Tile" else "Pass", fontWeight = FontWeight.Bold) }
-            Button(onClick = { seed += 1 }, modifier = Modifier.weight(1f).height(44.dp), shape = RoundedCornerShape(14.dp)) {
+            Button(onClick = { seed += 1 }, modifier = Modifier.weight(1f).height(42.dp), shape = RoundedCornerShape(12.dp)) {
                 Text("New Deal", fontWeight = FontWeight.Black)
             }
         }

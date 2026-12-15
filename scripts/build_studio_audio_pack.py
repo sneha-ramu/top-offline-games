@@ -172,35 +172,52 @@ def gen_dice_cup_shake(seed: int) -> list[float]:
 
 def gen_phenolic_clack(intensity: float, base_mul: float, seed: int) -> list[float]:
     rng = random.Random(seed)
-    n = int(SR * 0.11)
+    n = int(SR * 0.085)
     buf = [0.0] * n
+    # Ultra-dry 1.4ms phenolic Aramith resin impulse + damped inharmonic sphere modes (zero tonal buzz!)
+    raw = [rng.uniform(-1.0, 1.0) for _ in range(n)]
+    hp = highpass(raw, 0.74)
     for i in range(n):
         t = i / SR
-        # Ultra-crisp 1.8ms ivory/phenolic resin transient + true billiard modal peaks
-        imp = rng.uniform(-1.0, 1.0) * math.exp(-t * 580.0) * 0.95
-        m1 = math.sin(2.0 * math.pi * (2380.0 * base_mul) * t) * math.exp(-t * 105.0) * 0.58
-        m2 = math.sin(2.0 * math.pi * (4120.0 * base_mul) * t) * math.exp(-t * 155.0) * 0.42
-        m3 = math.sin(2.0 * math.pi * (6740.0 * base_mul) * t) * math.exp(-t * 240.0) * 0.25
-        body = math.sin(2.0 * math.pi * (860.0 * base_mul) * t) * math.exp(-t * 185.0) * 0.18
-        buf[i] = (imp + m1 + m2 + m3 + body) * intensity
-    return add_room_reverb(buf, wet=0.16, decay=0.30)
+        crack = hp[i] * math.exp(-t * 920.0) * 1.15
+        m1 = math.sin(2.0 * math.pi * (2840.0 * base_mul) * t) * math.exp(-t * 165.0) * 0.48
+        m2 = math.sin(2.0 * math.pi * (4620.0 * base_mul) * t) * math.exp(-t * 240.0) * 0.34
+        m3 = math.sin(2.0 * math.pi * (7180.0 * base_mul) * t) * math.exp(-t * 360.0) * 0.20
+        buf[i] = (crack + m1 + m2 + m3) * intensity
+    return add_room_reverb(buf, wet=0.11, decay=0.22)
+
+
+def gen_pool_cushion_thud(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    n = int(SR * 0.14)
+    buf = [0.0] * n
+    lp = 0.0
+    for i in range(n):
+        t = i / SR
+        lp = lp * 0.82 + rng.uniform(-1.0, 1.0) * 0.18
+        # Muted rubber rail + mahogany bed low thump
+        thud = math.sin(2.0 * math.pi * (128.0 - 38.0 * t) * t) * math.exp(-t * 48.0) * 0.78
+        felt = lp * math.exp(-t * 95.0) * 0.46
+        buf[i] = thud + felt
+    return lowpass(add_room_reverb(buf, wet=0.12, decay=0.24), 0.34)
 
 
 def gen_pocket_drop(seed: int) -> list[float]:
     rng = random.Random(seed)
-    n = int(SR * 0.26)
+    n = int(SR * 0.30)
     buf = [0.0] * n
-    for idx_hit, (t0, hz, g) in enumerate([(0.0, 185.0, 1.0), (0.058, 225.0, 0.72), (0.125, 155.0, 0.48)]):
+    # Leather pocket lip tap -> drop thud -> wooden ball return channel rattle
+    for t0, hz, g in [(0.0, 240.0, 0.90), (0.062, 165.0, 1.0), (0.135, 195.0, 0.58), (0.195, 145.0, 0.38)]:
         s0 = int(t0 * SR)
-        for j in range(int(SR * 0.09)):
+        for j in range(int(SR * 0.085)):
             if s0 + j >= n:
                 break
             dt = j / SR
             buf[s0 + j] += (
-                math.sin(2.0 * math.pi * hz * dt) * math.exp(-dt * 42.0) * 0.62 +
-                rng.uniform(-1.0, 1.0) * math.exp(-dt * 120.0) * 0.35
+                math.sin(2.0 * math.pi * hz * dt) * math.exp(-dt * 48.0) * 0.54 +
+                rng.uniform(-1.0, 1.0) * math.exp(-dt * 150.0) * 0.42
             ) * g
-    return lowpass(add_room_reverb(buf, wet=0.22, decay=0.35), 0.38)
+    return lowpass(add_room_reverb(buf, wet=0.20, decay=0.32), 0.42)
 
 
 def gen_card_slide(seed: int, snap: bool = False) -> list[float]:
@@ -331,7 +348,8 @@ def build_all_foley():
     write_wav("carrom_coin_clack_01.wav", gen_phenolic_clack(0.84, 1.02, 202))
     write_wav("carrom_coin_clack_02.wav", gen_phenolic_clack(0.80, 0.96, 203))
     write_wav("carrom_coin_clack_03.wav", gen_phenolic_clack(0.86, 1.08, 204))
-    write_wav("pool_cue_hit.wav", gen_wood_piece(0.085, 240.0, 0.85, 205))
+    write_wav("pool_cue_hit.wav", gen_phenolic_clack(0.76, 0.82, 205))
+    write_wav("pool_cushion_thud.wav", gen_pool_cushion_thud(209))
     write_wav("pool_ball_clack_hard.wav", gen_phenolic_clack(1.0, 1.0, 206))
     write_wav("pool_pocket_drop.wav", gen_pocket_drop(207))
     write_wav("go_stone_slate.wav", gen_phenolic_clack(0.76, 1.18, 208))

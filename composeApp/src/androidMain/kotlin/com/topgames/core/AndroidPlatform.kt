@@ -118,45 +118,68 @@ actual class VaultSoundEngine actual constructor() {
     }
 
     @Volatile private var activeProfile: GameMusicProfile? = null
+    @Volatile private var musicRunning: Boolean = false
 
     actual fun startAmbientMusic() = startGameMusic(GameMusicProfile.LOGIC_LOFI)
 
     actual fun startGameMusic(profile: GameMusicProfile) {
-        thread(isDaemon = true, name = "VaultGameMusic") {
-            synchronized(musicLock) {
-                if (musicTrack != null && activeProfile == profile) return@thread
-                runCatching {
-                    musicTrack?.stop()
-                    musicTrack?.release()
-                }
-                musicTrack = null
-                activeProfile = profile
-                runCatching {
-                    val samples = StudioAudioAssets.loadMusicStem(profile)
-                    val sr = SharedGameSoundSynth.SAMPLE_RATE
-                    val bytesLen = samples.size * 2
-                    val track = AudioTrack.Builder()
-                        .setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build()
-                        )
-                        .setAudioFormat(
-                            AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(sr)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build()
-                        )
-                        .setBufferSizeInBytes(bytesLen)
-                        .setTransferMode(AudioTrack.MODE_STATIC)
-                        .build()
-                    track.write(samples, 0, samples.size)
-                    track.setLoopPoints(0, samples.size, -1)
-                    track.setVolume(1.0f)
-                    track.play()
+        synchronized(musicLock) {
+            if (musicRunning && activeProfile == profile) return
+            musicRunning = false
+            runCatching {
+                musicTrack?.stop()
+                musicTrack?.release()
+            }
+            musicTrack = null
+            activeProfile = profile
+            musicRunning = true
+        }
+        thread(isDaemon = true, name = "VaultGameMusicStream") {
+            runCatching {
+                val samples = StudioAudioAssets.loadMusicStem(profile)
+                if (samples.isEmpty()) return@thread
+                val sr = SharedGameSoundSynth.SAMPLE_RATE
+                val minBuf = AudioTrack.getMinBufferSize(
+                    sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(8192)
+                val track = AudioTrack.Builder()
+                    .setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_GAME)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build()
+                    )
+                    .setAudioFormat(
+                        AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(sr)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build()
+                    )
+                    .setBufferSizeInBytes(minBuf * 2)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+                synchronized(musicLock) {
+                    if (!musicRunning || activeProfile != profile) {
+                        track.release()
+                        return@thread
+                    }
                     musicTrack = track
+                }
+                track.setVolume(0.95f)
+                track.play()
+                val chunkSamples = 2048
+                var offset = 0
+                while (musicRunning && activeProfile == profile) {
+                    val count = minOf(chunkSamples, samples.size - offset)
+                    val written = track.write(samples, offset, count)
+                    if (written < 0) break
+                    offset += count
+                    if (offset >= samples.size) offset = 0
+                }
+                runCatching {
+                    track.stop()
+                    track.release()
                 }
             }
         }
@@ -164,6 +187,7 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun stopAmbientMusic() {
         synchronized(musicLock) {
+            musicRunning = false
             runCatching {
                 musicTrack?.stop()
                 musicTrack?.release()

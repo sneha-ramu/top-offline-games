@@ -115,6 +115,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // Conditionally compile native C++17 rigid-body physics & audio mixer when Android NDK is installed
+    val androidSdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
+    val ndkDir = file("$androidSdkDir/ndk")
+    val hasAndroidNdk = ndkDir.exists() && (ndkDir.listFiles()?.isNotEmpty() == true)
+    if (hasAndroidNdk) {
+        externalNativeBuild {
+            cmake {
+                path = file("../cpp_engine/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
 }
 
 compose.desktop {

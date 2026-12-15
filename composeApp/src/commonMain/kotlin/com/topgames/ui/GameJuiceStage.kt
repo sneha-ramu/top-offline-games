@@ -276,25 +276,27 @@ fun GlobalUnityGameJuiceWrapper(
     var fxTick by remember(game.id) { mutableLongStateOf(0L) }
     var fxActive by remember(game.id) { mutableStateOf(false) }
 
+    val isActionArcade = game.category == com.topgames.core.GameCategory.ACTION_ARCADE ||
+        game.category == com.topgames.core.GameCategory.PARTY_PHYSICS
+
     LaunchedEffect(pulse?.id) {
         val p = pulse ?: return@LaunchedEffect
         if (p.id != lastHandledPulseId) {
             lastHandledPulseId = p.id
-            val origin = Offset(stageW * 0.5f, stageH * 0.45f)
-            juice.burst(origin = origin, color = Color(p.colorHex), count = p.burstCount, speed = 380f)
-            if (p.shakePx > 0.5f || p.hitStopSec > 0f) {
-                juice.triggerImpact(
-                    shakePx = p.shakePx,
-                    hitStopSec = p.hitStopSec,
-                    originNormX = 0.5f,
-                    originNormY = 0.45f
-                )
+            // Only emit subtle celebratory particles on big wins/major arcade events — NEVER flash/bubble from screen center on normal moves!
+            if (p.burstCount >= 28) {
+                val origin = Offset(stageW * 0.5f, stageH * 0.42f)
+                juice.burst(origin = origin, color = Color(p.colorHex), count = p.burstCount.coerceAtMost(32), speed = 320f)
+                fxActive = true
             }
-            fxActive = true
+            if (isActionArcade && p.shakePx >= 8f) {
+                juice.shakeIntensity = p.shakePx.coerceAtMost(6f)
+                fxActive = true
+            }
         }
     }
 
-    // Wake 120Hz withFrameNanos loop ONLY while particles, shake, or neon ripple are active (0% idle drain!)
+    // Wake 120Hz withFrameNanos loop ONLY while particles or arcade shake are active (0% idle drain!)
     LaunchedEffect(game.id, fxActive) {
         if (!fxActive) return@LaunchedEffect
         val fixedDt = 1f / 120f
@@ -319,8 +321,8 @@ fun GlobalUnityGameJuiceWrapper(
         }
     }
 
-    val shakeX = if (juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
-    val shakeY = if (juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
+    val shakeX = if (isActionArcade && juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
+    val shakeY = if (isActionArcade && juice.shakeIntensity > 0f) (Random.nextFloat() - 0.5f) * 2f * juice.shakeIntensity else 0f
 
     CompositionLocalProvider(LocalGameJuiceController provides juice) {
         Box(
@@ -334,14 +336,7 @@ fun GlobalUnityGameJuiceWrapper(
                     timeSec = juice.elapsedSec,
                     lightX = 0.36f,
                     lightY = 0.22f,
-                    intensity = 0.14f
-                )
-                .agslNeonRipple(
-                    timeSec = juice.elapsedSec,
-                    originX = juice.rippleOriginX,
-                    originY = juice.rippleOriginY,
-                    color = Color(game.accentHex),
-                    progress = juice.rippleProgress
+                    intensity = 0.10f
                 )
         ) {
             content()

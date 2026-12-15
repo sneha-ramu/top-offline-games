@@ -1,5 +1,6 @@
 package com.topgames.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -682,32 +684,62 @@ fun KidsJigsawSnapEngine(game: VaultGame, store: TopGamesStore) {
     }
 }
 
-// ==================== ENGINE 38: KIDS GUIDED TRACING PAD (ABC / 123 / SHAPES) ====================
+// ==================== ENGINE 38: KIDS GUIDED TRACING PAD (FULL A-Z & UNLIMITED 1..∞) ====================
 
 @Composable
 fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
     val accent = Color(game.accentHex)
-    val glyphs = listOf("A", "B", "C", "1", "2", "3", "★", "○")
-    var glyphIdx by remember(game.id) { mutableStateOf(game.variantIndex % glyphs.size) }
-    val trail = remember(game.id, glyphIdx) { mutableStateListOf<Offset>() }
+    val alphabet = remember { ('A'..'Z').map { it.toString() } }
+    var numberMode by remember(game.id) { mutableStateOf(game.title.contains("123") || game.title.contains("Number")) }
+    var letterIdx by remember(game.id) { mutableStateOf(0) }
+    var numberVal by remember(game.id) { mutableStateOf(1) }
+    val activeGlyph = if (numberMode) numberVal.toString() else alphabet[letterIdx]
+    val trail = remember(game.id, numberMode, letterIdx, numberVal) { mutableStateListOf<Offset>() }
+    var tracedComplete by remember(game.id, numberMode, letterIdx, numberVal) { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        // Mode Switch: Full A-Z Alphabet | Unlimited 1..∞ Numbers
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VaultHudChip("Guide", glyphs[glyphIdx], modifier = Modifier.weight(1f))
-            VaultHudChip("Progress", "${(trail.size * 2).coerceAtMost(100)}%", modifier = Modifier.weight(1f))
+            Surface(
+                onClick = { numberMode = false; store.playTap() },
+                shape = CircleShape,
+                color = if (!numberMode) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.dp, if (!numberMode) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f)),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("A – Z (26 Letters)", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (!numberMode) Color(0xFF0B0E14) else Color.White)
+                }
+            }
+            Surface(
+                onClick = { numberMode = true; store.playTap() },
+                shape = CircleShape,
+                color = if (numberMode) VaultPalette.Gold else Color(0xFF151B26),
+                border = BorderStroke(1.dp, if (numberMode) VaultPalette.Gold else VaultPalette.Gold.copy(alpha = 0.35f)),
+                modifier = Modifier.weight(1f).height(34.dp)
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Numbers 1 – ∞", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (numberMode) Color(0xFF0B0E14) else Color.White)
+                }
+            }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VaultHudChip("Guide", if (numberMode) "#$numberVal" else "$activeGlyph (${letterIdx + 1}/26)", modifier = Modifier.weight(1f))
+            VaultHudChip("Progress", if (tracedComplete) "★ 100%" else "${(trail.size * 2).coerceAtMost(99)}%", modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(26.dp))
                 .background(Brush.verticalGradient(listOf(Color(0xFFFFFBF0), Color(0xFFFEF3C7))))
-                .border(4.dp, Color(0xFFF59E0B), RoundedCornerShape(26.dp))
-                .pointerInput(game.id, glyphIdx) {
+                .border(4.dp, if (tracedComplete) VaultPalette.Emerald else Color(0xFFF59E0B), RoundedCornerShape(26.dp))
+                .pointerInput(game.id, numberMode, letterIdx, numberVal) {
                     detectDragGestures(
                         onDragStart = { p ->
                             trail += p
@@ -717,8 +749,9 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
                             change.consume()
                             trail += change.position
                             if (trail.size % 8 == 0) store.playSwipeNote((trail.size / 8) % 8)
-                            if (trail.size == 50) {
-                                store.recordVaultWin(game, score = 120, message = "Great Tracing '${glyphs[glyphIdx]}'!")
+                            if (trail.size >= 48 && !tracedComplete) {
+                                tracedComplete = true
+                                store.playGood()
                             }
                         }
                     )
@@ -726,7 +759,6 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                // Classic primary-school handwriting guide rules (top sky line, dashed mid line, bottom grass line)
                 val topY = size.height * 0.25f
                 val midY = size.height * 0.50f
                 val botY = size.height * 0.75f
@@ -737,16 +769,20 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
                     dx += 24f
                 }
                 drawLine(Color(0xFF22C55E).copy(alpha = 0.65f), Offset(22f, botY), Offset(size.width - 22f, botY), strokeWidth = 3.5f)
-                // Friendly glowing start beacon dot at top center
                 drawCircle(Color(0xFFF59E0B).copy(alpha = 0.28f), radius = 24f, center = Offset(size.width * 0.5f, topY + 26f))
                 drawCircle(Color(0xFF10B981), radius = 12f, center = Offset(size.width * 0.5f, topY + 26f))
                 drawCircle(Color.White, radius = 4.5f, center = Offset(size.width * 0.5f - 3f, topY + 23f))
             }
             Text(
-                glyphs[glyphIdx],
-                color = accent.copy(alpha = 0.34f),
-                fontSize = 230.sp,
-                fontWeight = FontWeight.Black
+                activeGlyph,
+                color = accent.copy(alpha = if (tracedComplete) 0.55f else 0.34f),
+                fontSize = when (activeGlyph.length) {
+                    1 -> 215.sp
+                    2 -> 168.sp
+                    else -> 124.sp
+                },
+                fontWeight = FontWeight.Black,
+                maxLines = 1
             )
             Canvas(Modifier.fillMaxSize()) {
                 if (trail.size > 1) {
@@ -759,13 +795,30 @@ fun KidsTracingPadEngine(game: VaultGame, store: TopGamesStore) {
                     drawPath(path, Color.White, style = Stroke(5f, cap = StrokeCap.Round))
                 }
             }
+            if (tracedComplete) {
+                Surface(
+                    shape = CircleShape,
+                    color = VaultPalette.Emerald,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                ) {
+                    Text("★ Great Job!", fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VaultPrimaryButton("Clear", Color(0xFF334155), Modifier.weight(1f)) { trail.clear() }
-            VaultPrimaryButton("Next Letter →", accent, Modifier.weight(1.4f)) {
-                glyphIdx = (glyphIdx + 1) % glyphs.size
-                store.playCandyCascade(glyphIdx)
+            VaultPrimaryButton("← Prev", Color(0xFF334155), Modifier.weight(0.9f)) {
+                if (numberMode) numberVal = (numberVal - 1).coerceAtLeast(1)
+                else letterIdx = (letterIdx + 25) % 26
+                store.playTap()
+            }
+            VaultPrimaryButton("Clear", Color(0xFF475569), Modifier.weight(0.9f)) {
+                trail.clear(); tracedComplete = false
+            }
+            VaultPrimaryButton(if (numberMode) "Next # →" else "Next Letter →", accent, Modifier.weight(1.3f)) {
+                if (numberMode) numberVal += 1
+                else letterIdx = (letterIdx + 1) % 26
+                store.playCandyCascade(if (numberMode) numberVal else letterIdx)
             }
         }
     }

@@ -554,8 +554,14 @@ private fun VaultHomeHubScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    if (isKidsLocked) "${filteredGames.size} Safe Games • 0 Ads"
-                                    else "${filteredGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts",
+                                    when {
+                                        isKidsLocked -> "${filteredGames.size} Safe Games • 0 Ads"
+                                        state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.FLAGSHIPS_100 ->
+                                            "100 Flagships • 5,000 Games • ${state.config.dailyStreak}d"
+                                        state.activeTab == VaultTab.HOME && searchQuery.isBlank() && mobileCategoryFilter == null && discoveryFilter == QuickDiscoveryFilter.ALL ->
+                                            "${allCatalogGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts"
+                                        else -> "${filteredGames.size} Games • ${state.config.dailyStreak}d • ${state.config.totalScorePoints} pts"
+                                    },
                                     fontSize = 11.sp,
                                     color = if (isKidsLocked) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -2036,13 +2042,16 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         state.activeOutcome?.let { outcome ->
-            OutcomeCelebrationOverlay(
+            StudioVictoryPopup(
+                game = game,
+                dna = dna,
                 outcome = outcome,
                 streakDays = state.config.dailyStreak,
                 onPlayAgain = { store.replayActiveGame(game) },
                 onNextLevel = { store.advanceToNextLevel(game) },
                 onChallenge = { store.challengeFriendSeed(game) },
-                onDismiss = { store.clearOutcome() }
+                onDismiss = { store.clearOutcome() },
+                onStarChime = { idx -> store.playCandyCascade(idx) }
             )
         }
 

@@ -220,11 +220,13 @@ fun MiniCrosswordGame(state: TopGamesUiState, store: TopGamesStore) {
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight, 290.dp)
+            // Editorial Cream Paper Crossword Frame
             Surface(
                 modifier = Modifier.size(side),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFF7F3EB),
+                border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+                shadowElevation = 10.dp
             ) {
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (r in 0..4) {
@@ -241,30 +243,78 @@ fun MiniCrosswordGame(state: TopGamesUiState, store: TopGamesStore) {
                                         .clip(RoundedCornerShape(7.dp))
                                         .background(
                                             when {
-                                                isSel -> MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
-                                                won && isGood -> VaultPalette.Emerald.copy(alpha = 0.25f)
-                                                isRow -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                                                else -> MaterialTheme.colorScheme.background
+                                                isSel -> VaultPalette.Gold.copy(alpha = 0.42f)
+                                                won && isGood -> Color(0xFFDCFCE7)
+                                                isRow -> Color(0xFFFEF3C7)
+                                                else -> Color(0xFFFFFDF9)
                                             }
                                         )
                                         .border(
-                                            if (isSel) 2.dp else 1.dp,
-                                            if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                                            if (isSel) 2.2.dp else 1.dp,
+                                            if (isSel) Color(0xFFD97706) else Color(0xFFCBD5E1),
                                             RoundedCornerShape(7.dp)
                                         )
                                         .clickable(enabled = !won) { store.playTap(); selected = r to c },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    if (c == 0) {
+                                        Text(
+                                            "${r + 1}",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF64748B),
+                                            modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 1.dp)
+                                        )
+                                    }
                                     Text(
                                         if (ch == ' ') "" else "$ch",
                                         fontSize = 20.sp,
                                         fontWeight = FontWeight.Black,
-                                        color = if (ch != ' ' && !isGood) VaultPalette.Coral else MaterialTheme.colorScheme.onSurface
+                                        color = if (ch != ' ' && !isGood) Color(0xFFDC2626) else Color(0xFF0F172A)
                                     )
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Sticky Active Clue Banner directly above keyboard (← Prev | Clue | Next →)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFF151B26),
+            border = BorderStroke(1.2.dp, VaultPalette.Gold.copy(alpha = 0.55f))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    onClick = { selected = ((selected.first + 4) % 5) to 0; store.playTap() },
+                    shape = CircleShape,
+                    color = VaultPalette.Gold.copy(alpha = 0.16f)
+                ) {
+                    Text("◀", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+                Text(
+                    puzzle.acrossClues[selected.first],
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFDF8EE),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                )
+                Surface(
+                    onClick = { selected = ((selected.first + 1) % 5) to 0; store.playTap() },
+                    shape = CircleShape,
+                    color = VaultPalette.Gold.copy(alpha = 0.16f)
+                ) {
+                    Text("▶", fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
                 }
             }
         }
@@ -1018,13 +1068,16 @@ fun CryptogramQuotesGame(state: TopGamesUiState, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Cipher" to "#${quoteIdx + 1}", "Selected" to "$selectedCipher → ${guesses[selectedCipher] ?: '?'}", "Author" to author))
+        val cipherFreq = remember(encoded, selectedCipher) { encoded.count { it == selectedCipher } }
+        VaultStatBar(listOf("Cipher" to "#${quoteIdx + 1}", "Selected" to "$selectedCipher (×$cipherFreq) → ${guesses[selectedCipher] ?: '?'}", "Author" to author))
 
+        // Vintage Cream Parchment & Brushed Brass Cipher Sheet
         Surface(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFFF7F3EB),
+            border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.72f)),
+            shadowElevation = 10.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
@@ -1033,7 +1086,7 @@ fun CryptogramQuotesGame(state: TopGamesUiState, store: TopGamesStore) {
             ) {
                 val words = encoded.split(" ")
                 words.chunked(4).forEach { lineWords ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), modifier = Modifier.fillMaxWidth()) {
                         lineWords.forEach { w ->
                             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 w.forEach { cCh ->
@@ -1041,9 +1094,14 @@ fun CryptogramQuotesGame(state: TopGamesUiState, store: TopGamesStore) {
                                     val isSel = cCh == selectedCipher
                                     Column(
                                         modifier = Modifier
-                                            .width(24.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(if (isSel) VaultPalette.Sky.copy(alpha = 0.25f) else Color.Transparent)
+                                            .width(25.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(if (isSel) VaultPalette.Gold.copy(alpha = 0.36f) else Color(0xFFFFFDF8))
+                                            .border(
+                                                if (isSel) 1.6.dp else 0.8.dp,
+                                                if (isSel) Color(0xFFD97706) else Color(0xFFD6CEBE),
+                                                RoundedCornerShape(7.dp)
+                                            )
                                             .clickable(enabled = !won) { store.playTap(); selectedCipher = cCh }
                                             .padding(vertical = 3.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
@@ -1052,13 +1110,13 @@ fun CryptogramQuotesGame(state: TopGamesUiState, store: TopGamesStore) {
                                             dec?.toString() ?: "_",
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Black,
-                                            color = if (won) VaultPalette.Emerald else MaterialTheme.colorScheme.onSurface
+                                            color = if (won) Color(0xFF15803D) else Color(0xFF0F172A)
                                         )
                                         Text(
                                             "$cCh",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSel) VaultPalette.Sky else MaterialTheme.colorScheme.onSurfaceVariant
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isSel) Color(0xFFB45309) else Color(0xFF64748B)
                                         )
                                     }
                                 }

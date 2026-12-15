@@ -2663,28 +2663,61 @@ fun FiveLetterGuessGame(state: TopGamesUiState, store: TopGamesStore) {
     ) {
         VaultStatBar(listOf("Word" to "#${round + 1}", "Tries" to "${guesses.size}/6", "Status" to when { won -> "Solved!"; lost -> secret; else -> "Playing" }))
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-            for (row in 0..5) {
-                val word = guesses.getOrNull(row) ?: if (row == guesses.size) current else ""
-                val submitted = row < guesses.size
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (col in 0..4) {
-                        val ch = word.getOrNull(col)?.toString() ?: ""
-                        val bg = if (submitted) {
-                            when (cellStatus(word, col)) {
-                                2 -> VaultPalette.Emerald
-                                1 -> VaultPalette.Gold
-                                else -> Color(0xFF334155)
-                            }
-                        } else MaterialTheme.colorScheme.surface
-                        Surface(
-                            modifier = Modifier.size(48.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            color = bg,
-                            border = BorderStroke(1.5.dp, if (submitted) Color.Transparent else MaterialTheme.colorScheme.outline)
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(ch, fontSize = 20.sp, fontWeight = FontWeight.Black, color = if (submitted) Color.White else MaterialTheme.colorScheme.onSurface)
+        // Editorial Paper / Obsidian Board with Sequential 3D rotationX (120ms stagger) Tile Flip!
+        Surface(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF111827),
+            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
+            shadowElevation = 8.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                for (row in 0..5) {
+                    val word = guesses.getOrNull(row) ?: if (row == guesses.size) current else ""
+                    val submitted = row < guesses.size
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (col in 0..4) {
+                            val ch = word.getOrNull(col)?.toString() ?: ""
+                            val flipDeg by animateFloatAsState(
+                                targetValue = if (submitted) 180f else 0f,
+                                animationSpec = tween(durationMillis = 360, delayMillis = col * 120, easing = FastOutSlowInEasing),
+                                label = "wordFlip_${row}_${col}"
+                            )
+                            val revealed = submitted && flipDeg >= 90f
+                            val bg = if (revealed) {
+                                when (cellStatus(word, col)) {
+                                    2 -> Color(0xFF15803D) // Emerald Exact
+                                    1 -> Color(0xFFD97706) // Amber Present
+                                    else -> Color(0xFF334155) // Slate Absent
+                                }
+                            } else Color(0xFF1E293B)
+                            Surface(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .graphicsLayer {
+                                        rotationX = if (flipDeg <= 90f) flipDeg else flipDeg - 180f
+                                        cameraDistance = 12f * density
+                                    },
+                                shape = RoundedCornerShape(10.dp),
+                                color = bg,
+                                border = BorderStroke(
+                                    if (ch.isNotEmpty() && !revealed) 2.dp else 1.4.dp,
+                                    if (revealed) Color.White.copy(alpha = 0.25f) else if (ch.isNotEmpty()) VaultPalette.Gold else Color(0xFF475569)
+                                ),
+                                shadowElevation = if (revealed) 5.dp else 2.dp
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        ch,
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                }
                             }
                         }
                     }
