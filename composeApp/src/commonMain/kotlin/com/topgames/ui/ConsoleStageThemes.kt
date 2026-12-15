@@ -407,11 +407,13 @@ fun ConsoleTopStageBar(
     stats: GameStats,
     botSkill: BotSkillLevel,
     musicEnabled: Boolean,
+    bgmEnabled: Boolean = false,
     isDesktopStage: Boolean,
     onBack: () -> Unit,
     onCycleBot: () -> Unit,
     onOpenRules: () -> Unit,
     onToggleMusic: () -> Unit,
+    onToggleBgm: () -> Unit = {},
     onCycleTheme: () -> Unit
 ) {
     val accent = Color(game.accentHex)
@@ -564,8 +566,15 @@ fun ConsoleTopStageBar(
                         onClick = onOpenRules
                     )
                     ConsoleChromeIconBtn(
+                        icon = if (bgmEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                        desc = "Toggle parlor music",
+                        borderColor = if (bgmEnabled) VaultPalette.Gold else world.chromeBorder.copy(alpha = 0.45f),
+                        tint = if (bgmEnabled) VaultPalette.Gold else world.titleColor.copy(alpha = 0.55f),
+                        onClick = onToggleBgm
+                    )
+                    ConsoleChromeIconBtn(
                         icon = if (musicEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
-                        desc = "Toggle sound and music",
+                        desc = "Toggle sound effects",
                         borderColor = if (musicEnabled) accent else world.chromeBorder.copy(alpha = 0.45f),
                         tint = if (musicEnabled) accent else world.titleColor.copy(alpha = 0.55f),
                         onClick = onToggleMusic

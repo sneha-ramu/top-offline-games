@@ -2190,6 +2190,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     stats = displayedStats,
                     botSkill = botSkill,
                     musicEnabled = state.config.soundEnabled,
+                    bgmEnabled = state.config.musicEnabled,
                     isDesktopStage = isDesktopStage,
                     onBack = { store.openHome() },
                     onCycleBot = {
@@ -2198,6 +2199,7 @@ private fun VaultGameHostScreen(state: TopGamesUiState, store: TopGamesStore) {
                     },
                     onOpenRules = { showHowToPlay = true },
                     onToggleMusic = { store.toggleSound() },
+                    onToggleBgm = { store.toggleMusic() },
                     onCycleTheme = { store.cycleThemeMode() }
                 )
 
