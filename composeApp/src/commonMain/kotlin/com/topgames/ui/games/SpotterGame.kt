@@ -48,6 +48,9 @@ private fun DrawScope.drawSpotterThing(t: SpotterThing, box: Rect) {
     val c = Offset(box.left + t.x * box.width, box.top + t.y * box.height); val r = t.s * box.width * .5f
     val tint = SpotterTints[t.tint.mod(SpotterTints.size)]; val dark = lerp(tint, Color.Black, .3f); val light = lerp(tint, Color.White, .45f)
     val ink = Color(0xFF3F1B45)
+    // Things that stand on the ground or the sea bed cast a soft shadow, so the picture has depth.
+    val foot = when (t.part) { Spotter.TREE -> 1f; Spotter.HOUSE, Spotter.BARN, Spotter.CAT_HOUSE -> .85f; Spotter.BUSH, Spotter.MUSHROOM, Spotter.HAY -> .55f; Spotter.FLOWER -> .9f; Spotter.ANIMAL -> .95f; Spotter.CAR, Spotter.BALL -> .65f; Spotter.LAMP -> .9f; Spotter.SHELL, Spotter.CRAB, Spotter.STAR -> .5f; Spotter.WEED -> .8f; else -> -1f }
+    if (foot > 0f && !(t.part == Spotter.STAR && box.height > 0f && t.y < .7f)) drawOval(Color.Black.copy(alpha = .16f), Offset(c.x - r * .75f, c.y + r * foot - r * .12f), Size(r * 1.5f, r * .26f))
     scale(if (t.flip) -1f else 1f, 1f, c) {
         when (t.part) {
             Spotter.TREE -> { drawRoundRect(Color(0xFF8A5A32), Offset(c.x - r * .14f, c.y - r * .1f), Size(r * .28f, r * 1.1f), CornerRadius(r * .08f))
@@ -117,6 +120,25 @@ private fun DrawScope.drawSpotterThing(t: SpotterThing, box: Rect) {
                 for (k in 0 until 4) drawCircle(Color(0xFFFFE680), r * .07f, c + Offset((k - 1.5f) * r * .4f, r * .05f)) }
             Spotter.LAMP -> { drawCircle(Color(0xFFFFE680).copy(alpha = .25f), r * .7f, c - Offset(0f, r * .7f)); drawRoundRect(Color(0xFF3F3A55), Offset(c.x - r * .06f, c.y - r * .6f), Size(r * .12f, r * 1.5f), CornerRadius(r * .05f))
                 drawRoundRect(tint, Offset(c.x - r * .22f, c.y - r * .95f), Size(r * .44f, r * .4f), CornerRadius(r * .1f)); drawRect(Color(0xFFFFF2B0), Offset(c.x - r * .14f, c.y - r * .88f), Size(r * .28f, r * .26f)) }
+            Spotter.CRAB -> { for (sx in listOf(-1f, 1f)) { for (k in 0..2) drawLine(dark, c + Offset(sx * r * .3f, r * (.05f + .12f * k)), c + Offset(sx * r * .75f, r * (.25f + .15f * k)), r * .07f, StrokeCap.Round)
+                    drawLine(dark, c + Offset(sx * r * .35f, -r * .1f), c + Offset(sx * r * .6f, -r * .45f), r * .09f, StrokeCap.Round)
+                    drawPath(Path().apply { val q = c + Offset(sx * r * .62f, -r * .55f); moveTo(q.x, q.y + r * .12f); quadraticTo(q.x - sx * r * .25f, q.y - r * .2f, q.x + sx * r * .05f, q.y - r * .25f); lineTo(q.x + sx * r * .02f, q.y - r * .02f); quadraticTo(q.x + sx * r * .2f, q.y - r * .12f, q.x + sx * r * .15f, q.y + r * .1f); close() }, tint) }
+                drawOval(lerp(tint, Color.Black, .15f), Offset(c.x - r * .5f, c.y - r * .25f), Size(r, r * .6f)); drawOval(tint, Offset(c.x - r * .48f, c.y - r * .3f), Size(r * .96f, r * .55f)); drawOval(light, Offset(c.x - r * .25f, c.y - r * .25f), Size(r * .3f, r * .14f))
+                for (sx in listOf(-1f, 1f)) { drawLine(dark, c + Offset(sx * r * .15f, -r * .25f), c + Offset(sx * r * .2f, -r * .5f), r * .05f); drawCircle(Color.White, r * .1f, c + Offset(sx * r * .2f, -r * .52f)); drawCircle(ink, r * .05f, c + Offset(sx * r * .2f, -r * .52f)) } }
+            Spotter.JELLY -> { for (k in 0 until 5) { val x0 = c.x + (k - 2) * r * .18f; drawPath(Path().apply { moveTo(x0, c.y); cubicTo(x0 - r * .12f, c.y + r * .3f, x0 + r * .12f, c.y + r * .55f, x0 - r * .05f, c.y + r * (.75f + .1f * (k % 2))) }, light.copy(alpha = .8f), style = Stroke(r * .07f, cap = StrokeCap.Round)) }
+                drawPath(Path().apply { moveTo(c.x - r * .55f, c.y + r * .05f); cubicTo(c.x - r * .6f, c.y - r * .75f, c.x + r * .6f, c.y - r * .75f, c.x + r * .55f, c.y + r * .05f); quadraticTo(c.x, c.y + r * .2f, c.x - r * .55f, c.y + r * .05f); close() }, tint.copy(alpha = .85f))
+                drawOval(Color.White.copy(alpha = .5f), Offset(c.x - r * .3f, c.y - r * .45f), Size(r * .25f, r * .14f)); for (k in 0..2) drawCircle(light, r * .06f, c + Offset((k - 1) * r * .22f, -r * .15f)) }
+            Spotter.TURTLE -> { for ((dx, dy) in listOf(-.45f to -.35f, .3f to -.4f, -.45f to .3f, .3f to .35f)) drawOval(Color(0xFF6CCB5F), Offset(c.x + dx * r - r * .15f, c.y + dy * r - r * .1f), Size(r * .32f, r * .2f))
+                drawCircle(Color(0xFF6CCB5F), r * .2f, c + Offset(r * .62f, 0f)); drawCircle(ink, r * .04f, c + Offset(r * .7f, -r * .05f))
+                drawOval(lerp(tint, Color.Black, .2f), Offset(c.x - r * .55f, c.y - r * .4f), Size(r * 1.05f, r * .8f)); drawOval(tint, Offset(c.x - r * .5f, c.y - r * .36f), Size(r * .95f, r * .7f))
+                for ((dx, dy) in listOf(0f to 0f, -.25f to -.15f, .2f to -.15f, -.25f to .15f, .2f to .15f)) drawCircle(light, r * .1f, c + Offset(dx * r - r * .03f, dy * r)) }
+            Spotter.HAY -> { drawRoundRect(Color(0xFFD9A830), Offset(c.x - r * .7f, c.y - r * .4f), Size(r * 1.4f, r * .85f), CornerRadius(r * .3f))
+                for (k in 0 until 6) drawLine(Color(0xFFB8861A), Offset(c.x - r * .6f + k * r * .24f, c.y - r * .35f), Offset(c.x - r * .55f + k * r * .24f, c.y + r * .4f), r * .04f)
+                drawRoundRect(Color(0xFFFFE07A).copy(alpha = .6f), Offset(c.x - r * .55f, c.y - r * .32f), Size(r * .9f, r * .14f), CornerRadius(r * .07f)); drawLine(Color(0xFFE5484D), Offset(c.x - r * .7f, c.y), Offset(c.x + r * .7f, c.y), r * .06f) }
+            Spotter.CAT_HOUSE -> { val w = r * 1.2f; val base = Offset(c.x - w / 2, c.y - r * .35f)
+                drawRect(light, base, Size(w, r * 1.05f)); drawPath(Path().apply { moveTo(base.x - w * .12f, base.y + r * .05f); lineTo(c.x, base.y - r * .6f); lineTo(base.x + w * 1.12f, base.y + r * .05f); close() }, tint)
+                drawPath(Path().apply { moveTo(c.x - w * .25f, base.y + r * 1.05f); lineTo(c.x - w * .25f, base.y + r * .55f); quadraticTo(c.x, base.y + r * .2f, c.x + w * .25f, base.y + r * .55f); lineTo(c.x + w * .25f, base.y + r * 1.05f); close() }, Color(0xFF3F2A30))
+                if (t.sub % 4 != 3) drawTotAnimal(listOf(0, 1, 6)[t.sub % 4 % 3], Offset(c.x, base.y + r * .78f), r * .55f, 0) }
             else -> drawCircle(tint, r * .5f, c)
         }
     }
@@ -125,28 +147,72 @@ private fun DrawScope.drawSpotterThing(t: SpotterThing, box: Rect) {
 /** The picture behind the things: sky and grass, the sea, space, a farm or a starry night. */
 private fun DrawScope.drawSpotterBack(theme: Int, box: Rect, seed: Int) {
     val w = box.width; val h = box.height; val l = box.left; val t = box.top
-    fun hills(y: Float, c1: Color, c2: Color) {
-        drawPath(Path().apply { moveTo(l, t + h * y); cubicTo(l + w * .3f, t + h * (y - .08f), l + w * .6f, t + h * (y + .04f), l + w, t + h * (y - .05f)); lineTo(l + w, t + h); lineTo(l, t + h); close() }, Brush.verticalGradient(listOf(c1, c2), t + h * y, t + h))
+    fun X(f: Float) = l + w * f
+    fun Y(f: Float) = t + h * f
+    fun hills(y: Float, c1: Color, c2: Color, wob: Float = 0f) {
+        drawPath(Path().apply { moveTo(l, Y(y)); cubicTo(X(.3f), Y(y - .08f + wob), X(.6f), Y(y + .04f), X(1f), Y(y - .05f)); lineTo(X(1f), Y(1f)); lineTo(l, Y(1f)); close() }, Brush.verticalGradient(listOf(c1, c2), Y(y), Y(1f)))
     }
+    fun grass(from: Float, n: Int, col: Color) { for (k in 0 until n) { val x = X(scatter(k, seed + 11)); val y = Y(from + (1f - from) * scatter(k, seed + 12)); val hh = h * (.015f + .015f * scatter(k, seed + 13))
+        drawLine(col, Offset(x, y), Offset(x - w * .004f, y - hh), w * .004f, StrokeCap.Round); drawLine(col, Offset(x, y), Offset(x + w * .006f, y - hh * .8f), w * .004f, StrokeCap.Round) } }
+    fun tinyFlowers(from: Float, n: Int) { for (k in 0 until n) drawCircle(listOf(Color.White, Color(0xFFFFE15A), Color(0xFFFF9FC0))[k % 3].copy(alpha = .9f), w * .005f, Offset(X(scatter(k, seed + 31)), Y(from + (1f - from) * scatter(k, seed + 32)))) }
+    fun farTrees(y: Float, n: Int, col: Color) { for (k in 0 until n) { val x = X((k + .5f) / n + (scatter(k, seed + 41) - .5f) * .05f); val rr = w * (.025f + .015f * scatter(k, seed + 42))
+        drawCircle(col, rr, Offset(x, Y(y) - rr * .6f)); drawCircle(lerp(col, Color.White, .12f), rr * .5f, Offset(x - rr * .3f, Y(y) - rr)) } }
     when (theme) {
-        1 -> { drawRect(Brush.verticalGradient(listOf(Color(0xFFBDE7FF), Color(0xFFE6F6FF)), t, t + h * .24f), Offset(l, t), Size(w, h * .24f))
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF3AB6E8), Color(0xFF1C78C8), Color(0xFF155AA8)), t + h * .24f, t + h), Offset(l, t + h * .24f), Size(w, h * .76f))
-            for (k in 0 until 9) drawArc(Color.White.copy(alpha = .6f), 200f, 140f, false, Offset(l + w * k / 8f - w * .05f, t + h * .22f), Size(w * .12f, h * .05f), style = Stroke(h * .008f))
-            for (k in 0 until 4) drawLine(Color.White.copy(alpha = .08f), Offset(l + w * (.1f + .25f * k), t + h * .25f), Offset(l + w * (.02f + .25f * k), t + h * .9f), w * .05f)
-            drawPath(Path().apply { moveTo(l, t + h * .86f); cubicTo(l + w * .3f, t + h * .82f, l + w * .7f, t + h * .9f, l + w, t + h * .84f); lineTo(l + w, t + h); lineTo(l, t + h); close() }, Color(0xFFFFE0A0)) }
-        2 -> { drawRect(Brush.verticalGradient(listOf(Color(0xFF14123A), Color(0xFF2B1D5C), Color(0xFF3D2470)), t, t + h), box.topLeft, box.size)
-            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB04DFF).copy(alpha = .25f), Color.Transparent), Offset(l + w * .7f, t + h * .6f), w * .35f), w * .35f, Offset(l + w * .7f, t + h * .6f))
-            for (k in 0 until 50) drawCircle(Color.White.copy(alpha = .4f + .5f * scatter(k, seed + 3)), w * (.002f + .004f * scatter(k, seed + 4)), Offset(l + w * scatter(k, seed + 1), t + h * scatter(k, seed + 2))) }
-        4 -> { drawRect(Brush.verticalGradient(listOf(Color(0xFF1B2155), Color(0xFF34407A), Color(0xFF52508A)), t, t + h * .6f), box.topLeft, Size(w, h * .6f))
-            for (k in 0 until 30) drawCircle(Color.White.copy(alpha = .5f + .4f * scatter(k, seed + 7)), w * .003f, Offset(l + w * scatter(k, seed + 5), t + h * .5f * scatter(k, seed + 6)))
-            hills(.52f, Color(0xFF2E5A4A), Color(0xFF1E3A34)) }
-        else -> { drawRect(Brush.verticalGradient(listOf(Color(0xFF7CC8FF), Color(0xFFD6F0FF)), t, t + h * .6f), box.topLeft, Size(w, h * .6f))
-            drawPath(Path().apply { moveTo(l, t + h * .5f); cubicTo(l + w * .25f, t + h * .36f, l + w * .45f, t + h * .42f, l + w * .65f, t + h * .48f); cubicTo(l + w * .8f, t + h * .4f, l + w * .9f, t + h * .42f, l + w, t + h * .46f); lineTo(l + w, t + h * .6f); lineTo(l, t + h * .6f); close() }, Color(0xFFA8DC90))
-            hills(.52f, Color(0xFF7FD06A), Color(0xFF4FA850))
-            if (theme == 3) { for (k in 0 until 9) { val x = l + w * k / 8f; drawLine(Color(0xFFFFF1DC), Offset(x, t + h * .5f), Offset(x, t + h * .58f), w * .01f) }
-                drawLine(Color(0xFFFFF1DC), Offset(l, t + h * .52f), Offset(l + w, t + h * .52f), w * .008f); drawLine(Color(0xFFFFF1DC), Offset(l, t + h * .555f), Offset(l + w, t + h * .555f), w * .008f)
-                drawPath(Path().apply { moveTo(l + w * .42f, t + h); quadraticTo(l + w * .5f, t + h * .75f, l + w * .48f, t + h * .58f); lineTo(l + w * .52f, t + h * .58f); quadraticTo(l + w * .56f, t + h * .75f, l + w * .62f, t + h); close() }, Color(0xFFE8C48A)) }
-            for (k in 0 until 40) { val x = l + w * scatter(k, seed + 11); val y = t + h * (.62f + .36f * scatter(k, seed + 12)); drawLine(Color(0xFF3F9A48), Offset(x, y), Offset(x + w * .006f, y - h * .02f), w * .004f, StrokeCap.Round) } }
+        1 -> { // The sea: a sunny strip of sky with an island, then deep water with light rays, a reef, rocks and a rippled sandy floor.
+            drawRect(Brush.verticalGradient(listOf(Color(0xFFA9DEFF), Color(0xFFE6F6FF)), t, Y(.24f)), Offset(l, t), Size(w, h * .24f))
+            drawCircle(Color(0xFFFFE27A).copy(alpha = .5f), w * .07f, Offset(X(.86f), Y(.08f)))
+            drawPath(Path().apply { moveTo(X(.05f), Y(.24f)); quadraticTo(X(.14f), Y(.15f), X(.26f), Y(.24f)); close() }, Color(0xFF6CB86A)); drawLine(Color(0xFF8A5A32), Offset(X(.15f), Y(.2f)), Offset(X(.16f), Y(.12f)), w * .006f)
+            for (k in 0..2) drawOval(Color(0xFF3FA05A), Offset(X(.16f) + (k - 1) * w * .02f, Y(.11f)), Size(w * .035f, h * .015f))
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF45C0EC), Color(0xFF1F86CF), Color(0xFF1A5DA8), Color(0xFF16408A)), Y(.24f), Y(1f)), Offset(l, Y(.24f)), Size(w, h * .76f))
+            for (k in 0 until 5) { val x0 = X(.05f + .22f * k); drawPath(Path().apply { moveTo(x0, Y(.24f)); lineTo(x0 + w * .07f, Y(.24f)); lineTo(x0 - w * .02f, Y(.95f)); lineTo(x0 - w * .12f, Y(.95f)); close() }, Brush.verticalGradient(listOf(Color.White.copy(alpha = .16f), Color.Transparent), Y(.24f), Y(.95f))) }
+            for (k in 0 until 12) drawArc(Color.White.copy(alpha = .65f), 200f, 140f, false, Offset(X(k / 11f - .05f), Y(.225f)), Size(w * .1f, h * .04f), style = Stroke(h * .007f))
+            // A far reef in blue shadow, then coral at the sides.
+            drawPath(Path().apply { moveTo(l, Y(.86f)); for (k in 0..10) { val x = X(k / 10f); lineTo(x, Y(.72f + .08f * scatter(k, seed + 51))); lineTo(x + w * .05f, Y(.78f + .05f * scatter(k, seed + 52))) }; lineTo(X(1f), Y(.86f)); close() }, Color(0xFF2A5F9E).copy(alpha = .6f))
+            for ((cx, col) in listOf(.04f to Color(0xFFFF7E9E), .96f to Color(0xFFFFA24A), .62f to Color(0xFFB77CFF))) { val base = Offset(X(cx), Y(.9f))
+                for (k in 0 until 5) { val a = -PI.toFloat() / 2f + (k - 2) * .35f; val len = h * (.07f + .03f * (k % 2)); val tip = base + Offset(cos(a) * len, sin(a) * len)
+                    drawLine(col, base, tip, w * .014f, StrokeCap.Round); drawCircle(lerp(col, Color.White, .3f), w * .01f, tip) } }
+            drawPath(Path().apply { moveTo(l, Y(.86f)); cubicTo(X(.3f), Y(.82f), X(.7f), Y(.9f), X(1f), Y(.84f)); lineTo(X(1f), Y(1f)); lineTo(l, Y(1f)); close() }, Brush.verticalGradient(listOf(Color(0xFFFFE3A8), Color(0xFFE8C080)), Y(.84f), Y(1f)))
+            for (k in 0 until 10) { val y = Y(.9f + .09f * scatter(k, seed + 61)); val x = X(scatter(k, seed + 62)); drawArc(Color(0xFFD9A860).copy(alpha = .7f), 200f, 140f, false, Offset(x, y), Size(w * .08f, h * .02f), style = Stroke(h * .004f)) }
+            for (k in 0 until 4) { val x = X(.15f + .25f * k + .05f * scatter(k, seed + 63)); drawOval(Color(0xFF7A8CA0), Offset(x, Y(.875f)), Size(w * .06f, h * .035f)); drawOval(Color(0xFFA8B8C8), Offset(x + w * .01f, Y(.877f)), Size(w * .025f, h * .01f)) }
+            for (k in 0 until 14) { val x = X(.1f + .8f * scatter(k, seed + 71)); val y = Y(.3f + .5f * scatter(k, seed + 72)); drawCircle(Color.White.copy(alpha = .35f), w * (.004f + .005f * scatter(k, seed + 73)), Offset(x, y), style = Stroke(w * .002f)) } }
+        2 -> { // Space: a deep sky with coloured nebulae, a spiral galaxy, a big far planet and a cratered moon underfoot.
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF0E0C2E), Color(0xFF231A55), Color(0xFF3A2370)), t, Y(1f)), box.topLeft, box.size)
+            for ((cx, cy, col) in listOf(Triple(.7f, .55f, Color(0xFFB04DFF)), Triple(.25f, .3f, Color(0xFF2EC4C4)), Triple(.5f, .15f, Color(0xFFFF6BB0)))) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .28f), Color.Transparent), Offset(X(cx), Y(cy)), w * .32f), w * .32f, Offset(X(cx), Y(cy)))
+            for (k in 0 until 120) drawCircle(Color.White.copy(alpha = .35f + .6f * scatter(k, seed + 3)), w * (.0015f + .0035f * scatter(k, seed + 4)), Offset(X(scatter(k, seed + 1)), Y(scatter(k, seed + 2))))
+            for (k in 0 until 6) { val q = Offset(X(scatter(k, seed + 81)), Y(.8f * scatter(k, seed + 82))); val a = w * .012f; drawLine(Color.White.copy(alpha = .7f), q - Offset(a, 0f), q + Offset(a, 0f), w * .002f); drawLine(Color.White.copy(alpha = .7f), q - Offset(0f, a), q + Offset(0f, a), w * .002f) }
+            val g = Offset(X(.18f), Y(.62f)); for (k in 0 until 60) { val a = k * .35f; val d = w * (.005f + .0012f * k); drawCircle(Color(0xFFE8D8FF).copy(alpha = .55f - k * .007f), w * .0035f, g + Offset(cos(a) * d, sin(a) * d * .5f)) }
+            val pl = Offset(X(.98f), Y(.06f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFB27A), Color(0xFFD9603A), Color(0xFF6A2A3A)), pl - Offset(w * .05f, -w * .05f), w * .2f), w * .16f, pl)
+            drawOval(Color(0xFFFFD9B0).copy(alpha = .5f), Offset(pl.x - w * .26f, pl.y - w * .015f), Size(w * .52f, w * .06f), style = Stroke(w * .008f))
+            drawPath(Path().apply { moveTo(l, Y(.9f)); cubicTo(X(.3f), Y(.86f), X(.7f), Y(.93f), X(1f), Y(.88f)); lineTo(X(1f), Y(1f)); lineTo(l, Y(1f)); close() }, Brush.verticalGradient(listOf(Color(0xFFB8B4CC), Color(0xFF7A7690)), Y(.86f), Y(1f)))
+            for (k in 0 until 7) { val q = Offset(X(scatter(k, seed + 91)), Y(.92f + .06f * scatter(k, seed + 92))); val cr = w * (.012f + .015f * scatter(k, seed + 93)); drawOval(Color(0xFF6A6680), Offset(q.x - cr, q.y - cr * .35f), Size(cr * 2f, cr * .7f)); drawArc(Color.White.copy(alpha = .35f), 0f, 180f, false, Offset(q.x - cr, q.y - cr * .35f), Size(cr * 2f, cr * .7f), style = Stroke(w * .002f)) } }
+        4 -> { // Night: stars, a sleepy town on the hill with lit windows, a lane, and fireflies.
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF141A48), Color(0xFF2E3A78), Color(0xFF4E4A8A)), t, Y(.6f)), box.topLeft, Size(w, h * .6f))
+            for (k in 0 until 60) drawCircle(Color.White.copy(alpha = .4f + .5f * scatter(k, seed + 7)), w * (.002f + .002f * scatter(k, seed + 8)), Offset(X(scatter(k, seed + 5)), Y(.5f * scatter(k, seed + 6))))
+            for (k in 0 until 9) { val bw = w * (.06f + .04f * scatter(k, seed + 21)); val bh = h * (.06f + .08f * scatter(k, seed + 22)); val x = X(k / 9f + .01f)
+                drawRect(Color(0xFF2A2D5C), Offset(x, Y(.53f) - bh), Size(bw, bh)); if (k % 3 == 1) drawPath(Path().apply { moveTo(x - bw * .05f, Y(.53f) - bh); lineTo(x + bw / 2, Y(.53f) - bh - bh * .35f); lineTo(x + bw * 1.05f, Y(.53f) - bh); close() }, Color(0xFF2A2D5C))
+                for (j in 0 until 4) if (scatter(k * 5 + j, seed + 23) > .45f) drawRect(Color(0xFFFFD86A).copy(alpha = .85f), Offset(x + bw * (.2f + .35f * (j % 2)), Y(.53f) - bh + bh * (.2f + .35f * (j / 2))), Size(bw * .2f, bh * .14f)) }
+            hills(.52f, Color(0xFF2E5A4A), Color(0xFF1C3830))
+            drawPath(Path().apply { moveTo(X(.4f), Y(1f)); quadraticTo(X(.5f), Y(.72f), X(.47f), Y(.56f)); lineTo(X(.53f), Y(.56f)); quadraticTo(X(.56f), Y(.72f), X(.66f), Y(1f)); close() }, Color(0xFF5A5480).copy(alpha = .7f))
+            grass(.6f, 50, Color(0xFF3E7A5A))
+            for (k in 0 until 14) { val q = Offset(X(scatter(k, seed + 101)), Y(.55f + .4f * scatter(k, seed + 102))); drawCircle(Color(0xFFFFF27A).copy(alpha = .25f), w * .012f, q); drawCircle(Color(0xFFFFF7B0), w * .004f, q) } }
+        else -> { // The park and the farm: a bright sky, far hills with a row of trees, a lane, flowers and grass.
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF6EC2FF), Color(0xFFD6F0FF)), t, Y(.6f)), box.topLeft, Size(w, h * .6f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), Offset(X(.85f), Y(.12f)), w * .35f), w * .35f, Offset(X(.85f), Y(.12f)))
+            drawPath(Path().apply { moveTo(l, Y(.5f)); cubicTo(X(.25f), Y(.36f), X(.45f), Y(.42f), X(.65f), Y(.48f)); cubicTo(X(.8f), Y(.4f), X(.9f), Y(.42f), X(1f), Y(.46f)); lineTo(X(1f), Y(.6f)); lineTo(l, Y(.6f)); close() }, Color(0xFF9FD3A0))
+            farTrees(.5f, 11, Color(0xFF5FAE6A))
+            if (theme == 3) { // Fields in stripes on the far hill, and a windmill.
+                for (k in 0 until 6) drawPath(Path().apply { moveTo(X(.55f + k * .075f), Y(.48f)); lineTo(X(.6f + k * .075f), Y(.48f)); lineTo(X(.52f + k * .1f), Y(.56f)); lineTo(X(.45f + k * .1f), Y(.56f)); close() }, if (k % 2 == 0) Color(0xFFE8D27A) else Color(0xFFB8DC80))
+                val wm = Offset(X(.2f), Y(.44f)); drawPath(Path().apply { moveTo(wm.x - w * .02f, Y(.53f)); lineTo(wm.x - w * .01f, wm.y); lineTo(wm.x + w * .01f, wm.y); lineTo(wm.x + w * .02f, Y(.53f)); close() }, Color(0xFFF2E6D8))
+                for (k in 0 until 4) { val a = k * PI.toFloat() / 2f + .4f; drawLine(Color(0xFFB0705A), wm, wm + Offset(cos(a), sin(a)) * (w * .045f), w * .008f) } }
+            hills(.53f, Color(0xFF86D46E), Color(0xFF4FA850))
+            if (theme == 0) { // A pond with lily pads, and a lane.
+                drawOval(Color(0xFF3E9AD8), Offset(X(.02f), Y(.8f)), Size(w * .26f, h * .12f)); drawOval(Color(0xFF7CCBFA), Offset(X(.035f), Y(.81f)), Size(w * .23f, h * .085f))
+                for (k in 0..2) drawOval(Color(0xFF4CC764), Offset(X(.06f + .07f * k), Y(.835f + .015f * (k % 2))), Size(w * .035f, h * .015f)) }
+            drawPath(Path().apply { moveTo(X(.42f), Y(1f)); quadraticTo(X(.5f), Y(.75f), X(.48f), Y(.58f)); lineTo(X(.52f), Y(.58f)); quadraticTo(X(.56f), Y(.75f), X(.62f), Y(1f)); close() }, Color(0xFFEAD09A))
+            for (k in 0 until 8) drawOval(Color(0xFFD8B880), Offset(X(.47f + .1f * scatter(k, seed + 111)), Y(.65f + .3f * scatter(k, seed + 112))), Size(w * .018f, h * .008f))
+            if (theme == 3) { for (k in 0 until 9) { val x = X(k / 8f); drawLine(Color(0xFFFFF1DC), Offset(x, Y(.5f)), Offset(x, Y(.58f)), w * .01f) }
+                drawLine(Color(0xFFFFF1DC), Offset(l, Y(.52f)), Offset(X(1f), Y(.52f)), w * .008f); drawLine(Color(0xFFFFF1DC), Offset(l, Y(.555f)), Offset(X(1f), Y(.555f)), w * .008f) }
+            grass(.6f, 110, Color(0xFF3F9A48)); tinyFlowers(.62f, 40) }
     }
 }
 

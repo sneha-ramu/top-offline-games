@@ -41,20 +41,21 @@ object Spotter {
     const val BUTTERFLY = 7; const val ANIMAL = 8; const val BALLOON = 9; const val KITE = 10; const val FISH = 11; const val BOAT = 12; const val STAR = 13
     const val ROCKET = 14; const val PLANET = 15; const val CAR = 16; const val BALL = 17; const val MUSHROOM = 18; const val SHELL = 19; const val WEED = 20
     const val BARN = 21; const val MOON = 22; const val BUBBLE = 23; const val UFO = 24; const val LAMP = 25
+    const val CRAB = 26; const val JELLY = 27; const val TURTLE = 28; const val HAY = 29; const val CAT_HOUSE = 30
 
     /** Parts that look the same both ways round, so flipping them would not show. */
-    private val Symmetric = setOf(SUN, BALLOON, STAR, PLANET, BALL, MUSHROOM, BUBBLE, UFO, LAMP, CLOUD, FLOWER, BUSH, TREE, MOON, SHELL)
+    private val Symmetric = setOf(SUN, BALLOON, STAR, PLANET, BALL, MUSHROOM, BUBBLE, UFO, LAMP, CLOUD, FLOWER, BUSH, TREE, MOON, SHELL, CRAB, JELLY, HAY)
     /** Parts whose colour is fixed (the sun is always yellow). */
-    private val FixedColour = setOf(SUN, CLOUD, MOON, BUBBLE, TREE, WEED, ANIMAL)
+    private val FixedColour = setOf(SUN, CLOUD, MOON, BUBBLE, TREE, WEED, ANIMAL, HAY)
 
     /** For each theme: the parts that live in the sky (top) and the parts that stand on the ground (bottom), with their sizes. */
     private class Band(val parts: List<Int>, val top: Float, val bottom: Float, val size: ClosedFloatingPointRange<Float>)
     private val Themes = listOf(
-        listOf(Band(listOf(CLOUD, BIRD, BALLOON, KITE, BUTTERFLY), .1f, .42f, .11f..0.15f), Band(listOf(TREE, BUSH, FLOWER, HOUSE, ANIMAL, CAR, BALL, MUSHROOM, ANIMAL), .56f, .9f, .12f..0.19f)),
-        listOf(Band(listOf(BOAT, CLOUD, BIRD), .08f, .19f, .11f..0.14f), Band(listOf(FISH, FISH, BUBBLE, FISH, ANIMAL), .33f, .68f, .11f..0.16f), Band(listOf(SHELL, WEED, STAR, WEED, SHELL), .8f, .93f, .09f..0.13f)),
-        listOf(Band(listOf(STAR, PLANET, ROCKET, UFO, STAR, MOON), .1f, .9f, .1f..0.17f)),
-        listOf(Band(listOf(CLOUD, SUN, BIRD, BUTTERFLY), .1f, .38f, .11f..0.15f), Band(listOf(BARN, TREE, ANIMAL, ANIMAL, FLOWER, BUSH, ANIMAL), .56f, .9f, .12f..0.19f)),
-        listOf(Band(listOf(STAR, MOON, STAR, CLOUD, BIRD), .1f, .4f, .09f..0.14f), Band(listOf(HOUSE, TREE, LAMP, ANIMAL, BUSH, CAR, FLOWER), .56f, .9f, .12f..0.19f))
+        listOf(Band(listOf(CLOUD, BIRD, BALLOON, KITE, BUTTERFLY, BIRD), .1f, .42f, .09f..0.14f), Band(listOf(TREE, BUSH, FLOWER, HOUSE, ANIMAL, CAR, BALL, MUSHROOM, ANIMAL, FLOWER, CAT_HOUSE), .56f, .92f, .1f..0.17f)),
+        listOf(Band(listOf(BOAT, CLOUD, BIRD), .08f, .19f, .1f..0.13f), Band(listOf(FISH, FISH, JELLY, FISH, TURTLE, BUBBLE, FISH), .32f, .7f, .09f..0.15f), Band(listOf(SHELL, WEED, STAR, CRAB, WEED, SHELL, CRAB), .78f, .94f, .08f..0.12f)),
+        listOf(Band(listOf(STAR, PLANET, ROCKET, UFO, STAR, MOON, STAR, PLANET), .1f, .86f, .08f..0.16f)),
+        listOf(Band(listOf(CLOUD, SUN, BIRD, BUTTERFLY, BIRD), .1f, .38f, .09f..0.14f), Band(listOf(BARN, TREE, ANIMAL, ANIMAL, FLOWER, BUSH, ANIMAL, HAY, ANIMAL), .56f, .92f, .1f..0.17f)),
+        listOf(Band(listOf(STAR, MOON, STAR, CLOUD, STAR, BALLOON), .1f, .4f, .08f..0.13f), Band(listOf(HOUSE, TREE, LAMP, ANIMAL, BUSH, CAR, FLOWER, CAT_HOUSE, MUSHROOM), .56f, .92f, .1f..0.17f))
     )
     /** Animals that suit each theme (TotKit animals). */
     private val Animals = listOf(listOf(0, 1, 2, 3, 6, 9, 12), listOf(10, 14, 15), listOf(0), listOf(4, 5, 7, 8, 11, 13), listOf(0, 1, 6, 9))
@@ -62,7 +63,7 @@ object Spotter {
     private fun mix(a: Int, b: Int): Int { var h = a * -0x61c88647 + b * 0x27d4eb2d; h = h xor (h ushr 15); h *= 0x2c1b3c6d; h = h xor (h ushr 12); return h }
 
     fun count(level: Int, endless: Boolean, pace: Int) = if (endless) listOf(3, 5, 7)[pace] else when { level <= 2 -> 3; level <= 5 -> 4; level <= 9 -> 5; level <= 14 -> 6; else -> 7 }
-    fun crowd(level: Int, endless: Boolean, pace: Int) = if (endless) listOf(10, 12, 14)[pace] else (10 + level / 3).coerceAtMost(14)
+    fun crowd(level: Int, endless: Boolean, pace: Int) = if (endless) listOf(14, 16, 18)[pace] else (14 + level / 4).coerceAtMost(18)
 
     fun new(level: Int, endless: Boolean = false, seed: Int = 1, pace: Int = 1, done: Int = 0): SpotterState {
         val theme = if (endless) (mix(seed, 7) ushr 1) % THEMES else (level - 1) % THEMES
@@ -76,18 +77,18 @@ object Spotter {
         if (theme == 0) things += SpotterThing(SUN, .84f + r.nextFloat() * .06f, .14f, .12f)
         if (theme == 4) things += SpotterThing(MOON, .14f + r.nextFloat() * .08f, .14f, .11f)
         var tries = 0
-        while (things.size < want && tries < 900) {
+        while (things.size < want && tries < 1400) {
             tries++
             val band = bands[r.nextInt(bands.size)]; val part = band.parts[r.nextInt(band.parts.size)]
-            val s = band.size.start + r.nextFloat() * (band.size.endInclusive - band.size.start) * (if (part == HOUSE || part == BARN || part == TREE) 1.3f else 1f)
+            val s = (band.size.start + r.nextFloat() * (band.size.endInclusive - band.size.start)) * (if (part == HOUSE || part == BARN || part == TREE) 1.25f else 1f)
             val x = .08f + r.nextFloat() * .84f; val y = band.top + r.nextFloat() * (band.bottom - band.top)
-            if (things.any { hypot(it.x - x, it.y - y) < (it.s + s) * .58f }) continue
+            if (things.any { hypot(it.x - x, it.y - y) < (it.s + s) * .5f }) continue
             if (part == SUN && things.any { it.part == SUN }) continue
             if (part == MOON && things.any { it.part == MOON }) continue
             val sub = if (part == ANIMAL) Animals[theme][r.nextInt(Animals[theme].size)] else r.nextInt(4)
             things += SpotterThing(part, x, y, s, r.nextInt(TINTS), r.nextBoolean() && part !in Symmetric, sub)
         }
-        if (things.size < want - 2) return null
+        if (things.size < want * 3 / 4) return null
         // Draw far things first: higher on the picture means further away.
         val left = things.sortedBy { it.y + it.s * .5f }
         // Pick the differences: well apart from each other so each tap means one thing.
@@ -95,13 +96,15 @@ object Spotter {
         for (i in left.indices.shuffled(r)) {
             if (picked.size == n) break
             val t = left[i]; if (picked.any { j -> hypot(left[j].x - t.x, left[j].y - t.y) < (left[j].s + t.s) * .62f + .05f }) continue
+            // Fair to find: nothing in front of it covers much of it.
+            if (left.withIndex().any { (j, o) -> j > i && hypot(o.x - t.x, o.y - t.y) < (o.s + t.s) * .42f }) continue
             picked += i
         }
         if (picked.size < n) return null
         val right = left.toMutableList(); val diffs = ArrayList<SpotterDiff>(); val gone = HashSet<Int>()
         for (i in picked) {
             val t = left[i]
-            val kinds = buildList { add(1); if (t.part !in FixedColour) { add(0); add(0) }; if (t.part !in Symmetric) add(2); add(3); if (t.part == ANIMAL || t.part == FLOWER || t.part == FISH) add(4) }
+            val kinds = buildList { add(1); if (t.part !in FixedColour) { add(0); add(0) }; if (t.part !in Symmetric) add(2); add(3); if (t.part == ANIMAL || t.part == FLOWER || t.part == FISH || t.part == CAT_HOUSE) add(4) }
             val k = kinds[r.nextInt(kinds.size)]
             when (k) {
                 0 -> right[i] = t.copy(tint = (t.tint + 1 + r.nextInt(TINTS - 1)) % TINTS)

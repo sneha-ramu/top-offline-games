@@ -373,10 +373,22 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_KIDS_DINO_DIG,
         PlayStoreExpansion1000.ID_KIDS_PIZZA_CHEF,
         PlayStoreExpansion1000.ID_KIDS_SPOT_DIFFERENCE,
-        PlayStoreExpansion1000.ID_DOMINO_CASCADE,
+        "wooden_dominoes_zen",
         PlayStoreExpansion1000.ID_MEMORY_MATRIX,
         PlayStoreExpansion1000.ID_ECHO_LIGHTS,
-        PlayStoreExpansion1000.ID_NUMBER_GRID_SPRINT
+        PlayStoreExpansion1000.ID_NUMBER_GRID_SPRINT,
+        PlayStoreExpansion1000.ID_YUKON,
+        PlayStoreExpansion1000.ID_GOLF_SOLITAIRE,
+        PlayStoreExpansion1000.ID_CANFIELD,
+        PlayStoreExpansion1000.ID_FORTY_THIEVES,
+        PlayStoreExpansion1000.ID_CLOCK_SOLITAIRE,
+        PlayStoreExpansion1000.ID_GOLDEN_PYRAMID,
+        PlayStoreExpansion1000.ID_MAZE_MUNCHER,
+        PlayStoreExpansion1000.ID_ROCK_BLASTER,
+        PlayStoreExpansion1000.ID_STAR_DEFENDERS,
+        PlayStoreExpansion1000.ID_PINBALL_NEON,
+        PlayStoreExpansion1000.ID_HIGHWAY_NITRO,
+        PlayStoreExpansion1000.ID_DRIFT_RACER
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

@@ -91,6 +91,18 @@ object PlayStoreExpansion1000 {
     const val ID_MEMORY_MATRIX = "memory_matrix"
     const val ID_ECHO_LIGHTS = "echo_lights"
     const val ID_NUMBER_GRID_SPRINT = "number_grid_sprint"
+    const val ID_YUKON = "yukon_solitaire"
+    const val ID_GOLF_SOLITAIRE = "golf_solitaire"
+    const val ID_CANFIELD = "canfield_solitaire"
+    const val ID_FORTY_THIEVES = "forty_thieves"
+    const val ID_CLOCK_SOLITAIRE = "clock_solitaire"
+    const val ID_GOLDEN_PYRAMID = "golden_pyramid_stack"
+    const val ID_MAZE_MUNCHER = "maze_muncher"
+    const val ID_ROCK_BLASTER = "rock_blaster"
+    const val ID_STAR_DEFENDERS = "star_defenders"
+    const val ID_PINBALL_NEON = "pinball_neon"
+    const val ID_HIGHWAY_NITRO = "highway_nitro"
+    const val ID_DRIFT_RACER = "drift_racer"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1009,17 +1021,6 @@ object PlayStoreExpansion1000 {
                 )
             ),
             VaultGame(
-                id = ID_DOMINO_CASCADE, number = n++, title = "Domino Chain",
-                subtitle = "Build domino runs and ring the bells",
-                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
-                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
-                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "DOMINO_CASCADE", isQuick2Min = true, isKidsSafe = true,
-                howToPlay = listOf(
-                    "Draw a line to stand dominoes up, round the blocks to the bells.",
-                    "Tap Go and watch them fall and ring every bell."
-                )
-            ),
-            VaultGame(
                 id = ID_MEMORY_MATRIX, number = n++, title = "Memory Grid",
                 subtitle = "Remember the glowing tiles",
                 category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF8B5CF6, badge = "BRAIN",
@@ -1050,6 +1051,138 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap the numbers in order as fast as you can.",
                     "Every third level, join four cards with + − × ÷ to make 24."
+                )
+            ),
+            VaultGame(
+                id = ID_YUKON, number = n++, title = "Yukon",
+                subtitle = "Move any open group, no stock to turn",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF15803D, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "YUKON", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "All cards are dealt; move any face-up group onto a card one higher of the other colour.",
+                    "Build each suit up from the ace on the four home piles."
+                )
+            ),
+            VaultGame(
+                id = ID_GOLF_SOLITAIRE, number = n++, title = "Golf",
+                subtitle = "Nine holes of one up, one down",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF15803D, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "GOLF_SOLITAIRE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Play a card one higher or lower than the top of the pile.",
+                    "Clear the columns in as few strokes as you can over nine holes."
+                )
+            ),
+            VaultGame(
+                id = ID_CANFIELD, number = n++, title = "Canfield",
+                subtitle = "Empty the reserve, three at a time",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF15803D, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "CANFIELD", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Build the home piles up in suit from the first card dealt there.",
+                    "Turn three at a time and empty the reserve of thirteen."
+                )
+            ),
+            VaultGame(
+                id = ID_FORTY_THIEVES, number = n++, title = "Forty Thieves",
+                subtitle = "Two packs, ten piles, down in suit",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF15803D, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "FORTY_THIEVES", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Build down in suit, one card at a time.",
+                    "Move all 104 cards home to the eight piles."
+                )
+            ),
+            VaultGame(
+                id = ID_CLOCK_SOLITAIRE, number = n++, title = "Clock Patience",
+                subtitle = "Round the hours before the fourth king",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF15803D, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "CLOCK_SOLITAIRE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Turn the card at the hour shown and slide it under its own hour.",
+                    "Turn every card before the fourth king comes out."
+                )
+            ),
+            VaultGame(
+                id = ID_GOLDEN_PYRAMID, number = n++, title = "Pyramid",
+                subtitle = "Pair the cards that make 13",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFD97706, badge = "CLASSIC",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "GOLDEN_PYRAMID", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Pair two open cards that add up to 13; a king goes alone.",
+                    "Clear the whole pyramid, using the pile when you are stuck."
+                )
+            ),
+            VaultGame(
+                id = ID_MAZE_MUNCHER, number = n++, title = "Maze Muncher",
+                subtitle = "Eat every dot, dodge the puffs",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "MAZE_MUNCHER", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swipe to turn; eat every dot in the maze.",
+                    "Power berries let you chase the puffs for a while."
+                )
+            ),
+            VaultGame(
+                id = ID_ROCK_BLASTER, number = n++, title = "Rock Blaster",
+                subtitle = "Break the rocks, dodge the saucers",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "ROCK_BLASTER", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Turn, thrust and fire with the buttons; rocks split when hit.",
+                    "Clear every rock to finish the wave; jump away when cornered."
+                )
+            ),
+            VaultGame(
+                id = ID_STAR_DEFENDERS, number = n++, title = "Star Defenders",
+                subtitle = "Hold the line against the marching swarm",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "STAR_DEFENDERS", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Slide the cannon and fire at the marching rows.",
+                    "Shields crumble; stop the swarm before it lands."
+                )
+            ),
+            VaultGame(
+                id = ID_PINBALL_NEON, number = n++, title = "Neon Pinball",
+                subtitle = "Flip, bump and light up the table",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "PINBALL_NEON", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Pull the plunger to launch; tap left or right to flip.",
+                    "Hit targets and lanes for multipliers and multiball."
+                )
+            ),
+            VaultGame(
+                id = ID_HIGHWAY_NITRO, number = n++, title = "Highway Nitro",
+                subtitle = "Weave through traffic, burn nitro",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "HIGHWAY_NITRO", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swipe to change lanes; pass close for bonus.",
+                    "Fill the nitro meter and burn it for speed."
+                )
+            ),
+            VaultGame(
+                id = ID_DRIFT_RACER, number = n++, title = "Drift Racer",
+                subtitle = "Slide every bend, beat the pack",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "DRIFT_RACER", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to drift round the bends and bank drift points.",
+                    "Finish the laps ahead of the other cars."
                 )
             ),
             VaultGame(

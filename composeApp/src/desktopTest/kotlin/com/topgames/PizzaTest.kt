@@ -74,7 +74,7 @@ class PizzaTest {
         GameScreen("pizza", g, false).use { s -> s.wait(1200); s.shot("start")
             repeat(4) { s.drag(.35f, .52f, .65f, .54f, 220); s.drag(.65f, .54f, .35f, .52f, 220) }; s.wait(300); s.shot("rolled")
             s.drag(.3f, .45f, .7f, .48f, 400); s.drag(.7f, .55f, .3f, .58f, 400); s.wait(200); s.shot("sauce") }
-        GameScreen("pizza3", g, false, level = 3, save = at(3, 3)).use { s -> s.wait(1200); s.shot("toppings"); s.drag(.15f, .86f, .5f, .52f, 500); s.wait(300); s.shot("dropped"); s.tap(.17f, .94f); s.wait(1000); s.shot("hint") }
+        GameScreen("pizza3", g, false, level = 3, save = at(3, 3)).use { s -> s.wait(1200); s.shot("toppings"); s.drag(.16f, .74f, .5f, .55f, 500); s.wait(120); s.shot("dropping"); s.wait(400); s.shot("dropped"); s.tap(.17f, .94f); s.wait(1000); s.shot("hint") }
         GameScreen("pizza4", g, false, level = 4, save = at(4, 4, bake = .4f, oven = true)).use { s -> s.wait(1200); s.shot("baking") }
         GameScreen("pizza5", g, false, level = 5, save = at(5, 5)).use { s -> s.wait(1200); s.shot("slicing"); s.drag(.2f, .4f, .8f, .65f, 300); s.wait(200); s.shot("cut") }
         GameScreen("pizza6", g, true, level = 6, save = at(6, 3)).use { s -> s.wait(1200); s.shot("dark") }

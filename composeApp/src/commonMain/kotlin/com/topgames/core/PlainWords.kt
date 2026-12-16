@@ -119,7 +119,7 @@ link_2248=Number Link|Drag through matching numbers to join them
 bubble_wrap_zen=Bubble Wrap|Pop as many as you like
 bamboo_chimes_zen=Wind Chimes|Brush the chimes and play little tunes
 fidget_switches_zen=Fidget Board|Switches, dials and buttons to click
-wooden_dominoes_zen=Tap once and watch them fall
+wooden_dominoes_zen=Build domino runs and ring the bells
 glow_mandala_zen=Glow Mandala|Draw once, and up to sixteen mirrors follow
 pebble_ripple_zen=Pond & Breath|Touch the water and breathe slowly
 gravity_fruit_mix=Fruit Drop|Drop fruit and join it up to a watermelon
@@ -150,6 +150,7 @@ bubble_cannon_pop=Bubble Cannon|Aim, bounce, and pop three of a colour
 ballz_volley_bounce=Ball Volley|Send a stream of balls at the blocks
 alley_strike_bowling=Bowling|Flick the ball and curve it in
 stroop_brain_flash=Colour Clash|Say the colour, not the word. Sixty seconds
+golden_pyramid_stack=Pyramid|Pair the cards that make 13
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

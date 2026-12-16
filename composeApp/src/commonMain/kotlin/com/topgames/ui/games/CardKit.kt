@@ -405,14 +405,15 @@ internal class CardHint(val cards: Set<Card>, val to: Int?)
 /**
  * The table for solitaires. [plan] lays out the piles for a table of the given size and is asked again whenever [game] (its whole state) changes.
  * [pick]: how many cards come along when card i of a pile is touched (0: it can't be moved). [drop]: may the cards from there go to pile `to`?
- * [move] and [tap] change the game; the cards then fly to their new places by themselves.
+ * [move] and [tap] change the game; the cards then fly to their new places by themselves. [cloth] replaces the green baize with a table of the game's own.
  */
 @Composable
 internal fun PatienceTable(
     game: Any, plan: (Size, Density) -> CardPlan, motion: CardMotion, print: CardPrint, back: CardBack, baize: BaizeColour, words: String,
     pick: (Pile, Int) -> Int, drop: (Pile, Int, Pile) -> Boolean, move: (Pile, Int, Pile) -> Unit, tap: (Pile, Int) -> Unit,
     hint: CardHint? = null, locked: Boolean = false, touched: () -> Unit = {}, missed: () -> Unit = {}, keys: (Key) -> Boolean = { false },
-    entrance: ((CardPlan) -> Unit)? = null, picture: ((CardArt, Card) -> ImageBitmap)? = null, mark: Offset? = Offset(.5f, .74f), paint: DrawScope.(CardPlan, CardArt) -> Unit = { _, _ -> }
+    entrance: ((CardPlan) -> Unit)? = null, picture: ((CardArt, Card) -> ImageBitmap)? = null, mark: Offset? = Offset(.5f, .74f), paint: DrawScope.(CardPlan, CardArt) -> Unit = { _, _ -> },
+    cloth: (@Composable BoxScope.(CardPlan) -> Unit)? = null
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()); val density = LocalDensity.current
     val now = remember(game, area, density) { plan(area, density) }; val art = rememberCardArt(now.cardW, print, back)
@@ -430,7 +431,7 @@ internal fun PatienceTable(
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val glow = if (hint != null) rememberInfiniteTransition().animateFloat(.35f, 1f, infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse)) else null
-    Baize(baize, Modifier.fillMaxSize(), mark = mark)
+    if (cloth != null) cloth(now) else Baize(baize, Modifier.fillMaxSize(), mark = mark)
     Box(
         Modifier.fillMaxSize().semantics { contentDescription = words }.focusRequester(focus).onKeyEvent { it.type == KeyEventType.KeyDown && press(it.key) }.focusable()
             .pointerInput(motion) {

@@ -19,5 +19,11 @@ internal val CardGames: Map<String, Rebuilt> = mapOf(
     "classic_spades_4p" to Rebuilt(SpadesGuide, { ink -> spadesCover(ink) }) { g, s, st -> SpadesGame(g, s, st) },
     "hearts_moonshot_4p" to Rebuilt(HeartsGuide, { ink -> heartsCover(ink) }) { g, s, st -> HeartsGame(g, s, st) },
     "crazy_eights_parlor" to Rebuilt(CrazyEightsGuide, { ink -> crazyEightsCover(ink) }) { g, s, st -> CrazyEightsGame(g, s, st) },
-    "tile_rummy_walnut" to Rebuilt(TileRummyGuide, { ink -> tileRummyCover(ink) }) { g, s, st -> TileRummyGame(g, s, st) }
+    "tile_rummy_walnut" to Rebuilt(TileRummyGuide, { ink -> tileRummyCover(ink) }) { g, s, st -> TileRummyGame(g, s, st) },
+    "golden_pyramid_stack" to Rebuilt(PyramidGuide, { ink -> pyramidCover(ink) }) { g, s, st -> PyramidGame(g, s, st) },
+    "yukon_solitaire" to Rebuilt(YukonGuide, { ink -> yukonCover(ink) }) { g, s, st -> YukonGame(g, s, st) },
+    "golf_solitaire" to Rebuilt(GolfSolitaireGuide, { ink -> golfSolitaireCover(ink) }) { g, s, st -> GolfSolitaireGame(g, s, st) },
+    "canfield_solitaire" to Rebuilt(CanfieldGuide, { ink -> canfieldCover(ink) }) { g, s, st -> CanfieldGame(g, s, st) },
+    "forty_thieves" to Rebuilt(FortyThievesGuide, { ink -> fortyThievesCover(ink) }) { g, s, st -> FortyThievesGame(g, s, st) },
+    "clock_solitaire" to Rebuilt(ClockPatienceGuide, { ink -> clockPatienceCover(ink) }) { g, s, st -> ClockPatienceGame(g, s, st) }
 )

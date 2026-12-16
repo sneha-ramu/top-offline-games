@@ -47,7 +47,7 @@ class CascadeFall(var phi: Float = 0f, var spin: Float = 0f, var sign: Float = 1
 object Cascade {
     const val SIDE = 9f
     const val MAX = 180
-    const val H = .9f; const val W = .44f; const val T = .14f
+    const val H = .9f; const val W = .52f; const val T = .24f
     /** How far apart a drawn line puts its dominoes. */
     const val STEP = .5f
     const val FLAT = 1.52f

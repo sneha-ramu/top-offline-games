@@ -210,7 +210,10 @@ internal fun DrawScope.drawPuffCloud(c: Offset, r: Float, color: Color) {
 private val CloudPuffs = listOf(Triple(-1.1f, .15f, .68f), Triple(-.1f, -.22f, .98f), Triple(1.0f, .12f, .72f))
 
 /** Words inside a drawing, sized in dp so a larger text setting cannot push them out of their place. */
-internal fun DrawScope.boardWords(ink: TextMeasurer, words: String, at: Offset, dp: Float, color: Color, weight: FontWeight = FontWeight.Black, shadow: Boolean = false, align: Float = .5f, alpha: Float = 1f) {
+internal fun DrawScope.boardWords(ink: TextMeasurer, words: String, at: Offset, dp: Float, color: Color, weight: FontWeight = FontWeight.Black, shadow: Boolean = false, align: Float = .5f, alpha: Float = 1f, outline: Color? = null) {
+    // A dark rim drawn first keeps light words readable over any part of a busy scene.
+    if (outline != null) { val o = ink.measure(words, TextStyle(color = outline, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = dp * density * .2f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
+        drawText(o, topLeft = at - Offset(o.size.width * align, o.size.height / 2f), alpha = alpha) }
     val m = ink.measure(words, TextStyle(color = color, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, shadow = if (shadow) Shadow(Color.Black.copy(alpha = .45f), Offset(0f, 1.5f * density), 4f * density) else null), maxLines = 1, softWrap = false)
     drawText(m, topLeft = at - Offset(m.size.width * align, m.size.height / 2f), alpha = alpha)
 }

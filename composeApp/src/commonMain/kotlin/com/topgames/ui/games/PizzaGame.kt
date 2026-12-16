@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToDown
@@ -55,7 +56,7 @@ private class PizzaLay(val size: Size, val wide: Boolean) {
     val counterY = if (wide) h * .62f else h * .3f
     val animal = if (wide) Offset(w * .17f, h * .48f) else Offset(w * .2f, h * .19f)
     val animalSize = if (wide) min(w * .2f, h * .34f) else min(w * .3f, h * .2f)
-    val bubble = if (wide) Rect(w * .03f, h * .04f, w * .31f, h * .29f) else Rect(w * .4f, h * .025f, w * .97f, h * .26f)
+    val bubble = if (wide) Rect(w * .025f, h * .035f, w * .315f, h * .3f) else Rect(w * .38f, h * .02f, w * .975f, h * .265f)
     /** The pizza on its board. */
     val centre = if (wide) Offset(w * .56f, h * .5f) else Offset(w * .5f, h * .53f)
     val r = if (wide) min(w * .17f, h * .36f) else min(w * .34f, h * .19f)
@@ -65,7 +66,7 @@ private class PizzaLay(val size: Size, val wide: Boolean) {
     val tray = if (wide) Rect(w * .77f, h * .04f, w * .98f, h * .96f) else Rect(w * .03f, h * .76f, w * .97f, h * .985f)
     fun bowl(k: Int): Offset = if (wide) Offset(tray.left + tray.width * (k % 2 + .5f) / 2f, tray.top + tray.height * (k / 2 + .5f) / 4f)
         else Offset(tray.left + tray.width * (k % 4 + .5f) / 4f, tray.top + tray.height * (k / 4 + .5f) / 2f)
-    val bowlR = if (wide) min(tray.width / 4.6f, tray.height / 9.4f) else min(tray.width / 9.4f, tray.height / 4.5f)
+    val bowlR = if (wide) min(tray.width / 4.1f, tray.height / 8.6f) else min(tray.width / 8.3f, tray.height / 3.9f)
     /** The oven, when it is time to bake. */
     val oven = Rect(centre.x - r * 1.45f, centre.y - r * 1.25f, centre.x + r * 1.45f, centre.y + r * 1.2f)
     val toolSpot = if (wide) Offset(tray.center.x, tray.center.y) else Offset(tray.center.x, tray.center.y)
@@ -113,7 +114,7 @@ private fun DrawScope.drawPizzaCheeseIcon(c: Offset, r: Float, no: Boolean) {
 
 private val PizzaDough = Color(0xFFF7DDA8); private val PizzaBaked = Color(0xFFE0A050)
 
-private fun DrawScope.drawPizzaPie(s: PizzaState, c: Offset, r: Float, eat: Float = 0f, pale: Boolean = false) {
+private fun DrawScope.drawPizzaPie(s: PizzaState, c: Offset, r: Float, eat: Float = 0f, pale: Boolean = false, landing: (PizzaTop) -> Float = { 1f }) {
     val roll = if (s.stage == 0) s.roll else 1f; val rr = r * (.55f + .45f * roll); val bake = s.bake
     val dough = lerp(PizzaDough, PizzaBaked, bake)
     // What is left as it is eaten: the slices go one after another.
@@ -149,7 +150,13 @@ private fun DrawScope.drawPizzaPie(s: PizzaState, c: Offset, r: Float, eat: Floa
                     drawLine(lerp(cheese, Color(0xFFE0B020), .35f).copy(alpha = 1f - 2f * bake), m - d + Offset(0f, rr * .008f), m + d + Offset(0f, rr * .008f), rr * .038f, StrokeCap.Round); drawLine(cheese.copy(alpha = 1f - 2f * bake), m - d, m + d, rr * .03f, StrokeCap.Round) }
                 if (bake > 0f) { drawCircle(cheese.copy(alpha = bake.coerceIn(0f, 1f)), rr * .14f, q); if (i % 4 == 0) drawCircle(Color(0xFFE09A30).copy(alpha = .6f * bake), rr * .035f, q + Offset(rr * .04f, rr * .03f)) } }
         }
-        for (tp in s.tops) drawPizzaTopping(tp.kind, c + Offset(tp.x, tp.y) * rr, rr * .11f, tp.turn, bake)
+        // Toppings drop in from above, squash as they land and wobble still; each has a soft shadow on the pizza.
+        for (tp in s.tops) { val k = landing(tp); val at = c + Offset(tp.x, tp.y) * rr; val tr = rr * .11f
+            val fall = if (k < .3f) { val q = k / .3f; 1f - q * q } else 0f
+            val wob = if (k < .3f || k >= 1f) 0f else { val q = (k - .3f) / .7f; kotlin.math.exp(-4f * q) * cos(q * 15f) }
+            Rect(at + Offset(tr * .1f, tr * .35f), tr * (1f - .3f * fall)).let { Rect(it.left, it.top + it.height * .25f, it.right, it.bottom - it.height * .25f) }.let { o -> drawOval(Color.Black.copy(alpha = .2f * (1f - fall * .6f)), o.topLeft, o.size) }
+            val p = at - Offset(0f, rr * .3f * fall)
+            scale(1f + .3f * wob, 1f - .3f * wob, p + Offset(0f, tr)) { drawPizzaTopping(tp.kind, p, tr, tp.turn, bake) } }
         for (a in s.cuts) { val d = Offset(cos(a * PI.toFloat() / 180f), sin(a * PI.toFloat() / 180f)) * (rr * 1.05f)
             drawLine(Color(0xFF8A4A18).copy(alpha = .55f), c - d, c + d, rr * .025f); drawLine(Color.White.copy(alpha = .25f), c - d + Offset(rr * .012f, 0f), c + d + Offset(rr * .012f, 0f), rr * .008f) }
     }
@@ -159,27 +166,73 @@ private fun DrawScope.drawPizzaPie(s: PizzaState, c: Offset, r: Float, eat: Floa
 // ==================== THE KITCHEN ====================
 
 private fun DrawScope.drawPizzaShop(lay: PizzaLay, dark: Boolean) {
-    val w = size.width; val h = size.height
-    // The kitchen: a warm tiled wall, a window, shelves, and the wooden counter where the pizza is made.
-    val wall = if (dark) Color(0xFF3D3358) else Color(0xFFFFF1DC); val tile = if (dark) Color(0xFF473C66) else Color(0xFFFFE4C2)
-    drawRect(wall)
-    val t = min(w, h) * .07f
-    for (y in 0..(h / t).toInt()) for (x in 0..(w / t).toInt()) if ((x + y) % 2 == 0) drawRect(tile, Offset(x * t, y * t), Size(t, t))
-    // The counter top runs along the shop.
-    val top = lay.counterY
+    val w = size.width; val h = size.height; val m = min(w, h)
+    // The kitchen wall: glazed tiles with grout and a soft shine, warm light from a lamp, a window behind the customer and a shelf.
+    val wall = if (dark) Color(0xFF3D3358) else Color(0xFFFFF4E4); val tile = if (dark) Color(0xFF4A3F6A) else Color(0xFFFFE6CA)
+    val sh = lay.shop; val top = lay.counterY
+    val wallBottom = if (lay.wide) h else top
+    drawRect(wall, Offset.Zero, Size(if (lay.wide) sh.width else w, wallBottom))
+    val t = m * .075f
+    for (y in 0..(wallBottom / t).toInt()) for (x in 0..((if (lay.wide) sh.width else w) / t).toInt()) {
+        val o = Offset(x * t + (if (y % 2 == 0) 0f else t / 2f), y * t)
+        drawRoundRect(if ((x + y) % 3 == 0) tile else lerp(wall, tile, .5f), o + Offset(t * .04f, t * .04f), Size(t * .92f, t * .92f), CornerRadius(t * .12f))
+        drawRoundRect(Color.White.copy(alpha = if (dark) .04f else .35f), o + Offset(t * .12f, t * .1f), Size(t * .4f, t * .12f), CornerRadius(t * .06f)) }
+    // The window, framing the customer: sky, a hill, a cloud, and striped curtains.
+    val win = if (lay.wide) Rect(sh.width * .12f, h * .33f, sh.width * .88f, h * .6f) else Rect(w * .03f, h * .045f, w * .36f, top - h * .035f)
+    drawRoundRect(Color.Black.copy(alpha = .12f), win.topLeft + Offset(0f, m * .01f), win.size, CornerRadius(m * .04f))
+    drawRoundRect(Color.White, win.topLeft - Offset(m * .012f, m * .012f), Size(win.width + m * .024f, win.height + m * .024f), CornerRadius(m * .045f))
+    drawRoundRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF1E1A44), Color(0xFF4A3A7A)) else listOf(Color(0xFF8ED2FF), Color(0xFFD8F1FF)), win.top, win.bottom), win.topLeft, win.size, CornerRadius(m * .04f))
+    if (dark) for (k in 0 until 7) drawCircle(Color.White.copy(alpha = .7f), m * .004f, Offset(win.left + win.width * scatter(k, 3), win.top + win.height * .5f * scatter(k, 5)))
+    else drawPuffCloud(Offset(win.left + win.width * .7f, win.top + win.height * .25f), win.width * .09f, Color.White)
+    drawOval(if (dark) Color(0xFF2E4A52) else Color(0xFF9ED98A), Offset(win.left - win.width * .2f, win.bottom - win.height * .28f), Size(win.width * 1.4f, win.height * .6f))
+    for (side in listOf(0, 1)) { val cx = if (side == 0) win.left else win.right; val cw = win.width * .2f
+        val cur = Path().apply { moveTo(cx - cw * .1f, win.top - m * .01f); lineTo(cx + (if (side == 0) cw else -cw), win.top - m * .01f); quadraticTo(cx + (if (side == 0) cw * .2f else -cw * .2f), win.center.y, cx + (if (side == 0) cw * .5f else -cw * .5f), win.bottom); lineTo(cx - (if (side == 0) cw * .1f else -cw * .1f), win.bottom); close() }
+        drawPath(cur, if (dark) Color(0xFF9A5A8A) else Color(0xFFFF8A8A)); drawPath(cur, Color.White.copy(alpha = .25f), style = Stroke(m * .006f)) }
+    drawRoundRect(if (dark) Color(0xFF6A5A8A) else Color(0xFFE0B080), Offset(win.left - m * .02f, win.top - m * .022f), Size(win.width + m * .04f, m * .016f), CornerRadius(m * .008f))
+    // A shelf with jars and a little pot of basil (in the wide shop it sits above the window; on phones, it is the top of the window).
+    if (lay.wide) { val sy = h * .3f
+        drawRoundRect(Color(0xFFB8804A), Offset(sh.width * .08f, sy), Size(sh.width * .84f, h * .012f), CornerRadius(h * .004f))
+        for (k in 0 until 4) { val jx = sh.width * (.18f + .2f * k); val jw = sh.width * .1f; val jh = h * (.035f + .01f * (k % 2))
+            drawRoundRect(Color.White.copy(alpha = .7f), Offset(jx - jw / 2, sy - jh), Size(jw, jh), CornerRadius(jw * .25f))
+            drawRoundRect(listOf(Color(0xFFE5484D), Color(0xFFFFC21E), Color(0xFF6CCB5F), Color(0xFFB07A5A))[k], Offset(jx - jw * .4f, sy - jh * .7f), Size(jw * .8f, jh * .62f), CornerRadius(jw * .2f))
+            drawRoundRect(Color(0xFFB8804A), Offset(jx - jw * .45f, sy - jh - h * .008f), Size(jw * .9f, h * .01f), CornerRadius(h * .004f)) } }
+    // A hanging lamp, and the warm pool of light it throws.
+    val lamp = if (lay.wide) Offset(sh.width * .5f, 0f) else Offset(w * .67f, 0f)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE9B0).copy(alpha = if (dark) .18f else .35f), Color.Transparent), lamp + Offset(0f, m * .2f), m * .55f), Offset.Zero, Size(if (lay.wide) sh.width else w, wallBottom))
+    // The counter: a wooden front with planks under a bright top edge.
     if (lay.wide) {
-        drawRect(if (dark) Color(0xFF5A4A72) else Color(0xFFFFD9A8), Offset(0f, top), Size(lay.shop.width, h - top))
-        drawRect(Color.Black.copy(alpha = .12f), Offset(lay.shop.right, 0f), Size(w * .006f, h))
+        drawRect(Brush.verticalGradient(listOf(if (dark) Color(0xFF6A4A5A) else Color(0xFFD9955A), if (dark) Color(0xFF4A3248) else Color(0xFFB0703E)), top, h), Offset(0f, top), Size(sh.width, h - top))
+        for (k in 1 until 6) drawLine(Color.Black.copy(alpha = .1f), Offset(sh.width * k / 6f, top + h * .05f), Offset(sh.width * k / 6f, h), m * .004f)
+        drawRect(Color.Black.copy(alpha = .14f), Offset(sh.right, 0f), Size(w * .008f, h))
     } else {
         drawRect(if (dark) Color(0xFF5A4A72) else Color(0xFFFFD9A8), Offset(0f, top - h * .02f), Size(w, h * .03f))
         drawRect(Color.Black.copy(alpha = .14f), Offset(0f, top + h * .01f), Size(w, h * .008f))
     }
     // Bunting along the top of the shop.
-    drawToyBunting(0f, lay.shop.width, if (lay.wide) h * .015f else h * .006f, h * .02f, min(w, h) * .045f, 0f, if (dark) .35f else 0f)
+    drawToyBunting(0f, if (lay.wide) sh.width else w, if (lay.wide) h * .015f else h * .006f, h * .02f, m * .045f, 0f, if (dark) .35f else 0f)
     // The wooden work top where the pizza is made.
     val work = Rect(if (lay.wide) lay.shop.right else 0f, if (lay.wide) 0f else top + h * .01f, if (lay.wide) w else w, h)
     drawRect(Brush.verticalGradient(listOf(lerp(Color(0xFFC98E58), Color(0xFF2A1830), if (dark) .45f else 0f), lerp(Color(0xFFA06A3E), Color(0xFF2A1830), if (dark) .45f else 0f)), work.top, work.bottom), work.topLeft, work.size)
-    for (i in 0 until 12) { val y = work.top + work.height * (i + .5f) / 12f; drawLine(Color.Black.copy(alpha = .06f), Offset(work.left, y), Offset(work.right, y + h * .004f), h * .003f) }
+    for (i in 0 until 12) { val y = work.top + work.height * (i + .5f) / 12f; drawLine(Color.Black.copy(alpha = .07f), Offset(work.left, y), Offset(work.right, y + h * .004f), h * .003f)
+        for (k in 0 until 3) { val gx = work.left + work.width * scatter(i * 3 + k, 11); drawLine(Color.Black.copy(alpha = .05f), Offset(gx, y + h * .006f), Offset(gx + work.width * .12f, y + h * .009f), h * .002f) } }
+    // A dusting of flour, a towel, and soft shade at the edges of the work top.
+    for (k in 0 until 40) drawCircle(Color.White.copy(alpha = .25f + .25f * scatter(k, 7)), m * (.003f + .004f * scatter(k, 9)), Offset(lay.centre.x + (scatter(k, 13) - .5f) * lay.r * 3.2f, lay.centre.y + (scatter(k, 17) - .5f) * lay.r * 2.8f))
+    if (!lay.wide) { val tw = Rect(w * .82f, work.top + h * .03f, w * 1.02f, work.top + h * .12f)
+        drawRoundRect(Color(0xFFFFFFFF), tw.topLeft, tw.size, CornerRadius(m * .015f))
+        for (k in 0 until 3) drawRect(Color(0xFFE5484D).copy(alpha = .8f), Offset(tw.left, tw.top + tw.height * (.2f + .25f * k)), Size(tw.width, tw.height * .08f)) }
+    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .16f), Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .16f)), work.left, work.right), work.topLeft, work.size)
+    // A pot of basil and a pepper mill at the back of the work top, so the kitchen has things in it.
+    run { val px = if (lay.wide) work.left + work.width * .08f else w * .1f; val py = if (lay.wide) h * .14f else work.top + h * .085f; val pr = m * .045f
+        drawToyShadow(Offset(px, py + pr * .9f), pr * 2.4f, pr * .6f, .25f)
+        for (k in 0 until 7) { val a = -PI.toFloat() / 2 + (k - 3) * .42f; val tip = Offset(px, py - pr * .2f) + Offset(cos(a), sin(a)) * (pr * 1.25f)
+            drawOval(if (k % 2 == 0) Color(0xFF3FA05A) else Color(0xFF6CCB5F), Offset((px + tip.x) / 2 - pr * .28f, (py - pr * .2f + tip.y) / 2 - pr * .22f), Size(pr * .56f, pr * .44f)) }
+        drawPath(Path().apply { moveTo(px - pr * .7f, py - pr * .15f); lineTo(px + pr * .7f, py - pr * .15f); lineTo(px + pr * .52f, py + pr * .9f); lineTo(px - pr * .52f, py + pr * .9f); close() },
+            Brush.horizontalGradient(listOf(Color(0xFFB0502A), Color(0xFFE88A5A), Color(0xFFC0603A)), px - pr * .7f, px + pr * .7f))
+        drawRoundRect(Color(0xFFD9704A), Offset(px - pr * .78f, py - pr * .3f), Size(pr * 1.56f, pr * .3f), CornerRadius(pr * .1f))
+        val mx = if (lay.wide) work.left + work.width * .07f else w * .085f; val my = if (lay.wide) h * .84f else work.top + h * .25f
+        drawToyShadow(Offset(mx, my + pr * 1.1f), pr * 1.6f, pr * .45f, .25f)
+        drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF5A3A22), Color(0xFF9A6A3E), Color(0xFF6A4428)), mx - pr * .35f, mx + pr * .35f), Offset(mx - pr * .35f, my - pr * .9f), Size(pr * .7f, pr * 2f), CornerRadius(pr * .3f))
+        drawCircle(Color(0xFFC0C6CC), pr * .16f, Offset(mx, my - pr * 1.02f)); drawLine(Color.White.copy(alpha = .35f), Offset(mx - pr * .18f, my - pr * .7f), Offset(mx - pr * .18f, my + pr * .8f), pr * .08f, StrokeCap.Round) }
     drawRect(Color.White.copy(alpha = if (dark) .06f else .18f), work.topLeft, Size(work.width, h * .006f))
     // A round wooden board under the pizza, with a handle.
     val c = lay.centre; val rb = lay.r * 1.16f
@@ -208,27 +261,41 @@ private fun DrawScope.drawPizzaCustomer(s: PizzaState, lay: PizzaLay, t: Float, 
     val tail = if (lay.wide) Path().apply { moveTo(b.center.x - b.width * .05f, b.bottom - 2f); lineTo(b.center.x, b.bottom + b.height * .18f); lineTo(b.center.x + b.width * .08f, b.bottom - 2f); close() }
         else Path().apply { moveTo(b.left + 2f, b.center.y - b.height * .1f); lineTo(b.left - b.width * .08f, b.center.y + b.height * .12f); lineTo(b.left + 2f, b.center.y + b.height * .12f); close() }
     drawPath(tail, Color.White)
-    val items = (0 until Pizza.KINDS).filter { s.order[it] > 0 }
-    val rows = items.size + 1; val rowH = b.height * .86f / rows; val most = (items.maxOfOrNull { s.order[it] } ?: 1).coerceAtLeast(1)
-    val ir = min(rowH * .4f, b.width * .78f / (most * 2.35f))
-    for ((j, k) in items.withIndex()) { val y = b.top + b.height * .07f + rowH * (j + .5f)
-        for (n in 0 until s.order[k]) drawPizzaTopping(k, Offset(b.left + b.width * .06f + ir * 1.15f + n * ir * 2.35f, y), ir, n * 25f)
-        val have = Pizza.counts(s)[k]; if (s.stage >= 3 && have == s.order[k]) drawPath(Path().apply { moveTo(b.right - b.width * .14f, y); lineTo(b.right - b.width * .1f, y + ir * .5f); lineTo(b.right - b.width * .04f, y - ir * .6f) }, Color(0xFF3FA05A), style = Stroke(ir * .3f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-    drawPizzaCheeseIcon(Offset(b.left + b.width * .06f + ir * 1.2f, b.top + b.height * .07f + rowH * (items.size + .5f)), min(rowH * .36f, ir * 1.1f), !s.wantsCheese)
+    // Every topping they want is a big picture on its own little plate, grouped by kind; cheese (or no cheese) at the end.
+    val cells = (0 until Pizza.KINDS).flatMap { k -> List(s.order[k]) { k } } + listOf(-1)
+    val inner = Rect(b.left + b.width * .05f, b.top + b.height * .08f, b.right - b.width * .05f, b.bottom - b.height * .08f)
+    var cols = 1; var cell = 0f
+    for (c in 1..cells.size) { val rws = (cells.size + c - 1) / c; val sz = min(inner.width / c, inner.height / rws); if (sz > cell) { cell = sz; cols = c } }
+    val rws = (cells.size + cols - 1) / cols; val ox = inner.left + (inner.width - cell * cols) / 2f; val oy = inner.top + (inner.height - cell * rws) / 2f
+    val have = Pizza.counts(s)
+    for ((i, k) in cells.withIndex()) {
+        val q = Offset(ox + cell * (i % cols + .5f), oy + cell * (i / cols + .5f)); val ir = cell * .36f
+        val tint = when (k) { -1 -> Color(0xFFFFF3C4); 0, 4 -> Color(0xFFFFE3DE); 3, 6 -> Color(0xFFE2F4DC); 2 -> Color(0xFFEDE6F2); 5, 7 -> Color(0xFFFFF3C4); else -> Color(0xFFF6EDE2) }
+        drawCircle(tint, cell * .46f, q); drawCircle(lerp(tint, Color.Black, .08f), cell * .46f, q, style = Stroke(cell * .025f))
+        if (k < 0) drawPizzaCheeseIcon(q, ir * .95f, !s.wantsCheese) else drawPizzaTopping(k, q, ir, (i * 37 % 50 - 25).toFloat())
+        // A green tick when there are enough of this kind on the pizza (shown on the last picture of the kind).
+        val lastOfKind = k >= 0 && cells.getOrNull(i + 1) != k
+        if (lastOfKind && s.stage >= 3 && have[k] == s.order[k]) { val tc = q + Offset(cell * .3f, -cell * .3f); val tr = cell * .15f
+            drawCircle(Color.White, tr * 1.2f, tc); drawCircle(Color(0xFF3FA05A), tr, tc)
+            drawPath(Path().apply { moveTo(tc.x - tr * .5f, tc.y); lineTo(tc.x - tr * .1f, tc.y + tr * .4f); lineTo(tc.x + tr * .55f, tc.y - tr * .45f) }, Color.White, style = Stroke(tr * .3f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+    }
     if (cheerK > 0f) for (k in 0 until s.served.lastOrNull().let { it ?: 3 }) { val hp = a + Offset((k - 1) * lay.animalSize * .3f, -lay.animalSize * (.55f + .2f * cheerK) - abs(sin(t * 4f + k)) * lay.animalSize * .05f)
         drawPath(toyShapePath(4, hp, lay.animalSize * .1f * cheerK), Color(0xFFFF5A7A)) }
 }
 
 private fun DrawScope.drawPizzaBowl(c: Offset, r: Float, kind: Int, dark: Boolean) {
-    drawToyShadow(c + Offset(0f, r * .55f), r * 2.1f, r * .5f, .25f)
+    drawToyShadow(c + Offset(0f, r * .62f), r * 2.3f, r * .6f, .3f)
     val rim = Rect(c.x - r, c.y - r * .35f, c.x + r, c.y + r * .35f)
     val body = Path().apply { moveTo(rim.left, c.y); cubicTo(rim.left, c.y + r * .95f, rim.right, c.y + r * .95f, rim.right, c.y); close() }
     val col = listOf(Color(0xFF7FC8F0), Color(0xFFFFB3C4), Color(0xFFB7E3A0), Color(0xFFFFD27A))[kind % 4]
     drawPath(body, Brush.verticalGradient(listOf(col, lerp(col, Color.Black, .2f)), c.y, c.y + r * .8f))
     drawOval(lerp(col, Color.White, .5f), rim.topLeft, rim.size)
     drawOval(lerp(col, Color.Black, .25f), rim.topLeft + Offset(r * .1f, r * .06f), Size(rim.width - r * .2f, rim.height - r * .12f))
-    for ((dx, dy) in listOf(-.4f to -.05f, .35f to -.08f, 0f to -.2f, -.1f to .05f, .4f to .08f)) drawPizzaTopping(kind, c + Offset(dx * r, dy * r - r * .05f), r * .3f, dx * 90f)
-    drawOval(Color.White.copy(alpha = .4f), Offset(c.x - r * .7f, c.y + r * .2f), Size(r * .3f, r * .15f))
+    // Heaped up: a back row, then a front row standing a little proud of the rim.
+    for ((dx, dy) in listOf(-.45f to -.12f, .4f to -.14f, 0f to -.24f, -.22f to -.02f, .2f to -.04f)) drawPizzaTopping(kind, c + Offset(dx * r, dy * r - r * .05f), r * .34f, dx * 90f)
+    for ((dx, dy) in listOf(-.5f to .06f, 0f to .1f, .5f to .06f)) drawPizzaTopping(kind, c + Offset(dx * r, dy * r - r * .12f), r * .34f, dx * 70f + 20f)
+    drawArc(lerp(col, Color.White, .55f), 10f, 160f, false, rim.topLeft, rim.size, style = Stroke(r * .1f))
+    drawOval(Color.White.copy(alpha = .45f), Offset(c.x - r * .72f, c.y + r * .2f), Size(r * .34f, r * .16f))
 }
 
 private fun DrawScope.drawPizzaPin(c: Offset, r: Float, turn: Float = 0f) {
@@ -308,6 +375,7 @@ private fun PizzaBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesS
     var grown by remember(session) { mutableStateOf(false) }; var eating by remember(session) { mutableStateOf(false) }
     val rng = remember(session) { Random(calmNanos().toInt()) }; val voice = remember(session) { CalmVoice(store, 90_000_000L) }
     var lastTick by remember(session) { mutableIntStateOf(-1) }; var board by remember(session) { mutableStateOf(Size.Zero) }
+    val landed = remember(session) { HashMap<PizzaTop, Long>() }
     fun shout(s: String) { scope.launch { cheer = s; delay(1300); if (cheer == s) cheer = null } }
 
     LaunchedEffect(session) {
@@ -400,7 +468,7 @@ private fun PizzaBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesS
                                 } else {
                                     when (s.stage) {
                                         3 -> held?.let { h -> val u = lay.unit(p); val s2 = Pizza.drop(now, h.kind, u.x, u.y, h.turn)
-                                            if (s2 !== now) { now = s2; store.playClip("pizza_plop_${1 + rng.nextInt(3)}.wav", rng.nextInt(-1, 2), .6f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (s2 !== now) { now = s2; landed[s2.tops.last()] = frame; scope.launch { delay(120); sparks.burst(p, Color(0xFFFFF1D6), lay.r * .06f, 5, .35f) }; store.playClip("pizza_plop_${1 + rng.nextInt(3)}.wav", rng.nextInt(-1, 2), .6f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 if (Pizza.counts(s2)[h.kind] == s2.order[h.kind] && s2.order[h.kind] > 0) sparks.burst(p, Color(0xFF6CCB5F), lay.r * .1f, 6, .5f) }
                                             else store.playClip("tot_pat.wav", 0, .5f)
                                             held = null }
@@ -424,7 +492,7 @@ private fun PizzaBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesS
                 if (!(s.stage == 4 && s.inOven)) {
                     val slideTo = lay.animal + Offset(lay.animalSize * .3f, lay.animalSize * .35f); val sk = slide.value
                     val c = lay.centre + (slideTo - lay.centre) * sk; val r = lay.r * (1f - .55f * sk)
-                    drawPizzaPie(s, c, r, eat.value)
+                    drawPizzaPie(s, c, r, eat.value, landing = { tp -> landed[tp]?.let { ((tn - it) / 4.5e8f).coerceIn(0f, 1f) } ?: 1f })
                 }
                 // Tools at work under the finger.
                 tool?.let { f -> when (s.stage) { 0 -> drawPizzaPin(f, lay.r * .7f, sin(t * 6f) * 4f); 1 -> drawPizzaSpoon(f + Offset(lay.r * .1f, -lay.r * .05f), lay.r * .28f, false); 2 -> drawPizzaSpoon(f + Offset(lay.r * .1f, -lay.r * .25f), lay.r * .28f, true); else -> Unit } }
@@ -438,7 +506,7 @@ private fun PizzaBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesS
                         drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF0F2F6), Color(0xFF9AA0AE)), sp - Offset(rr * .2f, rr * .2f), rr), rr * .6f, sp); drawCircle(Color(0xFF6A7080), rr * .15f, sp) }
                     else -> Unit
                 }
-                held?.let { h -> drawPizzaTopping(h.kind, h.at + Offset(0f, -lay.r * .08f), lay.r * .14f, h.turn) }
+                held?.let { h -> val hp = h.at + Offset(0f, -lay.r * .12f); Rect(h.at + Offset(lay.r * .03f, lay.r * .06f), lay.r * .12f).let { Rect(it.left, it.top + it.height * .3f, it.right, it.bottom - it.height * .3f) }.let { o -> drawOval(Color.Black.copy(alpha = .18f), o.topLeft, o.size) }; scale(1.08f + .04f * sin(t * 9f), 1.08f + .04f * sin(t * 9f), hp) { drawPizzaTopping(h.kind, hp, lay.r * .15f, h.turn) } }
                 swipe?.let { (a, b) -> drawLine(Color.White.copy(alpha = .7f), a, b, lay.r * .03f, StrokeCap.Round); drawCircle(Color(0xFFE5484D), lay.r * .08f, b) }
                 if (hint != null) when (s.stage) {
                     0, 1, 2 -> { val k = (t % 1.6f) / 1.6f; drawFinger(lay.centre + Offset(sin(k * 2f * PI.toFloat()) * lay.r * .5f, lay.r * .1f), lay.r * .5f, 1f, true) }

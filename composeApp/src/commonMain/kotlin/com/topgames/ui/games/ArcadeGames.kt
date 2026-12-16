@@ -20,5 +20,11 @@ internal val ArcadeGames: Map<String, Rebuilt> = mapOf(
     "helix_drop" to Rebuilt(HelixDropGuide, HelixDropCover) { g, s, st -> HelixDropGame(g, s, st) },
     "stack_smash" to Rebuilt(BallSmashGuide, BallSmashCover) { g, s, st -> BallSmashGame(g, s, st) },
     "hole_gobble" to Rebuilt(HoleGobbleGuide, HoleGobbleCover) { g, s, st -> HoleGobbleGame(g, s, st) },
-    "jetpack_dash" to Rebuilt(JetpackDashGuide, JetpackDashCover) { g, s, st -> JetpackDashGame(g, s, st) }
+    "jetpack_dash" to Rebuilt(JetpackDashGuide, JetpackDashCover) { g, s, st -> JetpackDashGame(g, s, st) },
+    "maze_muncher" to Rebuilt(MazeMuncherGuide, MazeMuncherCover) { g, s, st -> MazeMuncherGame(g, s, st) },
+    "rock_blaster" to Rebuilt(RockBlasterGuide, RockBlasterCover) { g, s, st -> RockBlasterGame(g, s, st) },
+    "star_defenders" to Rebuilt(StarDefendersGuide, StarDefendersCover) { g, s, st -> StarDefendersGame(g, s, st) },
+    "pinball_neon" to Rebuilt(NeonPinballGuide, NeonPinballCover) { g, s, st -> NeonPinballGame(g, s, st) },
+    "highway_nitro" to Rebuilt(HighwayNitroGuide, HighwayNitroCover) { g, s, st -> HighwayNitroGame(g, s, st) },
+    "drift_racer" to Rebuilt(DriftRacerGuide, DriftRacerCover) { g, s, st -> DriftRacerGame(g, s, st) }
 )

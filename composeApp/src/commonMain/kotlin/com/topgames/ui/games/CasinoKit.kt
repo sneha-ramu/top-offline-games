@@ -76,7 +76,19 @@ internal enum class FeltLook(val day: Pair<Color, Color>, val night: Pair<Color,
     /** Teen Patti: saffron and maroon cloth in carved teak. */
     MAHAL(Color(0xFFB8462E) to Color(0xFF5C1622), Color(0xFF7A2A26) to Color(0xFF2A0A12), RimKind.WOOD, Color(0xFFB0703A) to Color(0xFF5E3014), Color(0xFF6A3E1E) to Color(0xFF2A1408), Color(0xFFFFC56A)),
     /** Video poker: the glass of the machine. */
-    MACHINE(Color(0xFF253A8C) to Color(0xFF0B1238), Color(0xFF1B2766) to Color(0xFF060A24), RimKind.LACQUER, Color(0xFF8E2A52) to Color(0xFF4A0E2A), Color(0xFF5A1A3C) to Color(0xFF250716), Color(0xFFFFD86E))
+    MACHINE(Color(0xFF253A8C) to Color(0xFF0B1238), Color(0xFF1B2766) to Color(0xFF060A24), RimKind.LACQUER, Color(0xFF8E2A52) to Color(0xFF4A0E2A), Color(0xFF5A1A3C) to Color(0xFF250716), Color(0xFFFFD86E)),
+    /** Pyramid: desert sand in a brass frame (a landscape is painted over the cloth). */
+    DUNE(Color(0xFFE2A35E) to Color(0xFFA35A2A), Color(0xFF6A4A6E) to Color(0xFF241A36), RimKind.BRASS, Color(0xFFF6D98E) to Color(0xFFA0702A), Color(0xFFC9A257) to Color(0xFF5A3A12), Color(0xFFFFE3A0)),
+    /** Yukon: cold northern spruce cloth in a frame of cedar logs. */
+    YUKON(Color(0xFF3D8C8E) to Color(0xFF154A57), Color(0xFF1A4A58) to Color(0xFF061C26), RimKind.WOOD, Color(0xFFA8744A) to Color(0xFF5A3420), Color(0xFF5E3D26) to Color(0xFF241309), Color(0xFFBDF5E4)),
+    /** Golf: mown fairway green in a padded tan leather frame like a golf bag. */
+    FAIRWAY(Color(0xFF7CC25A) to Color(0xFF2F7A34), Color(0xFF2E5A3A) to Color(0xFF0C2418), RimKind.LEATHER, Color(0xFFD9B07A) to Color(0xFF8E6234), Color(0xFF6A4A2C) to Color(0xFF2A1A0C), Color(0xFFFFF4C8)),
+    /** Canfield: an old gaming parlour's claret cloth in polished mahogany, with gold leaf. */
+    PARLOUR(Color(0xFFB4404E) to Color(0xFF5E1424), Color(0xFF4E1622) to Color(0xFF1A060C), RimKind.LACQUER, Color(0xFF8A4426) to Color(0xFF3E180A), Color(0xFF45200F) to Color(0xFF160804), Color(0xFFFFD98A)),
+    /** Forty Thieves: midnight-blue cloth of a lamp-lit treasure cave, in a frame of old bronze. */
+    CAVERN(Color(0xFF34628F) to Color(0xFF142A4C), Color(0xFF182C4A) to Color(0xFF060C1A), RimKind.BRASS, Color(0xFFC39A5A) to Color(0xFF6A4618), Color(0xFF6A5026) to Color(0xFF281A08), Color(0xFFFFD27A)),
+    /** Clock Patience: plum enamel like an old clock face, in a dark walnut case. */
+    ENAMEL(Color(0xFF7A5A9A) to Color(0xFF2E1A48), Color(0xFF34234A) to Color(0xFF0E0818), RimKind.WOOD, Color(0xFF7A4A2A) to Color(0xFF34190A), Color(0xFF3E2414) to Color(0xFF140804), Color(0xFFFFE2A0))
 }
 
 private val FeltTiles = HashMap<Int, ImageBitmap>()
