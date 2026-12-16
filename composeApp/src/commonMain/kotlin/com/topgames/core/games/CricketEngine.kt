@@ -21,7 +21,13 @@ data class CricketState(
     /** What each ball brought, oldest first: runs, or [Cricket.OUT]. */
     val log: List<Int> = emptyList(),
     /** The last ball the player bowled, for the batter who remembers it: style, place, pace. */
-    val lastSpot: Float = -1f, val lastLine: Float = 0f, val lastPace: Float = 0f
+    val lastSpot: Float = -1f, val lastLine: Float = 0f, val lastPace: Float = 0f,
+    /**
+     * Two people on one phone ([two]): a super over each. [batter] (0 Player 1, 1 Player 2) bats now while the other bowls; [innings] 0 sets the score, 1 chases it.
+     * The first innings is kept in [firstRuns], [firstWickets], [firstBalls]. [opener] batted first; [tally] counts matches won by Player 1, Player 2, and ties.
+     */
+    val two: Boolean = false, val innings: Int = 0, val batter: Int = 0, val opener: Int = 0,
+    val firstRuns: Int = 0, val firstWickets: Int = 0, val firstBalls: Int = 0, val tally: List<Int> = listOf(0, 0, 0)
 ) {
     val ballsLeft get() = if (endless) 6 - balls % 6 else overs * 6 - balls
     val needed get() = (target - runs).coerceAtLeast(0)
@@ -90,16 +96,35 @@ object Cricket {
         return CricketState(level, seed, false, bowl, overs, if (overs == 1) 2 else overs + 2, (each * overs * (1f - .03f * (overs - 1))).roundToInt() + 1)
     }
 
-    fun over(s: CricketState) = won(s) || lost(s)
-    fun won(s: CricketState) = !s.endless && if (s.bowling) s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6) else s.runs >= s.target
-    fun lost(s: CricketState) = if (s.endless) s.wickets >= s.wicketsAllowed else if (s.bowling) s.runs >= s.target else s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6)
+    fun over(s: CricketState) = if (s.two) inningsOver(s) else won(s) || lost(s)
+    fun won(s: CricketState) = !s.two && !s.endless && if (s.bowling) s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6) else s.runs >= s.target
+    fun lost(s: CricketState) = !s.two && if (s.endless) s.wickets >= s.wicketsAllowed else if (s.bowling) s.runs >= s.target else s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6)
+    // ==================== TWO PLAYERS ====================
+
+    /** A new super over for two: [opener] bats first, the score so far comes from [from]. */
+    fun duel(seed: Int, opener: Int = 0, from: CricketState? = null) = CricketState(1, seed, two = true, overs = 1, wicketsAllowed = 2, target = 0, batter = opener, opener = opener, tally = from?.tally ?: listOf(0, 0, 0))
+    /** Six balls bowled, two wickets down, or the chase is done. */
+    fun inningsOver(s: CricketState) = s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6 || s.innings == 1 && s.runs >= s.target
+    /** The match for two is decided. */
+    fun duelOver(s: CricketState) = s.two && s.innings == 1 && inningsOver(s)
+    /** The first innings is done: the other player bats and needs one more run than were made. */
+    fun swap(s: CricketState) = s.copy(seed = s.seed + 101, innings = 1, batter = 1 - s.batter, firstRuns = s.runs, firstWickets = s.wickets, firstBalls = s.balls, target = s.runs + 1,
+        runs = 0, wickets = 0, balls = 0, log = emptyList(), lastSpot = -1f, lastLine = 0f, lastPace = 0f)
+    /** Who won the match for two: 0 Player 1, 1 Player 2, -1 a tie. */
+    fun duelWinner(s: CricketState) = when { s.runs >= s.target -> s.batter; s.runs == s.target - 1 -> -1; else -> 1 - s.batter }
+    /** Runs a player made in this match, or null before they bat. */
+    fun runsOf(s: CricketState, who: Int) = if (who == s.batter) s.runs else if (s.innings == 1) s.firstRuns else null
+    /** The next match: the result goes on the tally, and the other player bats first. */
+    fun rematch(s: CricketState, seed: Int): CricketState { val w = if (duelOver(s)) duelWinner(s) else -2; val t = s.tally.toMutableList(); if (w >= 0) t[w]++ else if (w == -1) t[2]++
+        return duel(seed, 1 - s.opener).copy(tally = t) }
+
     fun stars(s: CricketState) = if (s.bowling) { val short = s.target - 1 - s.runs; if (short >= s.overs * 4 || s.wickets >= s.wicketsAllowed) 3 else if (short >= s.overs * 2) 2 else 1 } else if (s.wickets == 0) 3 else if (s.wickets == 1) 2 else 1
     /** [what] is the runs of this ball, or [OUT]. Out while running after some safe runs is [OUT] minus those runs. */
     fun add(s: CricketState, what: Int) = s.copy(runs = s.runs + if (what >= 0) what else OUT - what, wickets = s.wickets + if (what < 0) 1 else 0, balls = s.balls + 1, log = s.log + what)
     fun oversText(s: CricketState) = "${s.balls / 6}.${s.balls % 6}"
     private fun rng(s: CricketState, salt: Int) = Random(s.seed * 7919 + s.balls * 104729 + salt)
     /** How good the bowler is now. In endless he gets a little better every over. */
-    fun bowlerSkill(s: CricketState) = if (s.endless) 1f - exp(-(s.balls / 6) / 7f) else skill(s.level)
+    fun bowlerSkill(s: CricketState) = if (s.two) .3f else if (s.endless) 1f - exp(-(s.balls / 6) / 7f) else skill(s.level)
 
     // ==================== BOWLING ====================
 
@@ -175,7 +200,7 @@ object Cricket {
     )
     /** Where the fielders stand for this over: 0 is the bowler after his throw, 1 the keeper, then nine others. */
     fun fielders(s: CricketState): List<V3> {
-        val over = s.balls / 6; val r = Random(s.seed * 31 + over * 977); val k = if (s.bowling) .5f else bowlerSkill(s)
+        val over = s.balls / 6; val r = Random(s.seed * 31 + over * 977); val k = if (s.bowling || s.two) .5f else bowlerSkill(s)
         val set = Fields[(k * 3.4f + r.nextFloat() * 1.5f).toInt().coerceIn(0, 4)]
         return listOf(V3(.7f, 0f, 15.4f), V3(.35f, 0f, -8.5f)) + set.map { (deg, far) -> spot(deg + (r.nextFloat() - .5f) * 14f, far * (.95f + .08f * r.nextFloat())) }
     }
@@ -195,7 +220,7 @@ object Cricket {
     }
 
     /** The whole rest of the ball. [k] is how well the fielding side moves and catches. */
-    fun play(s: CricketState, hit: Strike, men: List<V3> = fielders(s), k: Float = if (s.bowling) .55f else bowlerSkill(s)): Play {
+    fun play(s: CricketState, hit: Strike, men: List<V3> = fielders(s), k: Float = if (s.bowling || s.two) .55f else bowlerSkill(s)): Play {
         val r = rng(s, 53); val path = fly(hit.from, hit.speed!!); val quick = 5.6f + 1.2f * k; val hands = .66f + .26f * k
         var rope = path.indexOfFirst { hypot(it.x, it.z - MIDDLE) >= ROPE }; if (rope < 0) rope = Int.MAX_VALUE
         val ground = path.indexOfFirst { it.y <= BALL + .002f }.let { if (it < 0) Int.MAX_VALUE else it }

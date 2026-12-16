@@ -70,8 +70,16 @@ import kotlin.random.Random
 
 @Composable
 internal fun GinRummyGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
-    val endless = !state.dailyModeActive && game.id in state.config.endlessGames
-    key(endless) { GinTable(game, state, store, endless) }
+    val mode = boardMode(game.id, state)
+    key(mode) { GinTable(game, state, store, mode) }
+}
+
+/** The game as player [v] sees it: their hand at the bottom as seat 0. For Player 2 everything for the two seats is swapped. */
+private fun ginSeat(s: GinState, v: Int): GinState {
+    if (v != 1) return s
+    fun <T> sw(l: List<T>) = listOf(l[1], l[0])
+    val k = s.show?.let { it.copy(knocker = if (it.knocker < 0) it.knocker else 1 - it.knocker, melds = sw(it.melds), dead = sw(it.dead), count = sw(it.count), winner = if (it.winner < 0) it.winner else 1 - it.winner) }
+    return s.copy(hands = sw(s.hands), turn = 1 - s.turn, dealer = 1 - s.dealer, points = sw(s.points), took = sw(s.took), threw = sw(s.threw), wonHands = sw(s.wonHands), show = k)
 }
 
 private val GinGold = Color(0xFFFFD86A)
@@ -79,8 +87,8 @@ private val GinRunBand = Color(0xFFFFE6A0)
 private val GinSetBand = Color(0xFFC6F0D0)
 
 /** Your hand as it is shown: the melds first, each a group, then the loose cards. */
-private class GinArrangement(val cards: List<Card>, val groups: List<Pair<Int, Int>>, val kinds: List<Int>, val dead: Int)
-private fun ginArrange(hand: List<Card>): GinArrangement {
+internal class GinArrangement(val cards: List<Card>, val groups: List<Pair<Int, Int>>, val kinds: List<Int>, val dead: Int)
+internal fun ginArrange(hand: List<Card>): GinArrangement {
     if (hand.isEmpty()) return GinArrangement(emptyList(), emptyList(), emptyList(), 0)
     val b = Gin.best(hand); val cards = ArrayList<Card>(); val groups = ArrayList<Pair<Int, Int>>(); val kinds = ArrayList<Int>()
     for (m in b.melds) { groups += cards.size to m.size; kinds += if (Gin.isRun(m)) 0 else 1; cards += m }
@@ -119,35 +127,46 @@ private class GinPlan(val size: Size, d: Density, val wide: Boolean) {
 private class GinBubble(val text: String, val id: Int)
 
 @Composable
-private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
+private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, mode: BoardMode) {
+    val endless = mode == BoardMode.ENDLESS; val two = mode == BoardMode.FRIENDS; val slot = mode.slot(game.id)
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<GinState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && it.hands.size == 2 && it.hands[0].isNotEmpty() && (endless || !Gin.gameOver(it)) }
-    var now by remember(session) { mutableStateOf(saved ?: Gin.new(level, endless, Random.nextLong())) }
+    val saved = rememberSavedGame<GinState>(store, slot, session) { (if (two) it.two && !Gin.gameOver(it) else !it.two && it.endless == endless && (endless || it.level == level) && (endless || !Gin.gameOver(it))) && it.hands.size == 2 && it.hands[0].isNotEmpty() }
+    var now by remember(session) { mutableStateOf(saved ?: if (two) Gin.new(1, false, Random.nextLong()).copy(two = true) else Gin.new(level, endless, Random.nextLong())) }
     var finished by remember(session) { mutableStateOf(false) }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { now }
+    AutoSaveGame(store, slot, session, inProgress = !finished) { now }
+    // For two: who is holding the phone now. Until they say who they are, a cover hides every card.
+    var viewer by remember(session) { mutableStateOf(if (two) -1 else 0) }
+    var nudge by remember(session) { mutableStateOf<String?>(null) }; val words = remember(session) { Duel2pSay() }
 
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(96); val motion = remember(session) { CardMotion() }; val sparks = remember(session) { Sparks() }
     var plan by remember(session) { mutableStateOf<GinPlan?>(null) }; var sel by remember(session) { mutableStateOf<Card?>(null) }; var dealing by remember(session) { mutableStateOf(saved == null) }; var gather by remember(session) { mutableStateOf(false) }
     var hint by remember(session) { mutableStateOf<Pair<Card?, Boolean>?>(null) }; var panel by remember(session) { mutableStateOf(saved?.phase == GinPhase.OVER) }; var bubble by remember(session) { mutableStateOf<GinBubble?>(null) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
-    val face = if (endless) 3 else (level - 1) % CasinoRivals.size; val name = CasinoRivals[face].name; val skill = if (endless) .8f else GinBot.skill(level)
-    val over = now.phase == GinPhase.OVER; val yours = now.turn == 0 && !over && !dealing && !gather
-    val mine = remember(now.hands[0]) { ginArrange(now.hands[0]) }
+    val seat = viewer.coerceAtLeast(0); val view = if (two) ginSeat(now, seat) else now
+    val face = if (two) (if (seat == 0) 1 else 0) else if (endless) 3 else (level - 1) % CasinoRivals.size; val name = if (two) duel2pName(1 - seat) else CasinoRivals[face].name; val skill = if (endless) .8f else GinBot.skill(level)
+    val over = now.phase == GinPhase.OVER; val covered = two && !over && now.turn != viewer
+    val yours = (if (two) now.turn == viewer else now.turn == 0) && !over && !dealing && !gather
+    val mine = remember(view.hands[0]) { ginArrange(view.hands[0]) }
     LaunchedEffect(motion) { motion.landed = { store.playCardSnap() } }
 
     fun say(text: String) { val b = GinBubble(text, Random.nextInt()); bubble = b; scope.launch { tablePause(1500); if (bubble?.id == b.id) bubble = null } }
     fun apply(next: GinState) {
         val before = now; hint = null; sel = null
-        if (next.phase == GinPhase.DISCARD && before.phase == GinPhase.DRAW) { store.playCardSlide(); if (next.turn == 1 && next.fromPile) say(listOf("I'll take that", "Thank you", "Just what I need")[next.step % 3]) }
-        if (next.phase == GinPhase.OVER && next.show?.kind != 3) { val k = next.show!!; if (k.knocker == 1) say(if (k.kind == 1) "Gin!" else "Knock!") ; store.playEffect(FoleyEffect.WOOD_THUD) }
+        nudge = null
+        if (next.phase == GinPhase.DISCARD && before.phase == GinPhase.DRAW) { store.playCardSlide(); if (!two && next.turn == 1 && next.fromPile) say(listOf("I'll take that", "Thank you", "Just what I need")[next.step % 3]) }
+        if (next.phase == GinPhase.OVER && next.show?.kind != 3) { val k = next.show!!; if (k.knocker == 1 && !two) say(if (k.kind == 1) "Gin!" else "Knock!") ; store.playEffect(FoleyEffect.WOOD_THUD) }
         now = next
     }
     fun draw(fromPile: Boolean) { if (!yours || now.phase != GinPhase.DRAW) return; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); apply(Gin.draw(now, fromPile)) }
     fun throwAway(c: Card) { if (!yours) return; if (!Gin.mayDiscard(now, c)) { motion.shake(listOf(c)); store.playTap(); return }; apply(Gin.discard(now, c)) }
-    fun knock() { if (!yours) return; val c = sel?.takeIf { Gin.mayKnock(now, it) } ?: Gin.knockCard(now) ?: return; haptic.performHapticFeedback(HapticFeedbackType.LongPress); apply(Gin.knock(now, c)) }
+    /** Knocks with the card the player chose to throw away; the game never picks it for them. */
+    fun knock() { if (!yours || now.phase != GinPhase.DISCARD) return; val c = sel
+        if (c == null) { nudge = "Choose the card to throw away, then knock"; store.playTap(); return }
+        if (!Gin.mayKnock(now, c)) { motion.shake(listOf(c)); store.playTap(); nudge = if (!Gin.mayDiscard(now, c)) "That card was just taken from the pile" else "Over ${Gin.KNOCK} deadwood without that card: no knock yet"; return }
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress); apply(Gin.knock(now, c)) }
     fun tapCard(c: Card) { if (!yours || now.phase != GinPhase.DISCARD) { if (yours) { motion.shake(listOf(c)); store.playTap() }; return }; if (sel == c) throwAway(c) else { sel = c; store.playCardSlide() } }
     fun help() {
-        if (!yours) return; val s = now; val v = GinBot.view(s, 0); now = now.copy(hints = now.hints + 1); store.playTap()
-        val h: Pair<Card?, Boolean> = if (s.phase == GinPhase.DRAW) null to GinBot.takePile(v, 1f, CardRandom(s.step.toLong())) else { val k = Gin.knockCard(s); if (k != null && GinBot.knocks(v, Gin.deadwood(s.hands[0] - k), 1f)) k to true else GinBot.discard(v, 1f, CardRandom(s.step.toLong())) to false }
+        if (!yours) return; val s = now; val v = GinBot.view(s, s.turn); now = now.copy(hints = now.hints + 1); store.playTap()
+        val h: Pair<Card?, Boolean> = if (s.phase == GinPhase.DRAW) null to GinBot.takePile(v, 1f, CardRandom(s.step.toLong())) else { val k = Gin.knockCard(s); if (k != null && GinBot.knocks(v, Gin.deadwood(s.hands[s.turn] - k), 1f)) k to true else GinBot.discard(v, 1f, CardRandom(s.step.toLong())) to false }
         hint = h; if (h.first != null) sel = h.first; scope.launch { tablePause(3200); if (hint === h) hint = null }
     }
     fun nextHand() {
@@ -159,7 +178,7 @@ private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
     LaunchedEffect(session, dealing) { if (!dealing) return@LaunchedEffect; store.playCardRiffle(); repeat(10) { tablePause(90); store.playCardSlide() }; tablePause(600); dealing = false }
     // The computer plays at a calm pace.
     LaunchedEffect(session, now.step, dealing, gather, finished) {
-        val s = now; if (dealing || gather || finished || s.phase == GinPhase.OVER || s.turn != 1) return@LaunchedEffect
+        val s = now; if (two || dealing || gather || finished || s.phase == GinPhase.OVER || s.turn != 1) return@LaunchedEffect
         tablePause(if (s.phase == GinPhase.DRAW) 760 else 820)
         val next = withContext(Dispatchers.Default) { GinBot.act(s, skill, CardRandom(s.luck * 31 + s.step)) }
         if (now === s) apply(next)
@@ -167,10 +186,11 @@ private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
     // The end of a hand: cards are shown, the score flies, then the card with the numbers.
     LaunchedEffect(session, now.round, over) {
         if (!over || finished || panel) return@LaunchedEffect
-        val s = now; val k = s.show ?: return@LaunchedEffect; tablePause(900); val p = plan
-        if (k.winner == 0) { store.playClip("marimba_win_note.wav", 5, .4f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); p?.let { sparks.burst(Offset(it.size.width / 2, it.handY), GinGold, it.cw * .7f, 16, 1.2f); sparks.say("+${k.gained}", Offset(it.size.width / 2, it.handY - it.ch * .3f), GinGold, true) } }
-        else if (k.winner == 1) { store.playEffect(FoleyEffect.CARD_SNAP); p?.let { sparks.say("+${k.gained}", it.head + Offset(it.r * 2.5f, 0f), Color.White) } }
-        if (Gin.gameOver(s)) {
+        val s = now; val k = (if (two) ginSeat(s, viewer.coerceAtLeast(0)) else s).show ?: return@LaunchedEffect; tablePause(900); val p = plan
+        if (k.winner == 0) { store.playClip("marimba_win_note.wav", 5, .4f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); p?.let { sparks.burst(Offset(it.size.width / 2, it.handY), GinGold, it.cw * .7f, 16, 1.2f); words.say("+${k.gained}", Offset(it.size.width / 2, it.handY - it.ch * .3f), GinGold, true) } }
+        else if (k.winner == 1) { store.playEffect(FoleyEffect.CARD_SNAP); p?.let { words.say("+${k.gained}", it.head + Offset(it.r * 2.5f, 0f), Color.White) } }
+        if (two && Gin.gameOver(s)) { tablePause(900); val w = if (s.points[0] >= s.points[1]) 0 else 1; cheer = "${duel2pName(w)} wins the game"; store.playEffect(FoleyEffect.SUGAR_WIN); tablePause(1500); cheer = null; panel = true }
+        else if (Gin.gameOver(s)) {
             tablePause(900); val win = Gin.youWon(s)
             if (endless) { store.updateVaultBestScore(game, s.won); cheer = if (win) "Game won!" else "$name wins the game"; if (win) store.playEffect(FoleyEffect.SUGAR_WIN); tablePause(1500); cheer = null; panel = true }
             else { cheer = if (win) "You win the game!" else "$name wins the game"; if (win) store.playEffect(FoleyEffect.SUGAR_WIN); tablePause(1500); cheer = null; finished = true
@@ -179,38 +199,42 @@ private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
     }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless · games won ${now.won}" else "Level $level · first to ${Gin.GOAL}", if (endless) null else (now.points[0] / Gin.GOAL.toFloat()).coerceIn(0f, 1f), listOf("you" to "${now.points[0]}", name to "${now.points[1]}"), wide) },
+        top = { m, wide -> if (two) SlimGoal(m, "Two players · first to ${Gin.GOAL}", null, listOf(duel2pName(0) to "${now.points[0]}", duel2pName(1) to "${now.points[1]}"), wide)
+            else SlimGoal(m, if (endless) "Endless · games won ${now.won}" else "Level $level · first to ${Gin.GOAL}", if (endless) null else (now.points[0] / Gin.GOAL.toFloat()).coerceIn(0f, 1f), listOf("you" to "${now.points[0]}", name to "${now.points[1]}"), wide) },
         tools = { m, wide ->
-            val k = yours && now.phase == GinPhase.DISCARD && Gin.knockCard(now) != null; val gin = k && Gin.deadwood(now.hands[0] - Gin.knockCard(now)!!) == 0
-            ToolGrid(m, wide, { ToolTile(it, Icons.Rounded.Gavel, if (gin) "Gin!" else "Knock", active = k && (hint?.second == true || gin), ready = k) { knock() } },
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = yours) { help() } },
-                { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !dealing && !gather) })
+            // Knock always reads "Knock": it lights up only when the player asked for a hint that says to knock.
+            val knockTile: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Gavel, "Knock", active = hint?.second == true, ready = yours && now.phase == GinPhase.DISCARD) { knock() } }
+            val hintTile: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = yours) { help() } }
+            val people: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode, ready = !dealing && !gather) }
+            if (two) ToolGrid(m, wide, knockTile, hintTile, people)
+            else ToolGrid(m, wide, knockTile, hintTile, { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !dealing && !gather) }, people)
         }
     ) { wide ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()); val density = LocalDensity.current; val here = remember(area, density, wide) { GinPlan(area, density, wide) }
-            val art = rememberCardArt(here.cw, CardPrint.CLASSIC, CardBack.GARNET); val shown = remember(motion) { arrayOfNulls<Any>(5) }; val focus = remember { FocusRequester() }
-            val theirShow = remember(now.show) { now.show?.let { ginShown(it.melds[1], it.dead[1]) } }; val myShow = remember(now.show) { now.show?.let { ginShown(it.melds[0], it.dead[0]) } }
+            val art = rememberCardArt(here.cw, CardPrint.CLASSIC, CardBack.GARNET); val shown = remember(motion) { arrayOfNulls<Any>(6) }; val focus = remember { FocusRequester() }
+            val theirShow = remember(view.show) { view.show?.let { ginShown(it.melds[1], it.dead[1]) } }; val myShow = remember(view.show) { view.show?.let { ginShown(it.melds[0], it.dead[0]) } }
             val handNow = myShow ?: mine
             SideEffect {
                 plan = here
-                if (shown[0] !== now || shown[1] !== here || shown[2] != gather || shown[3] != sel || shown[4] != dealing) {
+                if (shown[0] !== now || shown[1] !== here || shown[2] != gather || shown[3] != sel || shown[4] != dealing || shown[5] != seat) {
                     val fresh = dealing && (shown[0] as? GinState)?.round != now.round
-                    val places = ginPlaces(here, now, handNow, theirShow, sel, gather, fresh)
+                    val places = ginPlaces(here, view, handNow, theirShow, sel, gather, fresh)
                     if (fresh) { var z = 0; for (c in now.hands.flatten()) motion.put(c, here.stock, false, 60 + z++) }
-                    motion.settle(places, here.cw.toFloat(), jump = !fresh && (shown[0] == null || shown[1] !== here))
-                    shown[0] = now; shown[1] = here; shown[2] = gather; shown[3] = sel; shown[4] = dealing
+                    // A new player at the phone: the cards go straight to their places, so no card turns over in sight.
+                    motion.settle(places, here.cw.toFloat(), jump = !fresh && (shown[0] == null || shown[1] !== here || shown[5] != seat))
+                    shown[0] = now; shown[1] = here; shown[2] = gather; shown[3] = sel; shown[4] = dealing; shown[5] = seat
                 }
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-            val think = if (now.turn == 1 && !over && !dealing) rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse)) else null
+            val think = if (!two && now.turn == 1 && !over && !dealing) rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse)) else null
             val pulse = if (hint != null || yours && now.phase == GinPhase.DRAW) rememberInfiniteTransition().animateFloat(.30f, 1f, infiniteRepeatable(tween(560, easing = LinearEasing), RepeatMode.Reverse)) else null
             val bubbleK by animateFloatAsState(if (bubble != null) 1f else 0f, spring(.5f, 420f)); val lastBubble = remember { mutableStateOf("") }; bubble?.let { lastBubble.value = it.text }
             val busy by rememberUpdatedState(!yours); val handLatest by rememberUpdatedState(handNow); val tapLatest by rememberUpdatedState<(Card) -> Unit>({ tapCard(it) }); val drawLatest by rememberUpdatedState<(Boolean) -> Unit>({ draw(it) }); val throwLatest by rememberUpdatedState<(Card) -> Unit>({ throwAway(it) })
             val phaseLatest by rememberUpdatedState(now.phase)
             ParlourFelt(ParlourCloth.MOSS, Modifier.fillMaxSize(), mark = { c, r, col -> ginLeaves(c, r, col) }, markAt = Offset(.5f, .42f))
             Box(
-                Modifier.fillMaxSize().semantics { contentDescription = ginWords(now, mine, name) }.focusRequester(focus).onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.S -> { draw(false); true }; Key.P -> { draw(true); true }; Key.K -> { knock(); true }; Key.H -> { help(); true }
+                Modifier.fillMaxSize().semantics { contentDescription = if (covered) "The cards are hidden. Pass the phone to ${duel2pName(now.turn)}." else ginWords(view, mine, name) }.focusRequester(focus).onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) { Key.S -> { draw(false); true }; Key.P -> { draw(true); true }; Key.K -> { knock(); true }; Key.H -> { help(); true }
                         Key.DirectionLeft, Key.DirectionRight -> { val cs = handNow.cards; if (yours && now.phase == GinPhase.DISCARD && cs.isNotEmpty()) { val i = cs.indexOf(sel); sel = cs[((if (i < 0) 0 else i + if (e.key == Key.DirectionLeft) -1 else 1) + cs.size) % cs.size]; store.playCardSlide() }; true }
                         Key.Enter, Key.Spacebar -> { sel?.let { throwAway(it) }; true }; else -> false } }.focusable()
                     .pointerInput(here) {
@@ -234,17 +258,21 @@ private fun GinTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
                     ginSlots(here, art)
                     if (pulse != null && yours && now.phase == GinPhase.DRAW && (hint == null || hint!!.first == null)) { val take = hint?.second; if (take != false) drawCardGlow(art, here.pile, pulse.value * (if (take == true) 1f else .55f)); if (take != true) drawCardGlow(art, here.stock + packStep(now.stock.size, here.cw, 4), pulse.value * (if (take == false) 1f else .55f)) }
                     ginBands(here, handNow, sel, ink)
-                    if (theirShow == null) parlourSeat(face, here.head, here.r, name, if (now.round == 0) null else "${now.points[1]} points", ink, mood = ginMood(now), think = think?.value ?: 0f, active = if (now.turn == 1 && !over) 1f else 0f, dealer = now.dealer == 1)
+                    if (theirShow == null) parlourSeat(face, here.head, here.r, name, if (now.round == 0) null else "${view.points[1]} points", ink, mood = if (two) 0f else ginMood(now), think = think?.value ?: 0f, active = if (view.turn == 1 && !over) 1f else 0f, dealer = view.dealer == 1)
                 }
-                CardLayer(motion, art, Modifier.fillMaxSize()) { c, at -> if (hint?.first == c) drawCardGlow(art, at, pulse?.value ?: .8f) else if (c == now.drawn && now.turn == 0 && now.phase == GinPhase.DISCARD) drawCardGlow(art, at, .55f, Color.White) }
+                CardLayer(motion, art, Modifier.fillMaxSize()) { c, at -> if (hint?.first == c) drawCardGlow(art, at, pulse?.value ?: .8f) else if (c == view.drawn && view.turn == 0 && view.phase == GinPhase.DISCARD) drawCardGlow(art, at, .55f, Color.White) }
                 Canvas(Modifier.fillMaxSize()) {
                     if (theirShow != null) ginBandsTheirs(here, theirShow, ink)
                     if (bubbleK > .01f) parlourBubble(lastBubble.value, here.head + Offset(here.r * 2.6f, here.r * .1f), here.head + Offset(here.r * .8f, 0f), bubbleK, ink)
-                    ginStatus(here, now, mine, yours, sel, name, ink)
+                    ginStatus(here, view, mine, yours, sel, name, ink, if (two) duel2pName(seat) else null, nudge)
                 }
             }
-            SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
-            AnimatedVisibility(panel && over, Modifier.align(Alignment.Center), enter = scaleIn(spring(.65f, 380f), .8f) + fadeIn(), exit = scaleOut(tween(120), .9f) + fadeOut(tween(120))) { GinPanel(now, name, endless) { nextHand() } }
+            SparkLayer(sparks, Modifier.fillMaxSize()); Duel2pSayLayer(words, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
+            AnimatedVisibility(panel && over, Modifier.align(Alignment.Center), enter = scaleIn(spring(.65f, 380f), .8f) + fadeIn(), exit = scaleOut(tween(120), .9f) + fadeOut(tween(120))) { GinPanel(now, name, endless, if (two) duel2pName(0) to duel2pName(1) else null) { nextHand() } }
+            if (two) { val who = now.turn
+                Duel2pCover(covered, who, if (viewer < 0) "${duel2pName(who)} starts" else "Pass to ${duel2pName(who)}",
+                    if (viewer < 0) "Hand ${now.round}. Only ${duel2pName(who)} should look at the cards now." else "${duel2pName(1 - who)} has played. ${duel2pName(who)}, take the phone; your hand stays hidden until you are ready.",
+                    "Show my cards") { viewer = who; sel = null; hint = null; nudge = null; store.playTap() } }
         }
     }
 }
@@ -295,14 +323,16 @@ private fun DrawScope.ginBandsTheirs(p: GinPlan, a: GinArrangement, ink: TextMea
         val bw = maxOf(x1 - x0, m.size.width + 12 * dp); val c = (x0 + x1) / 2
         drawRoundRect(Color.Black.copy(alpha = .22f), Offset(c - bw / 2, y + 2 * dp), Size(bw, m.size.height + 2 * dp), CornerRadius(8 * dp))
         drawRoundRect(when (kind) { 0 -> GinRunBand; 1 -> GinSetBand; else -> Color(0xFF6E3A2E) }, Offset(c - bw / 2, y), Size(bw, m.size.height + 2 * dp), CornerRadius(8 * dp))
-        drawText(m, topLeft = Offset(c - m.size.width / 2f, y + 1 * dp))
+        if (kind == 2) duel2pRimmed(m, Offset(c - m.size.width / 2f, y + 1 * dp), Color.White, r = 1.1f * dp) else drawText(m, topLeft = Offset(c - m.size.width / 2f, y + 1 * dp))
     }
 }
 
 /** One line of what to do now, between the piles and your hand, and your deadwood. */
-private fun DrawScope.ginStatus(p: GinPlan, s: GinState, a: GinArrangement, yours: Boolean, sel: Card?, name: String, ink: TextMeasurer) {
+private fun DrawScope.ginStatus(p: GinPlan, s: GinState, a: GinArrangement, yours: Boolean, sel: Card?, name: String, ink: TextMeasurer, me: String? = null, nudge: String? = null) {
     val dp = p.dp; val y = p.handY - p.ch * .2f - 17 * dp; val k = s.show
     val line = when {
+        k != null && me != null -> { val w = if (k.winner == 0) me else name; when (k.kind) { 3 -> "The stock ran out: no winner"; 1 -> "Gin! $w wins ${k.gained}"; 2 -> "Undercut! $w wins ${k.gained}"; else -> "${if (k.knocker == 0) me else name} knocks: $w wins ${k.gained}" } }
+        nudge != null && yours -> nudge
         k != null -> when (k.kind) { 3 -> "The stock ran out: no winner"; 1 -> if (k.knocker == 0) "Gin! You win ${k.gained}" else "$name has gin: ${k.gained} to $name"; 2 -> if (k.winner == 0) "Undercut! You win ${k.gained}" else "$name undercuts you: ${k.gained}"; else -> if (k.winner == 0) "You knock and win ${k.gained}" else "$name knocks and wins ${k.gained}" }
         !yours -> if (s.turn == 1) "$name is playing" else null
         s.phase == GinPhase.DRAW -> "Take the open card or one from the stock"
@@ -314,7 +344,7 @@ private fun DrawScope.ginStatus(p: GinPlan, s: GinState, a: GinArrangement, your
     val at = if (tight) Offset((p.pile.x + p.cw + size.width - p.edge) / 2, p.pile.y + p.ch * .5f) else Offset(size.width / 2, (p.pile.y + p.ch + y) / 2 + 4 * dp)
     if (line != null) parlourPill(line, at, ink, if (k != null && k.winner == 0) Look.Leaf else Look.Cream, if (k != null && k.winner == 0) Color.White else Look.Ink)
     if (k == null && a.cards.isNotEmpty()) parlourPill("Deadwood ${a.dead}", if (tight) at + Offset(0f, 34 * dp) else Offset(p.edge + 52 * dp, y), ink, if (a.dead <= Gin.KNOCK) GinGold else Look.Cream, Color(0xFF3F1B45).takeIf { a.dead <= Gin.KNOCK } ?: Look.Ink)
-    if (s.stock.isNotEmpty()) { val m = ink.measure("${s.stock.size}", TextStyle(Color.White, fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)); val c = p.stock + Offset(p.cw / 2f, p.ch + 12 * dp); drawRoundRect(Color.Black.copy(alpha = .35f), c - Offset(m.size.width / 2f + 8 * dp, m.size.height / 2f + 1 * dp), Size(m.size.width + 16 * dp, m.size.height + 2 * dp), CornerRadius(10 * dp)); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f)) }
+    if (s.stock.isNotEmpty()) { val m = ink.measure("${s.stock.size}", TextStyle(fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)); val c = p.stock + Offset(p.cw / 2f, p.ch + 12 * dp); drawRoundRect(Color.Black.copy(alpha = .35f), c - Offset(m.size.width / 2f + 8 * dp, m.size.height / 2f + 1 * dp), Size(m.size.width + 16 * dp, m.size.height + 2 * dp), CornerRadius(10 * dp)); duel2pRimmed(m, c - Offset(m.size.width / 2f, m.size.height / 2f), Color.White, r = 1.2f * dp) }
 }
 
 /** Three oak leaves woven into the cloth. */
@@ -324,8 +354,17 @@ private fun DrawScope.ginLeaves(c: Offset, r: Float, col: Color) {
 }
 
 @Composable
-private fun GinPanel(s: GinState, name: String, endless: Boolean, next: () -> Unit) {
+private fun GinPanel(s: GinState, name: String, endless: Boolean, two: Pair<String, String>? = null, next: () -> Unit) {
     val k = s.show ?: return; val over = Gin.gameOver(s)
+    if (two != null) { val n = listOf(two.first, two.second); val w = n.getOrNull(k.winner) ?: ""
+        val title = if (over) "${n[if (s.points[0] >= s.points[1]) 0 else 1]} wins the game" else when (k.kind) { 3 -> "No winner this hand"; 1 -> "Gin! $w wins the hand"; 2 -> "Undercut! $w wins the hand"; else -> "$w wins the hand" }
+        val line = when (k.kind) { 3 -> "Only two cards were left in the stock."; 1 -> "${Gin.GIN_BONUS} for gin plus the other deadwood."; 2 -> "Lower or equal deadwood after a knock: ${Gin.UNDERCUT} extra."; else -> "The difference in deadwood." }
+        ParlourPanel(title, line) {
+            ParlourScores(listOf("", n[0], n[1]), listOf(listOf("Deadwood", "${k.count[0]}", "${k.count[1]}"), listOf("This hand", if (k.winner == 0) "+${k.gained}" else "0", if (k.winner == 1) "+${k.gained}" else "0"), listOf("Total", "${s.points[0]}", "${s.points[1]}")), mark = 2)
+            if (k.laid.isNotEmpty()) androidx.compose.material3.Text("Laid off: ${k.laid.joinToString { it.words }}", fontSize = 13.sp, lineHeight = 17.sp, color = Look.InkSoft, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            androidx.compose.material3.Text("First to ${Gin.GOAL} wins the game", fontSize = 13.sp, color = Look.InkSoft)
+            LookButton(if (over) "New game" else "Next hand", Modifier.fillMaxWidth(), height = 50.dp) { next() }
+        }; return }
     val title = when (k.kind) { 3 -> "No winner this hand"; 1 -> if (k.winner == 0) "Gin! You win the hand" else "$name has gin"; 2 -> if (k.winner == 0) "Undercut! You win the hand" else "$name undercuts you"; else -> if (k.winner == 0) "You win the hand" else "$name wins the hand" }
     val line = when (k.kind) { 3 -> "Only two cards were left in the stock."; 1 -> "${Gin.GIN_BONUS} for gin plus the other deadwood."; 2 -> "Lower or equal deadwood after a knock: ${Gin.UNDERCUT} extra."; else -> "The difference in deadwood." }
     ParlourPanel(if (over && endless) (if (Gin.youWon(s)) "Game won!" else "$name wins the game") else title, line) {

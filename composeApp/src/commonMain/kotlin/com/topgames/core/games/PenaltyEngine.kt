@@ -8,14 +8,23 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
-/** A shoot-out. You kick first, then you stand in goal, five times each, and on until one is ahead. */
+/**
+ * A shoot-out. You kick first, then you stand in goal, five times each, and on until one is ahead.
+ * For two people on one phone ([two]): [mine] are the kicks of the player who goes first, [first] (0 Player 1, 1 Player 2), and
+ * [won] and [lost] count the shoot-outs Player 1 and Player 2 have won.
+ */
 @Serializable
-data class PenaltyState(val level: Int, val seed: Int, val endless: Boolean = false, /** 1 goal, 0 none. */ val mine: List<Int> = emptyList(), val theirs: List<Int> = emptyList(), val won: Int = 0, val lost: Int = 0) {
+data class PenaltyState(val level: Int, val seed: Int, val endless: Boolean = false, /** 1 goal, 0 none. */ val mine: List<Int> = emptyList(), val theirs: List<Int> = emptyList(), val won: Int = 0, val lost: Int = 0,
+    val two: Boolean = false, val first: Int = 0) {
     /** True while it is your kick, false while you keep the goal. */
     val kicking get() = mine.size == theirs.size
     val goals get() = mine.sum()
     val against get() = theirs.sum()
     val round get() = theirs.size
+    /** For two: who kicks now, 0 Player 1 or 1 Player 2. */
+    val shooter get() = if (kicking) first else 1 - first
+    /** For two: the kicks of Player [who]. */
+    fun kicksOf(who: Int) = if (who == first) mine else theirs
 }
 
 enum class KickEnd { GOAL, SAVED, POST, WIDE }
@@ -40,7 +49,12 @@ object Penalty {
     const val EACH = 5
     fun skill(level: Int) = 1f - exp(-(level - 1) / 12f)
     fun new(level: Int, seed: Int, endless: Boolean, from: PenaltyState? = null) = PenaltyState(level, seed, endless, won = from?.won ?: 0, lost = from?.lost ?: 0)
-    fun strength(s: PenaltyState) = skill(s.level + if (s.endless) s.won else 0)
+    /** A new shoot-out for two; the last one's winners are kept and the other player kicks first. */
+    fun duel(seed: Int, from: PenaltyState? = null): PenaltyState { val w = from?.let { winner(it) } ?: -1; val p1 = from?.let { if (w == 0) it.first else if (w == 1) 1 - it.first else -1 } ?: -1
+        return PenaltyState(1, seed, two = true, first = from?.let { 1 - it.first } ?: 0, won = (from?.won ?: 0) + if (p1 == 0) 1 else 0, lost = (from?.lost ?: 0) + if (p1 == 1) 1 else 0) }
+    /** For two: the player who won, 0 Player 1 or 1 Player 2, or -1. */
+    fun duelWinner(s: PenaltyState) = when (winner(s)) { 0 -> s.first; 1 -> 1 - s.first; else -> -1 }
+    fun strength(s: PenaltyState) = if (s.two) .35f else skill(s.level + if (s.endless) s.won else 0)
 
     fun add(s: PenaltyState, goal: Boolean) = if (s.kicking) s.copy(mine = s.mine + if (goal) 1 else 0) else s.copy(theirs = s.theirs + if (goal) 1 else 0)
     /** 0 you, 1 the computer, -1 still open. Over as soon as the other cannot catch up. */

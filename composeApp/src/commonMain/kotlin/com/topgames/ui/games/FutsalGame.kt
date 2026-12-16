@@ -40,14 +40,14 @@ import kotlin.random.Random
 
 @Composable
 internal fun FutsalGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
-    val endless = !state.dailyModeActive && game.id in state.config.endlessGames
-    key(endless) { FutsalScreen(game, state, store, endless) }
+    val mode = boardMode(game.id, state)
+    key(mode) { FutsalScreen(game, state, store, mode) }
 }
 
-/** A gently tilted view of the pitch that follows the ball up and down. Things nearer the bottom are a little bigger. */
-internal class FutsalView(val size: Size, val camY: Float) {
-    val u = minOf(size.width / 1.03f, size.height / 1.18f); private val cy = size.height * .52f
-    fun k(y: Float) = 1f + (y - camY) * .16f
+/** A gently tilted view of the pitch that follows the ball up and down. Things nearer the bottom are a little bigger. [whole] shows all the pitch, flat, for two players. */
+internal class FutsalView(val size: Size, val camY: Float, val whole: Boolean = false) {
+    val u = if (whole) minOf(size.width / 1.08f, size.height / (Futsal.L * .9f + .16f)) else minOf(size.width / 1.03f, size.height / 1.18f); private val cy = size.height * if (whole) .5f else .52f
+    fun k(y: Float) = if (whole) 1f else 1f + (y - camY) * .16f
     fun at(x: Float, y: Float, z: Float = 0f) = Offset(size.width / 2 + (x - .5f) * u * k(y), cy + (y - camY) * u * .9f - z * u * k(y))
     fun pitch(p: Offset): Pair<Float, Float> { val y = camY + (p.y - cy) / (u * .9f); return (.5f + (p.x - size.width / 2) / (u * k(y))) to y }
     companion object { fun cam(size: Size, ball: Float): Float { val u = minOf(size.width / 1.03f, size.height / 1.18f); val half = size.height / (u * .9f) / 2f; return if (half * 2 >= Futsal.L + .2f) Futsal.L / 2 else ball.coerceIn(half - .1f, Futsal.L - half + .1f) } }
@@ -57,62 +57,73 @@ private val FutsalKits = listOf(Color(0xFFE8423A), Color(0xFF2E9E5A), Color(0xFF
 private val FutsalOurs = Color(0xFF2F6FE0)
 
 @Composable
-private fun FutsalScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
+private fun FutsalScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, mode: BoardMode) {
+    val endless = mode == BoardMode.ENDLESS; val two = mode == BoardMode.FRIENDS; val slot = mode.slot(game.id)
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<FutsalState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && !it.over }
-    var s by remember(session) { mutableStateOf(saved?.let { Futsal.copy(it) } ?: Futsal.new(level, Random.nextInt(1, 1_000_000), endless)) }
+    val saved = rememberSavedGame<FutsalState>(store, slot, session) { (if (two) it.two else !it.two && it.endless == endless && (endless || it.level == level)) && !it.over }
+    var s by remember(session) { mutableStateOf(saved?.let { Futsal.copy(it) } ?: if (two) Futsal.duel(Random.nextInt(1, 1_000_000)) else Futsal.new(level, Random.nextInt(1, 1_000_000), endless)) }
     var calm by remember(session) { mutableStateOf(Futsal.copy(s)) }; var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { calm }
-    val haptic = LocalHapticFeedback.current; val sparks = remember(session) { Sparks() }; val clock = rememberWorldClock(session); val book = rememberSpriteBook(session); val night = Look.dark; val ink = rememberTextMeasurer()
+    AutoSaveGame(store, slot, session, inProgress = !finished) { calm }
+    // For two: the result card, then a new match on "Play again".
+    var result by remember(session) { mutableStateOf(false) }
+    fun who(team: Int) = if (two) duel2pName(team) else if (team == 0) "You" else Futsal.teamName(calm)
+    val haptic = LocalHapticFeedback.current; val sparks = remember(session) { Sparks() }; val words = remember(session) { Duel2pSay() }; val clock = rememberWorldClock(session); val book = rememberSpriteBook(session); val night = Look.dark; val ink = rememberTextMeasurer()
     val feel = remember(session) { FutsalFeel() }; var room by remember { mutableStateOf(Size(1f, 1f)) }
     fun rarely(what: String, gap: Float, act: () -> Unit) { if (clock.time - (feel.last[what] ?: -9f) >= gap) { feel.last[what] = clock.time; act() } }
     fun say(text: String) { cheer = text; feel.cheerAt = clock.time }
-    fun tell(e: FutsalEvent) { val v = FutsalView(room, feel.cam); val at = v.at(e.x, e.y); when (e.kind) {
+    fun tell(e: FutsalEvent) { val v = FutsalView(room, feel.cam, two); val at = v.at(e.x, e.y); when (e.kind) {
         "pass" -> store.playClip("ball_kick.wav", 3, .35f); "shot" -> { store.playClip("ball_kick.wav", -2, .6f); feel.shotAt = clock.time }
         "board" -> rarely("board", .15f) { store.playClip("air_hockey_puck_wall.wav", -4, .35f) }; "post" -> { store.playClip("goal_post.wav", gain = .6f); store.playClip("crowd_ooh.wav", gain = .4f) }
-        "save" -> { feel.diveAt = clock.time; feel.diveWho = if (e.n == 0) 0 else 5; store.playClip("glove_catch.wav", gain = .55f); if (e.n == 0) sparks.say("Save!", at, Color.White) else store.playClip("crowd_ooh.wav", gain = .35f) }
+        "save" -> { feel.diveAt = clock.time; feel.diveWho = if (e.n == 0) 0 else 5; store.playClip("glove_catch.wav", gain = .55f); if (e.n == 0 || two) words.say("Save!", at, Color.White) else store.playClip("crowd_ooh.wav", gain = .35f) }
         "parry" -> { feel.diveAt = clock.time; feel.diveWho = if (e.n == 0) 0 else 5; store.playClip("glove_catch.wav", 2, .5f); sparks.burst(at, Color.White, v.u * .05f, 6) }
-        "steal" -> { if (e.n == 0) { store.playClip("kabaddi_tag.wav", gain = .35f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
+        "steal" -> { if (e.n == 0 || two) { store.playClip("kabaddi_tag.wav", gain = .35f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
         "slide" -> store.playClip("kabaddi_tackle.wav", 2, .3f); "trap" -> rarely("trap", .2f) { store.playClip("ball_kick.wav", 6, .18f) }
         "switch" -> store.playTap()
-        "foul" -> { store.playClip("ref_whistle.wav", gain = .5f); say(if (e.n == 0) "Foul! Free kick to them" else "Foul! Free kick to you") }
+        "foul" -> { store.playClip("ref_whistle.wav", gain = .5f); say(if (two) "Foul! Free kick to ${duel2pName(1 - e.n)}" else if (e.n == 0) "Foul! Free kick to them" else "Foul! Free kick to you") }
         "golden" -> { store.playClip("ref_whistle.wav", gain = .5f); say("Golden goal! Next goal wins") }
         "goal" -> { store.playClip("net_swish.wav", gain = .7f); feel.netAt = clock.time; feel.netEnd = if (e.y < 1f) 0 else 1
-            if (e.n == 0) { store.playClip("crowd_cheer.wav", gain = .6f); say("GOAL!"); haptic.performHapticFeedback(HapticFeedbackType.LongPress); for (k in 0..2) sparks.burst(at, listOf(Color(0xFFFFE27A), Color.White, FutsalOurs)[k], v.u * .15f, 12) } else { store.playClip("crowd_ooh.wav", gain = .45f); say("They score") } }
+            if (two) { store.playClip("crowd_cheer.wav", gain = .6f); say("GOAL! ${duel2pName(e.n)}"); haptic.performHapticFeedback(HapticFeedbackType.LongPress); for (k in 0..2) sparks.burst(at, listOf(Color(0xFFFFE27A), Color.White, if (e.n == 0) FutsalOurs else FutsalKits[0])[k], v.u * .15f, 12) }
+            else if (e.n == 0) { store.playClip("crowd_cheer.wav", gain = .6f); say("GOAL!"); haptic.performHapticFeedback(HapticFeedbackType.LongPress); for (k in 0..2) sparks.burst(at, listOf(Color(0xFFFFE27A), Color.White, FutsalOurs)[k], v.u * .15f, 12) } else { store.playClip("crowd_ooh.wav", gain = .45f); say("They score") } }
         "end" -> { store.playClip("ref_whistle.wav", -2, .6f); store.playClip("ref_whistle.wav", -2, .5f) } } }
 
     WorldLoop(clock, running = !finished) { dt ->
         if (feel.idle < 9f) feel.idle += dt; Futsal.step(s, dt); for (e in s.events.toList()) tell(e); s.events.clear()
-        feel.cam += (FutsalView.cam(room, s.by) - feel.cam) * minOf(1f, dt * 3f); feel.ball = s.by
+        feel.cam += ((if (two) Futsal.L / 2 else FutsalView.cam(room, s.by)) - feel.cam) * minOf(1f, dt * 3f); feel.ball = s.by
         if (cheer != null && clock.time - feel.cheerAt > 1.6f && !finished) cheer = null
         rarely("photo", .25f) { calm = Futsal.copy(s) }
         if (!finished && s.over) { calm = Futsal.copy(s)
-            if (Futsal.won(s) && endless) { say("You win! Next match"); store.playClip("crowd_cheer.wav", gain = .6f); store.updateVaultBestScore(game, s.wins + 1); val next = Futsal.nextMatch(s); s = next; calm = Futsal.copy(next) }
+            if (two) { finished = true; result = true; val w = Futsal.duelWinner(s); say(if (w < 0) "A draw" else "${duel2pName(w)} wins!"); store.playEffect(FoleyEffect.SUGAR_WIN); store.playClip("crowd_cheer.wav", gain = .7f) }
+            else if (Futsal.won(s) && endless) { say("You win! Next match"); store.playClip("crowd_cheer.wav", gain = .6f); store.updateVaultBestScore(game, s.wins + 1); val next = Futsal.nextMatch(s); s = next; calm = Futsal.copy(next) }
             else { finished = true; if (Futsal.won(s)) { say("You win ${s.us} to ${s.them}!"); store.playEffect(FoleyEffect.SUGAR_WIN); store.playClip("crowd_cheer.wav", gain = .7f) } else say(if (s.us == s.them) "A draw" else "They win this time") } }
     }
-    LaunchedEffect(finished) { if (!finished) return@LaunchedEffect; delay(1400)
+    LaunchedEffect(finished) { if (!finished || two) return@LaunchedEffect; delay(1400)
         if (Futsal.won(s)) store.recordVaultWin(game, 100 + (s.us - s.them) * 40 + s.us * 10, "You win ${s.us} to ${s.them}!", Futsal.stars(s))
         else { if (endless) store.updateVaultBestScore(game, s.wins); store.recordVaultLoss(game, if (endless) "${s.wins} wins in a row" else "${s.us} to ${s.them}", "Pass before they close you down, and shoot from near the goal.") } }
 
     val left = if (calm.golden) "Golden goal" else { val t = (calm.length - calm.time).coerceAtLeast(0f).toInt(); "${t / 60}:${(t % 60).toString().padStart(2, '0')}" }
     WorldTable(side = 290.dp,
-        top = { m, _ -> DuoCard(m, if (endless) "Match ${calm.wins + 1} · $left" else left, Side("You", "${calm.us}", Futsal.ours(calm), FutsalOurs), Side(Futsal.teamName(calm), "${calm.them}", calm.owner >= 5, FutsalKits[(if (endless) calm.wins else level - 1) % FutsalKits.size])) },
-        tools = { m, wide -> ToolGrid(m, wide,
+        top = { m, _ -> DuoCard(m, if (two) "First to ${calm.target} · $left" else if (endless) "Match ${calm.wins + 1} · $left" else left, Side(who(0), "${calm.us}", Futsal.ours(calm), FutsalOurs), Side(who(1), "${calm.them}", calm.owner >= 5, if (two) FutsalKits[0] else FutsalKits[(if (endless) calm.wins else level - 1) % FutsalKits.size])) },
+        tools = { m, wide -> val people: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode) }
+            if (two) ToolGrid(m, wide, { ToolTile(it, Icons.Rounded.Pause, "Pause", ready = !finished) { store.playTap(); clock.paused = true } }, people)
+            else ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.SwapHoriz, "Switch", ready = !finished && !Futsal.ours(calm)) { val near = (1..4).filter { k -> k != s.active }.minBy { k -> val p = s.men[k]; (p.x - s.bx) * (p.x - s.bx) + (p.y - s.by) * (p.y - s.by) }; s.active = near; store.playTap() } },
             { ToolTile(it, Icons.Rounded.Pause, "Pause", ready = !finished) { store.playTap(); clock.paused = true } },
-            { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }) }
+            { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }, people) }
     ) { _ ->
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "The pitch. You ${calm.us}, ${Futsal.teamName(calm)} ${calm.them}. Drag to run, tap a teammate to pass, swipe to shoot." }
-            .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val t0 = FutsalTime.now(); var last = d.position; var moved = false; feel.idle = 0f
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) "The pitch. ${duel2pName(0)} ${calm.us}, ${duel2pName(1)} ${calm.them}. Each player uses their own half of the screen: drag to run, tap a teammate to pass, swipe to shoot." else "The pitch. You ${calm.us}, ${Futsal.teamName(calm)} ${calm.them}. Drag to run, tap a teammate to pass, swipe to shoot." }
+            .pointerInput(session, two) { if (two) futsalDuoTouch(s = { s }, feel, { room }) else awaitEachGesture { val d = awaitFirstDown(); d.consume(); val t0 = FutsalTime.now(); var last = d.position; var moved = false; feel.idle = 0f
                 while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break; last = c.position; val dv = c.position - d.position
                     if (dv.getDistance() > 12.dp.toPx() && FutsalTime.now() - t0 > 160) { moved = true; val k = 1f / 60.dp.toPx(); Futsal.steer(s, dv.x * k, dv.y * k); feel.stick = d.position; feel.knob = d.position + dv * minOf(1f, 60.dp.toPx() / dv.getDistance()) } }
                 feel.stick = null; val dv = last - d.position; val ms = FutsalTime.now() - t0; val v = FutsalView(room, feel.cam)
                 if (!moved && dv.getDistance() < 16.dp.toPx()) { val (x, y) = v.pitch(last); Futsal.tap(s, x, y) }
                 else if (ms < 320 && dv.getDistance() > 40.dp.toPx()) { Futsal.swipe(s, dv.x, dv.y, (dv.getDistance() / ms.coerceAtLeast(40) / 4f.dp.toPx()).coerceIn(0f, 1f)) }
                 s.men[s.active].run = .12f } }
-        ) { clock.frame; room = size; drawFutsal(FutsalView(size, feel.cam), s, feel, book, clock.time, night, level, ink) }
-        SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
-        if (calm.time < 4f && !finished && calm.us + calm.them == 0) WorldHint("Drag to run · tap a teammate to pass · swipe to shoot", Modifier.align(Alignment.BottomCenter).padding(12.dp))
+        ) { clock.frame; room = size; drawFutsal(FutsalView(size, feel.cam, two), s, feel, book, clock.time, night, level, ink) }
+        SparkLayer(sparks, Modifier.fillMaxSize()); Duel2pSayLayer(words, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
+        if (calm.time < 4f && !finished && calm.us + calm.them == 0) WorldHint(if (two) "Each player uses their own half of the screen" else "Drag to run · tap a teammate to pass · swipe to shoot", Modifier.align(Alignment.BottomCenter).padding(12.dp))
+        if (two) { val w = Futsal.duelWinner(calm)
+            Duel2pCover(result, maxOf(w, 0), if (w < 0) "A draw" else "${duel2pName(w)} wins!", "${duel2pName(0)} ${calm.us}, ${duel2pName(1)} ${calm.them}. Matches won: ${calm.wins + if (w == 0) 1 else 0} to ${calm.points + if (w == 1) 1 else 0}.", "Play again") {
+                val n = Futsal.duel(Random.nextInt(1, 1_000_000), calm.copy(wins = calm.wins + if (w == 0) 1 else 0, points = calm.points + if (w == 1) 1 else 0)); s = n; calm = Futsal.copy(n); finished = false; result = false; cheer = null; store.playTap() } }
         WorldPauseCard(clock)
     }
 }
@@ -120,7 +131,7 @@ private fun FutsalScreen(game: VaultGame, state: TopGamesUiState, store: TopGame
 /** Milliseconds for gesture timing. */
 private object FutsalTime { fun now() = com.topgames.core.currentEpochMillis() }
 
-internal class FutsalFeel { val last = HashMap<String, Float>(); var cam = Futsal.L / 2; var ball = Futsal.L / 2; var cheerAt = -9f; var shotAt = -9f; var netAt = -9f; var netEnd = 0; var idle = 9f; var diveAt = -9f; var diveWho = -1; var stick: Offset? = null; var knob = Offset.Zero }
+internal class FutsalFeel { val sticks = HashMap<Long, Pair<Offset, Offset>>(); val last = HashMap<String, Float>(); var cam = Futsal.L / 2; var ball = Futsal.L / 2; var cheerAt = -9f; var shotAt = -9f; var netAt = -9f; var netEnd = 0; var idle = 9f; var diveAt = -9f; var diveWho = -1; var stick: Offset? = null; var knob = Offset.Zero }
 
 // ==================== DRAWING ====================
 
@@ -144,7 +155,7 @@ private fun DrawScope.drawFutsal(v: FutsalView, s: FutsalState, feel: FutsalFeel
     // Players and ball, back to front.
     class One(val y: Float, val draw: () -> Unit); val all = ArrayList<One>(14)
     for ((i, m) in s.men.withIndex()) { val f = v.at(m.x, m.y); val sz = u * .135f * v.k(m.y); val sp = sqrt(m.vx * m.vx + m.vy * m.vy)
-        all += One(f.y) { if (i == s.active) { drawOval(Color(0xFFFFE27A), f - Offset(sz * .42f, sz * .14f), Size(sz * .84f, sz * .28f), style = Stroke(sz * .06f)); poly(Color(0xFFFFE27A), f - Offset(sz * .1f, sz * 1.25f), f - Offset(-sz * .1f, sz * 1.25f), f - Offset(0f, sz * 1.1f)) }
+        all += One(f.y) { if (i == s.active || s.two && i == s.active2) { drawOval(Color(0xFFFFE27A), f - Offset(sz * .42f, sz * .14f), Size(sz * .84f, sz * .28f), style = Stroke(sz * .06f)); poly(Color(0xFFFFE27A), f - Offset(sz * .1f, sz * 1.25f), f - Offset(-sz * .1f, sz * 1.25f), f - Offset(0f, sz * 1.1f)) }
             val diving = i == feel.diveWho && t - feel.diveAt < .6f; drawFutsalPlayer(f, sz, if (m.team == 0) FutsalOurs else kit, m.role == 0, if (diving) (if (m.x < .5f) -1f else 1f) else m.fx, m.fy, if (sp > .04f) t * 9f + i else 0f, m.down > 0f || diving, i % 5 + 1, (s.over && ((m.team == 0) == (s.us > s.them))) || (t - feel.netAt < 2f && ((m.team == 0) == (feel.netEnd == 0)))) } }
     val ball = v.at(s.bx, s.by); val br = u * .016f * v.k(s.by); all += One(ball.y) { shade(ball, br * (1.2f - minOf(s.bz * 4f, .5f)), br * .45f, .35f); drawFutsalBall(v.at(s.bx, s.by, s.bz), br, s.spin) }
     all.sortBy { it.y }; for (o in all) o.draw()
@@ -152,6 +163,24 @@ private fun DrawScope.drawFutsal(v: FutsalView, s: FutsalState, feel: FutsalFeel
     // Where a shot is heading for a moment.
     if (night) { nightVeil(); for (k in 0..3) { val p = Offset(if (k % 2 == 0) size.width * .02f else size.width * .98f, if (k < 2) size.height * .05f else size.height * .95f); lampGlow(p, size.width * .7f, .28f, Color(0xFFFFF0C8)) }; lampGlow(ball, u * .06f, .4f, Color.White) }
     feel.stick?.let { c -> drawCircle(Color.White, 60f * density, c, alpha = .16f); drawCircle(Color.White, 60f * density, c, alpha = .45f, style = Stroke(2f * density)); drawCircle(Color.White, 24f * density, feel.knob, alpha = .7f) }
+    for ((c, knob) in feel.sticks.values) { drawCircle(Color.White, 60f * density, c, alpha = .16f); drawCircle(Color.White, 60f * density, c, alpha = .45f, style = Stroke(2f * density)); drawCircle(Color.White, 24f * density, knob, alpha = .7f) }
+}
+
+/** Two players on one screen: each finger belongs to the half of the screen it first touched; the top half plays for Player 2. */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.futsalDuoTouch(s: () -> FutsalState, feel: FutsalFeel, room: () -> Size) {
+    class Finger(val team: Int, val from: Offset, val t0: Long) { var last = from; var moved = false }
+    val fingers = HashMap<Long, Finger>()
+    awaitPointerEventScope { while (true) { val e = awaitPointerEvent()
+        for (c in e.changes) { val id = c.id.value
+            if (c.pressed && !c.previousPressed) { fingers[id] = Finger(if (c.position.y < size.height / 2f) 1 else 0, c.position, FutsalTime.now()); feel.idle = 0f; c.consume(); continue }
+            val f = fingers[id] ?: continue; c.consume()
+            if (c.pressed) { f.last = c.position; val dv = c.position - f.from
+                if (dv.getDistance() > 12.dp.toPx() && FutsalTime.now() - f.t0 > 160) { f.moved = true; val k = 1f / 60.dp.toPx(); Futsal.steer(s(), dv.x * k, dv.y * k, f.team); feel.sticks[id] = f.from to (f.from + dv * minOf(1f, 60.dp.toPx() / dv.getDistance())) } }
+            else { fingers.remove(id); feel.sticks.remove(id); val st = s(); val dv = f.last - f.from; val ms = FutsalTime.now() - f.t0; val v = FutsalView(room(), feel.cam, true)
+                if (!f.moved && dv.getDistance() < 16.dp.toPx()) { val (x, y) = v.pitch(f.last); Futsal.tap(st, x, y, f.team) }
+                else if (ms < 320 && dv.getDistance() > 40.dp.toPx()) Futsal.swipe(st, dv.x, dv.y, (dv.getDistance() / ms.coerceAtLeast(40) / 4f.dp.toPx()).coerceIn(0f, 1f), f.team)
+                st.men[Futsal.activeOf(st, f.team)].run = .12f }
+        } } }
 }
 private object FutsalMath { const val PI = 3.1415927f }
 

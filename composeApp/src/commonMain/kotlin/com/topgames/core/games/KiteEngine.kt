@@ -20,7 +20,13 @@ import kotlinx.serialization.Transient
 @Serializable data class KiteState(
     val level: Int, val endless: Boolean, val seed: Int, var goal: Int, var me: KiteFlyer, var rivals: MutableList<KiteFlyer> = mutableListOf(), var drift: MutableList<KiteFlyer> = mutableListOf(),
     var spares: Int = 3, var cuts: Int = 0, var caught: Int = 0, var lost: Int = 0, var time: Float = 0f, var wind: Float = .08f, var gust: Float = 0f, var gustWait: Float = 8f, var launch: Float = 2.5f,
-    var holding: Boolean = false, var safe: Float = 3f, var px: Float = .5f, var py: Float = .6f, var relaunch: Float = 0f, var ids: Int = 1, var over: Boolean = false, var heat: Int = 0
+    var holding: Boolean = false, var safe: Float = 3f, var px: Float = .5f, var py: Float = .6f, var relaunch: Float = 0f, var ids: Int = 1, var over: Boolean = false, var heat: Int = 0,
+    /**
+     * Two people on one screen ([two]): Player 1 flies [me] from the left roof, Player 2 flies [foe] from the right one with its own [holding2], [px2], [py2],
+     * [relaunch2], [safe2], [spares2], [cuts2] and [lost2]. [p1] and [p2] count the fights each has won.
+     */
+    var two: Boolean = false, var foe: KiteFlyer? = null, var holding2: Boolean = false, var px2: Float = .5f, var py2: Float = .6f, var relaunch2: Float = 0f, var safe2: Float = 3f,
+    var spares2: Int = 2, var cuts2: Int = 0, var lost2: Int = 0, var p1: Int = 0, var p2: Int = 0
 ) { @Transient val events = ArrayList<KiteEvent>(); @Transient var dice = Random(seed * 13 + level) }
 class KiteEvent(val kind: String, val x: Float, val y: Float, val n: Int = 0)
 
@@ -28,6 +34,16 @@ object Kite {
     const val W = 1f; const val H = 1.6f; const val ROOF = 1.32f; const val LOOKS = 8
     private val Roofs = listOf(.12f to 1.36f, .88f to 1.38f, .3f to 1.42f, .72f to 1.41f, .05f to 1.3f, .95f to 1.3f)
 
+    /** Where the two players stand for a fight on one screen. */
+    const val LEFT = .2f; const val RIGHT = .8f
+    private fun duelKite(team: Int, id: Int) = (if (team == 0) LEFT else RIGHT).let { KiteFlyer(id, it, 1.47f, it, .9f, look = if (team == 0) 0 else 1, len = 1.3f, rise = 1f, tx = it, ty = .55f) }
+    /** A fight for two on one screen: three kites each, the last kite flying wins. [from] carries over the fights each has won. */
+    fun duel(seed: Int, from: KiteState? = null) = KiteState(1, false, seed, 0, duelKite(0, 0), spares = 2, wind = if (seed % 2 == 0) .06f else -.06f, two = true, foe = duelKite(1, 1), ids = 2, safe = 2f, safe2 = 2f, p1 = from?.p1 ?: 0, p2 = from?.p2 ?: 0)
+    /** For two: the winner once it is over, 0 Player 1 or 1 Player 2. */
+    fun duelWinner(s: KiteState) = if (!s.over) -1 else if (s.lost >= 3) 1 else 0
+    fun foeFlying(s: KiteState) = s.foe?.let { !it.falling } == true && s.relaunch2 <= 0f
+    fun hold2(s: KiteState, x: Float, y: Float) { s.holding2 = true; s.px2 = x.coerceIn(.03f, .97f); s.py2 = y.coerceIn(.06f, ROOF - .12f) }
+    fun release2(s: KiteState) { s.holding2 = false }
     fun new(level: Int, seed: Int, endless: Boolean) = KiteState(level, endless, seed, if (endless) 0 else minOf(2 + (level + 1) / 2, 10), myKite(0), wind = if ((seed + level) % 2 == 0) .07f else -.07f)
     private fun myKite(id: Int) = KiteFlyer(id, .5f, 1.47f, .5f, .9f, look = 0, len = 1.25f, rise = 1f, tx = .5f, ty = .55f)
     /** How strong the rivals' string is: early ones are gentle, later ones match yours. */
@@ -50,6 +66,7 @@ object Kite {
         // Wind: a steady breeze that turns now and then, and gusts.
         s.gustWait -= dt; if (s.gustWait <= 0f) { s.gustWait = 7f + r.nextFloat() * 6f; s.gust = (if (r.nextBoolean()) 1f else -1f) * (.18f + r.nextFloat() * .14f); s.events += KiteEvent("gust", .5f, .5f, if (s.gust > 0) 1 else -1); if (r.nextFloat() < .3f) s.wind = -s.wind }
         s.gust *= (1f - dt * .8f); val wind = s.wind + s.gust
+        if (s.two) { duelSky(s, wind, dt); driftOn(s, wind, dt); return }
         // You.
         val me = s.me; if (s.relaunch > 0f) { s.relaunch -= dt; if (s.relaunch <= 0f) { s.me = myKite(s.ids++); s.safe = 3f; s.events += KiteEvent("launch", .5f, 1.4f, 0) } }
         else fly(me, if (s.holding) s.px else me.x + wind * .6f, if (s.holding) s.py else me.y + .25f, s.holding, wind, dt)
@@ -67,11 +84,31 @@ object Kite {
                 else { cut(s, me); s.lost++; s.events += KiteEvent("lost", p.first, p.second); if (s.spares > 0) { s.spares--; s.relaunch = 2.2f } else s.over = true }
                 k.duel = 0f; break } }
         s.rivals.removeAll { it.falling }
-        // Cut kites drift away on the wind, fluttering down over the roofs.
-        for (k in s.drift) { k.x += (wind * .9f + sin(s.time * 2f + k.id) * .06f) * dt; k.y += (.07f + .03f * sin(s.time * 3f + k.id)) * dt; k.spin += dt * (1.5f + sin(s.time + k.id)) }
-        s.drift.removeAll { it.y > H + .1f || it.x < -.15f || it.x > W + .15f }
+        driftOn(s, wind, dt)
         if (!s.endless && s.cuts >= s.goal && !s.over) { s.over = true; s.events += KiteEvent("won", me.x, me.y) }
     }
+
+    /** Cut kites drift away on the wind, fluttering down over the roofs. */
+    private fun driftOn(s: KiteState, wind: Float, dt: Float) {
+        for (k in s.drift) { k.x += (wind * .9f + sin(s.time * 2f + k.id) * .06f) * dt; k.y += (.07f + .03f * sin(s.time * 3f + k.id)) * dt; k.spin += dt * (1.5f + sin(s.time + k.id)) }
+        s.drift.removeAll { it.y > H + .1f || it.x < -.15f || it.x > W + .15f } }
+
+    /** Two kites, two players: the same strings and the same rule, the tighter string cuts. */
+    private fun duelSky(s: KiteState, wind: Float, dt: Float) { val r = s.dice
+        if (s.relaunch > 0f) { s.relaunch -= dt; if (s.relaunch <= 0f) { s.me = duelKite(0, s.ids++); s.safe = 3f; s.events += KiteEvent("launch", LEFT, 1.4f, 0) } }
+        else fly(s.me, if (s.holding) s.px else s.me.x + wind * .6f, if (s.holding) s.py else s.me.y + .25f, s.holding, wind, dt)
+        val foe = s.foe ?: duelKite(1, s.ids++).also { s.foe = it }
+        if (s.relaunch2 > 0f) { s.relaunch2 -= dt; if (s.relaunch2 <= 0f) { s.foe = duelKite(1, s.ids++); s.safe2 = 3f; s.events += KiteEvent("launch", RIGHT, 1.4f, 1) } }
+        else fly(foe, if (s.holding2) s.px2 else foe.x + wind * .6f, if (s.holding2) s.py2 else foe.y + .25f, s.holding2, wind, dt)
+        if (s.safe > 0f) s.safe -= dt; if (s.safe2 > 0f) s.safe2 -= dt
+        val a = s.me; val b = s.foe ?: return
+        if (!flying(s) || !foeFlying(s) || s.safe > 0f || s.safe2 > 0f) { b.duel = 0f; return }
+        val p = cross(a, b); if (p == null) { b.duel = maxOf(0f, b.duel - dt * 1.5f); return }
+        if (b.duel == 0f) s.events += KiteEvent("cross", p.first, p.second); b.duel += dt; if (r.nextFloat() < dt * 12f) s.events += KiteEvent("saw", p.first, p.second)
+        if (b.duel < .6f) return
+        val one = power(a, 1f) * (.9f + r.nextFloat() * .2f); val other = power(b, 1f) * (.9f + r.nextFloat() * .2f); b.duel = 0f
+        if (one >= other) { cut(s, b); s.cuts++; s.lost2++; s.events += KiteEvent("duelcut", p.first, p.second, 1); if (s.spares2 > 0) { s.spares2--; s.relaunch2 = 2.2f } else { s.over = true; s.p1++ } }
+        else { cut(s, a); s.cuts2++; s.lost++; s.events += KiteEvent("duelcut", p.first, p.second, 0); if (s.spares > 0) { s.spares--; s.relaunch = 2.2f } else { s.over = true; s.p2++ } } }
 
     private fun fly(k: KiteFlyer, tx: Float, ty: Float, pull: Boolean, wind: Float, dt: Float) {
         if (k.rise < 1f) { k.rise = minOf(1f, k.rise + dt * .7f) }
@@ -103,6 +140,6 @@ object Kite {
     fun stars(s: KiteState) = when (s.lost) { 0 -> 3; 1 -> 2; else -> 1 }
     fun score(s: KiteState) = s.cuts * 100 + s.caught * 40
     fun angle(k: KiteFlyer) = atan2(k.x - k.ax, k.ay - k.y)
-    fun copy(s: KiteState) = s.copy(me = s.me.copy(), rivals = s.rivals.map { it.copy() }.toMutableList(), drift = s.drift.map { it.copy() }.toMutableList())
+    fun copy(s: KiteState) = s.copy(me = s.me.copy(), foe = s.foe?.copy(), rivals = s.rivals.map { it.copy() }.toMutableList(), drift = s.drift.map { it.copy() }.toMutableList())
     @Suppress("unused") private fun unit(a: Float) = cos(a) to sin(a)
 }

@@ -26,7 +26,9 @@ data class GinState(
     val points: List<Int> = listOf(0, 0), val round: Int = 0, val dealer: Int = 1, val show: GinShow? = null,
     val took: List<List<Card>> = listOf(emptyList(), emptyList()), val threw: List<List<Card>> = listOf(emptyList(), emptyList()),
     /** Hands won by each player in this game, and in Endless the games won in a row of games. */
-    val wonHands: List<Int> = listOf(0, 0), val games: Int = 0, val won: Int = 0, val hints: Int = 0, val step: Int = 0
+    val wonHands: List<Int> = listOf(0, 0), val games: Int = 0, val won: Int = 0, val hints: Int = 0, val step: Int = 0,
+    /** Two people passing one phone: 0 is Player 1 and 1 is Player 2, and nobody plays for the computer. */
+    val two: Boolean = false
 )
 
 object Gin {

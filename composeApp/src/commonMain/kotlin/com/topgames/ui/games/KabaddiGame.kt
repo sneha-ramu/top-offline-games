@@ -39,8 +39,8 @@ import kotlin.random.Random
 
 @Composable
 internal fun KabaddiGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
-    val endless = !state.dailyModeActive && game.id in state.config.endlessGames
-    key(endless) { KabaddiScreen(game, state, store, endless) }
+    val mode = boardMode(game.id, state)
+    key(mode) { KabaddiScreen(game, state, store, mode) }
 }
 
 /** The whole court seen from a little above the home end; nearer is a touch bigger. */
@@ -55,24 +55,26 @@ private val KabaddiOurs = Color(0xFF2F6FE0)
 private val KabaddiKits = listOf(Color(0xFFE8423A), Color(0xFF2E9E5A), Color(0xFF8A4AC8), Color(0xFFF2A93B), Color(0xFF2A2A3A), Color(0xFFE85A9A), Color(0xFF3AB8C8), Color(0xFFB8603A), Color(0xFF6A8A2A), Color(0xFF9A2A4A))
 
 @Composable
-private fun KabaddiScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
+private fun KabaddiScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, mode: BoardMode) {
+    val endless = mode == BoardMode.ENDLESS; val two = mode == BoardMode.FRIENDS; val slot = mode.slot(game.id)
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<KabaddiState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && !it.over }
-    var s by remember(session) { mutableStateOf(saved?.let { Kabaddi.copy(it).also { q -> if (q.phase == 1) { q.phase = 0; q.wait = 1.2f } } } ?: Kabaddi.new(level, Random.nextInt(1, 1_000_000), endless)) }
+    val saved = rememberSavedGame<KabaddiState>(store, slot, session) { (if (two) it.two else !it.two && it.endless == endless && (endless || it.level == level)) && !it.over }
+    var s by remember(session) { mutableStateOf(saved?.let { Kabaddi.copy(it).also { q -> if (q.phase == 1) { q.phase = 0; q.wait = 1.2f } } } ?: if (two) Kabaddi.duel(Random.nextInt(1, 1_000_000)) else Kabaddi.new(level, Random.nextInt(1, 1_000_000), endless)) }
     var calm by remember(session) { mutableStateOf(Kabaddi.copy(s)) }; var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { calm }
-    val haptic = LocalHapticFeedback.current; val sparks = remember(session) { Sparks() }; val clock = rememberWorldClock(session); val night = Look.dark; val ink = rememberTextMeasurer()
+    AutoSaveGame(store, slot, session, inProgress = !finished) { calm }
+    var result by remember(session) { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current; val sparks = remember(session) { Sparks() }; val words = remember(session) { Duel2pSay() }; val clock = rememberWorldClock(session); val night = Look.dark; val ink = rememberTextMeasurer()
     val feel = remember(session) { KabaddiFeel() }; var room by remember { mutableStateOf(Size(1f, 1f)) }
-    val kit = KabaddiKits[(if (endless) calm.wins else level - 1) % KabaddiKits.size]
+    val kit = if (two) KabaddiKits[0] else KabaddiKits[(if (endless) calm.wins else level - 1) % KabaddiKits.size]
     fun say(text: String) { cheer = text; feel.cheerAt = clock.time }
     fun tell(e: KabaddiEvent) { val v = KabaddiView(room); val at = v.at(e.x, e.y, .12f); when (e.kind) {
-        "go" -> { store.playClip("ref_whistle.wav", 4, .35f); if (e.n == 0) say("Your raid!") else say("Defend!") }
-        "tag" -> { store.playClip("kabaddi_tag.wav", gain = .55f); sparks.burst(at, if (e.n == 0) Color(0xFFFFE27A) else Color.White, v.u * .05f, 8); if (e.n == 0) { sparks.say("Touch!", at, Color(0xFFFFE27A)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
+        "go" -> { store.playClip("ref_whistle.wav", 4, .35f); if (two) say("${duel2pName(e.n)} raids!") else if (e.n == 0) say("Your raid!") else say("Defend!") }
+        "tag" -> { store.playClip("kabaddi_tag.wav", gain = .55f); sparks.burst(at, if (e.n == 0) Color(0xFFFFE27A) else Color.White, v.u * .05f, 8); if (e.n == 0 || two) { words.say("Touch!", at, Color(0xFFFFE27A)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
         "dive" -> { store.playClip("kabaddi_step.wav", -3, .45f); feel.diveAt = clock.time }
-        "bonus" -> { store.playClip("coins_in.wav", gain = .4f); sparks.say("Bonus!", at, Color(0xFFFFD45E)) }
+        "bonus" -> { store.playClip("coins_in.wav", gain = .4f); words.say("Bonus!", at, Color(0xFFFFD45E)) }
         "pick" -> store.playTap()
         "time" -> store.playClip("crowd_ooh.wav", gain = .4f)
-        "home", "caught" -> { feel.resultAt = clock.time; val good = e.n == 0; if (e.kind == "caught") { store.playClip("kabaddi_tackle.wav", gain = .6f); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else store.playClip("kabaddi_step.wav", 3, .5f)
+        "home", "caught" -> { feel.resultAt = clock.time; val good = e.n == 0 || two; if (e.kind == "caught") { store.playClip("kabaddi_tackle.wav", gain = .6f); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else store.playClip("kabaddi_step.wav", 3, .5f)
             say(s.said); if (good) { store.playClip("crowd_cheer.wav", gain = .5f); sparks.burst(at, Color(0xFFFFE27A), v.u * .1f, 12) } else store.playClip("crowd_ooh.wav", gain = .4f) }
         "allout" -> { store.playClip("crowd_horn.wav", gain = .5f); store.playClip("crowd_clap.wav", gain = .5f) }
         "extra" -> { store.playClip("ref_whistle.wav", gain = .5f); say("Level scores! One more raid each") }
@@ -80,39 +82,46 @@ private fun KabaddiScreen(game: VaultGame, state: TopGamesUiState, store: TopGam
 
     WorldLoop(clock, running = !finished) { dt ->
         feel.stick?.let { st -> val dv = feel.knob - st; val k = 1f / (56f * feel.dp); Kabaddi.steer(s, dv.x * k, dv.y * k) }
+        for ((team, st, knob) in feel.sticks.values) { val dv = knob - st; val k = 1f / (56f * feel.dp); Kabaddi.steer(s, dv.x * k, dv.y * k, team) }
         Kabaddi.step(s, dt); for (e in s.events.toList()) tell(e); s.events.clear()
-        if (s.phase == 1 && s.turn == 0 && s.men[s.raider].let { abs(it.vx) + abs(it.vy) > .05f }) { feel.stepT += dt; if (feel.stepT > .32f) { feel.stepT = 0f; store.playClip("kabaddi_step.wav", (0..4).random(), .14f) } }
+        if (s.phase == 1 && (s.turn == 0 || two) && s.men[s.raider].let { abs(it.vx) + abs(it.vy) > .05f }) { feel.stepT += dt; if (feel.stepT > .32f) { feel.stepT = 0f; store.playClip("kabaddi_step.wav", (0..4).random(), .14f) } }
         if (cheer != null && clock.time - feel.cheerAt > 1.7f && !finished) cheer = null
         if (clock.time - feel.photo > .25f || s.phase != calm.phase) { feel.photo = clock.time; calm = Kabaddi.copy(s) }
         if (!finished && s.over) { calm = Kabaddi.copy(s)
-            if (Kabaddi.won(s) && endless) { say("You win! Next match"); store.playClip("crowd_cheer.wav", gain = .6f); store.updateVaultBestScore(game, s.wins + 1); val next = Kabaddi.nextMatch(s); s = next; calm = Kabaddi.copy(next) }
+            if (two) { finished = true; result = true; val w = Kabaddi.duelWinner(s); say(if (w < 0) "A draw" else "${duel2pName(w)} wins!"); store.playEffect(FoleyEffect.SUGAR_WIN); store.playClip("crowd_cheer.wav", gain = .7f) }
+            else if (Kabaddi.won(s) && endless) { say("You win! Next match"); store.playClip("crowd_cheer.wav", gain = .6f); store.updateVaultBestScore(game, s.wins + 1); val next = Kabaddi.nextMatch(s); s = next; calm = Kabaddi.copy(next) }
             else { finished = true; if (Kabaddi.won(s)) { say("You win ${s.us} to ${s.them}!"); store.playEffect(FoleyEffect.SUGAR_WIN); store.playClip("crowd_cheer.wav", gain = .7f) } else say("They win this time") } }
     }
-    LaunchedEffect(finished) { if (!finished) return@LaunchedEffect; delay(1500)
+    LaunchedEffect(finished) { if (!finished || two) return@LaunchedEffect; delay(1500)
         if (Kabaddi.won(s)) store.recordVaultWin(game, 100 + (s.us - s.them) * 15 + s.us * 5, "You win ${s.us} to ${s.them}!", Kabaddi.stars(s))
         else { if (endless) store.updateVaultBestScore(game, s.wins); store.recordVaultLoss(game, if (endless) "${s.wins} wins in a row" else "${s.us} to ${s.them}", "Touch one defender and run straight home. On defence, wait until the raider is close, then tap.") } }
 
     val left = Kabaddi.raidsLeft(calm); val title = (if (endless) "Match ${calm.wins + 1} · " else "") + if (left == 0) "Last raid" else "$left raids left"
     WorldTable(side = 290.dp,
-        top = { m, _ -> DuoCard(m, title, Side("You", "${calm.us}", calm.turn == 0, KabaddiOurs), Side(Kabaddi.team(calm), "${calm.them}", calm.turn == 1, kit)) },
-        tools = { m, wide -> ToolGrid(m, wide,
+        top = { m, _ -> DuoCard(m, title, Side(if (two) duel2pName(0) else "You", "${calm.us}", calm.turn == 0, KabaddiOurs), Side(if (two) duel2pName(1) else Kabaddi.team(calm), "${calm.them}", calm.turn == 1, kit)) },
+        tools = { m, wide -> val people: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode) }
+            if (two) ToolGrid(m, wide, { ToolTile(it, Icons.Rounded.Pause, "Pause", ready = !finished) { store.playTap(); clock.paused = true } }, people)
+            else ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.PanTool, "Tackle", active = calm.turn == 1 && calm.phase == 1, ready = !finished && calm.turn == 1 && calm.phase == 1) { if (Kabaddi.tackle(s)) store.playTap() } },
             { ToolTile(it, Icons.Rounded.Pause, "Pause", ready = !finished) { store.playTap(); clock.paused = true } },
-            { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }) }
+            { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }, people) }
     ) { _ ->
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Kabaddi court. You ${calm.us}, ${Kabaddi.team(calm)} ${calm.them}. ${if (calm.turn == 0) "Your raid: drag to run, touch a defender and come back over the middle line." else "Defend: drag your ringed player, tap to tackle the raider."}" }
-            .pointerInput(session) { feel.dp = 1.dp.toPx(); awaitEachGesture { val d = awaitFirstDown(); d.consume(); var moved = false
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) "Kabaddi court. ${duel2pName(0)} ${calm.us}, ${duel2pName(1)} ${calm.them}. ${duel2pName(calm.turn)} raids. Each player uses their own half of the screen: drag to move, tap to tackle." else "Kabaddi court. You ${calm.us}, ${Kabaddi.team(calm)} ${calm.them}. ${if (calm.turn == 0) "Your raid: drag to run, touch a defender and come back over the middle line." else "Defend: drag your ringed player, tap to tackle the raider."}" }
+            .pointerInput(session, two) { feel.dp = 1.dp.toPx(); if (two) kabaddiDuoTouch(feel, { s }, { room }) else awaitEachGesture { val d = awaitFirstDown(); d.consume(); var moved = false
                 while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break
                     val dv = c.position - d.position; if (dv.getDistance() > 10.dp.toPx()) { moved = true; feel.stick = d.position; feel.knob = d.position + dv * minOf(1f, 56.dp.toPx() / dv.getDistance()) } }
                 feel.stick = null; if (!moved) { val (x, y) = KabaddiView(room).court(d.position); Kabaddi.tap(s, x, y) } } }
         ) { clock.frame; room = size; drawKabaddi(KabaddiView(size), s, feel, clock.time, night, kit, ink) }
-        SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
-        if (calm.done < 2 && !finished) WorldHint(if (calm.turn == 0) "Drag to run up · touch a defender · come back over the middle line" else "Drag your ringed player · tap to tackle when the raider is close", Modifier.align(Alignment.BottomCenter).padding(12.dp))
+        SparkLayer(sparks, Modifier.fillMaxSize()); Duel2pSayLayer(words, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
+        if (two) { val w = Kabaddi.duelWinner(calm)
+            Duel2pCover(result, maxOf(w, 0), if (w < 0) "A draw" else "${duel2pName(w)} wins!", "${duel2pName(0)} ${calm.us}, ${duel2pName(1)} ${calm.them}. Matches won: ${calm.p1 + if (w == 0) 1 else 0} to ${calm.p2 + if (w == 1) 1 else 0}.", "Play again") {
+                val n = Kabaddi.duel(Random.nextInt(1, 1_000_000), calm.copy(p1 = calm.p1 + if (w == 0) 1 else 0, p2 = calm.p2 + if (w == 1) 1 else 0)); s = n; calm = Kabaddi.copy(n); finished = false; result = false; cheer = null; store.playTap() } }
+        if (calm.done < 2 && !finished) WorldHint(if (two) "Each player uses their own half · drag to move · tap to tackle" else if (calm.turn == 0) "Drag to run up · touch a defender · come back over the middle line" else "Drag your ringed player · tap to tackle when the raider is close", Modifier.align(Alignment.BottomCenter).padding(12.dp))
         WorldPauseCard(clock)
     }
 }
 
-internal class KabaddiFeel { var cheerAt = -9f; var diveAt = -9f; var resultAt = -9f; var photo = 0f; var stepT = 0f; var dp = 1f; var stick: Offset? = null; var knob = Offset.Zero }
+internal class KabaddiFeel { val sticks = HashMap<Long, Triple<Int, Offset, Offset>>(); var cheerAt = -9f; var diveAt = -9f; var resultAt = -9f; var photo = 0f; var stepT = 0f; var dp = 1f; var stick: Offset? = null; var knob = Offset.Zero }
 
 // ==================== DRAWING ====================
 
@@ -136,7 +145,7 @@ private fun DrawScope.drawKabaddi(v: KabaddiView, s: KabaddiState, feel: Kabaddi
         val face = if (isR) (if (m.team == 0) 0f to -1f else 0f to 1f) else { val dx = r.x - m.x; val dy = r.y - m.y; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(.001f); dx / l to dy / l }
         val sp = sqrt(m.vx * m.vx + m.vy * m.vy); val after = s.phase == 2
         val pose = when { isR && after && s.held -> 5; m.out -> 3; m.lunge > 0f -> 2; after && m.team == s.scored && t - feel.resultAt < 1.7f -> 4; isR && sp > .03f -> 1; isR -> 0; else -> 6 }
-        if (i == s.active && s.turn == 1 && !m.out && s.phase == 1) { drawOval(Color(0xFFFFE27A), f - Offset(sz * .4f, sz * .13f), Size(sz * .8f, sz * .26f), style = Stroke(sz * .06f)); poly(Color(0xFFFFE27A), f - Offset(sz * .09f, sz * 1.22f), f - Offset(-sz * .09f, sz * 1.22f), f - Offset(0f, sz * 1.08f)) }
+        if (i == s.active && (s.turn == 1 || s.two) && !m.out && s.phase == 1) { drawOval(Color(0xFFFFE27A), f - Offset(sz * .4f, sz * .13f), Size(sz * .8f, sz * .26f), style = Stroke(sz * .06f)); poly(Color(0xFFFFE27A), f - Offset(sz * .09f, sz * 1.22f), f - Offset(-sz * .09f, sz * 1.22f), f - Offset(0f, sz * 1.08f)) }
         if (isR && s.phase == 1) drawOval(Color.White.copy(alpha = .5f + .2f * sin(t * 8f)), f - Offset(sz * .4f, sz * .13f), Size(sz * .8f, sz * .26f), style = Stroke(sz * .05f))
         drawKabaddiPlayer(f, sz, if (m.team == 0) KabaddiOurs else kit, face.first, face.second, t * 10f + i, pose, m.n + 1, if (m.out) .55f else 1f, m.touched && !m.out)
     }
@@ -144,9 +153,23 @@ private fun DrawScope.drawKabaddi(v: KabaddiView, s: KabaddiState, feel: Kabaddi
     if (s.phase == 1) { val f = v.at(r.x, r.y); val sz = u * .175f * v.k(r.y); val c = f - Offset(0f, sz * 1.45f); val left = 1f - s.time / Kabaddi.RAID
         drawCircle(Color.Black.copy(alpha = .25f), sz * .2f, c); drawArc(if (left > .3f) Color(0xFF7CE08A) else Color(0xFFFF7A6A), -90f, 360f * left, false, c - Offset(sz * .17f, sz * .17f), Size(sz * .34f, sz * .34f), style = Stroke(sz * .07f, cap = StrokeCap.Round))
         if (s.grip > 0f) { drawRoundRect(Color.Black.copy(alpha = .3f), c + Offset(-sz * .4f, sz * .28f), Size(sz * .8f, sz * .1f), CornerRadius(sz * .05f)); drawRoundRect(Color(0xFFFF5A4A), c + Offset(-sz * .4f, sz * .28f), Size(sz * .8f * s.grip, sz * .1f), CornerRadius(sz * .05f)) }
-        val beat = (t * 2.2f) % 1f; worldText(ink, "kabaddi", c + Offset(sz * .55f + beat * sz * .3f, -sz * .1f - beat * sz * .35f), sz * .17f, Color.White, Color(0xFF6A2A1A), alpha = (1f - beat) * .9f) }
+        val beat = (t * 2.2f) % 1f; duel2pText(ink, "kabaddi", c + Offset(sz * .55f + beat * sz * .3f, -sz * .1f - beat * sz * .35f), sz * .19f, Color.White, Color(0xFF4A1A10), alpha = (1f - beat) * .9f) }
     if (night) { nightVeil(); for (k in 0..3) lampGlow(Offset(if (k % 2 == 0) size.width * .05f else size.width * .95f, if (k < 2) size.height * .08f else size.height * .92f), size.width * .8f, .3f, Color(0xFFFFF0C8)); lampGlow(v.at(.5f, Kabaddi.MID), u * 1.1f, .3f, Color(0xFFFFC27A)) }
     feel.stick?.let { c -> drawCircle(Color.White, 56f * feel.dp, c, alpha = .16f); drawCircle(Color.White, 56f * feel.dp, c, alpha = .45f, style = Stroke(2f * feel.dp)); drawCircle(Color.White, 22f * feel.dp, feel.knob, alpha = .7f) }
+    for ((_, c, knob) in feel.sticks.values) { drawCircle(Color.White, 56f * feel.dp, c, alpha = .16f); drawCircle(Color.White, 56f * feel.dp, c, alpha = .45f, style = Stroke(2f * feel.dp)); drawCircle(Color.White, 22f * feel.dp, knob, alpha = .7f) }
+}
+
+/** Two players on one screen: each finger belongs to the half of the screen it first touched; the top half plays for Player 2. A drag moves, a tap picks a defender or tackles. */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.kabaddiDuoTouch(feel: KabaddiFeel, s: () -> KabaddiState, room: () -> Size) {
+    class Finger(val team: Int, val from: Offset) { var moved = false }
+    val fingers = HashMap<Long, Finger>()
+    awaitPointerEventScope { while (true) { val e = awaitPointerEvent()
+        for (c in e.changes) { val id = c.id.value
+            if (c.pressed && !c.previousPressed) { fingers[id] = Finger(if (c.position.y < size.height / 2f) 1 else 0, c.position); c.consume(); continue }
+            val f = fingers[id] ?: continue; c.consume()
+            if (c.pressed) { val dv = c.position - f.from; if (dv.getDistance() > 10.dp.toPx()) { f.moved = true; feel.sticks[id] = Triple(f.team, f.from, f.from + dv * minOf(1f, 56.dp.toPx() / dv.getDistance())) } }
+            else { fingers.remove(id); feel.sticks.remove(id); if (!f.moved) { val (x, y) = KabaddiView(room()).court(f.from); Kabaddi.tap(s(), x, y, f.team) } }
+        } } }
 }
 
 /** The village ground round the mat: packed earth, marigold bunting, a few trees and the crowd. */

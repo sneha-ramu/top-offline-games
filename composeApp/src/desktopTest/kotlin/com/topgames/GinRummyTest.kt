@@ -93,9 +93,9 @@ class GinRummyTest {
     @Test fun pictures() {
         GameScreen("gin", game, false).use { it.wait(400); it.shot("deal"); it.wait(2200); it.shot("start") }
         val mid = later(5) { it.turn == 0 && it.phase == GinPhase.DRAW && it.step > 10 && g.best(it.hands[0]).melds.size >= 2 }
-        GameScreen("gin", game, false, save = json(mid)).use { it.wait(900); it.shot("mid"); it.tap(.62f, .44f); it.wait(900); it.shot("drew"); it.tap(.5f, .955f); it.wait(600); it.shot("hint") }
+        GameScreen("gin", game, false, save = json(mid)).use { it.wait(900); it.shot("mid"); it.tap(.62f, .44f); it.wait(900); it.shot("drew"); it.tap(.38f, .955f); it.wait(600); it.shot("hint") }
         val knock = later(40) { it.turn == 0 && it.phase == GinPhase.DISCARD && g.knockCard(it) != null }
-        GameScreen("gin", game, true, save = json(knock)).use { it.wait(900); it.shot("canknock"); it.tap(.16f, .955f); it.wait(1400); it.shot("knocked"); it.wait(2200); it.shot("panel") }
+        GameScreen("gin", game, true, save = json(knock)).use { it.wait(900); it.shot("canknock"); it.tap(.38f, .955f); it.wait(400); it.shot("knockhint"); it.tap(.16f, .955f); it.wait(1400); it.shot("knocked"); it.wait(2200); it.shot("panel") }
         GameScreen("gin", game, false, 1280, 800, 1f, endless = true, save = json(later(7, endless = true) { it.turn == 0 && it.phase == GinPhase.DISCARD && it.step > 10 })).use { it.wait(900); it.shot("desk") }
         GameScreen("gin", game, true, 2340, 1080, 2.75f, save = json(later(9) { it.turn == 0 && it.phase == GinPhase.DRAW && it.step > 10 })).use { it.wait(900); it.shot("side") }
         GameScreen("gin", game, false, 720, 1280, 2.1f, save = json(later(11) { it.turn == 0 && it.phase == GinPhase.DISCARD })).use { it.wait(900); it.shot("small") }

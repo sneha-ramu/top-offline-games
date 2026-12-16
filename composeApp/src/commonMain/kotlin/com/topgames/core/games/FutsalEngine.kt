@@ -18,7 +18,9 @@ import kotlinx.serialization.Transient
     val level: Int, val endless: Boolean, val seed: Int, var skill: Float, var length: Float = 150f, var time: Float = 0f, var us: Int = 0, var them: Int = 0,
     var bx: Float = .5f, var by: Float = .8f, var bz: Float = 0f, var bvx: Float = 0f, var bvy: Float = 0f, var bvz: Float = 0f, var owner: Int = -1, var last: Int = -1, var aim: Int = -1,
     var men: MutableList<FutsalMan> = mutableListOf(), var active: Int = 3, var pause: Float = 0f, var restart: Int = 0, var golden: Boolean = false, var over: Boolean = false,
-    var wins: Int = 0, var points: Int = 0, var spin: Float = 0f, var fouls: Int = 0, var shots: Int = 0, var shotFrom: Float = -1f, var dive: Int = -1
+    var wins: Int = 0, var points: Int = 0, var spin: Float = 0f, var fouls: Int = 0, var shots: Int = 0, var shotFrom: Float = -1f, var dive: Int = -1,
+    /** Two people on one screen: Player 2 runs team 1 with [active2]; first to [target] goals wins. [wins] and [points] then count matches won by Player 1 and Player 2. */
+    var two: Boolean = false, var active2: Int = 8, var target: Int = 5
 ) { @Transient val events = ArrayList<FutsalEvent>(); @Transient var dice = Random(seed * 3 + level) }
 class FutsalEvent(val kind: String, val x: Float, val y: Float, val n: Int = 0)
 
@@ -28,6 +30,10 @@ object Futsal {
     const val MATES = .62f
     private val Home = listOf(.5f to .97f, .28f to .76f, .72f to .76f, .34f to .44f, .66f to .44f)
 
+    /** A match for two on one screen. [from] carries over how many matches each has won. */
+    fun duel(seed: Int, from: FutsalState? = null) = FutsalState(1, false, seed, MATES, 150f, two = true, wins = from?.wins ?: 0, points = from?.points ?: 0).also { kickoff(it, if (from == null) 0 else (from.wins + from.points) % 2) }
+    /** The winner of a finished match for two: 0 Player 1, 1 Player 2, -1 a draw. */
+    fun duelWinner(s: FutsalState) = if (s.us > s.them) 0 else if (s.them > s.us) 1 else -1
     fun new(level: Int, seed: Int, endless: Boolean) = FutsalState(level, endless, seed, if (endless) .2f else minOf(1f, .12f + (level - 1) * .035f), if (endless) 120f else 150f).also { kickoff(it, 0) }
     fun teamName(s: FutsalState) = FutsalTeams[(if (s.endless) s.wins else s.level - 1) % FutsalTeams.size]
     val FutsalTeams = listOf("Park Rangers", "Harbour Gulls", "Valley Foxes", "Mill Lane", "Old Bridge", "Hill Town", "River Otters", "Red Kites", "North End", "Castle Rovers", "Lakeside", "Eastgate")
@@ -35,28 +41,32 @@ object Futsal {
     private fun home(m: FutsalMan) = Home[m.role].let { (x, y) -> if (m.team == 0) x to y * L else (1f - x) to (1f - y) * L }
     /** Everybody back to their places; [to] gets the ball in the middle. */
     fun kickoff(s: FutsalState, to: Int) { s.men = MutableList(10) { i -> val t = i / 5; val r = i % 5; FutsalMan(t, r, 0f, 0f).also { val (x, y) = home(it); it.x = x; it.y = if (r >= 3) (if (t == 0) maxOf(y, L * .56f) else minOf(y, L * .44f)) else y; it.fy = if (t == 0) -1f else 1f } }
-        s.bx = .5f; s.by = L / 2; s.bz = 0f; s.bvx = 0f; s.bvy = 0f; s.bvz = 0f; val taker = to * 5 + 3; s.men[taker].x = .5f; s.men[taker].y = L / 2 + (if (to == 0) .03f else -.03f); s.owner = taker; s.last = taker; s.aim = -1; s.pause = 1.2f; s.active = if (to == 0) 3 else 3 }
+        s.bx = .5f; s.by = L / 2; s.bz = 0f; s.bvx = 0f; s.bvy = 0f; s.bvz = 0f; val taker = to * 5 + 3; s.men[taker].x = .5f; s.men[taker].y = L / 2 + (if (to == 0) .03f else -.03f); s.owner = taker; s.last = taker; s.aim = -1; s.pause = 1.2f; s.active = 3; s.active2 = 8 }
 
     fun owner(s: FutsalState) = s.men.getOrNull(s.owner)
     fun ours(s: FutsalState) = s.owner in 0..4
     private fun d(ax: Float, ay: Float, bx: Float, by: Float) = sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by))
-    private fun speed(s: FutsalState, m: FutsalMan) = (if (m.team == 0) .31f else .25f + .09f * s.skill) * (if (s.owner == s.men.indexOf(m)) .9f else 1f) * (if (m.role == 0) .9f else 1f)
-    private fun skillOf(s: FutsalState, team: Int) = if (team == 0) MATES else s.skill
+    private fun speed(s: FutsalState, m: FutsalMan) = (if (m.team == 0 || s.two) .31f else .25f + .09f * s.skill) * (if (s.owner == s.men.indexOf(m)) .9f else 1f) * (if (m.role == 0) .9f else 1f)
+    private fun skillOf(s: FutsalState, team: Int) = if (team == 0 || s.two) MATES else s.skill
+    /** The player [team] controls now. */
+    fun activeOf(s: FutsalState, team: Int) = if (team == 0) s.active else s.active2
+    private fun setActive(s: FutsalState, team: Int, i: Int) { if (team == 0) s.active = i else s.active2 = i }
+    private fun led(s: FutsalState, i: Int) = (i == s.active || s.two && i == s.active2) && s.men[i].run > 0f
 
     // ==================== WHAT YOU DO ====================
 
-    /** Drag: run the active player in this direction; length up to 1 is how fast. */
-    fun steer(s: FutsalState, dx: Float, dy: Float) { val m = s.men[s.active]; m.tx = dx; m.ty = dy; m.run = 1.2f }
+    /** Drag: run the active player in this direction; length up to 1 is how fast. [team] 1 is Player 2 in a match for two. */
+    fun steer(s: FutsalState, dx: Float, dy: Float, team: Int = 0) { val m = s.men[activeOf(s, team)]; m.tx = dx; m.ty = dy; m.run = 1.2f }
     /** Tap: pass to the teammate nearest the point. Without the ball, switch to the teammate nearest the point instead. */
-    fun tap(s: FutsalState, x: Float, y: Float): Boolean { if (s.pause > 0f || s.over) return false
-        val mate = (1..4).minByOrNull { d(s.men[it].x, s.men[it].y, x, y) } ?: return false
-        if (s.owner == s.active) { if (mate == s.active) return false; pass(s, s.active, mate); return true }
-        if (d(s.men[mate].x, s.men[mate].y, x, y) < .14f) { s.active = mate; s.events += FutsalEvent("switch", s.men[mate].x, s.men[mate].y); return true }
-        return tackle(s, s.active) }
+    fun tap(s: FutsalState, x: Float, y: Float, team: Int = 0): Boolean { if (s.pause > 0f || s.over) return false
+        val a = activeOf(s, team); val mate = (1..4).map { it + team * 5 }.minByOrNull { d(s.men[it].x, s.men[it].y, x, y) } ?: return false
+        if (s.owner == a) { if (mate == a) return false; pass(s, a, mate); return true }
+        if (d(s.men[mate].x, s.men[mate].y, x, y) < .14f) { setActive(s, team, mate); s.events += FutsalEvent("switch", s.men[mate].x, s.men[mate].y, team); return true }
+        return tackle(s, a) }
     /** Swipe: with the ball, shoot this way ([power] 0..1); without it, slide in to win the ball. */
-    fun swipe(s: FutsalState, dx: Float, dy: Float, power: Float): Boolean { if (s.pause > 0f || s.over) return false; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(.001f)
-        if (s.owner == s.active) { shoot(s, s.active, dx / l, dy / l, .9f + .75f * power.coerceIn(0f, 1f), .18f + .25f * power); return true }
-        return tackle(s, s.active, dx / l, dy / l) }
+    fun swipe(s: FutsalState, dx: Float, dy: Float, power: Float, team: Int = 0): Boolean { if (s.pause > 0f || s.over) return false; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(.001f); val a = activeOf(s, team)
+        if (s.owner == a) { shoot(s, a, dx / l, dy / l, .9f + .75f * power.coerceIn(0f, 1f), .18f + .25f * power); return true }
+        return tackle(s, a, dx / l, dy / l) }
 
     private fun pass(s: FutsalState, from: Int, to: Int) { val a = s.men[from]; val b = s.men[to]; val r = s.dice; val miss = (1f - skillOf(s, a.team)) * .15f
         val dist = d(a.x, a.y, b.x, b.y); val v = minOf(1.15f, .55f + dist * 1.2f); val t = dist / v; val gx = b.x + b.vx * t * .8f + (r.nextFloat() - .5f) * miss; val gy = b.y + b.vy * t * .8f + (r.nextFloat() - .5f) * miss
@@ -74,10 +84,11 @@ object Futsal {
         if (s.golden && s.time > s.length + 60f) { finish(s); return }
         val r = s.dice
         // The computer picks who you control: the one nearest the ball, unless you are steering.
-        val me = s.men[s.active]; if (me.run <= 0f || ours(s)) { val near = (1..4).minBy { d(s.men[it].x, s.men[it].y, s.bx, s.by) }; if (ours(s)) { if (s.owner != s.active) s.active = s.owner } else if (me.run <= 0f && near != s.active && (s.aim !in 1..4 || near == s.aim)) s.active = if (s.aim in 1..4) s.aim else near }
+        for (team in 0..(if (s.two) 1 else 0)) { val a = activeOf(s, team); val me = s.men[a]; val base = team * 5; val have = s.owner in base..base + 4; val aimed = s.aim in base + 1..base + 4
+            if (me.run <= 0f || have) { val near = (base + 1..base + 4).minBy { d(s.men[it].x, s.men[it].y, s.bx, s.by) }; if (have) { if (s.owner != a) setActive(s, team, s.owner) } else if (me.run <= 0f && near != a && (!aimed || near == s.aim)) setActive(s, team, if (aimed) s.aim else near) } }
         for ((i, m) in s.men.withIndex()) { m.kick += dt; if (m.run > 0f) m.run -= dt
             if (m.down > 0f) { m.down -= dt; m.x += m.vx * dt; m.y += m.vy * dt; m.vx *= .9f; m.vy *= .9f; slideHit(s, i); clamp(m); continue }
-            val user = i == s.active && m.run > 0f
+            val user = led(s, i)
             if (user) { val l = sqrt(m.tx * m.tx + m.ty * m.ty); val k = if (l > 1f) 1f / l else 1f; want(m, m.tx * k * speed(s, m), m.ty * k * speed(s, m), dt) }
             else { m.think -= dt; if (m.think <= 0f) { m.think = .15f + r.nextFloat() * .1f; brain(s, i) }; val dx = m.tx - m.x; val dy = m.ty - m.y; val l = sqrt(dx * dx + dy * dy); val v = speed(s, m) * minOf(1f, l / .05f); if (l > .004f) want(m, dx / l * v, dy / l * v, dt) else want(m, 0f, 0f, dt) }
             m.x += m.vx * dt; m.y += m.vy * dt; clamp(m); val sp = sqrt(m.vx * m.vx + m.vy * m.vy); if (sp > .03f) { m.fx = m.vx / sp; m.fy = m.vy / sp } }
@@ -86,7 +97,7 @@ object Futsal {
         ball(s, dt); if (s.over) return
         // Winning the ball from the one dribbling.
         owner(s)?.let { o -> val oi = s.owner; for ((i, m) in s.men.withIndex()) { if (m.team == o.team || m.down > 0f || m.role == 0 && d(m.x, m.y, o.x, o.y) > .05f) continue; if (d(m.x, m.y, o.x, o.y) < ME * 1.5f) {
-            val rate = .6f + 2.2f * skillOf(s, m.team) - 1.2f * skillOf(s, o.team) + (if (i == s.active && m.run > 0f) .8f else 0f); if (r.nextFloat() < rate * dt) { steal(s, i, oi); break } } } }
+            val rate = .6f + 2.2f * skillOf(s, m.team) - 1.2f * skillOf(s, o.team) + (if (led(s, i)) .8f else 0f); if (r.nextFloat() < rate * dt) { steal(s, i, oi); break } } } }
     }
     private fun want(m: FutsalMan, vx: Float, vy: Float, dt: Float) { val k = 1f - exp(-dt * 9f); m.vx += (vx - m.vx) * k; m.vy += (vy - m.vy) * k }
     private fun clamp(m: FutsalMan) { m.x = m.x.coerceIn(.03f, W - .03f); m.y = m.y.coerceIn(.03f, L - .03f) }
@@ -122,7 +133,7 @@ object Futsal {
             if (m.role == 0 && sp > 1.0f && s.dice.nextFloat() > .35f + .5f * skillOf(s, m.team)) { s.bvx = -s.bvx * .3f + (if (s.bx < .5f) -.5f else .5f); s.bvy = -s.bvy * .35f; s.last = best; m.kick = 0f; s.events += FutsalEvent("parry", m.x, m.y, m.team) }
             else { s.owner = best; s.last = best; s.aim = -1; if (m.role == 0) { m.think = .9f; s.events += FutsalEvent("save", m.x, m.y, m.team) } else s.events += FutsalEvent("trap", m.x, m.y, m.team) } } }
     private fun goal(s: FutsalState, end: Int) { val ours = end == 0; if (ours) s.us++ else s.them++; s.events += FutsalEvent("goal", s.bx, if (end == 0) 0f else L, if (ours) 0 else 1)
-        if (s.golden) { finish(s); return }; kickoff(s, if (ours) 1 else 0); s.pause = 2.2f }
+        if (s.golden || s.two && maxOf(s.us, s.them) >= s.target) { finish(s); return }; kickoff(s, if (ours) 1 else 0); s.pause = 2.2f }
     private fun finish(s: FutsalState) { s.over = true; s.owner = -1; s.events += FutsalEvent("end", .5f, L / 2, if (s.us > s.them) 0 else if (s.us < s.them) 1 else 2) }
     fun won(s: FutsalState) = s.over && s.us > s.them
     fun lost(s: FutsalState) = s.over && s.us <= s.them

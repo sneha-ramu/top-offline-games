@@ -55,6 +55,10 @@ private class PenaltyScene(var s: PenaltyState) {
     val cam = SportCamera(); val man = CameraMan(V3(0f, 2f, -6f), V3(0f, 1f, 11f), 1.4f); var shape = .75f; var home = true
     val rival = Rivals[(s.level + s.won + 1) % Rivals.size]; val kicker = Kit(rival, trousers = rival.lit(-.45f), trim = Color.White, shorts = true, hat = Hat.NONE, socks = rival, skin = Color(0xFF9A6440), number = 9); val keeper = Kit(Color(0xFFFF9F2E), trousers = Color(0xFF2B2230), trim = Color(0xFF2B2230), shorts = true, hat = Hat.NONE, socks = Color(0xFFFF9F2E), gloves = Color(0xFFFDFDFD), skin = Color(0xFFEDBE98), number = 1, sleeves = true)
     var t = -9f; var clock = 0f; var since = 0f; var kick: Kick? = null; var result: KickResult? = null; var mine = s.kicking; var joy = 0f; var joyGoal = 0f; var told = false; var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var fade = 0f; val trail = ArrayList<V3>(); var finger: List<Offset> = emptyList(); var touched: Offset? = null; var touchAt = -9f
+    /** Who takes this kick: 0 you (or Player 1), 1 the computer (or Player 2). */
+    var shooter = if (s.two) s.shooter else if (s.kicking) 0 else 1
+    val shooterKit get() = if (shooter == 0) Us else kicker
+    val keeperKit get() = if (shooter == 0) keeper else UsKeeper
     fun yell(text: String, col: Color) { shout = text; shoutAt = clock; shoutColour = col }
     /** The ball, also after it was caught, hit the post or lies in the net. */
     fun ball(): V3 {
@@ -72,25 +76,30 @@ private class PenaltyScene(var s: PenaltyState) {
 
 @Composable
 internal fun PenaltyGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
-    val endless = !state.dailyModeActive && game.id in state.config.endlessGames
-    key(endless) { PenaltyGround(game, state, store, endless) }
+    val mode = boardMode(game.id, state)
+    key(mode) { PenaltyGround(game, state, store, mode) }
 }
 
 @Composable
-private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
+private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, mode: BoardMode) {
+    val endless = mode == BoardMode.ENDLESS; val two = mode == BoardMode.FRIENDS; val slot = mode.slot(game.id)
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<PenaltyState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) }
-    var now by remember(session) { mutableStateOf(saved ?: Penalty.new(level, if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000), endless)) }
+    val saved = rememberSavedGame<PenaltyState>(store, slot, session) { if (two) it.two else !it.two && it.endless == endless && (endless || it.level == level) }
+    var now by remember(session) { mutableStateOf(saved ?: if (two) Penalty.duel(Random.nextInt(1, 1_000_000)) else Penalty.new(level, if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000), endless)) }
     var seen by remember(session) { mutableStateOf(now) }; var finished by remember(session) { mutableStateOf(false) }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { now }
+    AutoSaveGame(store, slot, session, inProgress = !finished) { now }
+    // For two: 0 nothing, 1 pass the phone to the keeper, 2 the shoot-out is won, 3 who shoots before the first kick of a sitting.
+    var cover by remember(session) { mutableStateOf(if (two) (if (Penalty.winner(now) >= 0) 2 else 3) else 0) }; var pending by remember(session) { mutableStateOf<Kick?>(null) }
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val sparks = remember(session) { Sparks() }
     val scene = remember(session) { PenaltyScene(now) }; val clock = remember(session) { SportClock() }; val arena = remember(session) { penaltyArena(ink, Us.shirt, scene.rival) }; val rng = remember(session) { Random(now.seed + now.mine.size) }
-    var act by remember(session) { mutableStateOf(if (now.kicking) Act.AIM else Act.READY) }; var awake by remember(session) { mutableStateOf(false) }
+    var act by remember(session) { mutableStateOf(if (now.kicking || two) Act.AIM else Act.READY) }; var awake by remember(session) { mutableStateOf(false) }
     val aimNote = "Swipe from the ball into the goal"; val keepNote = "Touch to get ready"
-    var note by remember(session) { mutableStateOf(if (now.kicking) aimNote else keepNote) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
+    fun shootNote() = "${duel2pName(now.shooter)}, swipe to shoot"
+    var note by remember(session) { mutableStateOf(if (two) shootNote() else if (now.kicking) aimNote else keepNote) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
 
     fun end() {
         val w = Penalty.winner(now); if (finished || w < 0) return
+        if (two) { if (cover != 2) { cover = 2; store.playEffect(FoleyEffect.SUGAR_WIN) }; return }
         if (endless) scope.launch {
             cheer = if (w == 0) "Shoot-out won!" else "The computer wins"; if (w == 0) { store.playEffect(FoleyEffect.SUGAR_WIN); for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 420f), listOf(Us.shirt, Color(0xFFFFD34D), Color.White)[i % 3], 70f, 12) }
             delay(1800); cheer = null; val a = now.won + if (w == 0) 1 else 0; store.updateVaultBestScore(game, a * 100); now = Penalty.new(level, Random.nextInt(1, 1_000_000), true, now.copy(won = a, lost = now.lost + if (w == 1) 1 else 0)); seen = now; scene.s = now; scene.kick = null; scene.result = null; scene.t = -9f; scene.mine = true; scene.fade = 1f; scene.home = true; scene.joyGoal = 0f; act = Act.AIM; note = ""
@@ -98,18 +107,23 @@ private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGam
     }
     fun next() {
         val c = scene; if (Penalty.winner(now) >= 0) { act = Act.AFTER; c.since = -999f; end(); return }
-        c.s = now; c.kick = null; c.result = null; c.trail.clear(); c.mine = now.kicking; c.t = -9f; c.told = false; c.fade = 1f; c.home = true; c.joyGoal = 0f; c.touched = null
-        if (now.kicking) { act = Act.AIM; note = if (now.mine.size < 2 && !endless) aimNote else "" } else { act = Act.READY; note = if (awake) "" else keepNote; c.since = 0f }
+        c.s = now; c.kick = null; c.result = null; c.trail.clear(); c.mine = now.kicking || two; c.shooter = if (two) now.shooter else if (now.kicking) 0 else 1; c.t = -9f; c.told = false; c.fade = 1f; c.home = true; c.joyGoal = 0f; c.touched = null
+        if (two) { act = Act.AIM; note = shootNote() }
+        else if (now.kicking) { act = Act.AIM; note = if (now.mine.size < 2 && !endless) aimNote else "" } else { act = Act.READY; note = if (awake) "" else keepNote; c.since = 0f }
     }
     fun shoot(x: Float, y: Float, hard: Float, bend: Float) {
-        if (act != Act.AIM || finished) return
+        if (act != Act.AIM || finished || cover != 0) return
+        // For two the kick is kept secret until the keeper has the phone.
+        if (two) { pending = Penalty.kick(x, y, hard, bend, rng); note = ""; cover = 1; store.playTap(); return }
         val r = Penalty.shoot(now, Penalty.kick(x, y, hard, bend, rng)); scene.kick = r.kick; scene.result = r; now = Penalty.add(now, r.end == KickEnd.GOAL); scene.t = -.80f; act = Act.RUN; note = ""; store.playClip("ref_whistle.wav", gain = .5f)
     }
+    /** For two: the keeper has the phone; the kicker runs up. */
+    fun keep() { val c = scene; val k = pending ?: return; pending = null; cover = 0; c.mine = false; c.home = true; c.fade = 1f; c.kick = k; c.result = null; c.t = -FULL; act = Act.RUN; note = "${duel2pName(1 - now.shooter)}, touch where the ball goes"; store.playClip("ref_whistle.wav", gain = .5f) }
     fun theirs() { val c = scene; c.kick = Penalty.theirKick(now); c.result = null; c.t = -FULL; act = Act.RUN; note = if (now.theirs.size < 2 && now.won + now.lost == 0) "Touch the ring when it shows" else ""; store.playClip("ref_whistle.wav", gain = .5f) }
     fun dive(x: Float, y: Float) { val c = scene; val k = c.kick ?: return; if (c.result != null || c.mine || c.t < -.45f || c.t > k.time) return; val r = Penalty.save(now, k, x, y, c.t); c.result = r; note = ""; now = Penalty.add(now, r.end == KickEnd.GOAL); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playClip("dart_throw.wav", -5, .6f) }
     fun tell(c: PenaltyScene, r: KickResult) {
-        val good = (r.end == KickEnd.GOAL) == c.mine; val green = Color(0xFF8CF0B0); val red = Color(0xFFFF9C8C)
-        c.yell(when (r.end) { KickEnd.GOAL -> "Goal!"; KickEnd.SAVED -> "Saved!"; KickEnd.POST -> "Off the post!"; KickEnd.WIDE -> if (r.kick.y > Penalty.TALL) "Over the bar!" else "Wide!" }, if (good) (if (c.mine) Color(0xFFFFD34D) else green) else red); c.joyGoal = if (good) 1f else .25f
+        val good = if (two) true else (r.end == KickEnd.GOAL) == c.mine; val green = Color(0xFF8CF0B0); val red = Color(0xFFFF9C8C)
+        c.yell(when (r.end) { KickEnd.GOAL -> "Goal!"; KickEnd.SAVED -> "Saved!"; KickEnd.POST -> "Off the post!"; KickEnd.WIDE -> if (r.kick.y > Penalty.TALL) "Over the bar!" else "Wide!" }, if (two) (if (r.end == KickEnd.GOAL) Color(0xFFFFD34D) else green) else if (good) (if (c.mine) Color(0xFFFFD34D) else green) else red); c.joyGoal = if (good) 1f else .25f
         when (r.end) { KickEnd.GOAL -> store.playClip("net_swish.wav"); KickEnd.SAVED -> store.playClip("glove_catch.wav"); KickEnd.POST -> store.playClip("goal_post.wav"); else -> {} }; store.playClip(if (good) "crowd_cheer.wav" else "crowd_ooh.wav", gain = .85f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); seen = now
     }
 
@@ -127,13 +141,17 @@ private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGam
 
     SportTable(
         top = { m, _ ->
-            val s = seen; val over = Penalty.winner(s) >= 0; val title = (if (endless) "Endless  ·  Shoot-out ${s.won + s.lost + 1}" else "Level ${s.level}") + if (s.round >= Penalty.EACH && !over) "  ·  Next goal decides" else "  ·  Best of five"
+            val s = seen; val over = Penalty.winner(s) >= 0
+            if (two) { val t = "Shoot-out ${s.won + s.lost + 1}" + if (s.round >= Penalty.EACH && !over) "  ·  Next goal decides" else "  ·  Five kicks each"
+                fun side(who: Int) = Side(duel2pName(who), "${s.kicksOf(who).sum()}", s.shooter == who && !over, if (who == 0) Us.shirt else scene.rival.let { if (it.luminance() > .7f) Color(0xFF7C8798) else it }) { KickDots(s.kicksOf(who)) }
+                DuoCard(m, t, side(0), side(1)); return@SportTable }
+            val title = (if (endless) "Endless  ·  Shoot-out ${s.won + s.lost + 1}" else "Level ${s.level}") + if (s.round >= Penalty.EACH && !over) "  ·  Next goal decides" else "  ·  Best of five"
             DuoCard(m, title, Side("You", "${s.goals}", s.kicking && !over, Us.shirt) { KickDots(s.mine) }, Side("Computer", "${s.against}", !s.kicking && !over, scene.rival.let { if (it.luminance() > .7f) Color(0xFF7C8798) else it }) { KickDots(s.theirs) })
         },
-        tools = { m, wide -> ToolGrid(m, wide, { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }, slim = .70f, broad = 1.35f
+        tools = { m, wide -> if (two) ToolGrid(m, wide, { FriendsTool(it, store, game.id, mode) }) else ToolGrid(m, wide, { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }, { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode) }) }, slim = .70f, broad = 1.35f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (seen.kicking) "Your kick. ${seen.goals} to ${seen.against}" else "You are in goal. ${seen.goals} to ${seen.against}" }.pointerInput(session) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) "${duel2pName(seen.shooter)} to shoot. ${duel2pName(0)} ${seen.kicksOf(0).sum()}, ${duel2pName(1)} ${seen.kicksOf(1).sum()}" else if (seen.kicking) "Your kick. ${seen.goals} to ${seen.against}" else "You are in goal. ${seen.goals} to ${seen.against}" }.pointerInput(session) {
                 awaitEachGesture {
                     val down = awaitFirstDown(); down.consume(); val c = scene; val p = down.position
                     if (act == Act.READY && !awake) { awake = true; c.since = .3f; note = ""; store.playTap(); return@awaitEachGesture }
@@ -154,6 +172,24 @@ private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGam
                 if (c.fade > 0f) drawRect(Color(0xFF0A1026).copy(alpha = c.fade * c.fade * .92f))
             }
             SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer); if (cheer == null) NotePill(note, Alignment.TopCenter)
+            if (two) {
+                val s = seen; val w = Penalty.duelWinner(s); val keeper = 1 - s.shooter
+                Duel2pCover(cover != 0, when (cover) { 1 -> keeper; 2 -> maxOf(w, 0); else -> s.shooter },
+                    when (cover) { 1 -> "Pass to ${duel2pName(keeper)}"; 2 -> "${duel2pName(w)} wins!"; else -> "Shoot-out" },
+                    when (cover) {
+                        1 -> "${duel2pName(s.shooter)} has picked a spot. ${duel2pName(keeper)}, you are in goal: touch where the ball goes."
+                        2 -> "${s.kicksOf(w).sum()} to ${s.kicksOf(1 - w).sum()}. Shoot-outs won: ${s.won + if (w == 0) 1 else 0} to ${s.lost + if (w == 1) 1 else 0}."
+                        else -> if (s.mine.isEmpty()) "Five kicks each, then a kick each until one is ahead. ${duel2pName(s.shooter)} shoots first; ${duel2pName(1 - s.shooter)} keeps goal."
+                            else "Player 1 ${s.kicksOf(0).sum()}, Player 2 ${s.kicksOf(1).sum()} so far. ${duel2pName(s.shooter)} shoots next; ${duel2pName(1 - s.shooter)} keeps goal."
+                    },
+                    when (cover) { 1 -> "I am in goal"; 2 -> "Play again"; else -> "Play" }) {
+                    when (cover) {
+                        1 -> keep()
+                        2 -> { now = Penalty.duel(Random.nextInt(1, 1_000_000), now); seen = now; scene.s = now; cover = 3; next() }
+                        else -> { cover = 0; store.playTap() }
+                    }
+                }
+            }
         }
     }
 }
@@ -237,14 +273,13 @@ private fun DrawScope.drawPenalty(c: PenaltyScene, arena: Arena, ink: TextMeasur
     val all = ArrayList<Thing>(); all += Thing(cam.far(V3(0f, 1f, Penalty.SPOT)) + if (behind) 0f else .02f) { drawPosts(cam) }
     // The one who kicks: waits, runs, kicks, and is glad or sad.
     run {
-        val t = if (act == Act.AIM || act == Act.READY) -9f else c.t; val kit = if (c.mine) Us else c.kicker; val run = if (c.mine) .46f else RUNUP; val start = V3(-.10f - run * 1.5f, 0f, -.34f - run * 4.4f); val end = V3(-.10f, 0f, -.34f); val face = kotlin.math.atan2(end.x - start.x, end.z - start.z); val done = if (c.told || act == Act.AFTER) (if (r?.end == KickEnd.GOAL) 1 else -1) else 0
-        val hint = if (!c.mine && k != null) (k.x / 3.4f) * .35f else 0f
-        if (t < -.34f - run) person(all, cam, start, face, Moves.idle(time).let { if (!c.mine) it.with(head = hint) else it }, kit, ink)
+        val t = if (act == Act.AIM || act == Act.READY) -9f else c.t; val kit = c.shooterKit; val run = if (c.mine) .46f else RUNUP; val start = V3(-.10f - run * 1.5f, 0f, -.34f - run * 4.4f); val end = V3(-.10f, 0f, -.34f); val face = kotlin.math.atan2(end.x - start.x, end.z - start.z); val done = if (c.told || act == Act.AFTER) (if (r?.end == KickEnd.GOAL) 1 else -1) else 0
+        if (t < -.34f - run) person(all, cam, start, face, Moves.idle(time), kit, ink)
         else if (t < -.34f) { val q = ((t + .34f + run) / run); person(all, cam, start.to(end, q), face, Moves.run(q * run * 1.9f - (run * 1.9f) + .25f + 4f, .85f), kit, ink) }
         else if (t < .60f) person(all, cam, end, face * (1f - glide(t, -.3f, 0f)), Moves.kick.at(t), kit, ink)
         else person(all, cam, end + V3(0f, 0f, .60f), if (done > 0 && c.mine) PIf * glide(t, 1.1f, 1.5f) else 0f, if (done > 0) Moves.cheer(time) else if (done < 0) Moves.sad else Moves.stand, kit, ink)
     }
-    val keeper = if (c.mine) c.keeper else UsKeeper; val kept = if (act != Act.AFTER || r == null || u < .5f) 0 else if (r.end != KickEnd.GOAL) 1 else -1
+    val keeper = c.keeperKit; val kept = if (act != Act.AFTER || r == null || u < .5f) 0 else if (r.end != KickEnd.GOAL) 1 else -1
     all += Thing(cam.far(V3(0f, 1f, Penalty.SPOT - .35f))) { drawKeeper(cam, r?.dive, c.t, time, keeper, ink, kept) }
     // Where the ball will arrive, when you keep the goal.
     if (!c.mine && k != null && act == Act.FLY) { val from = Penalty.shows(c.s, k); if (c.t > from) all += Thing(-1f) { val o = cam.at(V3(k.x, k.y, Penalty.SPOT)); val s = cam.scale(V3(k.x, k.y, Penalty.SPOT)); val q = 1f - ((c.t - from) / (k.time - from)).coerceIn(0f, 1f); val a = glide(c.t, from, from + .08f); drawCircle(Color(0xFFFFD34D).copy(alpha = .25f * a), s * .30f, o); drawCircle(Color(0xFFFFD34D).copy(alpha = a), s * (.26f + .75f * q), o, style = Stroke(3.dp.toPx())); drawCircle(Color.White.copy(alpha = a), s * .24f, o, style = Stroke(2.dp.toPx())) } }
