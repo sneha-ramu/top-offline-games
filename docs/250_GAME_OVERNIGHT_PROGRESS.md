@@ -10,9 +10,11 @@
 > 6. Calibrated Fair AI (`Easy → Medium → Hard → Master`) + 2P/4P Pass & Play
 > 7. Native In-App Review Prompt Hook ONLY on 5-star victory / 3-win streak
 
+> **Note, 16 Dec 2026:** only #001 has been re-scored after a rebuild. The 9.9 scores from #002 on are older and have not been re-checked.
+
 | ID | Game Title | Play Store Reference | Orientation & Sensors | Score (/10) | Status |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| #001 | Sugar Pop Match-3 | Candy Crush Saga — Striped/Wrapped/Color Bomb Fusions + Frosted Jelly + Hammer Booster (`docs/validation/G001_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #001 | Sugar Pop | Match-3: rockets, bombs, rainbows, frost, jelly; moving picture guide; resumes mid-level after Back or a killed app; own sounds and music | Phone, tablet and desktop | 8 | REBUILT, waiting for the owner to play it. Sound not yet checked by ear; iPhone not run |
 | #002 | Block Clear 8×8 | Block Blast! — Solvable-Guaranteed Smart Spawner + Combo Streak Multiplier + 60fps Line-Clear Sparkles (`docs/validation/G002_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #003 | Three Tiles Zen Match | Triple Tile / Tile Master — Layered 3D Ceramic Stack + 7-Slot Wooden Tray + Undo/Magnet/Mix (`docs/validation/G003_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
 | #004 | Royal Kingdom Castle Match | Royal Match / Royal Kingdom — Crates, Rockets, King TNT & Castle Rooms (`docs/validation/G004_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |

@@ -6,6 +6,7 @@ import kotlinx.cinterop.usePinned
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
@@ -36,6 +37,21 @@ actual class LocalVaultStorage actual constructor() {
     actual fun saveConfigJson(json: String) {
         NSUserDefaults.standardUserDefaults.setObject(json, forKey = key)
     }
+
+    private val slotPrefix = "saved_game_"
+    actual fun loadSlot(key: String): String? = NSUserDefaults.standardUserDefaults.stringForKey(slotPrefix + key)
+    actual fun saveSlot(key: String, json: String) {
+        NSUserDefaults.standardUserDefaults.setObject(json, forKey = slotPrefix + key)
+    }
+    actual fun clearSlot(key: String) {
+        NSUserDefaults.standardUserDefaults.removeObjectForKey(slotPrefix + key)
+    }
+    actual fun listSlots(): Set<String> =
+        NSUserDefaults.standardUserDefaults.dictionaryRepresentation().keys
+            .mapNotNull { it as? String }
+            .filter { it.startsWith(slotPrefix) }
+            .map { it.removePrefix(slotPrefix) }
+            .toSet()
 }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -115,6 +131,9 @@ actual class VaultSoundEngine actual constructor() {
         }
     }
 }
+
+actual fun currentHour(): Int =
+    platform.Foundation.NSCalendar.currentCalendar.component(platform.Foundation.NSCalendarUnitHour, fromDate = NSDate()).toInt()
 
 actual fun currentEpochDay(): Long = (NSDate().timeIntervalSince1970 / 86400.0).toLong()
 actual fun currentEpochMillis(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()

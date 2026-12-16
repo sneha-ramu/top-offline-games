@@ -10,6 +10,12 @@ import kotlin.math.pow
 expect class LocalVaultStorage() {
     fun loadConfigJson(): String?
     fun saveConfigJson(json: String)
+
+    /** One small file per unfinished game, kept apart from the main config so neither can damage the other. */
+    fun loadSlot(key: String): String?
+    fun saveSlot(key: String, json: String)
+    fun clearSlot(key: String)
+    fun listSlots(): Set<String>
 }
 
 expect class VaultSoundEngine() {
@@ -23,6 +29,8 @@ expect class VaultSoundEngine() {
 }
 
 expect fun currentEpochDay(): Long
+/** Local hour, 0 to 23. Sets the colour of the sky. */
+expect fun currentHour(): Int
 expect fun currentEpochMillis(): Long
 expect fun shareChallengeText(title: String, message: String): Boolean
 expect fun speakGamePraise(phrase: String)
@@ -44,6 +52,7 @@ data class GameOutcomeBanner(
     val winCelebration: WinCelebration = WinCelebration.GOLDEN_CONFETTI,
     val scoreEarned: Int = 250,
     val levelCleared: Int = 1,
+    val stars: Int = 3,
     val coinsEarned: Int = 150
 )
 
@@ -67,7 +76,9 @@ data class TopGamesUiState(
     val toastMessage: String? = null,
     val activeOutcome: GameOutcomeBanner? = null,
     val previewDrawerGame: VaultGame? = null,
-    val gameSessionKey: Long = 1L
+    val gameSessionKey: Long = 1L,
+    /** Games with an unfinished board waiting on disk. Drives the honest RESUME label. */
+    val savedGameIds: Set<String> = emptySet()
 )
 
 class TopGamesStore(
@@ -75,7 +86,7 @@ class TopGamesStore(
     private val sound: VaultSoundEngine = VaultSoundEngine()
 ) {
     companion object {
-        const val LIFETIME_PRICE = "£9.99"
+        const val LIFETIME_PRICE = "£4.99"
         const val PRODUCT_ID = "topofflinegames_pro_lifetime"
     }
 
@@ -95,7 +106,7 @@ class TopGamesStore(
     }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val _state = MutableStateFlow(TopGamesUiState(config = loadInitialConfig()))
+    private val _state = MutableStateFlow(TopGamesUiState(config = loadInitialConfig(), savedGameIds = currentSlots()))
     val state: StateFlow<TopGamesUiState> = _state.asStateFlow()
     private var outcomeSeq = 1L
 
@@ -104,7 +115,76 @@ class TopGamesStore(
         private set
 
     private val isGameAudioActive: Boolean
-        get() = _state.value.config.soundEnabled && _state.value.currentScreen == VaultScreen.GAME
+        get() = isSoundOn() && _state.value.currentScreen == VaultScreen.GAME
+
+    // ==================== MUSIC & SOUND: WHOLE APP, OR ONE GAME ====================
+    fun isMusicOn(gameId: String = _state.value.activeVaultGame.id): Boolean =
+        _state.value.config.let { it.musicByGame[gameId] ?: it.musicEnabled }
+
+    fun isSoundOn(gameId: String = _state.value.activeVaultGame.id): Boolean =
+        _state.value.config.let { it.soundByGame[gameId] ?: it.soundEnabled }
+
+    /** Only this game changes. The switches in Settings cover every game and reset these. */
+    fun toggleGameMusic(game: VaultGame = _state.value.activeVaultGame) {
+        val next = !isMusicOn(game.id)
+        val cfg = _state.value.config
+        persist(cfg.copy(musicByGame = if (next == cfg.musicEnabled) cfg.musicByGame - game.id else cfg.musicByGame + (game.id to next)))
+        syncActiveGameMusic(game)
+        showToast("Music ${if (next) "on" else "off"} for ${game.title}")
+    }
+
+    fun toggleGameSound(game: VaultGame = _state.value.activeVaultGame) {
+        val next = !isSoundOn(game.id)
+        val cfg = _state.value.config
+        persist(cfg.copy(soundByGame = if (next == cfg.soundEnabled) cfg.soundByGame - game.id else cfg.soundByGame + (game.id to next)))
+        if (!next) stopGamePraise()
+        showToast("Sounds ${if (next) "on" else "off"} for ${game.title}")
+    }
+
+    fun markGuideSeen(gameId: String) {
+        val cfg = _state.value.config
+        if (gameId !in cfg.seenGuides) persist(cfg.copy(seenGuides = cfg.seenGuides + gameId))
+    }
+
+    fun setSky(id: String) = persist(_state.value.config.copy(skyId = id))
+
+    // ==================== SAVE & RESUME (UNFINISHED GAMES) ====================
+    /** Writes the visible game's latest state immediately. Set by `AutoSaveGame` while a game is on screen. */
+    private var flushActiveGame: (() -> Unit)? = null
+
+    /** Yesterday's daily boards can't be reopened, so they are thrown away at start. */
+    private fun currentSlots(): Set<String> {
+        val today = "__daily_${currentEpochDay()}"
+        val (keep, old) = storage.listSlots().partition { "__daily_" !in it || it.endsWith(today) }
+        old.forEach(storage::clearSlot)
+        return keep.toSet()
+    }
+
+    fun attachGameSaver(flush: () -> Unit) { flushActiveGame = flush }
+    fun detachGameSaver(flush: () -> Unit) { if (flushActiveGame === flush) flushActiveGame = null }
+
+    /** Daily puzzles get their own slot so they never overwrite the player's normal game. */
+    fun saveSlotFor(gameId: String): String =
+        if (_state.value.dailyModeActive) "${gameId}__daily_${currentEpochDay()}" else gameId
+
+    fun loadGameJson(slot: String): String? = storage.loadSlot(slot)
+
+    /** [sessionKey] guards against an old board writing over a new one while screens swap. */
+    fun saveGameJson(slot: String, sessionKey: Long, json: String) {
+        if (sessionKey != _state.value.gameSessionKey) return
+        storage.saveSlot(slot, json)
+        if (slot !in _state.value.savedGameIds) {
+            _state.value = _state.value.copy(savedGameIds = _state.value.savedGameIds + slot)
+        }
+    }
+
+    fun clearSavedGame(slot: String, sessionKey: Long = _state.value.gameSessionKey) {
+        if (sessionKey != _state.value.gameSessionKey || slot !in _state.value.savedGameIds) return
+        storage.clearSlot(slot)
+        _state.value = _state.value.copy(savedGameIds = _state.value.savedGameIds - slot)
+    }
+
+    fun hasSavedGame(gameId: String): Boolean = gameId in _state.value.savedGameIds
 
     private fun stopGameMusicCleanly() {
         activeGameMusicProfile = null
@@ -113,7 +193,7 @@ class TopGamesStore(
     }
 
     private fun syncActiveGameMusic(game: VaultGame) {
-        if (_state.value.currentScreen == VaultScreen.GAME && _state.value.config.musicEnabled) {
+        if (_state.value.currentScreen == VaultScreen.GAME && isMusicOn(game.id)) {
             activeGameMusicProfile = game.musicProfile
             sound.startGameMusic(game.musicProfile)
         } else {
@@ -123,13 +203,14 @@ class TopGamesStore(
 
     /** Immediately silences any active game audio when the app is minimized, locked, or destroyed. */
     fun onAppBackgrounded() {
+        flushActiveGame?.invoke()
         stopGameMusicCleanly()
     }
 
     /** Restores optional game music only if returning directly into an active game with music enabled. */
     fun onAppForegrounded() {
         val s = _state.value
-        if (s.currentScreen == VaultScreen.GAME && s.config.musicEnabled) {
+        if (s.currentScreen == VaultScreen.GAME && isMusicOn(s.activeVaultGame.id)) {
             syncActiveGameMusic(s.activeVaultGame)
         } else {
             stopGameMusicCleanly()
@@ -216,6 +297,7 @@ class TopGamesStore(
     }
 
     fun advanceToNextLevel(game: VaultGame = _state.value.activeVaultGame) {
+        clearSavedGame(saveSlotFor(game.id))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
             activeVaultGame = game,
@@ -228,6 +310,7 @@ class TopGamesStore(
     }
 
     fun replayActiveGame(game: VaultGame = _state.value.activeVaultGame) {
+        clearSavedGame(saveSlotFor(game.id))
         _state.value = _state.value.copy(
             currentScreen = VaultScreen.GAME,
             activeVaultGame = game,
@@ -246,9 +329,8 @@ class TopGamesStore(
         val code = "${game.worldCode}-${raw.toString(16).uppercase().padStart(4, '0')}"
         val shareTitle = "Challenge: ${game.title} (Lv.$clearedLevel)"
         val shareMsg = buildString {
-            append("I just cleared Level $clearedLevel in ${game.title} with a score of $score in Top Offline Games!\n")
-            append("Think you can beat my score? Challenge code: $code\n")
-            append("Download & play 5,000 ad-free offline games: https://play.google.com/store/apps/details?id=com.sneha.topofflinegames")
+            append("I cleared level $clearedLevel of ${game.title} with $score points in Top Offline Games.\n")
+            append("Can you beat it? No ads, no internet needed: https://play.google.com/store/apps/details?id=com.sneha.topofflinegames")
         }
         val launched = shareChallengeText(shareTitle, shareMsg)
         if (!launched) {
@@ -288,15 +370,16 @@ class TopGamesStore(
         val cfg = _state.value.config
         val favs = if (game.id in cfg.favoriteGameIds) cfg.favoriteGameIds - game.id else cfg.favoriteGameIds + game.id
         persist(cfg.copy(favoriteGameIds = favs))
-        showToast(if (game.id in favs) "Pinned ${game.title} to Favorites" else "Removed ${game.title} from Favorites")
+        showToast(if (game.id in favs) "${game.title} added to favourites" else "${game.title} removed from favourites")
     }
 
-    fun recordWin(game: GameId, score: Int = 100, message: String? = null) =
-        recordVaultWin(GameCatalog500.fromLegacy(game), score, message)
+    fun recordWin(game: GameId, score: Int = 100, message: String? = null, stars: Int = 3) =
+        recordVaultWin(GameCatalog500.fromLegacy(game), score, message, stars)
 
-    fun recordVaultWin(game: VaultGame, score: Int = 100, message: String? = null) {
+    fun recordVaultWin(game: VaultGame, score: Int = 100, message: String? = null, stars: Int = 3) {
         val dna = GameFeelDnaRegistry.dnaFor(game)
-        if (_state.value.config.soundEnabled) sound.playWin()
+        // Sugar Pop plays its own fanfare, so the shared one would double up.
+        if (isSoundOn(game.id) && game.id != GameId.GEM_CRUSH.id) sound.playWin()
         val hitStop = if (dna.winCelebration == WinCelebration.CROWN_DROP_2P || dna.winCelebration == WinCelebration.NEON_EXPLOSION) 0.045f else 0.036f
         emitJuice(burstCount = 56, colorHex = 0xFFF59E0B, shakePx = 9.5f, hitStopSec = hitStop)
         val cfg = _state.value.config
@@ -323,6 +406,7 @@ class TopGamesStore(
             activeOutcome = GameOutcomeBanner(
                 id = outcomeSeq++,
                 kind = OutcomeKind.WIN,
+                stars = stars.coerceIn(1, 3),
                 title = title,
                 subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • ${dna.winCelebration.label}",
                 winCelebration = dna.winCelebration,
@@ -354,7 +438,7 @@ class TopGamesStore(
 
     fun recordVaultDraw(game: VaultGame, title: String = "It's a Draw!", subtitle: String = "Evenly matched — tap Replay to go again.") {
         if (_state.value.activeOutcome != null) return
-        if (_state.value.config.soundEnabled) sound.playMelody(listOf(440.0, 440.0), 80)
+        if (isSoundOn(game.id)) sound.playMelody(listOf(440.0, 440.0), 80)
         _state.value = _state.value.copy(
             activeOutcome = GameOutcomeBanner(
                 id = outcomeSeq++,
@@ -421,7 +505,7 @@ class TopGamesStore(
             )
         )
         playChipClink()
-        showToast("Exchanged $pointsCost pts → +£$chipsGain Free Chips!")
+        showToast("Exchanged $pointsCost pts → +$chipsGain Free Chips!")
         return true
     }
 
@@ -430,7 +514,7 @@ class TopGamesStore(
         val cfg = _state.value.config
         persist(cfg.copy(casinoChips = cfg.casinoChips + amount))
         playChipClink()
-        showToast("+£$amount Free Virtual Chips added!")
+        showToast("+$amount Free Virtual Chips added!")
     }
 
     fun adjustCasinoChips(delta: Int) {
@@ -440,39 +524,39 @@ class TopGamesStore(
 
     fun setBotSkill(skill: BotSkillLevel) {
         persist(_state.value.config.copy(botSkillId = skill.id))
-        showToast("AI Opponent: ${skill.label} (${skill.eloTag})")
+        showToast("Computer plays at ${skill.label} level")
     }
 
     /** Optional per-game background music switch (default OFF; Home Hub & menus always stay 100% silent). */
     fun toggleMusic() {
         val next = !_state.value.config.musicEnabled
-        persist(_state.value.config.copy(musicEnabled = next))
+        persist(_state.value.config.copy(musicEnabled = next, musicByGame = emptyMap()))
         if (next && _state.value.currentScreen == VaultScreen.GAME) {
             syncActiveGameMusic(_state.value.activeVaultGame)
         } else {
             stopGameMusicCleanly()
         }
-        showToast(if (next) "Background Music: ON" else "Background Music: OFF")
+        showToast(if (next) "Music on for every game" else "Music off for every game")
     }
 
     /** Primary in-game Sound Effects switch (ball clacks, pocket drops, card snaps, wood moves — default ON, silent on menus). */
     fun toggleSound() {
         val next = !_state.value.config.soundEnabled
-        persist(_state.value.config.copy(soundEnabled = next))
+        persist(_state.value.config.copy(soundEnabled = next, soundByGame = emptyMap()))
         if (!next) {
             stopGamePraise()
         }
-        showToast(if (next) "Game Sound Effects: ON" else "Game Sound Effects: OFF")
+        showToast(if (next) "Sounds on for every game" else "Sounds off for every game")
     }
 
     /** Quick global mute toggle (silences/restores SFX and stops background music when muted). */
     fun toggleGlobalAudio() {
         val next = !_state.value.config.soundEnabled
-        persist(_state.value.config.copy(soundEnabled = next, musicEnabled = if (!next) false else _state.value.config.musicEnabled))
+        persist(_state.value.config.copy(soundEnabled = next, soundByGame = emptyMap(), musicEnabled = if (!next) false else _state.value.config.musicEnabled, musicByGame = if (!next) emptyMap() else _state.value.config.musicByGame))
         if (!next) {
             stopGameMusicCleanly()
         }
-        showToast(if (next) "Game Sound Effects: ON" else "Game Sound Effects: OFF")
+        showToast(if (next) "Sounds on for every game" else "Sounds off for every game")
     }
 
     fun toggleHaptics() {
@@ -488,7 +572,7 @@ class TopGamesStore(
             activeTab = VaultTab.HOME,
             activeOutcome = null
         )
-        showToast(if (enabled) "Kids Safe Mode Active (Parent Lock On)" else "Full ${GameCatalog500.allGames.size}-Game Vault Unlocked")
+        showToast(if (enabled) "Kids mode is on" else "All games are back")
     }
 
     // Pre-synthesized zero-latency acoustic foley cache
@@ -773,6 +857,10 @@ class TopGamesStore(
     fun playLiquidPour() {
         soundBank.play(FoleyEffect.LIQUID_POUR, enabled = isGameAudioActive)
     }
+
+    /** Plays one bundled effect. [step] picks the note for musical effects and gently raises pitch for others. */
+    fun playEffect(effect: FoleyEffect, step: Int = 0) =
+        soundBank.play(effect, comboStreak = step, enabled = isGameAudioActive)
 
     fun playCandyCascade(comboStep: Int = 0) {
         soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = isGameAudioActive)

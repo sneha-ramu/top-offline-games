@@ -90,11 +90,11 @@ fun TeenPattiClassicEngine(game: VaultGame, store: TopGamesStore) {
         val (b2s, b2Name) = teenPattiRank(bot2)
         if (ps >= b1s && ps >= b2s) {
             bankroll += pot
-            banner = "YOU WIN +£$pot! ($pName)"
+            banner = "YOU WIN +$pot! ($pName)"
             store.playGood(3)
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Teen Patti Raja! Reached £$bankGoal!")
+                store.recordVaultWin(game, bankroll, "Teen Patti Raja! Reached $bankGoal!")
             }
         } else {
             val winnerName = if (b1s >= b2s) "Bot 1 ($b1Name)" else "Bot 2 ($b2Name)"
@@ -109,9 +109,9 @@ fun TeenPattiClassicEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Pot" to "£$pot",
-            "Goal" to "£$bankGoal"
+            "Chips" to "$bankroll",
+            "Pot" to "$pot",
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Teen Patti",
@@ -150,7 +150,7 @@ fun TeenPattiClassicEngine(game: VaultGame, store: TopGamesStore) {
 
                 // Center Gold Pot Chip
                 Surface(shape = CircleShape, color = VaultPalette.Gold.copy(alpha = 0.2f), border = BorderStroke(1.5.dp, VaultPalette.Gold)) {
-                    Text("POT: £$pot", fontSize = 15.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                    Text("POT: $pot", fontSize = 15.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 }
 
                 // Your 3 Cards
@@ -175,10 +175,10 @@ fun TeenPattiClassicEngine(game: VaultGame, store: TopGamesStore) {
                 B5ToolButton("See", Icons.Rounded.Visibility, Modifier.weight(0.85f), enabled = !seen) {
                     seen = true; store.playTap()
                 }
-                B5ToolButton("Chaal +£30", Icons.Rounded.AddCircle, Modifier.weight(1.1f)) {
+                B5ToolButton("Chaal +30", Icons.Rounded.AddCircle, Modifier.weight(1.1f)) {
                     if (bankroll < 30) bankroll += 250
                     bankroll -= 30; pot += 90
-                    banner = "Chaal! Pot raised to £$pot!"
+                    banner = "Chaal! Pot raised to $pot!"
                     store.playChipClink()
                 }
                 B5PrimaryButton("SHOW", Icons.Rounded.Style, Modifier.weight(0.95f)) { doShow() }
@@ -188,7 +188,7 @@ fun TeenPattiClassicEngine(game: VaultGame, store: TopGamesStore) {
                     bankroll -= 20; handNum++
                     store.playTap()
                 }
-                B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
+                B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
             }
         }
     }
@@ -379,7 +379,7 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
 
     fun rollCraps() {
         if (won) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         val rnd = Random(activeLevel * 73 + rollId * 29 + bankroll * 7 + 19)
         val a = rnd.nextInt(1, 7); val b = rnd.nextInt(1, 7)
         val sum = a + b
@@ -392,7 +392,7 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
                 if (sum in setOf(2, 3, 4, 9, 10, 11, 12)) {
                     val mult = if (sum == 2 || sum == 12) 3 else 2
                     bankroll += bet * mult
-                    banner = "Rolled $sum • FIELD WIN +£${bet * mult}!"
+                    banner = "Rolled $sum • FIELD WIN +${bet * mult}!"
                     store.playGood(2)
                 } else {
                     banner = "Rolled $sum • Field misses — Roll again!"
@@ -403,7 +403,7 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
                 bankroll -= bet
                 if (sum == 7) {
                     bankroll += bet * 4
-                    banner = "LUCKY SEVEN! WON +£${bet * 4}!"
+                    banner = "LUCKY SEVEN! WON +${bet * 4}!"
                     store.playGood(4)
                 } else {
                     banner = "Rolled $sum • Need 7 — Roll again!"
@@ -414,13 +414,13 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
                 val curPt = point
                 if (curPt == null) {
                     when (sum) {
-                        7, 11 -> { bankroll += bet; banner = "NATURAL $sum! PASS LINE WINS +£$bet!"; store.playGood(2) }
+                        7, 11 -> { bankroll += bet; banner = "NATURAL $sum! PASS LINE WINS +$bet!"; store.playGood(2) }
                         2, 3, 12 -> { bankroll -= bet; banner = "CRAPS ($sum)! Try next roll!"; store.playError() }
                         else -> { point = sum; banner = "POINT IS $sum! Roll $sum before 7!"; store.playTap() }
                     }
                 } else {
                     when (sum) {
-                        curPt -> { bankroll += bet; point = null; banner = "HIT POINT $curPt! WON +£$bet!"; store.playGood(3) }
+                        curPt -> { bankroll += bet; point = null; banner = "HIT POINT $curPt! WON +$bet!"; store.playGood(3) }
                         7 -> { bankroll -= bet; point = null; banner = "SEVEN OUT! New Come-Out Roll!"; store.playError() }
                         else -> { banner = "Rolled $sum — Keep rolling for Point $curPt!"; store.playClack() }
                     }
@@ -429,7 +429,7 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
         }
         if (bankroll >= bankGoal && !won) {
             won = true
-            store.recordVaultWin(game, bankroll, "Vegas Craps High Roller! Bankroll £$bankroll!")
+            store.recordVaultWin(game, bankroll, "Vegas Craps High Roller! Bankroll $bankroll!")
         }
     }
 
@@ -439,13 +439,13 @@ fun ClassicCrapsDiceEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Point" to (point?.toString() ?: "OFF"),
             "Last" to "${d1 + d2}"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Vegas Craps",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, VaultPalette.Gold)
@@ -525,20 +525,20 @@ fun Keno80DrawEngine(game: VaultGame, store: TopGamesStore) {
 
     fun drawBalls() {
         if (won || picks.isEmpty()) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         bankroll -= bet
-        val balls = (1..40).shuffled(Random(activeLevel * 91 + bankroll * 17 + System.nanoTime().toInt())).take(10).toSet()
+        val balls = (1..40).shuffled(Random(activeLevel * 91 + bankroll * 17 + kotlin.random.Random.nextInt())).take(10).toSet()
         drawn = balls
         val hits = picks.count { it in balls }
         val mult = when (hits) { 6 -> 50; 5 -> 20; 4 -> 8; 3 -> 3; 2 -> 1; else -> 0 }
         if (mult > 0) {
             val payout = bet * mult
             bankroll += payout
-            banner = "MATCHED $hits/6 BALLS • WON +£$payout!"
+            banner = "MATCHED $hits/6 BALLS • WON +$payout!"
             store.playGood(hits)
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Keno Jackpot! Reached £$bankGoal!")
+                store.recordVaultWin(game, bankroll, "Keno Jackpot! Reached $bankGoal!")
             }
         } else {
             banner = "Matched $hits/6 — Draw again!"
@@ -552,7 +552,7 @@ fun Keno80DrawEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Picked" to "${picks.size}/6",
             "Hits" to "${picks.count { it in drawn }}"
         ))
@@ -609,7 +609,7 @@ fun Keno80DrawEngine(game: VaultGame, store: TopGamesStore) {
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             B5PrimaryButton("DRAW 10 BALLS", Icons.Rounded.Casino, Modifier.weight(1.3f), enabled = picks.size == 6 && !won) { drawBalls() }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
         }
     }
 }
@@ -641,7 +641,7 @@ fun SicBoDiceEngine(game: VaultGame, store: TopGamesStore) {
 
     fun rollSicBo() {
         if (won) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         bankroll -= bet
         val rnd = Random(activeLevel * 67 + rollId * 31 + bankroll * 11 + 29)
         val a = rnd.nextInt(1, 7); val b = rnd.nextInt(1, 7); val c = rnd.nextInt(1, 7)
@@ -657,11 +657,11 @@ fun SicBoDiceEngine(game: VaultGame, store: TopGamesStore) {
         if (winMult > 0) {
             val payout = bet * winMult
             bankroll += payout
-            banner = "Total $sum ($a+$b+$c) • WON +£$payout!"
+            banner = "Total $sum ($a+$b+$c) • WON +$payout!"
             store.playGood(if (winMult >= 30) 4 else 2)
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Macau Sic Bo Master! Bankroll £$bankroll!")
+                store.recordVaultWin(game, bankroll, "Macau Sic Bo Master! Bankroll $bankroll!")
             }
         } else {
             banner = "Total $sum ($a+$b+$c) • Roll again!"
@@ -675,9 +675,9 @@ fun SicBoDiceEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Total" to "${d1 + d2 + d3}",
-            "Goal" to "£$bankGoal"
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Sic Bo",

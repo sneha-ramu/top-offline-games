@@ -189,7 +189,7 @@ object GameCatalog500 {
         val existingTitles = list.map { it.title }.toSet()
         list += WorldCatalog5000.buildRemaining4900(startNum = list.size + 1, existingTitles = existingTitles)
 
-        list
+        list.map { it.inPlainWords() }
     }
 
     val flagships100: List<VaultGame> by lazy { allGames.take(149) }
@@ -227,7 +227,7 @@ object GameCatalog500 {
 
     /** Zero-duplicate Kids Safe collection with distinct icons and categories. */
     val uniqueKidsSafeGames: List<VaultGame> by lazy {
-        uniqueGames.filter { it.isKidsSafe }
+        uniqueGames.filter { it.isKidsSafe && it.engineFamily != EngineFamily.BLACKJACK_CASINO }
     }
 
     /**

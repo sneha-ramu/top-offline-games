@@ -203,7 +203,7 @@ object PlayStoreExpansion1000 {
                 isQuick2Min = true, isKidsSafe = false,
                 howToPlay = listOf(
                     "Choose your virtual chip bet and spin the 3 glossy Vegas reels.",
-                    "Match 3 symbols for up to ×25 Jackpot! Tap +£250 Free Chips anytime."
+                    "Match 3 symbols for up to ×25 Jackpot! Tap +250 Free Chips anytime."
                 )
             ),
             VaultGame(

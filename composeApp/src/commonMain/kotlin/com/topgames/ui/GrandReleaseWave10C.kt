@@ -107,7 +107,7 @@ fun TrickyBrainAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
             )
         )
         B5TierProgress(
-            left = "🧠 Brain Test Lv.$level (${diff.tier.label})",
+            left = "🧠 Level $level (${diff.tier.label})",
             right = "Stage ${stageIdx + 1} of 3",
             progress = ((stageIdx + 1) / 3f).coerceIn(0.1f, 1f)
         )
@@ -225,7 +225,7 @@ fun TrickyBrainAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
 // ─────────────────────────────────────────────────────────────────────────────
 // #010 CROSSWALK HOP 2.5D (CROSSY ROAD + EXPRESS TRAINS + RIVERS + CHARS)
 // ─────────────────────────────────────────────────────────────────────────────
-private data class CrossyHazard(val laneRow: Int, val x: Float, val width: Float, val speed: Float, val isLog: Boolean, val isTrain: Boolean, val color: Color)
+private data class RoadHazard(val laneRow: Int, val x: Float, val width: Float, val speed: Float, val isLog: Boolean, val isTrain: Boolean, val color: Color)
 
 @Composable
 fun CrosswalkHopAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
@@ -248,14 +248,14 @@ fun CrosswalkHopAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
     var hazards by remember(sessionKey) {
         mutableStateOf(
             listOf(
-                CrossyHazard(7, 0.15f, 0.18f, 0.011f * speedScale, false, false, Color(0xFFEF4444)),
-                CrossyHazard(7, 0.65f, 0.18f, 0.011f * speedScale, false, false, Color(0xFFF59E0B)),
-                CrossyHazard(6, 0.30f, 0.22f, -0.014f * speedScale, false, false, Color(0xFF38BDF8)),
-                CrossyHazard(5, 0.10f, 0.32f, 0.009f * speedScale, true, false, Color(0xFF92400E)), // River log
-                CrossyHazard(5, 0.62f, 0.30f, 0.009f * speedScale, true, false, Color(0xFF92400E)),
-                CrossyHazard(3, -0.4f, 0.55f, 0.036f * speedScale, false, true, Color(0xFFFACC15)), // Express Train!
-                CrossyHazard(2, 0.20f, 0.18f, -0.013f * speedScale, false, false, Color(0xFFA855F7)),
-                CrossyHazard(1, 0.45f, 0.20f, 0.015f * speedScale, false, false, Color(0xFF22C55E))
+                RoadHazard(7, 0.15f, 0.18f, 0.011f * speedScale, false, false, Color(0xFFEF4444)),
+                RoadHazard(7, 0.65f, 0.18f, 0.011f * speedScale, false, false, Color(0xFFF59E0B)),
+                RoadHazard(6, 0.30f, 0.22f, -0.014f * speedScale, false, false, Color(0xFF38BDF8)),
+                RoadHazard(5, 0.10f, 0.32f, 0.009f * speedScale, true, false, Color(0xFF92400E)), // River log
+                RoadHazard(5, 0.62f, 0.30f, 0.009f * speedScale, true, false, Color(0xFF92400E)),
+                RoadHazard(3, -0.4f, 0.55f, 0.036f * speedScale, false, true, Color(0xFFFACC15)), // Express Train!
+                RoadHazard(2, 0.20f, 0.18f, -0.013f * speedScale, false, false, Color(0xFFA855F7)),
+                RoadHazard(1, 0.45f, 0.20f, 0.015f * speedScale, false, false, Color(0xFF22C55E))
             )
         )
     }
@@ -320,12 +320,12 @@ fun CrosswalkHopAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         VaultStatBar(
             listOf(
                 "ROW" to "${8 - playerRow} / 8",
-                "COINS" to "£$coins",
+                "COINS" to "$coins",
                 "CHAR" to chars[charIdx]
             )
         )
         B5TierProgress(
-            left = "🚦 Crossy 2.5D Lv.$level (${diff.tier.label})",
+            left = "🚦 Level $level (${diff.tier.label})",
             right = if (trainWarn) "🚨 TRAIN COMING!" else "Track Clear",
             progress = ((8 - playerRow) / 8f).coerceIn(0.05f, 1f)
         )
@@ -433,7 +433,7 @@ fun CrowdGateRushAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
                 if (baseHp <= 0 && !won) {
                     won = true
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    store.recordVaultWin(game, 260 + level * 45, "Red Fortress Shattered! Mob Control Lv.$level Won!")
+                    store.recordVaultWin(game, 260 + level * 45, "Fortress down! Level $level won")
                 }
             }
         }
@@ -468,7 +468,7 @@ fun CrowdGateRushAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
             )
         )
         B5TierProgress(
-            left = "⚔️ Mob Control Lv.$level (${diff.tier.label})",
+            left = "⚔️ Level $level (${diff.tier.label})",
             right = "${((baseMaxHp - baseHp) * 100 / baseMaxHp.coerceAtLeast(1))}% Breached",
             progress = ((baseMaxHp - baseHp).toFloat() / baseMaxHp.coerceAtLeast(1)).coerceIn(0.05f, 1f)
         )

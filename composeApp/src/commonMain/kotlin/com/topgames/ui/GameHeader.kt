@@ -1,0 +1,64 @@
+package com.topgames.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.QuestionMark
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.topgames.core.BotSkillLevel
+import com.topgames.core.VaultGame
+
+/** The same bar above every game: back, name, this game's music and sound, and help. */
+@Composable
+internal fun GameHeader(
+    game: VaultGame, level: Int, bot: BotSkillLevel, musicOn: Boolean, soundOn: Boolean, wide: Boolean,
+    onBack: () -> Unit, onBot: () -> Unit, onMusic: () -> Unit, onSound: () -> Unit, onHelp: () -> Unit
+) {
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = if (wide) 20.dp else 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Surface(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 5.dp) {
+            Row(Modifier.height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                LookIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to all games", plain = true, onClick = onBack)
+                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                    Text(game.title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (game.supportsThinkingBot) Text(
+                        "Computer: ${bot.label}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Look.Plum, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change how well the computer plays", onClick = onBot)
+                    ) else Text("Level $level", fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, maxLines = 1)
+                }
+                LookIcon(if (musicOn) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, if (musicOn) "Turn music off for this game" else "Turn music on for this game", on = musicOn, size = 40.dp, plain = true, onClick = onMusic)
+                LookIcon(if (soundOn) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (soundOn) "Turn sounds off for this game" else "Turn sounds on for this game", on = soundOn, size = 40.dp, plain = true, onClick = onSound)
+                LookIcon(Icons.Rounded.QuestionMark, "How to play", size = 40.dp, plain = true, onClick = onHelp)
+            }
+        }
+    }
+}
+
+/** The score strip every game shares: plain words, one cream card. */
+@Composable
+fun VaultStatBar(items: List<Pair<String, String>>, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 3.dp) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            items.forEach { (label, value) ->
+                Column(Modifier.weight(1f).padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(value, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, fontSize = 12.sp, lineHeight = 14.sp, color = Look.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}

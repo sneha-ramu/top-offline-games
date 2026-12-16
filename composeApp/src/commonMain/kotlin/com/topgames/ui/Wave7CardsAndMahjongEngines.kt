@@ -291,7 +291,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
     val levelProfile = remember(level) { com.topgames.core.InfiniteLevelDifficulty.forLevel(level, gameNumber = game.number) }
     val startBankroll = 500
     val targetChips = when (levelProfile.tier) {
-        com.topgames.core.DifficultyTier.EASY -> startBankroll + 150 + (level - 1) * 75     // Lv.1 = £650 (achievable in 2-3 hands!)
+        com.topgames.core.DifficultyTier.EASY -> startBankroll + 150 + (level - 1) * 75     // Lv.1 = 650 (achievable in 2-3 hands!)
         com.topgames.core.DifficultyTier.MEDIUM -> startBankroll + 350 + (level - 4) * 100
         com.topgames.core.DifficultyTier.HARD -> startBankroll + 750 + (level - 8) * 150
         com.topgames.core.DifficultyTier.MASTER -> startBankroll + 1400 + (level - 13) * 200
@@ -338,7 +338,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
             when (mode) {
                 "HILO" -> "Higher or Lower than ${deck.first().label}?"
                 "REDBLACK" -> "Red (♥♦) or Black (♠♣) next?"
-                else -> "Bet £$activeBet • Reach £$targetChips to clear Table Lv.$level!"
+                else -> "Bet $activeBet • Reach $targetChips to clear Table Lv.$level!"
             }
         )
     }
@@ -406,8 +406,8 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                 val d2 = settleOne(hand2, betHand2)
                 val net = d1 + d2
                 val msg = when {
-                    net > 0 -> "Split Win vs Dealer ($dt)! +£$net"
-                    net < 0 -> "Dealer ($dt) took Split (£$net)."
+                    net > 0 -> "Split Win vs Dealer ($dt)! +$net"
+                    net < 0 -> "Dealer ($dt) took Split ($net)."
                     else -> "Split Even vs Dealer ($dt) — Push!"
                 }
                 awardChips(net, msg, net >= 0)
@@ -415,7 +415,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                 val pt = handTotal(hand1)
                 val delta = settleOne(hand1, betHand1)
                 when {
-                    delta > 0 -> awardChips(delta, "You Beat Dealer ($pt vs $dt)! +£$delta", true)
+                    delta > 0 -> awardChips(delta, "You Beat Dealer ($pt vs $dt)! +$delta", true)
                     delta < 0 -> awardChips(delta, "Dealer Wins ($dt vs $pt).", false)
                     else -> awardChips(0, "Push ($pt–$dt) — Bet returned!", true)
                 }
@@ -438,8 +438,8 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "£$displayChips / £$targetChips", "Bet" to "£$activeBet"))
-        // Live Emerald & Gold Bankroll Goal Bar + Instant +£250 House Credit Borrow Button when low!
+        VaultStatBar(listOf("Table" to "Lv.$level", "Bankroll" to "$displayChips / $targetChips", "Bet" to "$activeBet"))
+        // Live Emerald & Gold Bankroll Goal Bar + Instant +250 House Credit Borrow Button when low!
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -469,7 +469,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         lastWinDelta = 250
                         coinFlySeq++
                         store.playChipClink()
-                        status = "Borrowed £250 House Credit (Total Credit: £$borrowedCredit)"
+                        status = "Borrowed 250 House Credit (Total Credit: $borrowedCredit)"
                     }
                 },
                 enabled = canBorrowCredit,
@@ -478,7 +478,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                 border = BorderStroke(1.dp, if (canBorrowCredit) VaultPalette.Gold else Color.White.copy(alpha = 0.14f))
             ) {
                 Text(
-                    "+£250 Borrow",
+                    "+250 Borrow",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
                     color = if (canBorrowCredit) VaultPalette.Gold else Color(0xFF64748B),
@@ -599,7 +599,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Explicit - £25 Decrease Bet Button
+                            // Explicit - 25 Decrease Bet Button
                             Surface(
                                 onClick = {
                                     if (canAdjustBet && activeBet > 25) {
@@ -627,7 +627,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                                 }
                             }
 
-                            // Explicit + £25 Increase Bet Button
+                            // Explicit + 25 Increase Bet Button
                             Surface(
                                 onClick = {
                                     if (canAdjustBet && activeBet + 25 <= chips) {
@@ -660,7 +660,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                                 border = BorderStroke(1.dp, if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White.copy(alpha = 0.40f))
                             ) {
                                 Text(
-                                    "YOUR HAND • ${handTotal(playerHand)}  (£$betHand1)",
+                                    "YOUR HAND • ${handTotal(playerHand)}  ($betHand1)",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Black,
                                     color = if (handTotal(playerHand) == 21) VaultPalette.Gold else Color.White,
@@ -677,7 +677,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                                     color = Color(0xCC0B0E14),
                                     border = BorderStroke(if (activeSplitIdx == 0) 1.8.dp else 1.dp, if (activeSplitIdx == 0) VaultPalette.Gold else Color.White.copy(alpha = 0.35f))
                                 ) {
-                                    Text("H1 • ${handTotal(playerHand)} (£$betHand1)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 0) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    Text("H1 • ${handTotal(playerHand)} ($betHand1)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 0) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                                 }
                             }
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -687,7 +687,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                                     color = Color(0xCC0B0E14),
                                     border = BorderStroke(if (activeSplitIdx == 1) 1.8.dp else 1.dp, if (activeSplitIdx == 1) VaultPalette.Gold else Color.White.copy(alpha = 0.35f))
                                 ) {
-                                    Text("H2 • ${handTotal(secondHand)} (£$betHand2)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 1) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    Text("H2 • ${handTotal(secondHand)} ($betHand2)", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = if (activeSplitIdx == 1) VaultPalette.Gold else Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                                 }
                             }
                         }
@@ -704,7 +704,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(14.dp)
-                ) { Text("Deal Next Hand (£$activeBet)", fontSize = 14.sp, fontWeight = FontWeight.Black) }
+                ) { Text("Deal Next Hand ($activeBet)", fontSize = 14.sp, fontWeight = FontWeight.Black) }
             } else if (mode == "HILO" || mode == "REDBLACK") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -713,7 +713,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             playerHand = listOf(playerHand.first(), nextC)
                             store.playCardSlide()
                             val win = if (mode == "HILO") nextC.rank >= playerHand.first().rank else nextC.isRed
-                            awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +£$activeBet" else "Missed! -£${activeBet / 2}", win)
+                            awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +$activeBet" else "Missed! -${activeBet / 2}", win)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
                         modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
@@ -724,7 +724,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             playerHand = listOf(playerHand.first(), nextC)
                             store.playCardSlide()
                             val win = if (mode == "HILO") nextC.rank <= playerHand.first().rank else !nextC.isRed
-                            awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +£$activeBet" else "Missed! -£${activeBet / 2}", win)
+                            awardChips(if (win) activeBet else -activeBet / 2, if (win) "Correct! +$activeBet" else "Missed! -${activeBet / 2}", win)
                         },
                         modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)
                     ) { Text(if (mode == "HILO") "Lower ↓" else "Black ♠♣", fontWeight = FontWeight.Black) }
@@ -818,7 +818,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             activeSplitIdx = 0
                             betHand2 = betHand1
                             store.playCardRiffle()
-                            status = "Pair Split! Playing Hand 1 first (£$betHand1 each)."
+                            status = "Pair Split! Playing Hand 1 first ($betHand1 each)."
                         },
                         enabled = canSplit,
                         colors = ButtonDefaults.buttonColors(
@@ -878,7 +878,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     drawCircle(Color.White.copy(alpha = 0.85f * alpha), radius = r * 0.65f, center = Offset(cx, cy), style = Stroke(1.5f))
                 }
             }
-            // Floating +£X Win Pop Badge drifting toward Bankroll
+            // Floating +X Win Pop Badge drifting toward Bankroll
             Surface(
                 shape = CircleShape,
                 color = Color(0xE614532D),
@@ -889,7 +889,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     .zIndex(21f)
             ) {
                 Text(
-                    "+£$lastWinDelta",
+                    "+$lastWinDelta",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = VaultPalette.Gold,

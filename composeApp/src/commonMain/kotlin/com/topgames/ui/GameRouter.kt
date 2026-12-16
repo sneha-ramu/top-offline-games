@@ -58,7 +58,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "TUG_OF_WAR" -> { PartyTugOfWarEngine(game, state, store); return }
         "THREE_TILES_ZEN" -> { ThreeTilesZenMatchEngine(game, state, store); return }
         "ROYAL_KINGDOM" -> { RoyalKingdomCastleEngine(game, state, store); return }
-        "TOWNSHIP_FARM" -> { TownshipFarmCityEngine(game, state, store); return }
+        "TOWNSHIP_FARM" -> { FarmTownEngine(game, state, store); return }
         "GIN_RUMMY" -> { GinRummyClassicEngine(game, state, store); return }
         "CLASSIC_SPADES" -> { ClassicSpades4PEngine(game, state, store); return }
         "HEARTS_MOONSHOT" -> { HeartsMoonshotEngine(game, state, store); return }
@@ -114,7 +114,7 @@ fun RenderGameById(game: GameId, state: TopGamesUiState, store: TopGamesStore) {
     when (game) {
         // Tab 1: Daily Brain Shorts & Viral Hits (1–10)
         GameId.BLOCK_CLEAR -> BlockClear8x8Game(state, store)
-        GameId.GEM_CRUSH -> GemCrushMatch3Game(state, store)
+        GameId.GEM_CRUSH -> SugarPopGame(state, store)
         GameId.LIQUID_SORT -> LiquidSortGame(state, store)
         GameId.TILE_2048 -> Tile2048Game(state, store)
         GameId.CROWN_QUEENS -> CrownQueensGame(state, store)

@@ -81,7 +81,7 @@ fun TopOfflineGamesTheme(
 ) {
     val scheme = when (themeMode) {
         VaultThemeMode.OBSIDIAN_DARK -> darkColorScheme(
-            primary = VaultPalette.Indigo,
+            primary = Color(0xFF9C5FB8),
             onPrimary = Color.White,
             secondary = VaultPalette.Gold,
             onSecondary = Color(0xFF0F172A),
@@ -144,7 +144,7 @@ fun GameCardArtwork(game: GameId, modifier: Modifier = Modifier) {
         // Rich subtle radial backdrop
         drawRect(
             brush = Brush.linearGradient(
-                colors = listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.08f)),
+                colors = listOf(accent.copy(alpha = 0.14f), accent.copy(alpha = 0.06f)),
                 start = Offset(0f, 0f),
                 end = Offset(w, h)
             )
@@ -668,7 +668,7 @@ fun VaultGameCardArtwork(game: VaultGame, modifier: Modifier = Modifier) {
         val cx = w / 2f; val cy = h / 2f; val r = minOf(w, h) * 0.32f
         drawRect(
             brush = Brush.linearGradient(
-                colors = listOf(accent.copy(alpha = 0.32f), base.copy(alpha = 0.95f), accent.copy(alpha = 0.14f)),
+                colors = listOf(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.06f), accent.copy(alpha = 0.14f)),
                 start = Offset(0f, 0f),
                 end = Offset(w, h)
             )

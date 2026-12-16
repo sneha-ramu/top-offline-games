@@ -204,7 +204,7 @@ fun MetroLaneSurferEngine(game: VaultGame, store: TopGamesStore) {
 
                 // Player Runner + Jump elevation
                 val pBase = laneCenter(lane, 0.86f)
-                val jumpLift = if (jumpTime > 0f) sin((jumpTime / 0.55f) * Math.PI).toFloat() * 58f else 0f
+                val jumpLift = if (jumpTime > 0f) sin((jumpTime / 0.55f) * kotlin.math.PI).toFloat() * 58f else 0f
                 drawCircle(Color.Black.copy(alpha = 0.35f), 20f, Offset(pBase.x, pBase.y + 14f))
                 drawCircle(Color(0xFF38BDF8), 22f, Offset(pBase.x, pBase.y - jumpLift))
                 drawCircle(VaultPalette.Gold, 22f, Offset(pBase.x, pBase.y - jumpLift), style = Stroke(3.5f))
@@ -646,7 +646,7 @@ fun TrickyBrainRiddlesEngine(game: VaultGame, store: TopGamesStore) {
             "IQ" to "${110 + activeLevel * 5}"
         ))
         B5TierProgress(
-            left = "Lv.$activeLevel • ${diff.tier.label} Brain Test",
+            left = "Lv.$activeLevel • ${diff.tier.label}",
             right = "Think Outside the Box!",
             progress = (qIdx.toFloat() / qCount).coerceIn(0.08f, 1f)
         )

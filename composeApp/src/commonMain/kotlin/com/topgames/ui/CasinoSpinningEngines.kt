@@ -93,7 +93,7 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
         if (spinning || won) return
         if (bankroll < bet) {
             store.playError()
-            banner = "Low chips — tap +£250 Free Chips!"
+            banner = "Low chips — tap +250 Free Chips!"
             return
         }
         bankroll -= bet
@@ -102,7 +102,7 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
         banner = "Spinning reels…"
         store.playDiceRattle()
         scope.launch {
-            val rnd = Random(activeLevel * 131 + bankroll * 17 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 131 + bankroll * 17 + kotlin.random.Random.nextInt())
             // Staggered reel spin ticks
             repeat(12) { tick ->
                 delay(55L)
@@ -125,12 +125,12 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
             if (payout > 0) {
                 bankroll += payout
                 lastWin = payout
-                banner = if (finalR.distinct().size == 1) "JACKPOT! +£$payout (${SLOT_SYMS[finalR[0]].name} ×3)!" else "NICE WIN! +£$payout"
+                banner = if (finalR.distinct().size == 1) "JACKPOT! +$payout (${SLOT_SYMS[finalR[0]].name} ×3)!" else "NICE WIN! +$payout"
                 store.playGood(if (finalR.distinct().size == 1) 4 else 1)
                 if (finalR.distinct().size == 1) store.speakPraise("Jackpot!")
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "Reached £$bankGoal VIP Bankroll!")
+                    store.recordVaultWin(game, bankroll, "Reached $bankGoal VIP Bankroll!")
                 }
             } else {
                 banner = "Try again! Free spin anytime."
@@ -145,13 +145,13 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Bet" to "£$bet",
-            "Last Win" to "+£$lastWin"
+            "Chips" to "$bankroll",
+            "Bet" to "$bet",
+            "Last Win" to "+$lastWin"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} VIP Slots",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, if (lastWin > 0) VaultPalette.Emerald else VaultPalette.Gold)
@@ -220,13 +220,13 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
 
                 // Free Chip Top-Up Pill
                 Surface(
-                    onClick = { bankroll += 250; store.playChipClink(); banner = "+£250 Free House Chips Added!" },
+                    onClick = { bankroll += 250; store.playChipClink(); banner = "+250 Free House Chips Added!" },
                     shape = CircleShape,
                     color = VaultPalette.Emerald.copy(alpha = 0.18f),
                     border = BorderStroke(1.2.dp, VaultPalette.Emerald)
                 ) {
                     Text(
-                        "+£250 Free Chips (No Real Money)",
+                        "+250 Free Chips (No Real Money)",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Black,
                         color = VaultPalette.Emerald,
@@ -238,7 +238,7 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         // Bet selector + SPIN button
-        B5ModePills(listOf("£10", "£25", "£50", "£100"), betIdx) {
+        B5ModePills(listOf("10", "25", "50", "100"), betIdx) {
             if (!spinning) { betIdx = it; store.playTap() }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -291,7 +291,7 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
         if (bankroll < betAmount) {
             bankroll += 250
             store.playChipClink()
-            banner = "Auto-refilled +£250 free chips!"
+            banner = "Auto-refilled +250 free chips!"
             return
         }
         bankroll -= betAmount
@@ -299,7 +299,7 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
         banner = "Ball spinning…"
         store.playDiceRattle()
         scope.launch {
-            val rnd = Random(activeLevel * 89 + bankroll * 13 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 89 + bankroll * 13 + kotlin.random.Random.nextInt())
             val pocketIdx = rnd.nextInt(ROULETTE_ORDER.size)
             val resultNum = ROULETTE_ORDER[pocketIdx]
             val segDeg = 360f / ROULETTE_ORDER.size
@@ -320,11 +320,11 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
                 val mult = if (betChoice == 4) 35 else 2
                 val payout = betAmount * mult
                 bankroll += payout
-                banner = "Landed $resultNum (${if (resultNum == 0) "GREEN" else if (isRed) "RED" else "BLACK"}) • WON +£$payout!"
+                banner = "Landed $resultNum (${if (resultNum == 0) "GREEN" else if (isRed) "RED" else "BLACK"}) • WON +$payout!"
                 store.playGood(2)
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "High Roller! Reached £$bankGoal at Roulette!")
+                    store.recordVaultWin(game, bankroll, "High Roller! Reached $bankGoal at Roulette!")
                 }
             } else {
                 banner = "Landed $resultNum (${if (resultNum == 0) "GREEN" else if (isRed) "RED" else "BLACK"}) • Spin again!"
@@ -339,13 +339,13 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Bet" to "£$betAmount",
+            "Chips" to "$bankroll",
+            "Bet" to "$betAmount",
             "Last" to (lastNumber?.toString() ?: "—")
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Roulette",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, VaultPalette.Gold)
@@ -399,7 +399,7 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
             B5PrimaryButton(if (spinning) "SPINNING…" else "SPIN WHEEL", Icons.Rounded.MotionPhotosAuto, Modifier.weight(1.3f), enabled = !spinning && !won) {
                 spinWheel()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
                 bankroll += 250; store.playChipClink()
             }
         }
@@ -451,13 +451,13 @@ fun MegaFortuneWheelEngine(game: VaultGame, store: TopGamesStore) {
 
     fun spin() {
         if (spinning || won) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         bankroll -= bet
         spinning = true
         banner = "Wheel spinning…"
         store.playDiceRattle()
         scope.launch {
-            val rnd = Random(activeLevel * 73 + bankroll * 19 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 73 + bankroll * 19 + kotlin.random.Random.nextInt())
             val idx = rnd.nextInt(FORTUNE_SLICES.size)
             val seg = 360f / FORTUNE_SLICES.size
             val target = angle.value + 1440f + (360f - idx * seg - seg / 2f)
@@ -467,12 +467,12 @@ fun MegaFortuneWheelEngine(game: VaultGame, store: TopGamesStore) {
             val payout = (bet * slice.mult).toInt()
             if (payout > 0) {
                 bankroll += payout
-                banner = "LANDED ${slice.label} • WON +£$payout!"
+                banner = "LANDED ${slice.label} • WON +$payout!"
                 store.playGood(if (slice.mult >= 10f) 4 else 1)
                 if (slice.mult >= 10f) store.speakPraise("Jackpot!")
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "Mega Fortune Goal £$bankGoal Reached!")
+                    store.recordVaultWin(game, bankroll, "Mega Fortune Goal $bankGoal Reached!")
                 }
             } else {
                 banner = "Landed ×0 — Spin again for free!"
@@ -487,13 +487,13 @@ fun MegaFortuneWheelEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Bet" to "£$bet",
-            "Max Prize" to "£${bet * 25}"
+            "Chips" to "$bankroll",
+            "Bet" to "$bet",
+            "Max Prize" to "${bet * 25}"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Mega Wheel",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, VaultPalette.Gold)
@@ -528,14 +528,14 @@ fun MegaFortuneWheelEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        B5ModePills(listOf("£20", "£50", "£100"), betIdx) {
+        B5ModePills(listOf("20", "50", "100"), betIdx) {
             if (!spinning) { betIdx = it; store.playTap() }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             B5PrimaryButton(if (spinning) "SPINNING…" else "SPIN FORTUNE", Icons.Rounded.Stars, Modifier.weight(1.3f), enabled = !spinning && !won) {
                 spin()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
                 bankroll += 250; store.playChipClink()
             }
         }
@@ -598,20 +598,20 @@ fun RoyalVideoPokerEngine(game: VaultGame, store: TopGamesStore) {
             if (mult > 0) {
                 val payout = bet * mult
                 bankroll += payout
-                banner = "$name • WON +£$payout!"
+                banner = "$name • WON +$payout!"
                 store.playGood(if (mult >= 6) 3 else 1)
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "Video Poker Champion! Bankroll £$bankroll")
+                    store.recordVaultWin(game, bankroll, "Video Poker Champion! Bankroll $bankroll")
                 }
             } else {
                 banner = "No Pair — Tap DEAL for next hand!"
                 store.playClack()
             }
         } else {
-            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
             bankroll -= bet
-            val fresh = fullShuffledDeck(activeLevel * 97 + bankroll * 7 + System.nanoTime().toInt())
+            val fresh = fullShuffledDeck(activeLevel * 97 + bankroll * 7 + kotlin.random.Random.nextInt())
             deck = fresh
             hand = fresh.take(5)
             held = List(5) { false }
@@ -627,9 +627,9 @@ fun RoyalVideoPokerEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Bet" to "£$bet",
-            "Goal" to "£$bankGoal"
+            "Chips" to "$bankroll",
+            "Bet" to "$bet",
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Video Poker",
@@ -712,7 +712,7 @@ fun RoyalVideoPokerEngine(game: VaultGame, store: TopGamesStore) {
             B5PrimaryButton(if (awaitingDraw) "DRAW CARDS" else "DEAL NEW HAND", Icons.Rounded.Style, Modifier.weight(1.3f), enabled = !won) {
                 dealOrDraw()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f)) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f)) {
                 bankroll += 250; store.playChipClink()
             }
         }

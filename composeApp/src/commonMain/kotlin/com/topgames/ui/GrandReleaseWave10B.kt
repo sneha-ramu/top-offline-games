@@ -67,13 +67,13 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
     var cash by remember(sessionKey) { mutableStateOf(80) }
     var hasAutoMaid by remember(sessionKey) { mutableStateOf(false) }
     var hasConcierge by remember(sessionKey) { mutableStateOf(false) }
-    var status by remember(sessionKey) { mutableStateOf("Tap CHECK-IN at Reception & collect £Cash stacks from Suites!") }
+    var status by remember(sessionKey) { mutableStateOf("Tap CHECK-IN at Reception & collect Cash stacks from Suites!") }
     var won by remember(sessionKey) { mutableStateOf(false) }
 
     fun checkWin(newCash: Int) {
         if (newCash >= revenueGoal && !won) {
             won = true
-            store.recordVaultWin(game, newCash + 150, "5-Star Hotel Lv.$level Complete! Earned £$newCash!")
+            store.recordVaultWin(game, newCash + 150, "5-Star Hotel Lv.$level Complete! Earned $newCash!")
         }
     }
 
@@ -138,7 +138,7 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
                 suites = suites.toMutableList().apply { this[idx] = s.copy(status = SuiteStatus.READY, cashWaiting = 0) }
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 store.playChipClink()
-                status = "Collected £$payout & cleaned Suite ${s.number}!"
+                status = "Collected $payout & cleaned Suite ${s.number}!"
                 checkWin(cash)
             }
             SuiteStatus.READY -> {
@@ -164,7 +164,7 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
     ) {
         VaultStatBar(
             listOf(
-                "CASH" to "£$cash/£$revenueGoal",
+                "CASH" to "$cash/$revenueGoal",
                 "LOBBY" to "$lobbyQueue waiting",
                 "STAFF" to "${(if (hasAutoMaid) 1 else 0) + (if (hasConcierge) 1 else 0)}/2"
             )
@@ -227,9 +227,9 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
                                     )
                                     Text(
                                         when (s.status) {
-                                            SuiteStatus.DIRTY_CASH -> "COLLECT £${s.cashWaiting}!"
+                                            SuiteStatus.DIRTY_CASH -> "COLLECT ${s.cashWaiting}!"
                                             SuiteStatus.OCCUPIED -> "GUEST (${s.stayTicks}s)"
-                                            SuiteStatus.READY -> "READY • UP £90"
+                                            SuiteStatus.READY -> "READY • UP 90"
                                         },
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Black,
@@ -270,7 +270,7 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
         // Staff Hiring Bar
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             B5ToolButton(
-                label = if (hasAutoMaid) "MAID ACTIVE" else "AUTO-MAID £120",
+                label = if (hasAutoMaid) "MAID ACTIVE" else "AUTO-MAID 120",
                 icon = Icons.Rounded.CleaningServices,
                 modifier = Modifier.weight(1f),
                 active = hasAutoMaid,
@@ -279,7 +279,7 @@ fun PocketHotelAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGame
                 cash -= 120; hasAutoMaid = true; store.playGood(3); status = "Auto-Maid hired! Instant room clean & cash pickup!"
             }
             B5PrimaryButton(
-                label = if (hasConcierge) "BELLHOP ON" else "BELLHOP £150",
+                label = if (hasConcierge) "BELLHOP ON" else "BELLHOP 150",
                 icon = Icons.Rounded.RoomService,
                 modifier = Modifier.weight(1f),
                 enabled = !hasConcierge && cash >= 150
@@ -371,7 +371,7 @@ fun HillClimbProAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
             listOf(
                 "DIST" to "${dist.toInt()}/${distGoal}m",
                 "FUEL" to "${fuel.toInt()}%",
-                "COINS" to "£$coins"
+                "COINS" to "$coins"
             )
         )
         B5TierProgress(
@@ -439,7 +439,7 @@ fun HillClimbProAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
                 vehicleIdx = (vehicleIdx + 1) % vehicles.size
                 store.playTap()
             }
-            B5ToolButton("TUNE (£40)", Icons.Rounded.Build, Modifier.weight(1f), enabled = coins >= 40 && engineLv < 5) {
+            B5ToolButton("TUNE (40)", Icons.Rounded.Build, Modifier.weight(1f), enabled = coins >= 40 && engineLv < 5) {
                 coins -= 40; engineLv++; store.playGood(3); status = "Garage Tune! Engine upgraded to Lv.$engineLv!"
             }
         }

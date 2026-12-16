@@ -67,9 +67,41 @@ actual class LocalVaultStorage actual constructor() {
     actual fun saveConfigJson(json: String) {
         val ctx = AndroidVaultContext.appContext ?: return
         runCatching {
-            File(ctx.filesDir, "top_offline_games_config.json").writeText(json)
+            writeAtomically(File(ctx.filesDir, "top_offline_games_config.json"), json)
         }
     }
+
+    private fun slotDir(): File? = AndroidVaultContext.appContext?.let { File(it.filesDir, "saved_games") }
+
+    /** Write to a temp file then rename, so a kill mid-write can never leave a half-written save. */
+    private fun writeAtomically(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(target)) {
+            target.writeText(text)
+            tmp.delete()
+        }
+    }
+
+    actual fun loadSlot(key: String): String? = runCatching {
+        slotDir()?.let { File(it, "$key.json") }?.takeIf { it.exists() }?.readText()
+    }.getOrNull()
+
+    actual fun saveSlot(key: String, json: String) {
+        runCatching {
+            val dir = slotDir() ?: return
+            dir.mkdirs()
+            writeAtomically(File(dir, "$key.json"), json)
+        }
+    }
+
+    actual fun clearSlot(key: String) {
+        runCatching { slotDir()?.let { File(it, "$key.json").delete() } }
+    }
+
+    actual fun listSlots(): Set<String> = runCatching {
+        slotDir()?.listFiles()?.filter { it.name.endsWith(".json") }?.map { it.name.removeSuffix(".json") }?.toSet()
+    }.getOrNull().orEmpty()
 }
 
 actual class VaultSoundEngine actual constructor() {
@@ -232,6 +264,8 @@ actual class VaultSoundEngine actual constructor() {
         }
     }
 }
+
+actual fun currentHour(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
 
 actual fun currentEpochDay(): Long {
     val now = System.currentTimeMillis()

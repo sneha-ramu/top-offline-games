@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import com.topgames.core.AndroidVaultContext
 import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultScreen
@@ -69,7 +70,12 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            TopOfflineGamesApp(store = store)
+            TopOfflineGamesApp(store = store, onLightBarIcons = { light ->
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !light
+                    isAppearanceLightNavigationBars = !light
+                }
+            })
         }
     }
 

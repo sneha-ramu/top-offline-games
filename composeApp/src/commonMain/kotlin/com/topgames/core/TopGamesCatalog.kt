@@ -86,9 +86,9 @@ enum class GameArtworkKind {
 }
 
 enum class VaultThemeMode(val id: String, val label: String, val subtitle: String) {
-    OBSIDIAN_DARK("obsidian", "Obsidian OLED", "Low-glare dark studio for flights & night commutes"),
-    DAYLIGHT_PAPER("daylight", "Daylight Paper", "Crisp warm editorial ivory for bright daylight"),
-    EMERALD_CLUB("emerald", "Club Felt", "Classic tabletop emerald & brushed gold accents");
+    OBSIDIAN_DARK("obsidian", "Dark", "Low-glare dark studio for flights & night commutes"),
+    DAYLIGHT_PAPER("daylight", "Light", "Crisp warm editorial ivory for bright daylight"),
+    EMERALD_CLUB("emerald", "Green", "Classic tabletop emerald & brushed gold accents");
 
     companion object {
         fun fromId(id: String): VaultThemeMode = entries.firstOrNull { it.id == id } ?: OBSIDIAN_DARK
@@ -127,8 +127,8 @@ enum class GameId(
         GameCategory.DAILY_VIRAL, 0xFF6366F1, "VIRAL"
     ),
     GEM_CRUSH(
-        "gem_crush", 2, "Sugar Pop Match-3",
-        "Swap 3D glossy candies for Striped, Wrapped & Color-Bomb cascades",
+        "gem_crush", 2, "Sugar Pop",
+        "Swap sweets, pop three, build rockets, bombs and rainbows",
         GameCategory.DAILY_VIRAL, 0xFFEC4899, "HIT"
     ),
     LIQUID_SORT(
@@ -519,9 +519,9 @@ enum class GameId(
             "Switch to 'Falling Blocks' at the top anytime for classic top-to-bottom gameplay."
         )
         GEM_CRUSH -> listOf(
-            "Swipe (or tap) any two neighboring gems to swap their positions.",
-            "Line up 3 or more identical shapes horizontally or vertically to crush them & trigger cascades.",
-            "Stuck? Tap the Hint button at the bottom to highlight a valid swap."
+            "Swap two neighbours so three of the same sweet line up.",
+            "Four in a row makes a rocket. A corner makes a bomb. Five makes a rainbow.",
+            "Reach the goal at the top before your moves run out."
         )
         LIQUID_SORT -> listOf(
             "Tap a glass flask to lift it, then tap another flask to tilt and pour its top liquid color.",
@@ -835,6 +835,13 @@ data class TopGamesConfig(
     val musicEnabled: Boolean = false,
     val audioPrefsVersion: Int = 1,
     val hapticsEnabled: Boolean = true,
+    /** A player's choice for one game. Missing means: follow the switch for the whole app. */
+    val musicByGame: Map<String, Boolean> = emptyMap(),
+    val soundByGame: Map<String, Boolean> = emptyMap(),
+    /** Games whose picture guide has been shown once. */
+    val seenGuides: List<String> = emptyList(),
+    /** auto, morning, day, dusk or night. */
+    val skyId: String = "auto",
     val proLifetimeUnlocked: Boolean = true,
     val kidsSafeModeEnabled: Boolean = false,
     val dailyStreak: Int = 1,

@@ -11,14 +11,17 @@ object DesktopVaultTestControl {
     @Volatile var inMemoryOnlyForTests: Boolean = false
     @Volatile var muteAudioForTests: Boolean = false
     @Volatile var lastSharedChallenge: String? = null
+    @Volatile var fixedHour: Int? = null
     private var cache: String? = null
 
     fun clearMemory() {
         cache = null
+        slots.clear()
         lastSharedChallenge = null
     }
     internal fun read(): String? = cache
     internal fun write(v: String) { cache = v }
+    internal val slots = mutableMapOf<String, String>()
 }
 
 actual object BundledAudioLoader {
@@ -68,6 +71,40 @@ actual class LocalVaultStorage actual constructor() {
             file.parentFile?.mkdirs()
             file.writeText(json)
         }
+    }
+
+    private val slotDir: File
+        get() = File(file.parentFile, "saved_games")
+
+    actual fun loadSlot(key: String): String? {
+        if (DesktopVaultTestControl.inMemoryOnlyForTests) return DesktopVaultTestControl.slots[key]
+        return runCatching { File(slotDir, "$key.json").takeIf { it.exists() }?.readText() }.getOrNull()
+    }
+
+    actual fun saveSlot(key: String, json: String) {
+        if (DesktopVaultTestControl.inMemoryOnlyForTests) {
+            DesktopVaultTestControl.slots[key] = json
+            return
+        }
+        runCatching {
+            slotDir.mkdirs()
+            File(slotDir, "$key.json").writeText(json)
+        }
+    }
+
+    actual fun clearSlot(key: String) {
+        if (DesktopVaultTestControl.inMemoryOnlyForTests) {
+            DesktopVaultTestControl.slots.remove(key)
+            return
+        }
+        runCatching { File(slotDir, "$key.json").delete() }
+    }
+
+    actual fun listSlots(): Set<String> {
+        if (DesktopVaultTestControl.inMemoryOnlyForTests) return DesktopVaultTestControl.slots.keys.toSet()
+        return runCatching {
+            slotDir.listFiles()?.filter { it.name.endsWith(".json") }?.map { it.name.removeSuffix(".json") }?.toSet()
+        }.getOrNull().orEmpty()
     }
 }
 
@@ -183,6 +220,7 @@ actual class VaultSoundEngine actual constructor() {
 }
 
 actual fun currentEpochDay(): Long = java.time.LocalDate.now().toEpochDay()
+actual fun currentHour(): Int = DesktopVaultTestControl.fixedHour ?: java.time.LocalTime.now().hour
 actual fun currentEpochMillis(): Long = System.currentTimeMillis()
 
 actual fun shareChallengeText(title: String, message: String): Boolean {

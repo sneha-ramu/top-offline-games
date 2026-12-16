@@ -75,7 +75,7 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
         if (spinning || won) return
         val usingFree = freeSpins > 0
         if (!usingFree) {
-            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
             bankroll -= bet
         } else {
             freeSpins--
@@ -85,7 +85,7 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
         banner = if (usingFree) "FREE SPIN rolling…" else "Spinning 5 reels…"
         store.playDiceRattle()
         scope.launch {
-            val rnd = Random(activeLevel * 107 + bankroll * 13 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 107 + bankroll * 13 + kotlin.random.Random.nextInt())
             repeat(10) {
                 delay(50L)
                 grid = List(15) { rnd.nextInt(MEGA_SYMS.size) }
@@ -117,11 +117,11 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
             winRows = hitRows
             if (totalWin > 0) {
                 bankroll += totalWin
-                banner = if (scatters >= 3) "BONUS! +3 FREE SPINS & +£$totalWin!" else "MEGA LINE WIN +£$totalWin!"
+                banner = if (scatters >= 3) "BONUS! +3 FREE SPINS & +$totalWin!" else "MEGA LINE WIN +$totalWin!"
                 store.playGood(hitRows.size.coerceAtLeast(1))
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "Vegas 5-Reel VIP Goal £$bankGoal reached!")
+                    store.recordVaultWin(game, bankroll, "Vegas 5-Reel VIP Goal $bankGoal reached!")
                 }
             } else {
                 banner = "Spin again! 100% Free Virtual Chips."
@@ -136,13 +136,13 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Free Spins" to "$freeSpins",
-            "Goal" to "£$bankGoal"
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} 5-Reel Slots",
-            right = "Bet £$bet • 3 Paylines",
+            right = "Bet $bet • 3 Paylines",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, if (winRows.isNotEmpty()) VaultPalette.Emerald else VaultPalette.Gold)
@@ -192,7 +192,7 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
             B5PrimaryButton(if (freeSpins > 0) "FREE SPIN ($freeSpins)" else "SPIN 5 REELS", Icons.Rounded.Casino, Modifier.weight(1.3f), enabled = !spinning && !won) {
                 spin()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !spinning) {
                 bankroll += 250; store.playChipClink()
             }
         }
@@ -228,7 +228,7 @@ fun PlinkoPrizeDropEngine(game: VaultGame, store: TopGamesStore) {
 
     fun dropBall() {
         if (dropping || won) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         bankroll -= bet
         dropping = true
         lastBucket = -1
@@ -236,7 +236,7 @@ fun PlinkoPrizeDropEngine(game: VaultGame, store: TopGamesStore) {
         ballY = 0.08f
         store.playTap()
         scope.launch {
-            val rnd = Random(activeLevel * 71 + bankroll * 17 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 71 + bankroll * 17 + kotlin.random.Random.nextInt())
             var cx = 0.5f
             for (row in 1..8) {
                 delay(110L)
@@ -252,11 +252,11 @@ fun PlinkoPrizeDropEngine(game: VaultGame, store: TopGamesStore) {
             val payout = (bet * mult).toInt()
             bankroll += payout
             dropping = false
-            banner = "Landed ×$mult • WON +£$payout!"
+            banner = "Landed ×$mult • WON +$payout!"
             if (mult >= 2f) store.playGood(if (mult >= 10f) 4 else 1) else store.playClack()
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Plinko Master! Bankroll reached £$bankGoal!")
+                store.recordVaultWin(game, bankroll, "Plinko Master! Bankroll reached $bankGoal!")
             }
         }
     }
@@ -267,9 +267,9 @@ fun PlinkoPrizeDropEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Drop" to "£$bet",
-            "Goal" to "£$bankGoal"
+            "Chips" to "$bankroll",
+            "Drop" to "$bet",
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Plinko",
@@ -330,10 +330,10 @@ fun PlinkoPrizeDropEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            B5PrimaryButton(if (dropping) "DROPPING…" else "DROP BALL (£$bet)", Icons.Rounded.ArrowDownward, Modifier.weight(1.3f), enabled = !dropping && !won) {
+            B5PrimaryButton(if (dropping) "DROPPING…" else "DROP BALL ($bet)", Icons.Rounded.ArrowDownward, Modifier.weight(1.3f), enabled = !dropping && !won) {
                 dropBall()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !dropping) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f), enabled = !dropping) {
                 bankroll += 250; store.playChipClink()
             }
         }
@@ -379,9 +379,9 @@ fun LuckyCrashRocketEngine(game: VaultGame, store: TopGamesStore) {
     fun launchOrCashOut() {
         if (won) return
         if (!flying) {
-            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
             bankroll -= bet
-            val rnd = Random(activeLevel * 83 + bankroll * 19 + System.nanoTime().toInt())
+            val rnd = Random(activeLevel * 83 + bankroll * 19 + kotlin.random.Random.nextInt())
             crashPoint = (1.25f + rnd.nextFloat() * 4.5f)
             mult = 1.00f
             flying = true
@@ -391,11 +391,11 @@ fun LuckyCrashRocketEngine(game: VaultGame, store: TopGamesStore) {
             flying = false
             val payout = (bet * mult).toInt()
             bankroll += payout
-            banner = "CASHED OUT at ${((mult * 100).toInt() / 100.0)}× • +£$payout!"
+            banner = "CASHED OUT at ${((mult * 100).toInt() / 100.0)}× • +$payout!"
             store.playGood(2)
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Rocket Ace! Reached £$bankGoal!")
+                store.recordVaultWin(game, bankroll, "Rocket Ace! Reached $bankGoal!")
             }
         }
     }
@@ -408,13 +408,13 @@ fun LuckyCrashRocketEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
-            "Bet" to "£$bet",
-            "Cashout" to "£${(bet * mult).toInt()}"
+            "Chips" to "$bankroll",
+            "Bet" to "$bet",
+            "Cashout" to "${(bet * mult).toInt()}"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Crash Rocket",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, if (flying) VaultPalette.Emerald else VaultPalette.Gold)
@@ -446,10 +446,10 @@ fun LuckyCrashRocketEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            B5PrimaryButton(if (flying) "CASH OUT £${(bet * mult).toInt()}" else "LAUNCH (£$bet)", Icons.Rounded.RocketLaunch, Modifier.weight(1.35f), enabled = !won) {
+            B5PrimaryButton(if (flying) "CASH OUT ${(bet * mult).toInt()}" else "LAUNCH ($bet)", Icons.Rounded.RocketLaunch, Modifier.weight(1.35f), enabled = !won) {
                 launchOrCashOut()
             }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.7f), enabled = !flying) {
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.7f), enabled = !flying) {
                 bankroll += 250; store.playChipClink()
             }
         }
@@ -487,7 +487,7 @@ fun HiLoCardStreakEngine(game: VaultGame, store: TopGamesStore) {
     fun guess(higher: Boolean) {
         if (won) return
         if (streak == 0) {
-            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+            if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
             bankroll -= bet
         }
         val nextIdx = (cardIdx + 1) % deck.size
@@ -498,7 +498,7 @@ fun HiLoCardStreakEngine(game: VaultGame, store: TopGamesStore) {
         val correct = if (higher) nxtVal >= curVal else nxtVal <= curVal
         if (correct) {
             streak++
-            banner = "CORRECT! Streak $streak • Pot £${(bet * mults[streak.coerceAtMost(mults.lastIndex)]).toInt()}"
+            banner = "CORRECT! Streak $streak • Pot ${(bet * mults[streak.coerceAtMost(mults.lastIndex)]).toInt()}"
             store.playGood(streak)
         } else {
             streak = 0
@@ -510,12 +510,12 @@ fun HiLoCardStreakEngine(game: VaultGame, store: TopGamesStore) {
     fun cashOut() {
         if (streak <= 0 || won) return
         bankroll += pot
-        banner = "COLLECTED +£$pot! Start next streak!"
+        banner = "COLLECTED +$pot! Start next streak!"
         streak = 0
         store.playChipClink()
         if (bankroll >= bankGoal && !won) {
             won = true
-            store.recordVaultWin(game, bankroll, "Hi-Lo Master! Bankroll £$bankroll!")
+            store.recordVaultWin(game, bankroll, "Hi-Lo Master! Bankroll $bankroll!")
         }
     }
 
@@ -525,13 +525,13 @@ fun HiLoCardStreakEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Streak" to "$streak",
-            "Pot" to "£$pot"
+            "Pot" to "$pot"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Hi-Lo",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, VaultPalette.Gold)
@@ -561,8 +561,8 @@ fun HiLoCardStreakEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            B5ToolButton("Collect £$pot", Icons.Rounded.Savings, Modifier.weight(1.2f), active = streak > 0, enabled = streak > 0 && !won) { cashOut() }
-            B5ToolButton("+£250", Icons.Rounded.AddCircle, Modifier.weight(0.8f)) { bankroll += 250; store.playChipClink() }
+            B5ToolButton("Collect $pot", Icons.Rounded.Savings, Modifier.weight(1.2f), active = streak > 0, enabled = streak > 0 && !won) { cashOut() }
+            B5ToolButton("+250", Icons.Rounded.AddCircle, Modifier.weight(0.8f)) { bankroll += 250; store.playChipClink() }
         }
     }
 }
@@ -594,9 +594,9 @@ fun RoyalBaccaratEngine(game: VaultGame, store: TopGamesStore) {
 
     fun deal() {
         if (won) return
-        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+£250 Free Chips!"; return }
+        if (bankroll < bet) { bankroll += 250; store.playChipClink(); banner = "+250 Free Chips!"; return }
         bankroll -= bet
-        val d = fullShuffledDeck(activeLevel * 89 + bankroll * 13 + System.nanoTime().toInt())
+        val d = fullShuffledDeck(activeLevel * 89 + bankroll * 13 + kotlin.random.Random.nextInt())
         val p = d.take(2).toMutableList()
         val b = d.subList(2, 4).toMutableList()
         var pPts = baccPoints(p)
@@ -612,11 +612,11 @@ fun RoyalBaccaratEngine(game: VaultGame, store: TopGamesStore) {
             val mult = if (side == 2) 8 else 2
             val payout = bet * mult
             bankroll += payout
-            banner = "Player $pPts vs Banker $bPts • WON +£$payout!"
+            banner = "Player $pPts vs Banker $bPts • WON +$payout!"
             store.playGood(if (side == 2) 4 else 1)
             if (bankroll >= bankGoal && !won) {
                 won = true
-                store.recordVaultWin(game, bankroll, "Baccarat VIP! Reached £$bankGoal!")
+                store.recordVaultWin(game, bankroll, "Baccarat VIP! Reached $bankGoal!")
             }
         } else {
             banner = "Player $pPts vs Banker $bPts • Try next hand!"
@@ -630,13 +630,13 @@ fun RoyalBaccaratEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Player" to "${baccPoints(playerCards)}",
             "Banker" to "${baccPoints(bankerCards)}"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Baccarat",
-            right = "Goal £$bankGoal",
+            right = "Goal $bankGoal",
             progress = (bankroll.toFloat() / bankGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(banner, VaultPalette.Gold)
@@ -668,8 +668,8 @@ fun RoyalBaccaratEngine(game: VaultGame, store: TopGamesStore) {
             side = it; store.playTap()
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            B5PrimaryButton("DEAL HAND (£$bet)", Icons.Rounded.Style, Modifier.weight(1.3f), enabled = !won) { deal() }
-            B5ToolButton("+£250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
+            B5PrimaryButton("DEAL HAND ($bet)", Icons.Rounded.Style, Modifier.weight(1.3f), enabled = !won) { deal() }
+            B5ToolButton("+250", Icons.Rounded.Savings, Modifier.weight(0.75f)) { bankroll += 250; store.playChipClink() }
         }
     }
 }
@@ -712,11 +712,11 @@ fun GoldenScratchCardsEngine(game: VaultGame, store: TopGamesStore) {
                 val mult = when (best.value) { 5 -> 15; 4 -> 6; else -> 3 }
                 val payout = cardCost * mult
                 bankroll += payout
-                banner = "MATCHED ${best.value}× ${best.key} • WON +£$payout!"
+                banner = "MATCHED ${best.value}× ${best.key} • WON +$payout!"
                 store.playGood(2)
                 if (bankroll >= bankGoal && !won) {
                     won = true
-                    store.recordVaultWin(game, bankroll, "Golden Scratch Winner! Bankroll £$bankroll!")
+                    store.recordVaultWin(game, bankroll, "Golden Scratch Winner! Bankroll $bankroll!")
                 }
             } else {
                 banner = "No 3-match — Tap New Card!"
@@ -731,9 +731,9 @@ fun GoldenScratchCardsEngine(game: VaultGame, store: TopGamesStore) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         VaultStatBar(listOf(
-            "Chips" to "£$bankroll",
+            "Chips" to "$bankroll",
             "Ticket" to "#$ticketNum",
-            "Goal" to "£$bankGoal"
+            "Goal" to "$bankGoal"
         ))
         B5TierProgress(
             left = "Lv.$activeLevel • ${diff.tier.label} Scratch Card",
@@ -790,7 +790,7 @@ fun GoldenScratchCardsEngine(game: VaultGame, store: TopGamesStore) {
                 store.playChipClink()
                 evaluateIfDone(all)
             }
-            B5PrimaryButton("New Card (£$cardCost)", Icons.Rounded.ConfirmationNumber, Modifier.weight(1.2f), enabled = !won) {
+            B5PrimaryButton("New Card ($cardCost)", Icons.Rounded.ConfirmationNumber, Modifier.weight(1.2f), enabled = !won) {
                 if (bankroll < cardCost) bankroll += 250
                 bankroll -= cardCost
                 ticketNum++

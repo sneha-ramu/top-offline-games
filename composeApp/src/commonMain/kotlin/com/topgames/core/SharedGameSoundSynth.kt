@@ -16,7 +16,7 @@ import kotlin.math.tanh
  * Android, iOS, and Desktop.
  */
 object SharedGameSoundSynth {
-    const val SAMPLE_RATE = 22050
+    const val SAMPLE_RATE = 44100
     const val GAIN = 13500.0
 
     val WIN_FANFARE = listOf(523.25, 659.25, 783.99, 1046.50)

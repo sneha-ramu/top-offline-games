@@ -54,7 +54,7 @@ private fun SharedChipBar(state: TopGamesUiState, store: TopGamesStore, bet: Int
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("FREE CHIPS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = VaultPalette.Gold)
-                Text("£${state.config.casinoChips}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color(0xFFFDE047))
+                Text("${state.config.casinoChips}", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color(0xFFFDE047))
             }
         }
         Surface(
@@ -70,7 +70,7 @@ private fun SharedChipBar(state: TopGamesUiState, store: TopGamesStore, bet: Int
             }
         ) {
             Text(
-                if (state.config.totalScorePoints >= 100) "100 pts → +£500" else "+£250 Free",
+                if (state.config.totalScorePoints >= 100) "100 pts → +500" else "+250 Free",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF34D399),
@@ -83,7 +83,7 @@ private fun SharedChipBar(state: TopGamesUiState, store: TopGamesStore, bet: Int
             border = BorderStroke(1.dp, Color(0xFF334155))
         ) {
             Text(
-                "BET £$bet",
+                "BET $bet",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -150,7 +150,7 @@ fun TexasHoldemPokerEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
         stage = 0
         pot = 100
         if (state.config.casinoChips >= 50) store.adjustCasinoChips(-50)
-        status = "Fresh hand! Ante £50 in pot. Check/Call or Raise!"
+        status = "Fresh hand! Ante 50 in pot. Check/Call or Raise!"
         store.playTap()
     }
 
@@ -173,8 +173,8 @@ fun TexasHoldemPokerEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
         stage++
         store.playTap()
         when (stage) {
-            1 -> status = "The Flop is dealt! Pot: £$pot"
-            2 -> status = "The Turn card lands! Pot: £$pot"
+            1 -> status = "The Flop is dealt! Pot: $pot"
+            2 -> status = "The Turn card lands! Pot: $pot"
             3 -> status = "The River is out! Final bet before Showdown."
             4 -> {
                 val pEval = evalHoldemScore(playerHole + board)
@@ -183,13 +183,13 @@ fun TexasHoldemPokerEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
                     store.adjustCasinoChips(pot)
                     wins++
                     store.playChipClink()
-                    status = "YOU WIN £$pot! ${pEval.second} beats ${bEval.second}"
+                    status = "YOU WIN $pot! ${pEval.second} beats ${bEval.second}"
                     if (wins >= targetWins) {
                         store.recordVaultWin(game, 200 + pot, "Hold'em Champion! Won $wins pots!")
                     }
                 } else {
                     store.playError()
-                    status = "Dealer wins (£$pot) with ${bEval.second} vs ${pEval.second}"
+                    status = "Dealer wins ($pot) with ${bEval.second} vs ${pEval.second}"
                 }
             }
         }
@@ -235,7 +235,7 @@ fun TexasHoldemPokerEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
                         border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.6f))
                     ) {
                         Text(
-                            "POT: £$pot • ${listOf("PRE-FLOP", "FLOP", "TURN", "RIVER", "SHOWDOWN")[stage]}",
+                            "POT: $pot • ${listOf("PRE-FLOP", "FLOP", "TURN", "RIVER", "SHOWDOWN")[stage]}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black,
                             color = VaultPalette.Gold,
@@ -312,7 +312,7 @@ fun CasinoMinesGridEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         revealed = emptySet()
         activeRound = true
         busted = false
-        status = "Stake £$bet placed • $mineCount bombs hidden. Pick a tile!"
+        status = "Stake $bet placed • $mineCount bombs hidden. Pick a tile!"
         store.playTap()
     }
 
@@ -322,9 +322,9 @@ fun CasinoMinesGridEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         store.adjustCasinoChips(currentWin)
         store.playChipClink()
         cashedCount++
-        status = "CASHED OUT £$currentWin (${mult}×)!"
+        status = "CASHED OUT $currentWin (${mult}×)!"
         if (cashedCount >= 2 || mult >= 2.2) {
-            store.recordVaultWin(game, currentWin, "Mines Cashout! Won £$currentWin at ${mult}×!")
+            store.recordVaultWin(game, currentWin, "Mines Cashout! Won $currentWin at ${mult}×!")
         }
     }
 
@@ -337,7 +337,7 @@ fun CasinoMinesGridEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         VaultStatBar(
             listOf(
                 "MULT" to "${mult}×",
-                "PAYOUT" to "£$currentWin",
+                "PAYOUT" to "$currentWin",
                 "BOMBS" to "$mineCount"
             )
         )
@@ -376,7 +376,7 @@ fun CasinoMinesGridEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
                                     } else {
                                         revealed = revealed + idx
                                         store.playGood(2)
-                                        status = "Emerald Gem! Cashout: £${(bet * (1.0 + revealed.size * (0.28 + mineCount * 0.06))).toInt()}"
+                                        status = "Emerald Gem! Cashout: ${(bet * (1.0 + revealed.size * (0.28 + mineCount * 0.06))).toInt()}"
                                     }
                                 },
                                 shape = RoundedCornerShape(12.dp),
@@ -417,7 +417,7 @@ fun CasinoMinesGridEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             B5ToolButton("NEW BOARD", Icons.Rounded.Refresh, Modifier.weight(1f)) { startFresh() }
             B5PrimaryButton(
-                label = if (activeRound && revealed.isNotEmpty()) "CASH £$currentWin" else "PICK A TILE",
+                label = if (activeRound && revealed.isNotEmpty()) "CASH $currentWin" else "PICK A TILE",
                 icon = Icons.Rounded.Savings,
                 modifier = Modifier.weight(1.4f)
             ) { cashOut() }
@@ -460,9 +460,9 @@ fun LimboMultiplierEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
             store.playChipClink()
             lastWon = true
             hits++
-            status = "BOOM! Rolled ${finalMult}× ≥ ${target}× • Won £$winAmt!"
+            status = "BOOM! Rolled ${finalMult}× ≥ ${target}× • Won $winAmt!"
             if (hits >= 2) {
-                store.recordVaultWin(game, winAmt, "Limbo Master! Hit ${finalMult}× for £$winAmt!")
+                store.recordVaultWin(game, winAmt, "Limbo Master! Hit ${finalMult}× for $winAmt!")
             }
         } else {
             lastWon = false
@@ -516,7 +516,7 @@ fun LimboMultiplierEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "TARGET: ${target}×  •  WIN £${(bet * target).toInt()}",
+                    "TARGET: ${target}×  •  WIN ${(bet * target).toInt()}",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFFE2E8F0)
@@ -531,7 +531,7 @@ fun LimboMultiplierEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         )
 
         B5PrimaryButton(
-            label = if (rolling) "ROLLING..." else "ROLL LIMBO (£$bet)",
+            label = if (rolling) "ROLLING..." else "ROLL LIMBO ($bet)",
             icon = Icons.Rounded.RocketLaunch,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -582,7 +582,7 @@ fun DragonTigerCasinoEngine(game: VaultGame, state: TopGamesUiState, store: TopG
             store.playChipClink()
             wins++
             val name = listOf("DRAGON", "TIE", "TIGER")[outcome]
-            status = "$name WINS! You won £$payout (${mult}×)!"
+            status = "$name WINS! You won $payout (${mult}×)!"
             if (wins >= 3) {
                 store.recordVaultWin(game, payout + 100, "Dragon Tiger Champion! Won 3 duels!")
             }
@@ -655,7 +655,7 @@ fun DragonTigerCasinoEngine(game: VaultGame, state: TopGamesUiState, store: TopG
             onSelect = { pick = it }
         )
 
-        B5PrimaryButton("DEAL SHOWDOWN (£$bet)", Icons.Rounded.Casino, Modifier.fillMaxWidth()) { deal() }
+        B5PrimaryButton("DEAL SHOWDOWN ($bet)", Icons.Rounded.Casino, Modifier.fillMaxWidth()) { deal() }
     }
 }
 

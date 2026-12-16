@@ -20,6 +20,7 @@ object WavPcmDecoder {
         if (bytes[0] != 'R'.code.toByte() || bytes[1] != 'I'.code.toByte() ||
             bytes[2] != 'F'.code.toByte() || bytes[3] != 'F'.code.toByte()
         ) return null
+        var sampleRate = SharedGameSoundSynth.SAMPLE_RATE
         var offset = 12
         while (offset + 8 <= bytes.size) {
             val c0 = bytes[offset].toInt() and 0xFF
@@ -31,6 +32,11 @@ object WavPcmDecoder {
                 ((bytes[offset + 6].toInt() and 0xFF) shl 16) or
                 ((bytes[offset + 7].toInt() and 0xFF) shl 24)
             offset += 8
+            if (c0 == 'f'.code && c1 == 'm'.code && c2 == 't'.code && offset + 8 <= bytes.size) {
+                sampleRate = (bytes[offset + 4].toInt() and 0xFF) or
+                    ((bytes[offset + 5].toInt() and 0xFF) shl 8) or
+                    ((bytes[offset + 6].toInt() and 0xFF) shl 16)
+            }
             if (c0 == 'd'.code && c1 == 'a'.code && c2 == 't'.code && c3 == 'a'.code) {
                 val safeBytes = minOf(chunkSize, bytes.size - offset).coerceAtLeast(0)
                 val count = safeBytes / 2
@@ -40,11 +46,30 @@ object WavPcmDecoder {
                     val hi = bytes[offset + i * 2 + 1].toInt()
                     out[i] = ((hi shl 8) or lo).toShort()
                 }
-                return out
+                return toEngineRate(out, sampleRate)
             }
             offset += chunkSize + (chunkSize and 1)
         }
         return null
+    }
+}
+
+/** Converts any file rate to the engine rate with smooth cubic interpolation, so 22 kHz music and 44 kHz effects mix. */
+internal fun toEngineRate(src: ShortArray, fileRate: Int): ShortArray {
+    val engine = SharedGameSoundSynth.SAMPLE_RATE
+    if (fileRate == engine || fileRate <= 0 || src.size < 4) return src
+    val step = fileRate.toDouble() / engine
+    val last = src.lastIndex
+    return ShortArray((src.size / step).toInt()) { i ->
+        val pos = i * step
+        val k = pos.toInt().coerceAtMost(last)
+        val t = pos - k
+        val a = src[(k - 1).coerceAtLeast(0)].toDouble()
+        val b = src[k].toDouble()
+        val c = src[(k + 1).coerceAtMost(last)].toDouble()
+        val d = src[(k + 2).coerceAtMost(last)].toDouble()
+        val v = b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+        v.toInt().coerceIn(-32768, 32767).toShort()
     }
 }
 
@@ -105,7 +130,18 @@ enum class FoleyEffect {
     MARBLE_STONE,
     SYNTH_HIT,
     CHIP_CLINK,
-    CARD_RIFFLE
+    CARD_RIFFLE,
+    SUGAR_POP,
+    SUGAR_SWAP,
+    SUGAR_LAND,
+    SUGAR_ROCKET,
+    SUGAR_BURST,
+    SUGAR_SPECIAL,
+    SUGAR_NO,
+    SUGAR_WIN;
+
+    /** Musical effects stay exactly in tune with the background music, so they skip the random pitch wobble. */
+    val inTune: Boolean get() = this == SUGAR_POP || this == SUGAR_SPECIAL || this == SUGAR_WIN
 }
 
 class StudioSoundBank(
@@ -129,7 +165,15 @@ class StudioSoundBank(
         FoleyEffect.MARBLE_STONE to listOf("carrom_coin_clack_01.wav", "carrom_coin_clack_02.wav", "carrom_coin_clack_03.wav", "go_stone_slate.wav"),
         FoleyEffect.SYNTH_HIT to listOf("air_hockey_puck_wall.wav", "brick_laser_ping.wav"),
         FoleyEffect.CHIP_CLINK to listOf("chip_stack_clink.wav"),
-        FoleyEffect.CARD_RIFFLE to listOf("card_shuffle_riffle.wav")
+        FoleyEffect.CARD_RIFFLE to listOf("card_shuffle_riffle.wav"),
+        FoleyEffect.SUGAR_POP to List(8) { "sugar_pop_${it + 1}.wav" },
+        FoleyEffect.SUGAR_SWAP to listOf("sugar_swap.wav"),
+        FoleyEffect.SUGAR_LAND to listOf("sugar_land.wav"),
+        FoleyEffect.SUGAR_ROCKET to listOf("sugar_rocket.wav"),
+        FoleyEffect.SUGAR_BURST to listOf("sugar_burst.wav"),
+        FoleyEffect.SUGAR_SPECIAL to listOf("sugar_special.wav"),
+        FoleyEffect.SUGAR_NO to listOf("sugar_no.wav"),
+        FoleyEffect.SUGAR_WIN to listOf("sugar_win.wav")
     )
 
     private val loadedVariantClips: Map<FoleyEffect, List<ShortArray>> by lazy {
@@ -156,6 +200,9 @@ class StudioSoundBank(
         FoleyEffect.PENCIL_SCRATCH -> SharedGameSoundSynth.synthesizePencilScratch()
         FoleyEffect.MARBLE_STONE, FoleyEffect.CHIP_CLINK -> SharedGameSoundSynth.synthesizeMarbleStone()
         FoleyEffect.SYNTH_HIT -> SharedGameSoundSynth.synthesizeSynthHit()
+        FoleyEffect.SUGAR_POP, FoleyEffect.SUGAR_SPECIAL, FoleyEffect.SUGAR_WIN -> SharedGameSoundSynth.synthesizeCandyCascade(2)
+        FoleyEffect.SUGAR_SWAP, FoleyEffect.SUGAR_LAND, FoleyEffect.SUGAR_NO -> SharedGameSoundSynth.synthesizeSoftTick()
+        FoleyEffect.SUGAR_ROCKET, FoleyEffect.SUGAR_BURST -> SharedGameSoundSynth.synthesizeBubblePop()
     }
 
     private var rng = 0x7F4A7C15L
@@ -181,10 +228,11 @@ class StudioSoundBank(
     fun buildVariedClip(effect: FoleyEffect, comboStreak: Int = 0): ShortArray {
         val variants = loadedVariantClips.getValue(effect)
         val pickIdx = if (variants.size > 1) {
-            if (effect == FoleyEffect.CANDY_CHIME) comboStreak.coerceIn(0, variants.lastIndex)
+            if (effect == FoleyEffect.CANDY_CHIME || effect == FoleyEffect.SUGAR_POP) comboStreak.coerceIn(0, variants.lastIndex)
             else (nextUnit() * variants.size).toInt().coerceIn(0, variants.lastIndex)
         } else 0
         val base = variants[pickIdx]
+        if (effect.inTune) return base
         val pitchJitter = 0.94 + nextUnit() * 0.12 // 0.94..1.06 (±6%)
         val gainJitter = 0.90 + nextUnit() * 0.20  // 0.90..1.10 (±10%)
         val semitoneBoost = if (comboStreak > 0) 2.0.pow(comboStreak.coerceIn(0, 14) / 12.0) else 1.0

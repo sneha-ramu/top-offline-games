@@ -621,7 +621,7 @@ fun RoyalKingdomCastleEngine(game: VaultGame, state: TopGamesUiState, store: Top
 private data class FarmPlot(val cropType: Int = 0, val growthPct: Float = 0f) // 0=Empty, 1=Wheat, 2=Corn, 3=Carrot
 
 @Composable
-fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+fun FarmTownEngine(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
     val haptic = LocalHapticFeedback.current
     val sessionKey = state.gameSessionKey
     val level = remember(sessionKey) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
@@ -663,7 +663,7 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
     fun checkGoal(newCoins: Int) {
         if (newCoins >= coinGoal && !won) {
             won = true
-            store.recordVaultWin(game, newCoins + ordersDone * 50, "Township Lv.$level Thriving! Earned £$newCoins!")
+            store.recordVaultWin(game, newCoins + ordersDone * 50, "Your town is growing! You earned $newCoins coins")
         }
     }
 
@@ -709,7 +709,7 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
             ordersDone++
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             store.playChipClink()
-            status = "🚂 Express Train Dispatched! +£110 Coins!"
+            status = "🚂 Express Train Dispatched! +110 Coins!"
             checkGoal(coins)
         } else if (wheat >= 2 || carrots >= 2) {
             if (carrots >= 2) carrots -= 2 else wheat -= 2
@@ -717,7 +717,7 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
             ordersDone++
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             store.playChipClink()
-            status = "🚁 Helicopter Delivery Complete! +£75 Coins!"
+            status = "🚁 Helicopter Delivery Complete! +75 Coins!"
             checkGoal(coins)
         } else {
             store.playError()
@@ -732,13 +732,13 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
     ) {
         VaultStatBar(
             listOf(
-                "COINS" to "£$coins/£$coinGoal",
+                "COINS" to "$coins/$coinGoal",
                 "BARN" to "🌾$wheat 🌽$corn 🥕$carrots",
                 "BAKERY" to "🍞$bread"
             )
         )
         B5TierProgress(
-            left = "🏡 Township Lv.$level (${diff.tier.label})",
+            left = "🏡 Level $level (${diff.tier.label})",
             right = "$ordersDone Orders Shipped",
             progress = (coins.toFloat() / coinGoal).coerceIn(0.05f, 1f)
         )

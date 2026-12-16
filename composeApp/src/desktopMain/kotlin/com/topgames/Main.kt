@@ -14,7 +14,6 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
-import com.topgames.core.GameCatalog500
 import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultScreen
 import com.topgames.core.VaultTab
@@ -29,7 +28,7 @@ fun main() = application {
 
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Top Offline Games — ${GameCatalog500.allGames.size} Ad-Free Games & Thinking Bot",
+        title = "Top Offline Games",
         icon = painterResource(Res.drawable.app_icon_vault),
         state = rememberWindowState(
             width = 1240.dp,
@@ -45,6 +44,7 @@ fun main() = application {
                 ev.key == Key.Escape -> {
                     if (st.currentScreen == VaultScreen.GAME ||
                         st.currentScreen == VaultScreen.SETTINGS ||
+                        st.currentScreen == VaultScreen.TROPHY_VAULT ||
                         st.currentScreen == VaultScreen.PAYWALL
                     ) {
                         store.openHome()
