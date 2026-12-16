@@ -350,7 +350,19 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_WORD_LADDER,
         PlayStoreExpansion1000.ID_KIDS_ANIMAL_PIANO,
         PlayStoreExpansion1000.ID_KIDS_SHAPE_SORTER,
-        PlayStoreExpansion1000.ID_KIDS_MEMORY_ZOO
+        PlayStoreExpansion1000.ID_KIDS_MEMORY_ZOO,
+        PlayStoreExpansion1000.ID_HITORI_SHADE,
+        PlayStoreExpansion1000.ID_NURIKABE_ISLANDS,
+        PlayStoreExpansion1000.ID_STAR_BATTLE,
+        PlayStoreExpansion1000.ID_TENTS_TREES,
+        PlayStoreExpansion1000.ID_AKARI_LIGHT_UP,
+        PlayStoreExpansion1000.ID_MASYU_PEARLS,
+        PlayStoreExpansion1000.ID_FINGER_SOCCER,
+        PlayStoreExpansion1000.ID_THUMB_WRESTLING,
+        PlayStoreExpansion1000.ID_SLAP_HANDS,
+        PlayStoreExpansion1000.ID_QUICK_DRAW,
+        PlayStoreExpansion1000.ID_MATH_TUG,
+        PlayStoreExpansion1000.ID_HOT_POTATO
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

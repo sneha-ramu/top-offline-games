@@ -19,5 +19,11 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "sumo_ring_clash_2p" to Rebuilt(SumoGuide, { _ -> drawSumoCover() }) { g, s, st -> SumoGame(g, s, st) },
     "party_tug_of_war" to Rebuilt(TugGuide, { _ -> drawTugCover() }) { g, s, st -> TugGame(g, s, st) },
     "table_tennis_rally" to Rebuilt(PongGuide, { _ -> drawPongCover() }) { g, s, st -> PongGame(g, s, st) },
-    "badminton_smash" to Rebuilt(BadmintonGuide, { _ -> drawBadmintonCover() }) { g, s, st -> BadmintonGame(g, s, st) }
+    "badminton_smash" to Rebuilt(BadmintonGuide, { _ -> drawBadmintonCover() }) { g, s, st -> BadmintonGame(g, s, st) },
+    "finger_soccer_2p" to Rebuilt(FootyGuide, { _ -> drawFootyCover() }) { g, s, st -> FootyGame(g, s, st) },
+    "thumb_wrestling_2p" to Rebuilt(ThumbGuide, { _ -> drawThumbCover() }) { g, s, st -> ThumbGame(g, s, st) },
+    "slap_hands_2p" to Rebuilt(SlapGuide, { _ -> drawSlapCover() }) { g, s, st -> SlapGame(g, s, st) },
+    "quick_draw_2p" to Rebuilt(NoonGuide, { _ -> drawNoonCover() }) { g, s, st -> NoonGame(g, s, st) },
+    "math_tug_2p" to Rebuilt(MathTugGuide, { _ -> drawMathTugCover() }) { g, s, st -> MathTugGame(g, s, st) },
+    "hot_potato_4p" to Rebuilt(PotatoGuide, { _ -> drawPotatoCover() }) { g, s, st -> PotatoGame(g, s, st) }
 )

@@ -65,6 +65,18 @@ object PlayStoreExpansion1000 {
     const val ID_KIDS_ANIMAL_PIANO = "kids_animal_piano"
     const val ID_KIDS_SHAPE_SORTER = "kids_shape_sorter"
     const val ID_KIDS_MEMORY_ZOO = "kids_memory_zoo"
+    const val ID_HITORI_SHADE = "hitori_shade"
+    const val ID_NURIKABE_ISLANDS = "nurikabe_islands"
+    const val ID_STAR_BATTLE = "star_battle"
+    const val ID_TENTS_TREES = "tents_trees"
+    const val ID_AKARI_LIGHT_UP = "akari_light_up"
+    const val ID_MASYU_PEARLS = "masyu_pearls"
+    const val ID_FINGER_SOCCER = "finger_soccer_2p"
+    const val ID_THUMB_WRESTLING = "thumb_wrestling_2p"
+    const val ID_SLAP_HANDS = "slap_hands_2p"
+    const val ID_QUICK_DRAW = "quick_draw_2p"
+    const val ID_MATH_TUG = "math_tug_2p"
+    const val ID_HOT_POTATO = "hot_potato_4p"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -738,6 +750,138 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Turn two cards over to find a matching pair of animals.",
                     "Play alone or with a friend: a pair earns another go."
+                )
+            ),
+            VaultGame(
+                id = ID_HITORI_SHADE, number = n++, title = "Shade Out",
+                subtitle = "Shade the repeats, keep the white joined",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "HITORI_SHADE", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Shade squares so no number repeats in a row or column.",
+                    "Shaded squares never touch side by side, and the white ones stay joined."
+                )
+            ),
+            VaultGame(
+                id = ID_NURIKABE_ISLANDS, number = n++, title = "Sea Islands",
+                subtitle = "Pour the sea, leave the islands",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "NURIKABE_ISLANDS", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Each number is an island of that many squares; the rest is sea.",
+                    "The sea is all joined, has no 2x2 pools, and islands never touch."
+                )
+            ),
+            VaultGame(
+                id = ID_STAR_BATTLE, number = n++, title = "Star Battle",
+                subtitle = "A star in every row, column and patch",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "STAR_BATTLE", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Place stars so every row, column and coloured patch has the same number.",
+                    "Stars never touch, not even at the corners."
+                )
+            ),
+            VaultGame(
+                id = ID_TENTS_TREES, number = n++, title = "Tents & Trees",
+                subtitle = "A tent beside every tree",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "TENTS_TREES", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Put one tent next to each tree, side by side.",
+                    "Tents never touch each other; the numbers count tents in each row and column."
+                )
+            ),
+            VaultGame(
+                id = ID_AKARI_LIGHT_UP, number = n++, title = "Light Up",
+                subtitle = "Light every tile, lamps never meet",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "AKARI_LIGHT_UP", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Place lamps that shine along rows and columns until every tile is lit.",
+                    "Lamps never shine on each other; numbers count the lamps beside them."
+                )
+            ),
+            VaultGame(
+                id = ID_MASYU_PEARLS, number = n++, title = "Pearl Loop",
+                subtitle = "Thread one loop through every pearl",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF0EA5E9, badge = "LOGIC",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "MASYU_PEARLS", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Draw one loop through the centres of squares that passes every pearl.",
+                    "Turn on black pearls and go straight on white ones, as the rules show."
+                )
+            ),
+            VaultGame(
+                id = ID_FINGER_SOCCER, number = n++, title = "Finger Football",
+                subtitle = "Flick the caps, score on the table",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "FINGER_SOCCER", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Pull back a cap and let go to flick it at the ball.",
+                    "First to the goal target wins; play the computer or a friend."
+                )
+            ),
+            VaultGame(
+                id = ID_THUMB_WRESTLING, number = n++, title = "Thumb War",
+                subtitle = "Dodge, pin and count to three",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "THUMB_WRESTLING", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold and slide your thumb, let go to pin.",
+                    "Hold the other thumb down for a count of three to win the bout."
+                )
+            ),
+            VaultGame(
+                id = ID_SLAP_HANDS, number = n++, title = "Hand Slap",
+                subtitle = "Slap, fake, dodge: quickest hands win",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "SLAP_HANDS", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "The slapper tries to slap; the other lifts away in time.",
+                    "Fakes are allowed, but flinch at a fake and you lose the point."
+                )
+            ),
+            VaultGame(
+                id = ID_QUICK_DRAW, number = n++, title = "Quick Draw",
+                subtitle = "Wait for the bell, then draw first",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "QUICK_DRAW", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Wait for the bell, then tap as fast as you can.",
+                    "Draw before the bell and you lose the round."
+                )
+            ),
+            VaultGame(
+                id = ID_MATH_TUG, number = n++, title = "Maths Tug",
+                subtitle = "Quick sums pull the rope your way",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "MATH_TUG", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Answer sums quickly to pull the rope.",
+                    "Pull the other team into the pool to win."
+                )
+            ),
+            VaultGame(
+                id = ID_HOT_POTATO, number = n++, title = "Hot Potato",
+                subtitle = "Pass the fizzing bomb before it pops",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF43F5E, badge = "2P",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "HOT_POTATO", isTwoPlayer = true, isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap to throw the bomb to another player.",
+                    "Whoever holds it when it pops loses the round."
                 )
             ),
             VaultGame(

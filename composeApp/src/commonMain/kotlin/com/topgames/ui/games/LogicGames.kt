@@ -26,4 +26,10 @@ internal val LogicGames: Map<String, Rebuilt> = mapOf(
     "killer_sudoku" to Rebuilt(KillerGuide, KillerCover) { g, s, st -> KillerGame(g, s, st) },
     "futoshiki" to Rebuilt(FutoGuide, FutoCover) { g, s, st -> FutoGame(g, s, st) },
     "skyscrapers" to Rebuilt(SkylineGuide, SkylineCover) { g, s, st -> SkylineGame(g, s, st) },
+    "hitori_shade" to Rebuilt(ShadeOutGuide, ShadeOutCover) { g, s, st -> ShadeOutGame(g, s, st) },
+    "nurikabe_islands" to Rebuilt(SeaIslandsGuide, SeaIslandsCover) { g, s, st -> SeaIslandsGame(g, s, st) },
+    "star_battle" to Rebuilt(StarBattleGuide, StarBattleCover) { g, s, st -> StarBattleGame(g, s, st) },
+    "tents_trees" to Rebuilt(TentsTreesGuide, TentsTreesCover) { g, s, st -> TentsTreesGame(g, s, st) },
+    "akari_light_up" to Rebuilt(LightUpGuide, LightUpCover) { g, s, st -> LightUpGame(g, s, st) },
+    "masyu_pearls" to Rebuilt(PearlLoopGuide, PearlLoopCover) { g, s, st -> PearlLoopGame(g, s, st) },
 )
