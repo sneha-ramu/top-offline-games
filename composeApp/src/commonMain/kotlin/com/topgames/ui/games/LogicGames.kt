@@ -8,4 +8,10 @@ internal val LogicGames: Map<String, Rebuilt> = mapOf(
     "nonogram_picross" to Rebuilt(NonogramGuide, NonogramCover) { g, s, st -> NonogramGame(g, s, st) },
     "color_flow" to Rebuilt(ColourFlowGuide, ColourFlowCover) { g, s, st -> ColourFlowGame(g, s, st) },
     "crown_queens" to Rebuilt(CrownQueensGuide, CrownQueensCover) { g, s, st -> CrownQueensGame(g, s, st) },
+    "calcudoku_math_grid" to Rebuilt(MathCagesGuide, MathCagesCover) { g, s, st -> MathCagesGame(g, s, st) },
+    "kakuro_sums" to Rebuilt(SumCrossGuide, SumCrossCover) { g, s, st -> SumCrossGame(g, s, st) },
+    "sun_moon_binary" to Rebuilt(SunMoonGuide, SunMoonCover) { g, s, st -> SunMoonGame(g, s, st) },
+    "path_zip" to Rebuilt(NumberPathGuide, NumberPathCover) { g, s, st -> NumberPathGame(g, s, st) },
+    "slitherlink_loop" to Rebuilt(LoopLineGuide, LoopLineCover) { g, s, st -> LoopLineGame(g, s, st) },
+    "island_bridges_hashi" to Rebuilt(IslandBridgesGuide, IslandBridgesCover) { g, s, st -> IslandBridgesGame(g, s, st) },
 )

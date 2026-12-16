@@ -231,7 +231,7 @@ internal fun RoundTool(t: PuzzleTool) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun NumberPad(modifier: Modifier, n: Int, perRow: Int, keyHeight: Dp, left: (Int) -> Int, held: Int?, pencil: Boolean, ready: Boolean, name: (Int) -> String, onHold: (Int) -> Unit, onTap: (Int) -> Unit, face: DrawScope.(v: Int, at: Offset, size: Float, alpha: Float) -> Unit) {
+internal fun NumberPad(modifier: Modifier, n: Int, perRow: Int, keyHeight: Dp, left: (Int) -> Int, held: Int?, pencil: Boolean, ready: Boolean, name: (Int) -> String, onHold: (Int) -> Unit, onTap: (Int) -> Unit, counts: Boolean = true, face: DrawScope.(v: Int, at: Offset, size: Float, alpha: Float) -> Unit) {
     val ink = rememberPuzzleInk()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         (1..n).chunked(perRow).forEach { row ->
@@ -240,12 +240,13 @@ internal fun NumberPad(modifier: Modifier, n: Int, perRow: Int, keyHeight: Dp, l
                     val touch = remember { MutableInteractionSource() }; val more = left(v); val on = held == v; val up by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .5f, stiffness = 500f)); val pen by animateFloatAsState(if (pencil) 1f else 0f, tween(180))
                     val cream = Look.Cream; val deep = Look.CreamDeep; val soft = Look.InkSoft; val edge = lerp(Look.CreamDeep, Look.Ink, if (Look.dark) .10f else .16f); val leaf = Look.Leaf; val words = Look.Ink
                     Canvas(Modifier.weight(1f).height(keyHeight).pressSink(touch).combinedClickable(touch, null, enabled = ready, onLongClickLabel = "Keep in hand", onLongClick = { onHold(v) }) { onTap(v) }
-                        .semantics { contentDescription = "${name(v)}, ${if (more > 0) "$more left" else "all placed"}${if (on) ", in hand" else ""}" }) {
-                        val r = CornerRadius(minOf(size.width, size.height) * .28f); val rest = more <= 0; val lift = up * size.height * .06f; val foot = 3.dp.toPx()
+                        .semantics { contentDescription = "${name(v)}${if (!counts) "" else if (more > 0) ", $more left" else ", all placed"}${if (on) ", in hand" else ""}" }) {
+                        val r = CornerRadius(minOf(size.width, size.height) * .28f); val rest = counts && more <= 0; val lift = up * size.height * .06f; val foot = 3.dp.toPx()
                         drawRoundRect(Color.Black.copy(alpha = .16f), Offset(0f, foot * 1.1f), size, r)
                         drawRoundRect(if (on) Color(0xFFD9962B) else edge, Offset(0f, -lift), size, r)
                         drawRoundRect(if (on) Look.Honey else lerp(cream, deep, if (rest) .6f else 0f), Offset(0f, -lift), Size(size.width, size.height - foot), r)
                         val a = if (rest && !on) .38f else 1f; val h = size.height - foot
+                        if (!counts) { face(v, Offset(size.width / 2, h * .50f - lift), minOf(size.width * .86f, h * .66f) * (1f - .24f * pen), a); if (pen > .01f) drawLine(Color(0xFF5B8FD6).copy(alpha = pen), Offset(size.width * .30f, h * .84f - lift), Offset(size.width * .70f, h * .84f - lift), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round); return@Canvas }
                         face(v, Offset(size.width / 2, h * .40f - lift), minOf(size.width * .86f, h * .62f) * (1f - .24f * pen), a)
                         if (pen > .01f) drawLine(Color(0xFF5B8FD6).copy(alpha = pen), Offset(size.width * .30f, h * .70f - lift), Offset(size.width * .70f, h * .70f - lift), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
                         val foot2 = Offset(size.width / 2, h * .84f - lift); val small = minOf(13.dp.toPx(), h * .26f)
