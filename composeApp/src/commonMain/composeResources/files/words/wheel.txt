@@ -1,0 +1,22 @@
+# Letter Wheel base words, written by hand: common words whose letters make many smaller words.
+#6
+bridge carpet castle charge crates crease create dancer danger daring
+dealer desire detail dinner easter enters entire fasten faster finder
+flower forest foster garden hearts heater hinted honest hornet hunter
+insect insert island lament latest leader lesson linear listen mantle
+marine master meteor nested office orange orders others palace parade
+parent pastel pastor pirate places planet plates player poster prints
+raised rattle reader reason remain rental repeat retain rotate scored
+season secret senior silent silver sister slider spider sprint stable
+stared stolen stores stream string stripe tables tailor talent teapot
+tender thread tinsel toasts travel treats wander warden winner winter
+wonder writes
+#7
+curtain dancers dealers dentist desktop dinners dragons earnest easiest entries
+feather flowers freight gardens hamster hearing heaters hostile inserts islands
+kitchen lantern leaders leather marines monster orchard painted painter parents
+partner pastels pattern pirates planets plaster platter players potters printer
+rattles readers reading reasons relates reports resting roaster rotates sailing
+sardine saunter scatter sealing seating shatter slander slender spatter stained
+station steamer stencil strange streams sweater teacher tenders thinker thunder
+toaster torment trailer trainer

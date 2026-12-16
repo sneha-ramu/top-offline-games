@@ -1,0 +1,762 @@
+# Word Links puzzles, written by hand. A blank line between puzzles; four groups each, easiest first.
+# Each group: name: WORD, WORD, WORD, WORD. Puzzles get a little trickier as the file goes on.
+
+Pets: dog, cat, hamster, rabbit
+Weather: rain, snow, hail, fog
+Kitchen tools: whisk, ladle, grater, peeler
+___ball: foot, hand, base, net
+
+Colours: red, blue, green, yellow
+Fruits: apple, pear, plum, cherry
+Shapes: circle, square, triangle, oval
+Things with keys: piano, door, keyboard, map
+
+Farm animals: cow, pig, sheep, goat
+Vegetables: carrot, potato, onion, pea
+Clothes: shirt, sock, scarf, coat
+Sea creatures: whale, crab, shark, octopus
+
+Body parts: arm, leg, nose, ear
+Drinks: tea, coffee, juice, milk
+Furniture: chair, table, sofa, bed
+Birds: robin, owl, eagle, crow
+
+Seasons: spring, summer, autumn, winter
+Planets: mars, venus, earth, saturn
+Insects: ant, bee, beetle, moth
+Musical instruments: drum, flute, violin, harp
+
+Breakfast foods: toast, cereal, egg, porridge
+Things in a pencil case: pen, ruler, eraser, sharpener
+Jungle animals: tiger, monkey, parrot, gorilla
+Things that are cold: ice, snowman, fridge, frost
+
+Things in a garden: shed, lawn, pond, hedge
+Shoes: boot, sandal, slipper, trainer
+Desserts: cake, pudding, trifle, tart
+Ways to travel: bus, train, plane, ferry
+
+Flowers: rose, tulip, daisy, lily
+Tools: hammer, saw, drill, spanner
+Sports: tennis, golf, rugby, hockey
+Things in the sky: cloud, moon, star, kite
+
+In the kitchen: oven, sink, cupboard, kettle
+Bathroom things: towel, soap, bath, mirror
+Things that are round: ball, coin, wheel, plate
+Baby animals: puppy, kitten, lamb, calf
+
+Units of time: second, minute, hour, week
+Breads: bagel, roll, baguette, loaf
+Things you wear on your head: hat, cap, helmet, crown
+Big cats: lion, leopard, cheetah, jaguar
+
+Cutlery: knife, fork, spoon, chopstick
+Things at a beach: sand, shell, wave, towel
+Trees: oak, pine, birch, maple
+Feelings: happy, sad, angry, scared
+
+Rooms: kitchen, bedroom, hall, attic
+Pizza toppings: cheese, ham, mushroom, olive
+Things that fly: bird, plane, bat, balloon
+Jewellery: ring, necklace, bracelet, earring
+
+Shades of blue: navy, sky, royal, teal
+Card games: snap, poker, rummy, bridge
+Nuts: almond, walnut, cashew, peanut
+Things with wings: angel, dragon, butterfly, aeroplane
+
+Snakes: cobra, python, viper, adder
+Herbs: basil, mint, parsley, thyme
+Dances: waltz, tango, salsa, ballet
+Things with stripes: zebra, tiger, barcode, flag
+
+Things with a shell: snail, turtle, egg, nut
+Hot drinks: cocoa, tea, coffee, cider
+Measurements: metre, litre, gram, mile
+Things in a castle: tower, moat, dungeon, drawbridge
+
+Cheeses: cheddar, brie, feta, gouda
+Pasta: penne, spaghetti, ravioli, lasagne
+Things you can blow: bubble, whistle, kiss, candle
+Fish: cod, salmon, trout, tuna
+
+Cooking words: bake, boil, fry, roast
+Things that are sticky: glue, honey, tape, syrup
+Things in a classroom: desk, board, globe, chalk
+Things that ring: bell, phone, alarm, doorbell
+
+Shades of red: scarlet, crimson, ruby, cherry
+Things at a circus: clown, juggler, tent, acrobat
+Things with a tail: kite, comet, mouse, monkey
+Sandwich fillings: tuna, egg, cheese, ham
+
+Things that are soft: pillow, cushion, feather, cotton
+Things on a farm: barn, tractor, field, gate
+Bugs that buzz: fly, wasp, bee, mosquito
+Gems: diamond, emerald, sapphire, pearl
+
+Things on a face: eye, nose, mouth, chin
+Things in a toolbox: nail, screw, bolt, wrench
+Stormy weather: thunder, lightning, gale, storm
+Things you read: book, comic, magazine, letter
+
+Things at a party: balloon, cake, present, game
+Toys: doll, yo-yo, teddy, puzzle
+Sounds a dog makes: bark, woof, growl, howl
+Things that are hot: sun, fire, oven, chilli
+
+Mountain words: peak, summit, slope, ridge
+Things in the sea: wave, tide, current, reef
+Fairy tale people: prince, witch, giant, queen
+Shades of green: lime, olive, mint, emerald
+
+Things that tick: clock, watch, timer, metronome
+Garden birds: sparrow, finch, wren, thrush
+Kinds of hat: beret, bowler, beanie, bonnet
+Snacks: crisps, popcorn, pretzel, biscuit
+
+Things you can climb: tree, ladder, mountain, stairs
+Bread spreads: butter, jam, honey, marmalade
+Things in space: planet, comet, galaxy, rocket
+Rainbow colours: orange, indigo, violet, green
+
+Things at a wedding: bride, cake, ring, veil
+Shades of yellow: lemon, gold, mustard, butter
+Kitchen appliances: toaster, blender, microwave, dishwasher
+Water sports: rowing, sailing, surfing, diving
+
+Things that are sharp: knife, needle, thorn, tooth
+Things in a wallet: card, coin, note, receipt
+Pond life: frog, newt, duck, tadpole
+Ice cream flavours: vanilla, chocolate, strawberry, toffee
+
+Words before "box": post, letter, lunch, tool
+Words before "fly": butter, dragon, house, fire
+Things that bounce: ball, kangaroo, spring, trampoline
+Cereal grains: wheat, oat, barley, rice
+
+Things in a hospital: nurse, doctor, bed, bandage
+Things that glow: lamp, firefly, candle, ember
+Ways to cook an egg: poach, scramble, fry, boil
+Sounds a cat makes: purr, meow, hiss, yowl
+
+___ cake: cup, pan, cheese, fish
+___ fish: gold, star, sword, cat
+___ house: green, light, tree, dog
+___ man: snow, post, fire, police
+
+Things with a crust: pie, bread, pizza, earth
+Mammals of the sea: dolphin, seal, walrus, whale
+Things that melt: ice, butter, wax, chocolate
+Board games: chess, draughts, ludo, scrabble
+
+Things you can catch: ball, cold, fish, breath
+Things with buttons: shirt, remote, coat, lift
+Crawling creatures: worm, slug, caterpillar, centipede
+Things that are bright: sun, torch, star, diamond
+
+Ocean words: sea, tide, bay, cove
+Pies: apple, pork, cottage, mince
+Things in a cinema: screen, seat, popcorn, ticket
+Ways to say hello: hi, hey, hiya, howdy
+
+Kinds of tree fruit: apricot, peach, fig, date
+Kinds of boat: canoe, yacht, raft, barge
+Things on a bike: bell, pedal, chain, saddle
+Shades of purple: lilac, plum, violet, lavender
+
+Kinds of shoe fastening: lace, buckle, strap, zip
+Things in an office: stapler, printer, desk, folder
+Rodents: rat, mouse, squirrel, beaver
+Things that are white: snow, milk, cloud, chalk
+
+Things you plant: seed, bulb, tree, flower
+Football words: goal, pitch, kick, referee
+Things you can fold: paper, towel, arms, map
+Woodland animals: fox, badger, deer, hedgehog
+
+Things at the seaside: pier, donkey, deckchair, lighthouse
+Breakfast drinks: orange juice, tea, coffee, smoothie
+Things that are long: snake, river, train, giraffe
+Fire words: flame, spark, smoke, ash
+
+Things in a park: swing, slide, bench, fountain
+Kinds of cake: sponge, carrot, fruit, chocolate
+Things with legs: table, chair, spider, stool
+Bakery things: bun, scone, croissant, muffin
+
+Things in a supermarket: trolley, basket, till, aisle
+Things that are noisy: drum, siren, thunder, alarm
+Ways to move: run, hop, skip, crawl
+Things at a zoo: keeper, cage, penguin, elephant
+
+Sounds like letters: bee, sea, tea, why
+Things with needles: pine, cactus, hedgehog, compass
+Things you can pour: milk, rain, gravy, concrete
+Metals: gold, silver, iron, copper
+
+___ room: bath, bed, class, mush
+Things in a bathroom cabinet: plaster, toothpaste, razor, comb
+Things you can draw: picture, curtain, breath, sword
+Spices: pepper, cumin, ginger, nutmeg
+
+Words before "light": moon, sun, torch, flash
+Things in a pack of cards: king, queen, jack, ace
+Hairstyles: bob, plait, bun, fringe
+Things with a trunk: elephant, car, tree, suitcase
+
+Ways to laugh: giggle, chuckle, snort, cackle
+Kinds of bean: kidney, runner, baked, broad
+Things that open: door, book, eye, umbrella
+Fabric: wool, silk, cotton, denim
+
+Words after "rain": bow, coat, drop, forest
+Things a chef uses: apron, oven, pan, recipe
+Shades of brown: tan, beige, chocolate, coffee
+Sea birds: gull, puffin, gannet, albatross
+
+Words before "bag": hand, sand, tea, sleeping
+Words before "brush": tooth, hair, paint, nail
+Animals with horns: rhino, goat, bull, ram
+Things that spin: top, wheel, globe, fan
+
+Things that are frozen: ice, iceberg, glacier, lolly
+Things with pages: book, diary, atlas, notebook
+Kinds of soup: tomato, chicken, lentil, onion
+Things that have a face: clock, cliff, coin, card
+
+Ways to say goodbye: bye, cheerio, farewell, ciao
+Things with petals: rose, daisy, sunflower, poppy
+Things that crack: egg, whip, knuckle, joke
+Things in a pocket: key, coin, tissue, phone
+
+Things that are yellow: banana, lemon, canary, sun
+Things that are orange: carrot, pumpkin, tangerine, goldfish
+Things that are green: frog, grass, lime, emerald
+Things that are pink: flamingo, piglet, candyfloss, blossom
+
+Words after "star": fish, light, dust, ship
+Words after "sun": flower, burn, glasses, shine
+Words after "moon": beam, walk, stone, shot
+Words after "sea": side, shell, weed, horse
+
+Words before "ache": head, tooth, back, stomach
+Words before "ring": ear, key, boxing, wedding
+Things that wobble: jelly, table, spinning top, unicycle
+Animals that live in a burrow: rabbit, mole, badger, meerkat
+
+Things that are blue: sky, sea, sapphire, bluebird
+Ways to sleep: nap, doze, snooze, kip
+Things that can be filled: glass, tooth, form, bath
+Bones: skull, rib, spine, femur
+
+Things in a picnic: blanket, basket, flask, sandwich
+Cake words: icing, sponge, layer, candle
+Things on a ship: deck, mast, anchor, sail
+Things in a stable: horse, saddle, hay, bridle
+
+Words after "fire": work, place, wood, alarm
+Words after "water": fall, melon, proof, colour
+Words after "snow": flake, ball, drop, man
+Words after "butter": fly, cup, milk, scotch
+
+Words before "cake": pan, cup, carrot, cheese
+Words before "pie": apple, pork, magpie, mud
+Things with teeth: comb, saw, zip, shark
+Things that are square: chessboard, napkin, stamp, tile
+
+Dog breeds: poodle, beagle, boxer, collie
+Things that are wet: rain, puddle, sea, paint
+Things that leap: frog, salmon, deer, kangaroo
+Things that are smooth: silk, glass, marble, butter
+
+Things in a fruit bowl: banana, grape, orange, kiwi
+Things that are spotty: leopard, ladybird, dice, dalmatian
+Kinds of race: relay, sprint, marathon, egg and spoon
+Things you can break: record, promise, news, glass
+
+Words before "line": coast, dead, head, finish
+Words before "port": air, pass, sea, sup
+Things in a nest: egg, twig, feather, chick
+Rivers: thames, nile, amazon, severn
+
+Sounds a bird makes: tweet, chirp, hoot, coo
+Things you can hold: breath, hand, door, party
+Kinds of bread roll: bap, bun, cob, barm
+Winter clothes: glove, mitten, beanie, scarf
+
+Hidden animals: scatter, gallant, bratty, cowboy
+Words with a double O: balloon, spoon, moon, boot
+Musical words: note, tune, chord, beat
+Weather words: drizzle, breeze, mist, sleet
+
+Things that go up and down: lift, yo-yo, seesaw, tide
+Things that can be hot or cold: tap, drink, bath, shower
+Things with a ring: phone, planet, bell, boxer
+Things that are wooden: spoon, fence, oar, crate
+
+Things a king has: crown, throne, sceptre, castle
+Things a pirate has: parrot, eyepatch, cutlass, map
+Things a wizard has: wand, cloak, hat, spellbook
+Things a knight has: armour, horse, sword, shield
+
+Organs: lung, heart, liver, kidney
+Body parts with three letters: hip, lip, gum, jaw
+Words before "nail": finger, toe, thumb, hang
+Things that are hollow: drum, pipe, straw, tube
+
+Fish and chip shop things: chips, vinegar, batter, mushy peas
+Things with lids: jar, box, pot, eye
+Things you can carve: pumpkin, turkey, wood, stone
+Things that hang: picture, curtain, bat, washing
+
+Things in a bakery window: cake, bun, tart, loaf
+Ways to cut: chop, slice, dice, carve
+Things that are stretchy: elastic, rubber band, chewing gum, spring
+Kinds of whale: blue, humpback, orca, sperm
+
+Shapes with corners: square, triangle, pentagon, rectangle
+Things that are dotted: domino, ladybird, dice, polka
+Things that come in bunches: grape, banana, flower, key
+Things in the night sky: comet, moon, owl, bat
+
+Kinds of pen: biro, quill, felt tip, fountain
+Things you can play: game, piano, joke, part
+Silent first letters: knee, wrist, gnome, honest
+Things that sting: bee, nettle, wasp, jellyfish
+
+Things that roll: ball, dice, marble, wheel
+Bread shapes: loaf, bloomer, cob, plait
+Things made of glass: window, bottle, mirror, lens
+Things that are golden: sunset, retriever, syrup, eagle
+
+Kinds of cheese with holes: swiss, emmental, jarlsberg, gruyere
+Things that grow: hair, tree, baby, beard
+Things with a handle: cup, door, bag, pan
+Things that are shiny: coin, mirror, star, armour
+
+Things you can wave: flag, hand, wand, goodbye
+Countries in Europe: france, spain, italy, greece
+Capital cities: paris, rome, madrid, athens
+Things that are Italian: pizza, pasta, gelato, opera
+
+Words before "stone": cobble, step, mile, kidney
+Words before "ball": snow, eye, meat, odd
+Things with seeds: apple, melon, pepper, sunflower
+Things with roots: tree, tooth, hair, carrot
+
+Things that are full of holes: sieve, sponge, net, colander
+Things you can ride: horse, bike, wave, bus
+Things that are golden in a story: goose, egg, ticket, fleece
+Things in a fireplace: log, coal, ash, grate
+
+Things that fall: rain, leaf, snow, night
+Things that rise: balloon, bread, tide, smoke
+Things that blow: wind, whistle, trumpet, bubble
+Things that shine: sun, star, torch, shoe
+
+Things you sit on: chair, stool, bench, saddle
+Things you lie on: bed, sofa, hammock, beach
+Things you stand on: stage, ladder, scale, platform
+Things you lean on: wall, crutch, rail, friend
+
+Card suits: hearts, clubs, spades, diamonds
+Chess pieces: rook, bishop, knight, pawn
+Things on a dartboard: bull, treble, double, wire
+Snooker colours: pink, black, brown, blue
+
+Things that are rough: sandpaper, bark, gravel, stubble
+Things that are fluffy: cloud, kitten, cotton wool, chick
+Things that are slimy: slug, snail, frogspawn, seaweed
+Things that are crunchy: crisp, apple, toast, cereal
+
+Words before "berry": straw, blue, rasp, goose
+Words before "nut": pea, wal, coco, chest
+Words before "corn": pop, sweet, uni, pepper
+Words before "apple": pine, crab, toffee, big
+
+Things that have a bark: tree, dog, seal, fox
+Things that have a mouth: river, cave, jar, tunnel
+Things that have a neck: bottle, guitar, giraffe, shirt
+Things that have an eye: needle, storm, potato, hurricane
+
+Things that are salty: crisps, sea, bacon, pretzel
+Things that are sweet: sugar, honey, candy, jam
+Things that are sour: lemon, vinegar, lime, rhubarb
+Things that are bitter: coffee, kale, grapefruit, cocoa
+
+Words before "boat": sail, row, life, speed
+Words before "board": skate, key, snow, card
+Things you can kick: ball, habit, bucket, door
+Kinds of sausage: chorizo, salami, frankfurter, saveloy
+
+Things that have keys but no locks: piano, keyboard, map, typewriter
+Things that run but never walk: river, nose, engine, tap
+Things that have hands: clock, person, monkey, watch
+Things that have legs but cannot walk: table, chair, stool, bed
+
+Ways to be quiet: hush, shush, whisper, mime
+Things that are tall: giraffe, tower, tree, ladder
+Things that are tiny: ant, atom, crumb, seed
+Things that are wide: river, road, ocean, smile
+
+Kinds of tea: green, mint, earl grey, camomile
+Kinds of pepper: black, bell, chilli, white
+Kinds of onion: spring, red, pickled, shallot
+Kinds of potato: jacket, mash, chip, roast
+
+Words before "worm": book, earth, silk, glow
+Words before "case": brief, suit, pillow, stair
+Words before "paper": news, sand, wall, tissue
+Words before "print": foot, finger, blue, paw
+
+Animals that hop: rabbit, frog, kangaroo, flea
+Animals that swim: fish, seal, otter, dolphin
+Animals that slither: snake, eel, worm, slug
+Animals that soar: eagle, hawk, kite, condor
+
+Things in a hive: honey, bee, wax, queen
+Things in a library: book, shelf, librarian, card
+Things in a pond: lily, frog, reed, newt
+Things in a desert: sand, cactus, camel, dune
+
+Things that can be broken but never held: promise, silence, record, heart
+Things you can grow: beard, garden, plant, family
+Things you can bake: bread, cake, potato, biscuit
+Things you can paint: wall, nail, picture, face
+
+Words after "pop": corn, star, gun, quiz
+Words after "cup": cake, board, tie, holder
+Words after "hand": bag, shake, stand, writing
+Words after "foot": ball, print, step, path
+
+Shades of grey: silver, slate, ash, charcoal
+Shades of white: ivory, cream, pearl, snow
+Things made of wool: jumper, scarf, blanket, sock
+Things made of paper: book, kite, envelope, newspaper
+
+Ways to say yes: yeah, sure, okay, yep
+Ways to say no: nope, nah, never, nay
+Ways to say big: huge, giant, vast, massive
+Ways to say small: tiny, little, mini, wee
+
+Things a baby has: rattle, nappy, dummy, bib
+Things a teacher has: chalk, register, marker, desk
+Things a farmer has: tractor, barn, cow, field
+Things a doctor has: stethoscope, thermometer, bandage, clipboard
+
+Fast animals: cheetah, falcon, hare, horse
+Slow animals: snail, sloth, tortoise, slug
+Noisy animals: parrot, donkey, rooster, howler monkey
+Sleepy animals: dormouse, koala, cat, bat
+
+Things that are wet: puddle, ocean, tear, dew
+Things that are dry: desert, toast, bone, sand
+Things that are loud: thunder, drum, horn, siren
+Things that are quiet: library, mouse, whisper, snowfall
+
+Things that are heavy: elephant, anvil, boulder, piano
+Things that are light: feather, bubble, cloud, leaf
+Things that are dark: night, cave, shadow, coal
+Things that are bright: sun, diamond, neon, star
+
+Words before "cut": hair, short, paper, clean
+Words before "fall": water, rain, snow, night
+Words before "bird": black, blue, jail, early
+Words before "storm": thunder, fire, brain, sand
+
+Things on a keyboard: key, space, shift, enter
+Things on a phone: screen, button, camera, app
+Things on a clock: hand, face, number, chime
+Things on a door: knob, hinge, knocker, lock
+
+Words for a young animal: cub, foal, kid, chick
+Group names: flock, herd, swarm, pack
+Words that mean friend: pal, mate, chum, buddy
+Words that mean house: home, abode, dwelling, residence
+
+Things that are crispy: bacon, chip, wafer, leaf
+Things that bend: straw, knee, river, rubber
+Things that sink: stone, anchor, ship, coin
+Things that float: boat, duck, cork, raft
+
+Words that rhyme with cat: hat, bat, mat, rat
+Words that rhyme with dog: frog, log, fog, jog
+Words that rhyme with bee: tree, knee, sea, key
+Words that rhyme with sun: bun, run, fun, gun
+
+Things that are triangular: pyramid, slice, sail, sandwich
+Things that are oval: egg, rugby ball, mirror, track
+Things that are spiral: shell, staircase, spring, galaxy
+Things that are curved: banana, rainbow, smile, moon
+
+Words after "black": board, bird, smith, berry
+Words after "green": house, grocer, light, finch
+Words after "white": wash, wine, water, noise
+Words after "red": head, wood, breast, currant
+
+Things with bells: church, bicycle, door, sleigh
+Things with strings: guitar, puppet, kite, harp
+Things with wheels: car, pram, skateboard, trolley
+Things with blades: knife, fan, propeller, skate
+
+Famous bears: paddington, pooh, baloo, rupert
+Kinds of fairy: tooth, sugar plum, flower, garden
+Fairy tale things: glass slipper, beanstalk, spindle, poison apple
+Fairy tale animals: wolf, frog, bear, goose
+
+Kinds of jam: strawberry, raspberry, apricot, plum
+Kinds of nut butter: peanut, almond, cashew, hazelnut
+Kinds of pie filling: apple, mince, cherry, steak
+Kinds of crisp flavour: salt, cheese, onion, vinegar
+
+Things that are hard: diamond, rock, steel, nut
+Things that are soft: pillow, marshmallow, kitten, moss
+Things that are sharp: tack, blade, claw, pin
+Things that are blunt: spoon, crayon, butter knife, pebble
+
+Words hiding "ear": early, pearl, beard, learn
+Words hiding "art": party, smart, cart, start
+Words hiding "own": town, gown, brown, frown
+Words hiding "ice": price, slice, nice, rice
+
+Toy animals: teddy, rocking horse, rubber duck, toy soldier
+Garden tools: rake, hoe, spade, trowel
+Kitchen jobs: wash, dry, chop, stir
+Cleaning tools: mop, broom, duster, sponge
+
+Things at a fair: carousel, dodgem, candyfloss, coconut shy
+Things at a station: platform, ticket, timetable, guard
+Things at an airport: runway, gate, passport, luggage
+Things at a farm shop: eggs, honey, cheese, apples
+
+Breakfast in bed: tray, toast, tea, newspaper
+Words before "coat": rain, over, waist, top
+Kinds of bird of prey: owl, hawk, falcon, buzzard
+Things on a castle wall: turret, battlement, flag, archer
+
+Words with "sh": shell, fish, ship, wish
+Words with "ch": chin, chop, much, lunch
+Words with "th": thumb, bath, think, moth
+Words with "ph": phone, graph, photo, dolphin
+
+Things you can toast: bread, marshmallow, crumpet, friend
+Things that pop: balloon, cork, bubble, corn
+Things that snap: twig, crocodile, camera, finger
+Things that buzz: bee, phone, alarm, doorbell
+
+Planets: mercury, jupiter, neptune, uranus
+Gods of old: zeus, thor, odin, apollo
+Elements: oxygen, carbon, helium, neon
+Car parts: engine, bonnet, boot, bumper
+
+Things that are long and thin: pencil, worm, straw, noodle
+Things that are short and wide: stool, tub, barrel, drum
+Things that come in pairs: sock, shoe, glove, twin
+Things that come in dozens: egg, rose, bun, oyster
+
+Words before "time": bed, lunch, tea, play
+Words before "day": birth, sun, pay, may
+Words before "night": mid, fort, over, good
+Words before "end": week, dead, happy, book
+
+Ways to walk: stroll, march, wander, stride
+Ways to talk: chat, mutter, whisper, shout
+Ways to eat: nibble, munch, gobble, chew
+Ways to look: peek, glance, stare, peer
+
+Things on a camping trip: tent, torch, stove, sleeping bag
+Things in a lunchbox: sandwich, apple, yoghurt, crisps
+Things in a sewing box: needle, thread, thimble, button
+Things in a first aid kit: plaster, bandage, scissors, cream
+
+Things that are woolly: sheep, jumper, hat, mammoth
+Things that are prickly: hedgehog, cactus, holly, thistle
+Things that are feathery: bird, pillow, duster, quill
+Things that are scaly: fish, snake, dragon, lizard
+
+Words before "shop": work, bake, sweet, pet
+Words before "house": light, green, ware, dolls
+Words before "yard": back, grave, school, ship
+Words before "room": show, store, ball, cloak
+
+Kinds of tree: willow, ash, elm, cedar
+Kinds of fish: haddock, plaice, sole, mackerel
+Kinds of bird: starling, magpie, swallow, jay
+Kinds of dog: terrier, spaniel, labrador, husky
+
+Things that can be cast: spell, net, vote, shadow
+Things that can be drawn: bath, conclusion, card, curtain
+Things that can be served: tennis ball, dinner, drink, sentence
+Things that can be struck: match, bell, gold, deal
+
+Kinds of cloud: fluffy, storm, rain, thunder
+Kinds of wind: breeze, gale, gust, draught
+Kinds of rain: drizzle, shower, downpour, monsoon
+Kinds of snow: flurry, blizzard, slush, powder
+
+Words before "mail": e, air, black, chain
+Words before "pot": tea, flower, jack, chimney
+Words before "hole": key, button, rabbit, plug
+Words before "stick": chop, lip, drum, joy
+
+Things that need batteries: torch, remote, clock, toy
+Things that need water: plant, fish, bath, kettle
+Things that need wind: kite, sail, windmill, chime
+Things that need sun: solar panel, sunflower, tan, sundial
+
+Words that go with "tooth": paste, ache, fairy, pick
+Words that go with "hair": brush, cut, dryer, band
+Words that go with "nail": file, polish, clipper, varnish
+Words that go with "eye": brow, lash, lid, ball
+
+Musical words: rhythm, melody, harmony, tempo
+Dance words: twirl, leap, step, spin
+Art words: canvas, easel, palette, sketch
+Film words: camera, popcorn, trailer, reel
+
+Things you put on toast: butter, jam, beans, cheese
+Things you put on chips: salt, vinegar, ketchup, gravy
+Things you put in tea: milk, sugar, lemon, honey
+Things you put on a pizza: tomato, ham, pineapple, basil
+
+Things in a shoe: lace, sole, heel, tongue
+Things in a book: page, chapter, cover, spine
+Things in a clock: hand, cog, spring, pendulum
+Things in a tree: branch, leaf, trunk, nest
+
+Things that are full of air: balloon, tyre, lung, bubble
+Things that are full of water: ocean, bath, puddle, well
+Things that are full of sand: desert, beach, hourglass, sandpit
+Things that are full of stars: sky, galaxy, flag, film
+
+Things in a toy box: blocks, doll, ball, robot
+Things in a jewellery box: ring, brooch, pendant, locket
+Things in a toolbox: pliers, wrench, tape, level
+Things in a post box: letter, parcel, postcard, card
+
+Hidden numbers: often, tone, weight, canine
+Hidden colours: bread, scream, marigold, stand
+Hidden body parts: chair, shear, shine, ship
+Hidden fruit: update, plumber, figure, slime
+
+Things in a classroom: desk, board, ruler, globe
+Things in a garage: car, toolbox, ladder, paint tin
+Things in a bedroom: bed, wardrobe, pillow, lamp
+Things in a garden shed: mower, spade, hose, flowerpot
+
+Words after "blue": bell, print, berry, tit
+Words after "gold": fish, finch, mine, rush
+Words after "silver": ware, back, screen, smith
+Words after "pink": eye, slip, panther, lady
+
+Ways to cook an egg: boil, coddle, poach, scramble
+Ways to cook a potato: mash, roast, bake, chip
+Ways to cook meat: grill, stew, braise, barbecue
+Ways to cook fish: steam, batter, smoke, sear
+
+Animals with stripes: zebra, tiger, skunk, bee
+Animals with spots: leopard, cheetah, giraffe, ladybird
+Animals with shells: tortoise, snail, crab, armadillo
+Animals with pouches: kangaroo, koala, wombat, possum
+
+Things that are yellow in spring: daffodil, primrose, buttercup, chick
+Things you find in autumn: conker, acorn, leaf, pumpkin
+Things you find in winter: snowman, sledge, holly, frost
+Things you find in summer: ice cream, sandcastle, suncream, deckchair
+
+Words before "dog": hot, sheep, guide, under
+Words before "cat": wild, pole, copy, tom
+Words before "fish": gold, sword, jelly, star
+Words before "horse": sea, race, rocking, work
+
+Things a car has: bonnet, wiper, gearstick, tyre
+Things a bike has: pedal, spoke, chain, bell
+Things a train has: carriage, engine, whistle, buffer
+Things a plane has: wing, cockpit, tail, galley
+
+Ways to say hello: hi, hey, howdy, greetings
+Ways to say thanks: cheers, ta, thank you, much obliged
+Ways to say sorry: oops, pardon, apologies, my bad
+Ways to say well done: bravo, nice one, good job, hooray
+
+Things that are cheesy: pizza, film, grin, pun
+Things that are corny: joke, cob, field, flakes
+Things that are nutty: cake, professor, chocolate, squirrel
+Things that are fishy: pond, smell, story, finger
+
+Things you can catch: ball, cold, bus, wave
+Things you can miss: boat, target, friend, chance
+Things you can keep: diary, promise, score, pet
+Things you can share: cake, joke, secret, room
+
+Kinds of shoe: trainer, boot, sandal, clog
+Kinds of hat: cap, beret, bowler, helmet
+Kinds of coat: anorak, blazer, parka, mac
+Kinds of trousers: jeans, chinos, joggers, shorts
+
+Things that grow on trees: apple, leaf, conker, acorn
+Things that grow underground: carrot, potato, onion, beetroot
+Things that grow on a vine: grape, tomato, pumpkin, melon
+Things that grow in water: lily, reed, seaweed, algae
+
+Words before "work": home, house, team, art
+Words before "ship": friend, member, leader, champion
+Words before "hood": child, neighbour, brother, father
+Words before "dom": king, free, bore, wis
+
+Kinds of puzzle: jigsaw, crossword, riddle, maze
+Kinds of game: board, card, video, ball
+Kinds of party: birthday, tea, garden, fancy dress
+Kinds of show: talent, puppet, quiz, magic
+
+Things that go together with salt: pepper, vinegar, sea, rock
+Things that go with fish: chips, pie, finger, tank
+Things that go with bread: butter, jam, toast, crust
+Things that go with tea: cake, biscuit, scone, saucer
+
+Things that are hot: sun, chilli, oven, lava
+Things that are cold: ice, snow, fridge, penguin
+Things that are new: baby, penny, moon, year
+Things that are old: fossil, castle, antique, dinosaur
+
+Words after "back": pack, bone, fire, stroke
+Words after "under": ground, wear, water, dog
+Words after "over": coat, board, night, time
+Words after "out": side, door, fit, line
+
+Things in a recipe: flour, sugar, egg, butter
+Things in a salad: lettuce, cucumber, radish, tomato
+Things in a stew: carrot, beef, onion, stock
+Things in a smoothie: banana, berry, yoghurt, oats
+
+Things that fly: kite, plane, bird, bee
+Things that dig: mole, digger, spade, dog
+Things that swim: fish, duck, swan, whale
+Things that climb: monkey, ivy, gecko, mountaineer
+
+Words after "home": work, sick, made, town
+Words after "school": bag, friend, boy, yard
+Words after "night": mare, gown, fall, life
+Words after "head": line, band, lamp, master
+
+Words that come before "chair": arm, push, high, wheel
+Words that come before "bell": door, blue, bar, cow
+Words that come before "light": flash, sun, moon, lime
+Words that come before "fly": butter, dragon, house, horse
+
+Things you can wear on your head: cap, crown, helmet, tiara
+Things you can wear on your feet: sock, boot, flip-flop, slipper
+Things you can wear on your hands: glove, mitten, ring, watch
+Things you can wear round your neck: scarf, tie, necklace, collar
+
+Sounds animals make: moo, baa, oink, neigh
+Sounds a clock makes: tick, tock, chime, cuckoo
+Sounds water makes: drip, splash, gurgle, trickle
+Sounds a door makes: creak, slam, knock, click
+
+Things that are found at the seaside: pier, rock pool, donkey, deckchair
+Things found in a rock pool: crab, limpet, starfish, anemone
+Things found on a beach: sand, shell, pebble, driftwood
+Things found under the sea: coral, shark, wreck, octopus

@@ -1,0 +1,83 @@
+# Word Search themes, written by hand. One theme a line: Name: word, word, ... (common words, 3 to 10 letters).
+Fruit: apple, banana, cherry, grape, lemon, mango, melon, orange, peach, pear, plum, kiwi, lime, papaya, apricot, berry, fig, date, coconut, guava
+Vegetables: carrot, potato, onion, pea, bean, leek, cabbage, lettuce, turnip, radish, celery, spinach, pepper, garlic, marrow, parsnip, sprout, tomato, beetroot, kale
+Farm animals: cow, pig, sheep, goat, horse, hen, duck, goose, donkey, lamb, calf, foal, rooster, turkey, piglet, chick, llama, pony, bull, ram
+Pets: dog, cat, rabbit, hamster, parrot, goldfish, tortoise, mouse, kitten, puppy, budgie, gerbil, pony, lizard, snake, ferret
+Sea life: whale, shark, dolphin, octopus, crab, lobster, seal, squid, starfish, jellyfish, coral, oyster, shrimp, turtle, eel, clam, prawn, walrus, orca, cod
+Birds: robin, eagle, owl, sparrow, swan, crow, pigeon, parrot, penguin, puffin, heron, falcon, magpie, wren, finch, stork, gull, hawk, raven, thrush
+Insects: ant, bee, wasp, beetle, moth, butterfly, ladybird, cricket, fly, gnat, flea, termite, dragonfly, earwig, locust, mantis, hornet, aphid
+Colours: red, blue, green, yellow, orange, purple, pink, brown, black, white, grey, silver, gold, violet, indigo, maroon, navy, teal, cream, scarlet
+Weather: rain, snow, sun, wind, cloud, storm, thunder, fog, mist, hail, sleet, breeze, frost, drizzle, rainbow, gale, shower, lightning, sunshine, ice
+In the kitchen: kettle, toaster, oven, fridge, sink, spoon, fork, knife, plate, bowl, pan, whisk, ladle, grater, cupboard, mug, sieve, teapot, apron, tray
+Sports: football, tennis, golf, rugby, cricket, hockey, netball, boxing, rowing, cycling, skiing, swimming, judo, darts, snooker, archery, sailing, running
+Musical instruments: piano, guitar, violin, drum, flute, trumpet, harp, cello, oboe, tuba, banjo, organ, clarinet, cymbal, bugle, recorder, ukulele, horn
+Body parts: head, arm, leg, hand, foot, knee, elbow, finger, thumb, nose, ear, eye, mouth, chin, neck, shoulder, ankle, wrist, heel, tooth
+Clothes: shirt, skirt, dress, coat, jacket, scarf, glove, hat, sock, shoe, boot, jumper, vest, belt, tie, apron, cardigan, trousers, shorts, cap
+Space: planet, star, moon, comet, rocket, galaxy, orbit, astronaut, mars, venus, saturn, jupiter, meteor, telescope, alien, earth, sun, nebula
+At the beach: sand, shell, wave, towel, bucket, spade, pier, crab, seagull, sandcastle, sunhat, deckchair, ice cream, surf, tide, pebble, rockpool, boat
+Garden: flower, tree, grass, hedge, shed, pond, rose, tulip, daisy, spade, rake, hose, seed, soil, worm, bench, fence, lawn, bulb, weed
+Breakfast: toast, cereal, egg, bacon, porridge, juice, tea, coffee, jam, honey, muffin, pancake, yoghurt, croissant, butter, milk, sausage, bagel
+Desserts: cake, pie, tart, trifle, jelly, custard, pudding, sundae, brownie, crumble, mousse, cookie, biscuit, cupcake, sorbet, meringue, flapjack, waffle
+Jobs: doctor, nurse, teacher, farmer, baker, pilot, chef, dentist, builder, police, plumber, artist, singer, writer, vet, judge, driver, cleaner, actor, sailor
+Shapes: circle, square, triangle, oval, star, heart, diamond, cube, sphere, cone, pyramid, hexagon, octagon, rectangle, cylinder, crescent, arrow
+Transport: car, bus, train, plane, boat, bike, tram, taxi, lorry, van, ship, ferry, scooter, tractor, rocket, coach, yacht, canoe, helicopter, truck
+Feelings: happy, sad, angry, calm, brave, proud, shy, scared, excited, bored, lonely, nervous, cheerful, grumpy, jolly, sleepy, silly, glad
+Trees: oak, ash, elm, pine, birch, beech, willow, maple, cedar, fir, yew, holly, palm, poplar, chestnut, hazel, rowan, spruce, larch, alder
+Flowers: rose, tulip, daisy, lily, poppy, iris, orchid, violet, daffodil, pansy, lilac, lavender, sunflower, bluebell, crocus, peony, aster, dahlia, marigold
+Toys: ball, doll, kite, yoyo, teddy, puzzle, blocks, robot, train, marbles, puppet, skipping, rocking horse, jigsaw, dominoes, top, slinky
+Castle: tower, moat, knight, king, queen, prince, dragon, sword, shield, armour, throne, crown, banner, gate, wall, keep, drawbridge, turret
+Pirates: ship, treasure, parrot, map, island, anchor, sail, cannon, captain, sword, chest, gold, flag, plank, hook, compass, deck, crew
+Camping: tent, fire, torch, map, compass, stove, kettle, sleeping bag, rucksack, boots, lantern, marshmallow, forest, river, campsite, picnic
+School: pencil, ruler, rubber, book, desk, chair, teacher, lesson, class, bell, lunch, maths, reading, playground, homework, school bag, board
+Weekdays and months: monday, tuesday, friday, sunday, january, march, april, may, june, july, august, october, december, weekend, today
+Numbers: one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, twenty, fifty, hundred, thousand, dozen, zero
+Bakery: bread, loaf, roll, bun, cake, scone, tart, pie, pastry, flour, yeast, oven, baguette, bagel, crust, dough, doughnut, muffin
+Drinks: water, milk, tea, coffee, juice, cocoa, lemonade, smoothie, squash, soda, milkshake, cola, cider, punch, tonic
+Winter: snow, ice, frost, sledge, scarf, glove, mitten, snowman, skate, fire, cocoa, blanket, boots, hat, icicle, blizzard, holly, robin
+Summer: sun, beach, picnic, holiday, ice cream, swim, shorts, sandal, barbecue, garden, lemonade, sunhat, fan, strawberry, camping
+Autumn: leaf, conker, acorn, pumpkin, harvest, apple, rain, wind, scarf, squirrel, mushroom, bonfire, owl, hedgehog, chestnut, misty
+Spring: lamb, daffodil, blossom, bud, chick, nest, egg, rain, tulip, bunny, sunshine, green, puddle, bluebell, butterfly, primrose
+Jungle: tiger, monkey, parrot, snake, gorilla, jaguar, frog, vine, river, sloth, toucan, leopard, python, orangutan, canopy, lizard
+Safari: lion, zebra, giraffe, elephant, rhino, hippo, cheetah, leopard, buffalo, hyena, antelope, ostrich, meerkat, vulture, warthog
+Arctic: polar bear, penguin, seal, walrus, whale, fox, owl, igloo, ice, snow, glacier, iceberg, husky, sledge, reindeer, hare
+Rainforest: canopy, vine, frog, orchid, parrot, jaguar, sloth, river, monkey, beetle, fern, moss, butterfly, toucan, gecko, rain
+Fairy tales: castle, witch, giant, dragon, princess, prince, frog, wolf, bear, beanstalk, slipper, spell, wand, fairy, queen, king, ogre, troll
+Circus: clown, juggler, acrobat, tent, ring, lion, trapeze, magic, ticket, popcorn, unicycle, stilts, tightrope, elephant, drum, band
+Hobbies: reading, cooking, baking, painting, knitting, gardening, fishing, dancing, singing, chess, puzzles, drawing, sewing, hiking, cycling
+Cooking words: boil, fry, bake, roast, grill, stir, mix, chop, slice, peel, whisk, steam, toast, melt, simmer, knead, pour, season
+Pizza toppings: cheese, tomato, ham, olive, pepper, onion, mushroom, chicken, bacon, pineapple, sweetcorn, spinach, basil, salami, chilli
+Countries: france, spain, italy, germany, china, japan, india, brazil, canada, mexico, egypt, kenya, peru, chile, greece, norway, sweden, wales, ireland
+Cities: london, paris, rome, madrid, berlin, tokyo, sydney, cairo, dublin, vienna, lisbon, athens, oslo, moscow, delhi, toronto
+Rivers: thames, nile, amazon, severn, danube, rhine, ganges, seine, tyne, mersey, trent, volga, shannon, mekong, avon
+Inside a house: kitchen, bedroom, bathroom, hall, stairs, attic, cellar, lounge, garage, door, window, roof, wall, floor, ceiling, chimney
+Furniture: chair, table, sofa, bed, desk, shelf, stool, bench, cupboard, wardrobe, dresser, armchair, bookcase, cabinet, futon
+Tools: hammer, saw, drill, spanner, nail, screw, pliers, chisel, ladder, wrench, level, file, mallet, axe, shovel, tape
+Ocean words: wave, tide, reef, coral, current, island, beach, deep, salt, foam, harbour, lighthouse, sailor, anchor, shore, bay
+Mountains: peak, summit, valley, cliff, ridge, slope, glacier, snow, climber, rope, cave, rock, boulder, pass, trail, goat
+Dinosaurs: fossil, bone, egg, claw, tooth, tail, scale, raptor, swamp, jungle, volcano, meteor, extinct, roar, giant, horn, crest
+Music words: song, tune, beat, rhythm, melody, note, chord, choir, band, concert, singer, lyric, tempo, harmony, drum, stage
+Art: paint, brush, canvas, easel, colour, sketch, crayon, pencil, chalk, clay, gallery, portrait, palette, collage, ink, frame
+Picnic: basket, blanket, sandwich, apple, crisps, cake, juice, flask, cheese, grapes, napkin, ants, park, sunshine, tea, scone
+Birthday: cake, candle, balloon, present, card, party, games, music, friends, ribbon, hat, wish, song, bow, surprise, cupcake
+Holidays: beach, hotel, suitcase, passport, plane, map, camera, ticket, sunshine, swim, journey, island, visit, postcard, souvenir
+Cafe: coffee, tea, cake, scone, muffin, milk, sugar, cup, saucer, spoon, menu, table, waiter, latte, sandwich, toast
+Supermarket: trolley, basket, bread, milk, eggs, cheese, apple, aisle, shelf, till, receipt, bag, coupon, freezer, checkout
+Hospital: doctor, nurse, bed, bandage, plaster, medicine, ward, x ray, ambulance, patient, pill, needle, stretcher, scrubs, mask
+Seaside town: pier, arcade, chips, donkey, lighthouse, harbour, promenade, rock, ferry, gull, kiosk, beach hut, ice cream, deckchair
+Royal words: king, queen, prince, princess, crown, throne, palace, castle, knight, duke, earl, jewel, robe, sceptre, court, royal
+Magic: wand, wizard, witch, spell, potion, cloak, hat, rabbit, cards, trick, broom, owl, cauldron, crystal, charm, star
+Water words: river, lake, sea, pond, stream, rain, puddle, ocean, wave, splash, drip, flood, fountain, well, spring, dew
+Woodland: oak, fox, badger, deer, owl, squirrel, fern, moss, acorn, mushroom, path, stream, hedgehog, rabbit, robin, bluebell
+Cheese words: cheddar, brie, feta, swiss, stilton, edam, gouda, mozzarella, cheese, cracker, slice, grate, melt, toast
+Bugs and creepy crawlies: spider, slug, snail, worm, beetle, ant, centipede, woodlouse, earwig, caterpillar, fly, moth, tick, mite
+Games night: chess, cards, dice, dominoes, draughts, puzzle, quiz, bingo, snap, charades, token, board, counter, spinner, score
+Big cats: lion, tiger, leopard, jaguar, cheetah, puma, lynx, panther, cougar, ocelot, serval, caracal, cub, pride, roar, mane
+Gems and metals: gold, silver, copper, iron, tin, ruby, pearl, diamond, emerald, sapphire, opal, jade, amber, crystal, bronze, steel
+Bathroom: bath, shower, towel, soap, sponge, mirror, toilet, sink, tap, toothbrush, toothpaste, shampoo, flannel, plug, duck, mat
+Bedtime: bed, pillow, duvet, blanket, pyjamas, teddy, story, dream, lamp, slipper, yawn, moon, star, cuddle, night, sleep
+Office: desk, chair, computer, phone, pen, paper, stapler, folder, printer, lamp, clock, diary, meeting, email, coffee, file
+Party food: crisps, sandwich, sausage, pizza, cake, jelly, biscuit, popcorn, dip, nuggets, grapes, juice, cupcake, sweets, crackers
+Nature words: leaf, tree, grass, flower, river, mountain, forest, meadow, sky, cloud, rain, sun, earth, stone, seed, root
+Knights and dragons: knight, dragon, sword, lance, shield, horse, armour, castle, cave, fire, scale, wing, quest, helmet, banner, tower
+Weather words: sunny, cloudy, rainy, windy, snowy, foggy, stormy, frosty, misty, chilly, warm, hot, cold, wet, dry
+Kitchen spices: salt, pepper, ginger, cumin, nutmeg, paprika, chilli, cinnamon, clove, mustard, saffron, turmeric, garlic, basil, mint, thyme
