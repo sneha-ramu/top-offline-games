@@ -14,5 +14,11 @@ internal val ArcadeGames: Map<String, Rebuilt> = mapOf(
     "sky_tower_stack" to Rebuilt(SkyTowerGuide, SkyTowerCover) { g, s, st -> SkyTowerGame(g, s, st) },
     "ballz_volley_bounce" to Rebuilt(BallVolleyGuide, BallVolleyCover) { g, s, st -> BallVolleyGame(g, s, st) },
     "one_net_fish_reef" to Rebuilt(FishReefGuide, FishReefCover) { g, s, st -> FishReefGame(g, s, st) },
-    "save_the_doggy_bees" to Rebuilt(DoggyGuardGuide, DoggyGuardCover) { g, s, st -> DoggyGuardGame(g, s, st) }
+    "save_the_doggy_bees" to Rebuilt(DoggyGuardGuide, DoggyGuardCover) { g, s, st -> DoggyGuardGame(g, s, st) },
+    "color_cannon_blast" to Rebuilt(ColourCannonGuide, ColourCannonCover) { g, s, st -> ColourCannonGame(g, s, st) },
+    "knife_toss" to Rebuilt(KnifeTossGuide, KnifeTossCover) { g, s, st -> KnifeTossGame(g, s, st) },
+    "helix_drop" to Rebuilt(HelixDropGuide, HelixDropCover) { g, s, st -> HelixDropGame(g, s, st) },
+    "stack_smash" to Rebuilt(BallSmashGuide, BallSmashCover) { g, s, st -> BallSmashGame(g, s, st) },
+    "hole_gobble" to Rebuilt(HoleGobbleGuide, HoleGobbleCover) { g, s, st -> HoleGobbleGame(g, s, st) },
+    "jetpack_dash" to Rebuilt(JetpackDashGuide, JetpackDashCover) { g, s, st -> JetpackDashGame(g, s, st) }
 )

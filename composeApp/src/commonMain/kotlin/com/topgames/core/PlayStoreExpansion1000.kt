@@ -56,6 +56,11 @@ object PlayStoreExpansion1000 {
     const val ID_KILLER_SUDOKU = "killer_sudoku"
     const val ID_FUTOSHIKI = "futoshiki"
     const val ID_SKYSCRAPERS = "skyscrapers"
+    const val ID_KNIFE_TOSS = "knife_toss"
+    const val ID_HELIX_DROP = "helix_drop"
+    const val ID_STACK_SMASH = "stack_smash"
+    const val ID_HOLE_GOBBLE = "hole_gobble"
+    const val ID_JETPACK_DASH = "jetpack_dash"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -630,6 +635,61 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Each row and column holds one building of every height.",
                     "A sign tells how many buildings you can see from that side."
+                )
+            ),
+            VaultGame(
+                id = ID_KNIFE_TOSS, number = n++, title = "Knife Toss",
+                subtitle = "Throw knives into the spinning log",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFB45309, badge = "TAP",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.ARCHERY_TARGET,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "KNIFE_TOSS", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap to throw a knife into the spinning log.",
+                    "Never hit another knife; stick them all to split the log."
+                )
+            ),
+            VaultGame(
+                id = ID_HELIX_DROP, number = n++, title = "Helix Drop",
+                subtitle = "Turn the tower, drop through the gaps",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFF97316, badge = "DROP",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "HELIX_DROP", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to turn the tower so the ball falls through the gaps.",
+                    "Red slices burst the ball; pass three rings to smash through anything."
+                )
+            ),
+            VaultGame(
+                id = ID_STACK_SMASH, number = n++, title = "Ball Smash",
+                subtitle = "Hold to smash down, let go before black",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFE11D48, badge = "SMASH",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "STACK_SMASH", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to smash down through the spinning plates.",
+                    "Let go before a black plate, or fill the heat bar to smash it too."
+                )
+            ),
+            VaultGame(
+                id = ID_HOLE_GOBBLE, number = n++, title = "Hole Gobble",
+                subtitle = "Swallow the town, grow ever bigger",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF1E293B, badge = "GROW",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.MAZE_CHASE,
+                engineFamily = EngineFamily.MAZE_CHASE, variantTag = "HOLE_GOBBLE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to steer the hole through the town.",
+                    "Swallow small things to grow, then bigger ones, before time runs out."
+                )
+            ),
+            VaultGame(
+                id = ID_JETPACK_DASH, number = n++, title = "Jetpack Dash",
+                subtitle = "Hold to fly through the lab",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFF59E0B, badge = "FLY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LANE_RUNNER,
+                engineFamily = EngineFamily.LANE_RUNNER, variantTag = "JETPACK_DASH", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to fly up, let go to fall.",
+                    "Dodge zappers and missiles, grab coins and finish missions."
                 )
             ),
             VaultGame(
