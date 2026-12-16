@@ -41,7 +41,11 @@ data class Tally(val you: Int = 0, val they: Int = 0, val draws: Int = 0, val ro
 class SearchClock(private val ms: Int, private val stop: () -> Boolean = { false }) {
     private val start: TimeMark = TimeSource.Monotonic.markNow()
     val spent: Long get() = start.elapsedNow().inWholeMilliseconds
-    fun late(): Boolean = spent >= ms || stop()
+    fun late(): Boolean = spent >= ms * patience || stop()
+    companion object {
+        /** Stretches every search clock; 1 in the app. Strength tests on a busy computer raise it so time limits do not blur the levels. */
+        var patience = 1f
+    }
 }
 
 /** A value that rises (or falls) evenly between the given levels and stays level after the last. */

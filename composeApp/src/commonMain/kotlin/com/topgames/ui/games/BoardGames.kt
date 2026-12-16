@@ -7,5 +7,13 @@ internal val BoardGames: Map<String, Rebuilt> = mapOf(
     "reversi_bot" to Rebuilt(ReversiGuide, ReversiCover) { g, s, st -> ReversiGame(g, s, st) },
     "ludo_race" to Rebuilt(LudoGuide, LudoCover) { g, s, st -> LudoGame(g, s, st) },
     "snakes_ladders" to Rebuilt(SnakesGuide, SnakesCover) { g, s, st -> SnakesGame(g, s, st) },
-    "backgammon_classic" to Rebuilt(BackgammonGuide, BackgammonCover) { g, s, st -> BackgammonGame(g, s, st) }
+    "backgammon_classic" to Rebuilt(BackgammonGuide, BackgammonCover) { g, s, st -> BackgammonGame(g, s, st) },
+    "four_in_row_bot" to Rebuilt(FourRowGuide, FourRowCover) { g, s, st -> FourRowGame(g, s, st) },
+    "ultimate_ttt" to Rebuilt(UltimateGuide, UltimateCover) { g, s, st -> UltimateGame(g, s, st) },
+    "gomoku_five_stones" to Rebuilt(FiveStonesGuide, FiveStonesCover) { g, s, st -> FiveStonesGame(g, s, st) },
+    "mancala_kalah" to Rebuilt(MancalaGuide, MancalaCover) { g, s, st -> MancalaGame(g, s, st) },
+    "dominoes_draw" to Rebuilt(DominoesGuide, DominoesCover) { g, s, st -> DominoesGame(g, s, st) },
+    "naval_grid" to Rebuilt(FleetBattleGuide, FleetBattleCover) { g, s, st -> FleetBattleGame(g, s, st) },
+    "dots_and_boxes" to Rebuilt(DotsBoxesGuide, DotsBoxesCover) { g, s, st -> DotsBoxesGame(g, s, st) },
+    "hex_bridge_strategy" to Rebuilt(HexBridgesGuide, HexBridgesCover) { g, s, st -> HexBridgesGame(g, s, st) }
 )
