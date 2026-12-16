@@ -13,5 +13,11 @@ internal val CardGames: Map<String, Rebuilt> = mapOf(
     "texas_holdem_club" to Rebuilt(HoldemGuide, { ink -> holdemCover(ink) }) { g, s, st -> HoldemGame(g, s, st) },
     "royal_baccarat" to Rebuilt(BaccaratGuide, { ink -> baccaratCover(ink) }) { g, s, st -> BaccaratGame(g, s, st) },
     "dragon_tiger_duel" to Rebuilt(DragonTigerGuide, { ink -> dragonTigerCover(ink) }) { g, s, st -> DragonTigerGame(g, s, st) },
-    "teen_patti_classic" to Rebuilt(TeenPattiGuide, { ink -> teenPattiCover(ink) }) { g, s, st -> TeenPattiGame(g, s, st) }
+    "teen_patti_classic" to Rebuilt(TeenPattiGuide, { ink -> teenPattiCover(ink) }) { g, s, st -> TeenPattiGame(g, s, st) },
+    "gin_rummy_classic" to Rebuilt(GinRummyGuide, { ink -> ginRummyCover(ink) }) { g, s, st -> GinRummyGame(g, s, st) },
+    "indian_rummy_13" to Rebuilt(Rummy13Guide, { ink -> rummy13Cover(ink) }) { g, s, st -> Rummy13Game(g, s, st) },
+    "classic_spades_4p" to Rebuilt(SpadesGuide, { ink -> spadesCover(ink) }) { g, s, st -> SpadesGame(g, s, st) },
+    "hearts_moonshot_4p" to Rebuilt(HeartsGuide, { ink -> heartsCover(ink) }) { g, s, st -> HeartsGame(g, s, st) },
+    "crazy_eights_parlor" to Rebuilt(CrazyEightsGuide, { ink -> crazyEightsCover(ink) }) { g, s, st -> CrazyEightsGame(g, s, st) },
+    "tile_rummy_walnut" to Rebuilt(TileRummyGuide, { ink -> tileRummyCover(ink) }) { g, s, st -> TileRummyGame(g, s, st) }
 )

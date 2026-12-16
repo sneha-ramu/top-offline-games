@@ -338,7 +338,10 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_KABADDI,
         PlayStoreExpansion1000.ID_KITE_FIGHTER,
         GameId.TABLE_TENNIS_RALLY.id,
-        GameId.BADMINTON_SMASH.id
+        GameId.BADMINTON_SMASH.id,
+        PlayStoreExpansion1000.ID_KILLER_SUDOKU,
+        PlayStoreExpansion1000.ID_FUTOSHIKI,
+        PlayStoreExpansion1000.ID_SKYSCRAPERS
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

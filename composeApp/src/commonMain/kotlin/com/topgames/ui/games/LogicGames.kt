@@ -20,4 +20,10 @@ internal val LogicGames: Map<String, Rebuilt> = mapOf(
     "pipe_rotate" to Rebuilt(PipeFlowGuide, PipeFlowCover) { g, s, st -> PipeFlowGame(g, s, st) },
     "slide_15" to Rebuilt(SlideTileGuide, SlideTileCover) { g, s, st -> SlideTileGame(g, s, st) },
     "tangram_fit" to Rebuilt(ShapeFitGuide, ShapeFitCover) { g, s, st -> ShapeFitGame(g, s, st) },
+    "trap_path_hex_fox" to Rebuilt(FoxTrapGuide, FoxTrapCover) { g, s, st -> FoxTrapGame(g, s, st) },
+    "laser_mirror_prism" to Rebuilt(BeamGuide, BeamCover) { g, s, st -> BeamGame(g, s, st) },
+    "glacier_ice_slide" to Rebuilt(GlacierGuide, GlacierCover) { g, s, st -> GlacierGame(g, s, st) },
+    "killer_sudoku" to Rebuilt(KillerGuide, KillerCover) { g, s, st -> KillerGame(g, s, st) },
+    "futoshiki" to Rebuilt(FutoGuide, FutoCover) { g, s, st -> FutoGame(g, s, st) },
+    "skyscrapers" to Rebuilt(SkylineGuide, SkylineCover) { g, s, st -> SkylineGame(g, s, st) },
 )

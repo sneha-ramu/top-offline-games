@@ -53,6 +53,9 @@ object PlayStoreExpansion1000 {
     const val ID_FIVE_A_SIDE = "five_a_side_football"
     const val ID_KABADDI = "kabaddi_raid"
     const val ID_KITE_FIGHTER = "kite_fighter"
+    const val ID_KILLER_SUDOKU = "killer_sudoku"
+    const val ID_FUTOSHIKI = "futoshiki"
+    const val ID_SKYSCRAPERS = "skyscrapers"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -591,6 +594,42 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Hold and drag to fly your kite.",
                     "Cross a rival's string while holding to cut it."
+                )
+            ),
+            VaultGame(
+                id = ID_KILLER_SUDOKU, number = n++, title = "Killer Sudoku",
+                subtitle = "Sudoku with cages that add up",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFB45309, badge = "KILLER",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "KILLER_SUDOKU",
+                isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Fill every row, column and box with 1 to 9.",
+                    "The numbers in each dotted cage add up to its sum, with no repeats."
+                )
+            ),
+            VaultGame(
+                id = ID_FUTOSHIKI, number = n++, title = "Greater Than",
+                subtitle = "Fill the grid and follow the signs",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFDC2626, badge = "SIGNS",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "FUTOSHIKI",
+                isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Each row and column holds each number once.",
+                    "Every sign between two squares points to the smaller number."
+                )
+            ),
+            VaultGame(
+                id = ID_SKYSCRAPERS, number = n++, title = "Skyline",
+                subtitle = "Build the city so the signs see true",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF0EA5E9, badge = "SKYLINE",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "SKYSCRAPERS",
+                isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Each row and column holds one building of every height.",
+                    "A sign tells how many buildings you can see from that side."
                 )
             ),
             VaultGame(
