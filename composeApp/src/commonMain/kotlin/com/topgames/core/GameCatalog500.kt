@@ -333,7 +333,10 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_CLASSIC_SPADES,
         PlayStoreExpansion1000.ID_HEARTS_MOONSHOT,
         PlayStoreExpansion1000.ID_CRAZY_EIGHTS,
-        PlayStoreExpansion1000.ID_TILE_RUMMY
+        PlayStoreExpansion1000.ID_TILE_RUMMY,
+        PlayStoreExpansion1000.ID_FIVE_A_SIDE,
+        PlayStoreExpansion1000.ID_KABADDI,
+        PlayStoreExpansion1000.ID_KITE_FIGHTER
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

@@ -50,6 +50,9 @@ object PlayStoreExpansion1000 {
     const val ID_LIMBO_MULT = "limbo_target_mult"
     const val ID_DRAGON_TIGER = "dragon_tiger_duel"
     const val ID_TUG_OF_WAR = "party_tug_of_war"
+    const val ID_FIVE_A_SIDE = "five_a_side_football"
+    const val ID_KABADDI = "kabaddi_raid"
+    const val ID_KITE_FIGHTER = "kite_fighter"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -552,6 +555,42 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Play solo against the AI Bot or switch to 2P Party Duel on one screen.",
                     "Tap rapidly to pull the golden ribbon across your goal line!"
+                )
+            ),
+            VaultGame(
+                id = ID_FIVE_A_SIDE, number = n++, title = "Five-a-side",
+                subtitle = "Pass, dribble and score on a small pitch",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "FOOTBALL",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "FOOTBALL",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to run, tap a team-mate to pass, swipe to shoot.",
+                    "Win the match before the clock runs out."
+                )
+            ),
+            VaultGame(
+                id = ID_KABADDI, number = n++, title = "Kabaddi Raid",
+                subtitle = "Touch, run home, tackle together",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFEA580C, badge = "KABADDI",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "KABADDI",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to raid, touch a defender and come back over the middle line.",
+                    "When they raid, tackle together to stop them."
+                )
+            ),
+            VaultGame(
+                id = ID_KITE_FIGHTER, number = n++, title = "Kite Fighter",
+                subtitle = "Cut the rival kites over the old city",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFDB2777, badge = "KITE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "KITE",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold and drag to fly your kite.",
+                    "Cross a rival's string while holding to cut it."
                 )
             ),
             VaultGame(
