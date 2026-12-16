@@ -838,14 +838,14 @@ class TopGamesStore(
     }
 
     fun playCardSlide() {
-        soundBank.play(FoleyEffect.CARD_SNAP, enabled = isGameAudioActive)
+        soundBank.play(FoleyEffect.CARD_SLIDE, enabled = isGameAudioActive)
     }
 
     fun playCardRiffle() {
         soundBank.play(FoleyEffect.CARD_RIFFLE, enabled = isGameAudioActive)
     }
 
-    /** Crisp tactile linen-card slide & snap using bundled multi-sample WAV foley (zero digital beeps). */
+    /** A card landing on the table or turning over. */
     fun playCardSnap() {
         soundBank.play(FoleyEffect.CARD_SNAP, enabled = isGameAudioActive)
     }

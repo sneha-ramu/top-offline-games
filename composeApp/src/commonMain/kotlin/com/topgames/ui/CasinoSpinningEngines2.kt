@@ -83,7 +83,7 @@ fun Vegas5ReelSlotsEngine(game: VaultGame, store: TopGamesStore) {
         spinning = true
         winRows = emptySet()
         banner = if (usingFree) "FREE SPIN rolling…" else "Spinning 5 reels…"
-        store.playDiceRattle()
+        store.playChipClink()
         scope.launch {
             val rnd = Random(activeLevel * 107 + bankroll * 13 + kotlin.random.Random.nextInt())
             repeat(10) {

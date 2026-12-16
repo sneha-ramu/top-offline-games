@@ -352,7 +352,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
     LaunchedEffect(dealSeq) {
         if (dealSeq > 1) {
             store.playCardRiffle()
-            delay(130L)
+            delay(620L)
             store.playCardSlide()
         }
     }

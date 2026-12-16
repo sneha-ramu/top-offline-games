@@ -118,6 +118,7 @@ enum class FoleyEffect {
     WOOD_THUD,
     DICE_ROLL,
     CARD_SNAP,
+    CARD_SLIDE,
     BUBBLE_POP,
     LIQUID_POUR,
     CUSHION_THUD,
@@ -151,8 +152,9 @@ class StudioSoundBank(
     private val variantAssetNames: Map<FoleyEffect, List<String>> = mapOf(
         FoleyEffect.SOFT_TICK to listOf("wood_piece_lift.wav", "typewriter_key_soft.wav"),
         FoleyEffect.WOOD_THUD to listOf("wood_piece_place_heavy.wav", "wood_capture_thock.wav"),
-        FoleyEffect.DICE_ROLL to listOf("dice_roll_wood_01.wav", "dice_roll_wood_02.wav", "dice_roll_wood_03.wav"),
-        FoleyEffect.CARD_SNAP to listOf("card_deal_slide_01.wav", "card_deal_slide_02.wav", "card_deal_slide_03.wav", "card_flip_snap.wav"),
+        FoleyEffect.DICE_ROLL to listOf("dice_roll_wood_01.wav", "dice_roll_wood_02.wav", "dice_roll_wood_03.wav", "dice_roll_wood_04.wav"),
+        FoleyEffect.CARD_SNAP to listOf("card_flip_snap.wav", "card_flip_snap_02.wav", "card_flip_snap_03.wav"),
+        FoleyEffect.CARD_SLIDE to List(6) { "card_deal_slide_0${it + 1}.wav" },
         FoleyEffect.BUBBLE_POP to listOf("bubble_pop_soft.wav", "candy_pop_01.wav"),
         FoleyEffect.LIQUID_POUR to listOf("liquid_pour_start.wav", "liquid_pour_loop.wav"),
         FoleyEffect.CUSHION_THUD to listOf("pool_cushion_thud.wav"),
@@ -164,7 +166,7 @@ class StudioSoundBank(
         FoleyEffect.PENCIL_SCRATCH to listOf("paper_pencil_tap.wav", "paper_swipe_brush.wav"),
         FoleyEffect.MARBLE_STONE to listOf("carrom_coin_clack_01.wav", "carrom_coin_clack_02.wav", "carrom_coin_clack_03.wav", "go_stone_slate.wav"),
         FoleyEffect.SYNTH_HIT to listOf("air_hockey_puck_wall.wav", "brick_laser_ping.wav"),
-        FoleyEffect.CHIP_CLINK to listOf("chip_stack_clink.wav"),
+        FoleyEffect.CHIP_CLINK to listOf("chip_stack_clink.wav") + List(5) { "chip_stack_clink_0${it + 2}.wav" },
         FoleyEffect.CARD_RIFFLE to listOf("card_shuffle_riffle.wav"),
         FoleyEffect.SUGAR_POP to List(8) { "sugar_pop_${it + 1}.wav" },
         FoleyEffect.SUGAR_SWAP to listOf("sugar_swap.wav"),
@@ -188,7 +190,7 @@ class StudioSoundBank(
         FoleyEffect.SOFT_TICK -> SharedGameSoundSynth.synthesizeSoftTick()
         FoleyEffect.WOOD_THUD -> SharedGameSoundSynth.synthesizeWoodPieceThud()
         FoleyEffect.DICE_ROLL -> SharedGameSoundSynth.synthesizeWoodenDiceRoll()
-        FoleyEffect.CARD_SNAP, FoleyEffect.CARD_RIFFLE -> SharedGameSoundSynth.synthesizeCardSnap()
+        FoleyEffect.CARD_SNAP, FoleyEffect.CARD_SLIDE, FoleyEffect.CARD_RIFFLE -> SharedGameSoundSynth.synthesizeCardSnap()
         FoleyEffect.BUBBLE_POP -> SharedGameSoundSynth.synthesizeBubblePop()
         FoleyEffect.LIQUID_POUR -> SharedGameSoundSynth.synthesizeLiquidPour()
         FoleyEffect.CUSHION_THUD -> SharedGameSoundSynth.synthesizeCushionThud()

@@ -100,7 +100,7 @@ fun Royal777SlotsEngine(game: VaultGame, store: TopGamesStore) {
         lastWin = 0
         spinning = true
         banner = "Spinning reels…"
-        store.playDiceRattle()
+        store.playChipClink()
         scope.launch {
             val rnd = Random(activeLevel * 131 + bankroll * 17 + kotlin.random.Random.nextInt())
             // Staggered reel spin ticks
@@ -297,7 +297,7 @@ fun EuropeanRouletteEngine(game: VaultGame, store: TopGamesStore) {
         bankroll -= betAmount
         spinning = true
         banner = "Ball spinning…"
-        store.playDiceRattle()
+        store.playChipClink()
         scope.launch {
             val rnd = Random(activeLevel * 89 + bankroll * 13 + kotlin.random.Random.nextInt())
             val pocketIdx = rnd.nextInt(ROULETTE_ORDER.size)
@@ -455,7 +455,7 @@ fun MegaFortuneWheelEngine(game: VaultGame, store: TopGamesStore) {
         bankroll -= bet
         spinning = true
         banner = "Wheel spinning…"
-        store.playDiceRattle()
+        store.playChipClink()
         scope.launch {
             val rnd = Random(activeLevel * 73 + bankroll * 19 + kotlin.random.Random.nextInt())
             val idx = rnd.nextInt(FORTUNE_SLICES.size)

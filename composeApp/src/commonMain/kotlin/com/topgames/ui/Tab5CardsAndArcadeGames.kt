@@ -760,7 +760,7 @@ fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
                     ) { Text("Hint", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 }
                 Button(
-                    onClick = { store.playTap(); dealOffset++ },
+                    onClick = { store.playCardRiffle(); dealOffset++ },
                     enabled = !autoFinishing,
                     modifier = Modifier.weight(1.1f).height(38.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)

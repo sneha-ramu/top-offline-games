@@ -311,7 +311,7 @@ fun SpiderSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                     hintPair = null
                                     selectedCol = null
-                                    store.playChipClink()
+                                    store.playCardRiffle()
                                     if (totalRuns >= 4 && !won) {
                                         won = true
                                         store.recordVaultWin(state.activeVaultGame, 420, "All 4 Spider runs complete!")
