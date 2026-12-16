@@ -62,6 +62,9 @@ object PlayStoreExpansion1000 {
     const val ID_HOLE_GOBBLE = "hole_gobble"
     const val ID_JETPACK_DASH = "jetpack_dash"
     const val ID_WORD_LADDER = "word_ladder_bridge"
+    const val ID_KIDS_ANIMAL_PIANO = "kids_animal_piano"
+    const val ID_KIDS_SHAPE_SORTER = "kids_shape_sorter"
+    const val ID_KIDS_MEMORY_ZOO = "kids_memory_zoo"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -702,6 +705,39 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Change one letter at a time to climb from the first word to the last.",
                     "Every rung must be a real word; reach the top in as few steps as you can."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_ANIMAL_PIANO, number = n++, title = "Animal Piano",
+                subtitle = "Tap the keys and the animals sing",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFEF4444, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIANO_KEYS,
+                engineFamily = EngineFamily.MUSIC_INSTRUMENT, variantTag = "KIDS_ANIMAL_PIANO", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap any key to hear a note and its animal.",
+                    "Play along with a song: the bouncing ball shows the next key."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_SHAPE_SORTER, number = n++, title = "Shape Sorter",
+                subtitle = "Drop the shapes into the toy truck",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF2563EB, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "KIDS_SHAPE_SORTER", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag each shape onto the hole it fits.",
+                    "Fill the truck and it drives off; a new one comes along."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_MEMORY_ZOO, number = n++, title = "Memory Zoo",
+                subtitle = "Find the animal pairs",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF16A34A, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "KIDS_MEMORY_ZOO", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Turn two cards over to find a matching pair of animals.",
+                    "Play alone or with a friend: a pair earns another go."
                 )
             ),
             VaultGame(

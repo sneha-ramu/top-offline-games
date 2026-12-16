@@ -347,7 +347,10 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_STACK_SMASH,
         PlayStoreExpansion1000.ID_HOLE_GOBBLE,
         PlayStoreExpansion1000.ID_JETPACK_DASH,
-        PlayStoreExpansion1000.ID_WORD_LADDER
+        PlayStoreExpansion1000.ID_WORD_LADDER,
+        PlayStoreExpansion1000.ID_KIDS_ANIMAL_PIANO,
+        PlayStoreExpansion1000.ID_KIDS_SHAPE_SORTER,
+        PlayStoreExpansion1000.ID_KIDS_MEMORY_ZOO
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

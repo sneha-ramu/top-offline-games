@@ -7,5 +7,11 @@ internal val CalmGames: Map<String, Rebuilt> = mapOf(
     "newton_cradle_3d" to Rebuilt(NewtonCradleGuide, NewtonCradleCover) { g, s, st -> NewtonCradleGame(g, s, st) },
     "kinetic_sand_studio" to Rebuilt(SandGardenGuide, SandGardenCover) { g, s, st -> SandGardenGame(g, s, st) },
     "fidget_switches_zen" to Rebuilt(FidgetBoardGuide, FidgetBoardCover) { g, s, st -> FidgetBoardGame(g, s, st) },
-    "glow_mandala_zen" to Rebuilt(GlowMandalaGuide, GlowMandalaCover) { g, s, st -> GlowMandalaGame(g, s, st) }
+    "glow_mandala_zen" to Rebuilt(GlowMandalaGuide, GlowMandalaCover) { g, s, st -> GlowMandalaGame(g, s, st) },
+    "kids_travel_coloring" to Rebuilt(CrayonGuide, CrayonCover) { g, s, st -> CrayonGame(g, s, st) },
+    "kids_magnetic_jigsaw" to Rebuilt(JigsawGuide, JigsawCover) { g, s, st -> JigsawGame(g, s, st) },
+    "kids_abc_123_trace" to Rebuilt(TraceGuide, TraceCover) { g, s, st -> TraceGame(g, s, st) },
+    "kids_animal_piano" to Rebuilt(AnimalPianoGuide, AnimalPianoCover) { g, s, st -> AnimalPianoGame(g, s, st) },
+    "kids_shape_sorter" to Rebuilt(SorterGuide, SorterCover) { g, s, st -> SorterGame(g, s, st) },
+    "kids_memory_zoo" to Rebuilt(ZooGuide, ZooCover) { g, s, st -> ZooGame(g, s, st) }
 )
