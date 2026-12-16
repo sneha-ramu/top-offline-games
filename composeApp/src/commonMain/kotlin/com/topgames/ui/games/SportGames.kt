@@ -7,5 +7,11 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "carrom_flick" to Rebuilt(CarromGuide, { _ -> drawCarromCover() }) { g, s, st -> CarromGame(g, s, st) },
     "air_hockey_2p" to Rebuilt(HockeyGuide, { _ -> drawHockeyCover() }) { g, s, st -> HockeyGame(g, s, st) },
     "pro_darts" to Rebuilt(DartsGuide, { ink -> drawDartsCover(ink) }) { g, s, st -> DartsGame(g, s, st) },
-    "penalty_kick" to Rebuilt(PenaltyGuide, { ink -> drawPenaltyCover(ink) }) { g, s, st -> PenaltyGame(g, s, st) }
+    "penalty_kick" to Rebuilt(PenaltyGuide, { ink -> drawPenaltyCover(ink) }) { g, s, st -> PenaltyGame(g, s, st) },
+    "pub_snooker_147" to Rebuilt(SnookerGuide, { _ -> drawSnookerCover() }) { g, s, st -> SnookerGame(g, s, st) },
+    "basketball_swipe" to Rebuilt(HoopGuide, { _ -> drawHoopCover() }) { g, s, st -> HoopGame(g, s, st) },
+    "mini_golf_9" to Rebuilt(MiniGolfGuide, { _ -> drawMiniGolfCover() }) { g, s, st -> MiniGolfGame(g, s, st) },
+    "alley_strike_bowling" to Rebuilt(BowlingGuide, { _ -> drawBowlingCover() }) { g, s, st -> BowlingGame(g, s, st) },
+    "archery_wind_master" to Rebuilt(ArcheryGuide, { _ -> drawArcheryCover() }) { g, s, st -> ArcheryGame(g, s, st) },
+    "american_football_fg" to Rebuilt(FieldGoalGuide, { _ -> drawFieldGoalCover() }) { g, s, st -> FieldGoalGame(g, s, st) }
 )
