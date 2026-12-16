@@ -244,7 +244,7 @@ internal val LudoGuide = listOf(
             with(set) { for (i in listOf(0, 2, 3)) pawn(0, o + sp.bed(0, i), 1.12f); pawn(0, o + p, 1.08f, h * 1.2f) }
             val r = restingDie(6, .3f + (1 - roll) * 7f); drawDie(o + sp.at(7.9f, 9.4f) + Offset(0f, 0f), d, if (roll < 1f) DieLook(restingDie(1 + (t * 14).toInt() % 6, t * 9f).turn, (1 - roll) * kotlin.math.abs(kotlin.math.sin(t * 9f)) * .9f, Offset((1 - roll) * 1.4f, (1 - roll) * .8f)) else r) }
     },
-    GuidePage("Catch the others", "Land on another colour and it goes back to its yard. You throw again.", 3.8f) { t, _ ->
+    GuidePage("Catch the others", "Land on another colour and it goes back to its yard. One throw each; only a six throws again.", 3.8f) { t, _ ->
         ludoView(Offset(4.6f, 8.4f), 8.6f) { sp, set, o -> val k = ease(t, .6f, .85f) + ease(t, .85f, 1.1f) + ease(t, 1.1f, 1.35f); val b = ease(t, 1.5f, 2.1f); val path = listOf(5, 6, 7).let { listOf(4, 5, 6, 7) }.map { sp.mid(Ludo.cell(0, it)) }; val (p, h) = hopAt(path, k); val foe = path.last()
             with(set) { if (b <= 0f) pawn(1, o + foe) ; pawn(0, o + p, 1.08f, h * .62f); if (b > 0f) pawn(1, o + boardGlide(foe, sp.at(3f, 4.6f), b), 1f, liftAt(b) * 1.6f) } }
     },

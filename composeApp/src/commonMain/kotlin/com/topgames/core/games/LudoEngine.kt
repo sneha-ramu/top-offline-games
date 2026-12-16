@@ -80,18 +80,15 @@ object Ludo {
     /** Throws the die. A third six in a row is taken away: the turn is over. */
     fun roll(s: LudoState): LudoState { val r = FairDice.roll(s.seed); return s.copy(die = r.face, seed = r.next, sixes = if (r.face == 6) s.sixes + 1 else 0) }
     fun tooManySixes(s: LudoState) = s.die == 6 && s.sixes >= 3
-    /** Nothing can move: throw again while all pawns wait in the yard (three tries), or the next player's turn. */
-    fun pass(s: LudoState): LudoState {
-        val waiting = s.pawns[s.turn].all { it < 0 || it == HOME }
-        return if (!tooManySixes(s) && waiting && s.tries < 2 && s.die != 6) s.copy(die = 0, tries = s.tries + 1, sixes = 0) else after(s)
-    }
+    /** Nothing can move: one throw a turn, so play passes on (a six that cannot move does not throw again). */
+    fun pass(s: LudoState): LudoState = after(s)
     private fun after(s: LudoState): LudoState { var t = s.turn; do t = (t + 1) % 4 while (s.seats[t] == 0); return s.copy(turn = t, die = 0, sixes = 0, tries = 0, turns = s.turns + 1) }
 
     fun move(s: LudoState, pawn: Int, keep: Boolean = false): LudoStep {
         val seat = s.turn; val from = s.pawns[seat][pawn]; val to = if (from < 0) 0 else from + s.die; val r = ring(seat, to)
         val hit = if (r < 0 || r in Safe) emptyList() else s.pawns.indices.filter { it != seat }.flatMap { o -> s.pawns[o].indices.filter { ring(o, s.pawns[o][it]) == r }.map { o to it } }
         val pawns = s.pawns.mapIndexed { o, list -> list.mapIndexed { i, at -> if (o == seat && i == pawn) to else if ((o to i) in hit) -1 else at } }
-        val won = pawns[seat].count { it == HOME } >= need(s.quick); val again = !won && (s.die == 6 || hit.isNotEmpty() || to == HOME)
+        val won = pawns[seat].count { it == HOME } >= need(s.quick); val again = !won && s.die == 6 && !tooManySixes(s)
         val n = s.copy(pawns = pawns, winner = if (won) seat else -1, wins = if (won) s.wins.mapIndexed { i, w -> if (i == seat) w + 1 else w } else s.wins, tries = 0, back = if (keep) LudoBack(s.pawns, s.turn, s.die, s.sixes, s.tries, s.seed) else s.back)
         return LudoStep(if (won) n else if (again) n.copy(die = 0) else after(n), seat, pawn, from, to, hit, again)
     }

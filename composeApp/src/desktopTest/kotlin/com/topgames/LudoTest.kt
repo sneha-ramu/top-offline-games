@@ -21,7 +21,7 @@ class LudoTest {
     @Test fun rules() {
         assertEquals(emptyList(), Ludo.legal(at(listOf(-1, -1, -1, -1), listOf(-1, -1, -1, -1), 5))); assertEquals(4, Ludo.legal(at(listOf(-1, -1, -1, -1), listOf(-1, -1, -1, -1), 6)).size)
         // Catching: seat 2 at its 5 stands on ring 31; seat 0 comes from 28 with a 3.
-        val hit = Ludo.move(at(listOf(28, -1, -1, -1), listOf(5, -1, -1, -1), 3), 0); assertEquals(listOf(2 to 0), hit.hit); assertEquals(-1, hit.state.pawns[2][0]); assertTrue(hit.again); assertEquals(0, hit.state.turn)
+        val hit = Ludo.move(at(listOf(28, -1, -1, -1), listOf(5, -1, -1, -1), 3), 0); assertEquals(listOf(2 to 0), hit.hit); assertEquals(-1, hit.state.pawns[2][0]); assertFalse(hit.again); assertEquals(2, hit.state.turn)
         // Safe star: ring 34 is seat 2's place 8.
         assertTrue(Ludo.move(at(listOf(31, -1, -1, -1), listOf(8, -1, -1, -1), 3), 0).hit.isEmpty())
         // Two together are a wall, except on a star.

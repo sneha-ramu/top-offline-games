@@ -362,7 +362,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_SLAP_HANDS,
         PlayStoreExpansion1000.ID_QUICK_DRAW,
         PlayStoreExpansion1000.ID_MATH_TUG,
-        PlayStoreExpansion1000.ID_HOT_POTATO
+        PlayStoreExpansion1000.ID_HOT_POTATO,
+        PlayStoreExpansion1000.ID_ANDAR_BAHAR,
+        PlayStoreExpansion1000.ID_THREE_CARD_POKER,
+        PlayStoreExpansion1000.ID_CARIBBEAN_STUD,
+        PlayStoreExpansion1000.ID_OMAHA_POKER,
+        PlayStoreExpansion1000.ID_PAI_GOW_POKER,
+        PlayStoreExpansion1000.ID_BOOK_OF_SANDS
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

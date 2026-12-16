@@ -77,6 +77,12 @@ object PlayStoreExpansion1000 {
     const val ID_QUICK_DRAW = "quick_draw_2p"
     const val ID_MATH_TUG = "math_tug_2p"
     const val ID_HOT_POTATO = "hot_potato_4p"
+    const val ID_ANDAR_BAHAR = "andar_bahar"
+    const val ID_THREE_CARD_POKER = "three_card_poker"
+    const val ID_CARIBBEAN_STUD = "caribbean_stud"
+    const val ID_OMAHA_POKER = "omaha_poker"
+    const val ID_PAI_GOW_POKER = "pai_gow_poker"
+    const val ID_BOOK_OF_SANDS = "book_of_sands_slots"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -882,6 +888,72 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap to throw the bomb to another player.",
                     "Whoever holds it when it pops loses the round."
+                )
+            ),
+            VaultGame(
+                id = ID_ANDAR_BAHAR, number = n++, title = "Andar Bahar",
+                subtitle = "Find the match of the middle card",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "ANDAR_BAHAR",
+                howToPlay = listOf(
+                    "Bet on Andar or Bahar, then cards are dealt to both sides.",
+                    "The side that gets a card matching the middle card wins."
+                )
+            ),
+            VaultGame(
+                id = ID_THREE_CARD_POKER, number = n++, title = "Three Card Poker",
+                subtitle = "Ante, pair plus and the dealer's queen",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "THREE_CARD_POKER",
+                howToPlay = listOf(
+                    "Place an ante and an optional pair plus bet, then see three cards.",
+                    "Play or fold; the dealer needs queen high to play."
+                )
+            ),
+            VaultGame(
+                id = ID_CARIBBEAN_STUD, number = n++, title = "Caribbean Stud",
+                subtitle = "Five cards, raise or fold, big hands pay big",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "CARIBBEAN_STUD",
+                howToPlay = listOf(
+                    "Place an ante and get five cards against the dealer's five.",
+                    "Raise or fold; the dealer needs ace and king to play."
+                )
+            ),
+            VaultGame(
+                id = ID_OMAHA_POKER, number = n++, title = "Omaha",
+                subtitle = "Four cards, two to play, pot limit",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "OMAHA_POKER",
+                howToPlay = listOf(
+                    "You get four cards and must use exactly two with three from the table.",
+                    "Bet up to the size of the pot; best hand at the showdown wins."
+                )
+            ),
+            VaultGame(
+                id = ID_PAI_GOW_POKER, number = n++, title = "Pai Gow Poker",
+                subtitle = "Set seven cards into two hands that both beat the dealer",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.BLACKJACK_CARDS,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "PAI_GOW_POKER",
+                howToPlay = listOf(
+                    "Split seven cards into a five-card and a two-card hand.",
+                    "Beat the dealer with both to win; win one and it is a push."
+                )
+            ),
+            VaultGame(
+                id = ID_BOOK_OF_SANDS, number = n++, title = "Book of Sands",
+                subtitle = "Find the book and let a symbol spread",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF10B981, badge = "TABLE",
+                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.DICE_PAIR,
+                engineFamily = EngineFamily.BLACKJACK_CASINO, variantTag = "BOOK_OF_SANDS",
+                howToPlay = listOf(
+                    "Spin five reels on ten lines; the book counts as any symbol.",
+                    "Three books give free spins with a symbol that spreads over its reels."
                 )
             ),
             VaultGame(
