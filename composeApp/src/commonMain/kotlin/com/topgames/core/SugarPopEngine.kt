@@ -31,7 +31,9 @@ data class SugarPopState(
     val hammers: Int = 2,
     val shuffles: Int = 2,
     val rngSeed: Int,
-    val nextUid: Long
+    val nextUid: Long,
+    /** No goal and no move limit: it goes on for as long as the player likes. */
+    val endless: Boolean = false
 )
 
 /** One beat of the chain reaction: what popped, which blasts fired, and where everything fell to. */
@@ -94,7 +96,7 @@ object SugarPopEngine {
             )
             2 -> {
                 val kinds = if (lv < 8) 2 else 3
-                val each = if (colors == 5) 22 + ramp * 2 else (if (kinds == 2) 18 else 15) + ramp / 5
+                val each = if (colors == 5) 22 + ramp * 2 else (if (kinds == 2) 18 else 15) + ramp / 7
                 SugarLevel(
                     lv, SugarGoal.COLLECT, colors, moves,
                     orders = (0 until colors).shuffled(rng).take(kinds).associateWith { each }
@@ -105,6 +107,21 @@ object SugarPopEngine {
                 SugarLevel(lv, SugarGoal.JELLY, colors, moves + if (colors == 5) 5 else 8, jelly = jellyPattern(count, rng))
             }
         }
+    }
+
+    /** In endless play every [GIFT_EVERY] points brings a hammer and a shuffle. */
+    const val GIFT_EVERY = 5000
+    private const val MOST_TOOLS = 9
+    private val Endless = SugarLevel(level = 0, goal = SugarGoal.SCORE, colors = 5, moves = 1)
+
+    fun specOf(s: SugarPopState): SugarLevel = if (s.endless) Endless else levelFor(s.level)
+
+    fun newEndless(seed: Int): SugarPopState {
+        val (board, uid) = freshBoard(Endless.colors, Random(seed * 131 + 7), 1L)
+        return SugarPopState(
+            level = Endless.level, board = board, jelly = emptySet(), ordersLeft = emptyMap(),
+            movesLeft = Endless.moves, rngSeed = seed * 913 + 17, nextUid = uid, endless = true
+        )
     }
 
     private fun roundTo50(v: Int) = (v / 50) * 50
@@ -130,13 +147,13 @@ object SugarPopEngine {
         )
     }
 
-    fun isWon(s: SugarPopState): Boolean = when (levelFor(s.level).goal) {
+    fun isWon(s: SugarPopState): Boolean = !s.endless && when (levelFor(s.level).goal) {
         SugarGoal.SCORE -> s.score >= levelFor(s.level).targetScore
         SugarGoal.COLLECT -> s.ordersLeft.values.all { it <= 0 }
         SugarGoal.JELLY -> s.jelly.isEmpty()
     }
 
-    fun isLost(s: SugarPopState): Boolean = !isWon(s) && s.movesLeft <= 0
+    fun isLost(s: SugarPopState): Boolean = !s.endless && !isWon(s) && s.movesLeft <= 0
 
     fun progress(s: SugarPopState): Float {
         val spec = levelFor(s.level)
@@ -319,7 +336,7 @@ object SugarPopEngine {
         if (s.movesLeft <= 0 || isWon(s) || !isLegal(s.board, a, z)) return null
         val b = swapped(s.board, a, z).toMutableList()
         val combo = comboBlast(b, a, z)
-        return resolve(s.copy(movesLeft = s.movesLeft - 1), b, combo, prefer = listOf(z, a))
+        return resolve(if (s.endless) s else s.copy(movesLeft = s.movesLeft - 1), b, combo, prefer = listOf(z, a))
     }
 
     fun hammer(s: SugarPopState, at: Int): SugarMove? {
@@ -329,13 +346,13 @@ object SugarPopEngine {
 
     fun useShuffle(s: SugarPopState): SugarPopState {
         if (s.shuffles <= 0) return s
-        val (b, uid) = reshuffle(s.board, levelFor(s.level).colors, Random(s.rngSeed), s.nextUid)
+        val (b, uid) = reshuffle(s.board, specOf(s).colors, Random(s.rngSeed), s.nextUid)
         return s.copy(board = b, nextUid = uid, shuffles = s.shuffles - 1, rngSeed = s.rngSeed + 1)
     }
 
     /** Level-clear treat: spare moves turn into row/column rockets that all launch together. */
     fun finale(s: SugarPopState): SugarMove? {
-        if (s.movesLeft <= 0) return null
+        if (s.movesLeft <= 0 || s.endless) return null
         val rng = Random(s.rngSeed * 31 + 5)
         val b = s.board.toMutableList()
         val picks = b.indices.filter { b[it].special == NORMAL }.shuffled(rng).take(s.movesLeft.coerceAtMost(7)).toSet()
@@ -344,7 +361,7 @@ object SugarPopEngine {
     }
 
     private fun resolve(start: SugarPopState, b: MutableList<SugarCandy>, first: Blast?, prefer: List<Int> = emptyList()): SugarMove {
-        val spec = levelFor(start.level)
+        val spec = specOf(start)
         val rng = Random(start.rngSeed)
         var uid = start.nextUid
         var score = start.score
@@ -396,9 +413,14 @@ object SugarPopEngine {
         var board: List<SugarCandy> = b.toList()
         val dead = bestMove(board) == null
         if (dead) reshuffle(board, spec.colors, rng, uid).let { board = it.first; uid = it.second }
+        val gifts = if (start.endless) score / GIFT_EVERY - start.score / GIFT_EVERY else 0
         return SugarMove(
             steps,
-            start.copy(board = board, jelly = jelly, ordersLeft = orders, score = score, nextUid = uid, rngSeed = start.rngSeed + 1),
+            start.copy(
+                hammers = if (gifts > 0) (start.hammers + gifts).coerceAtMost(MOST_TOOLS) else start.hammers,
+                shuffles = if (gifts > 0) (start.shuffles + gifts).coerceAtMost(MOST_TOOLS) else start.shuffles,
+                board = board, jelly = jelly, ordersLeft = orders, score = score, nextUid = uid, rngSeed = start.rngSeed + 1
+            ),
             reshuffled = dead
         )
     }

@@ -293,7 +293,7 @@ fun NewtonsCradleZenGame(state: TopGamesUiState, store: TopGamesStore) {
         VaultStatBar(listOf("Swinging" to "$liftCount Ball${if (liftCount > 1) "s" else ""}", "Energy" to "${(amplitude * 100).toInt()}%", "Mode" to "Perpetual Zen"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1, 2, 3).forEach { n ->
-                FilterChip(
+                PickChip(
                     selected = liftCount == n,
                     onClick = { liftCount = n; amplitude = 0.65f; running = true; store.playTap() },
                     label = { Text("$n Ball${if (n > 1) "s" else ""}", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
@@ -374,8 +374,8 @@ fun ZenSandGardenGame(state: TopGamesUiState, store: TopGamesStore) {
     ) {
         VaultStatBar(listOf("Strokes" to "${strokes.size}", "Stones" to "${stones.size}", "Tool" to if (stoneMode) "Stone" else "Rake"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !stoneMode, onClick = { stoneMode = false; store.playTap() }, label = { Text("Bamboo Rake", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
-            FilterChip(selected = stoneMode, onClick = { stoneMode = true; store.playTap() }, label = { Text("Place Stone", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
+            PickChip(selected = !stoneMode, onClick = { stoneMode = false; store.playTap() }, label = { Text("Bamboo Rake", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
+            PickChip(selected = stoneMode, onClick = { stoneMode = true; store.playTap() }, label = { Text("Place Stone", fontSize = 12.sp, fontWeight = FontWeight.Bold) })
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -448,8 +448,8 @@ fun ZenSandGardenGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { strokes = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Smooth Sand", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            OutlinedButton(onClick = { stones = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Clear Stones", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { strokes = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Smooth Sand", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { stones = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Clear Stones", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -639,7 +639,7 @@ fun WoodenDominoesZenGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pattern = 1 - pattern; fallen = 0; toppling = false; store.playTap() }, modifier = Modifier.weight(1f).height(40.dp)) {
+            QuietButton(onClick = { pattern = 1 - pattern; fallen = 0; toppling = false; store.playTap() }, modifier = Modifier.weight(1f).height(40.dp)) {
                 Text("Switch Track", fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             Button(
@@ -679,7 +679,7 @@ fun GlowMandalaZenGame(state: TopGamesUiState, store: TopGamesStore) {
                 ) {}
             }
             Spacer(Modifier.width(4.dp))
-            FilterChip(
+            PickChip(
                 selected = true,
                 onClick = { folds = when (folds) { 4 -> 8; 8 -> 12; else -> 4 }; store.playTap() },
                 label = { Text("${folds}×", fontSize = 11.5.sp, fontWeight = FontWeight.Black) }
@@ -765,8 +765,8 @@ fun GlowMandalaZenGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { strokes = strokes.dropLast(1); store.playTap() }, enabled = strokes.isNotEmpty(), modifier = Modifier.weight(1f).height(38.dp)) { Text("Undo", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-            OutlinedButton(onClick = { strokes = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { strokes = strokes.dropLast(1); store.playTap() }, enabled = strokes.isNotEmpty(), modifier = Modifier.weight(1f).height(38.dp)) { Text("Undo", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { strokes = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(38.dp)) { Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -859,7 +859,7 @@ fun PebbleRippleZenGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        OutlinedButton(
+        QuietButton(
             onClick = { breathGuide = !breathGuide; store.playTap() },
             modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)
         ) { Text(if (breathGuide) "Hide 4-7-8 Breath Orb" else "Show 4-7-8 Breath Orb", fontSize = 12.sp, fontWeight = FontWeight.Bold) }

@@ -10,22 +10,22 @@
 > 6. Calibrated Fair AI (`Easy → Medium → Hard → Master`) + 2P/4P Pass & Play
 > 7. Native In-App Review Prompt Hook ONLY on 5-star victory / 3-win streak
 
-> **Note, 16 Dec 2026:** only #001 has been re-scored after a rebuild. The 9.9 scores from #002 on are older and have not been re-checked.
+> **Note, 16 Dec 2026:** a score stands here only after a rebuild was tested and its pictures were checked. Older 9.9 scores were removed.
 
 | ID | Game Title | Play Store Reference | Orientation & Sensors | Score (/10) | Status |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| #001 | Sugar Pop | Match-3: rockets, bombs, rainbows, frost, jelly; moving picture guide; resumes mid-level after Back or a killed app; own sounds and music | Phone, tablet and desktop | 8 | REBUILT, waiting for the owner to play it. Sound not yet checked by ear; iPhone not run |
-| #002 | Block Clear 8×8 | Block Blast! — Solvable-Guaranteed Smart Spawner + Combo Streak Multiplier + 60fps Line-Clear Sparkles (`docs/validation/G002_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #003 | Three Tiles Zen Match | Triple Tile / Tile Master — Layered 3D Ceramic Stack + 7-Slot Wooden Tray + Undo/Magnet/Mix (`docs/validation/G003_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #004 | Royal Kingdom Castle Match | Royal Match / Royal Kingdom — Crates, Rockets, King TNT & Castle Rooms (`docs/validation/G004_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #005 | Township Farm & City | Township — Zero-Wait 2.5D Crops, Bakery & Express Train Orders (`docs/validation/G005_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #006 | Pocket Hotel Tycoon | My Perfect Hotel — 2.5D Interactive Suites, Reception Check-In & Auto-Staff (`docs/validation/G006_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #007 | Hill Climb Buggy | Hill Climb Racing — 4 Worlds (Hills/Desert/Arctic/Moon), 4 Vehicles & Garage Tune (`docs/validation/G007_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
-| #008 | Super Over Cricket 360° | Real Cricket — 3D-Perspective Pitch, 360° Shots (OFF/STRAIGHT/PULL/SCOOP) & Bowler Types (`docs/validation/G008_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | 9.9 | VERIFIED (9.9+) |
-| #009 | Tricky Brain Riddles | Brain Test — Interactive Drag/Tap Visual Trick Scenes + Smart Hint (`docs/validation/G009_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #010 | Crosswalk Hop | Crossy Road 2.5D — Highway, Flashing Express Train, River Logs & 4 Chars (`docs/validation/G010_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #011 | Crowd Gate Rush | Mob Control — Draggable Cannon, Moving ×2 Gate & Charge-Up Giant Champion (`docs/validation/G011_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #012 | Neon Cube Jump | Geometry Dash Lite — Neon Spikes, Yellow Jump Pads & Ship-Fly Portal (`docs/validation/G012_gameplay.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #001 | Sugar Pop | Match-3: rockets, bombs, rainbows, frost, jelly; moving picture guide; resumes mid-level after Back or a killed app; own sounds and music | Phone, tablet and desktop | 8 | REBUILT, waiting for the owner to play it. Sound not yet checked by ear; played on the iPhone simulator |
+| #002 | Block Clear 8×8 | Block Blast! — Solvable-Guaranteed Smart Spawner + Combo Streak Multiplier + 60fps Line-Clear Sparkles (`docs/validation/G002_gameplay.png`) | Portrait 393×852 + Haptics | 8 | REBUILT. Tests and pictures checked, played on the Android emulator and the iPhone simulator. Sound not yet checked by ear |
+| #003 | Three Tiles Zen Match | Triple Tile / Tile Master — Layered 3D Ceramic Stack + 7-Slot Wooden Tray + Undo/Magnet/Mix (`docs/validation/G003_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #004 | Royal Kingdom Castle Match | Royal Match / Royal Kingdom — Crates, Rockets, King TNT & Castle Rooms (`docs/validation/G004_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #005 | Township Farm & City | Township — Zero-Wait 2.5D Crops, Bakery & Express Train Orders (`docs/validation/G005_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #006 | Pocket Hotel Tycoon | My Perfect Hotel — 2.5D Interactive Suites, Reception Check-In & Auto-Staff (`docs/validation/G006_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #007 | Hill Climb Buggy | Hill Climb Racing — 4 Worlds (Hills/Desert/Arctic/Moon), 4 Vehicles & Garage Tune (`docs/validation/G007_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #008 | Super Over Cricket 360° | Real Cricket — 3D-Perspective Pitch, 360° Shots (OFF/STRAIGHT/PULL/SCOOP) & Bowler Types (`docs/validation/G008_gameplay.png`) | Adaptive Portrait/Landscape + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #009 | Tricky Brain Riddles | Brain Test — Interactive Drag/Tap Visual Trick Scenes + Smart Hint (`docs/validation/G009_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #010 | Crosswalk Hop | Crossy Road 2.5D — Highway, Flashing Express Train, River Logs & 4 Chars (`docs/validation/G010_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #011 | Crowd Gate Rush | Mob Control — Draggable Cannon, Moving ×2 Gate & Charge-Up Giant Champion (`docs/validation/G011_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #012 | Neon Cube Jump | Geometry Dash Lite — Neon Spikes, Yellow Jump Pads & Ship-Fly Portal (`docs/validation/G012_gameplay.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
 | #013 | Metro 3-Lane Surfer | Subway Surfers — Hoverboards, Coins & Powerups | Portrait 393×852 + Haptics | — | PENDING |
 | #014 | Garden Lane Defense | Plants vs. Zombies — 5-Lane Tactical Plant Defense | Portrait 393×852 + Haptics | — | PENDING |
 | #015 | Slingshot Fortress | Angry Birds 2 — Multi-Bird Physics Castle Destruction | Portrait 393×852 + Haptics | — | PENDING |
@@ -73,7 +73,7 @@
 | #057 | Texas Hold'em Poker Club | Flop/Turn/River 7-Card Showdown vs AI | Portrait 393×852 + Haptics | — | PENDING |
 | #058 | Royal 777 Spin Slots | Classic 3-Reel Vegas Jackpot Slots | Portrait 393×852 + Haptics | — | PENDING |
 | #059 | Vegas 5-Reel Mega Slots | 5×3 Video Slots with Wilds & Free Spins | Portrait 393×852 + Haptics | — | PENDING |
-| #060 | European Wheel Roulette | 37-Pocket Wheel, Red/Black/Odd/Even/0×35 | Portrait 393×852 + Haptics | — | PENDING |
+| #060 | European Wheel Roulette | 37-Pocket Wheel, Red/Black/Odd/Even/0×35 | Portrait 393×852 + Haptics | 8 | REBUILT as a real single-zero table. Tests and pictures checked, played on the Android emulator and the iPhone simulator. Sound not yet checked by ear |
 | #061 | Mega Fortune Spin Wheel | 12-Segment Prize Wheel up to ×25 | Portrait 393×852 + Haptics | — | PENDING |
 | #062 | Royal Video Poker | 5-Card Draw Jacks or Better | Portrait 393×852 + Haptics | — | PENDING |
 | #063 | Plinko Prize Drop | 8-Row Peg Pyramid Multiplier Drop | Portrait 393×852 + Haptics | — | PENDING |
@@ -112,9 +112,9 @@
 | #096 | Kite Fighter Basant | India/South Asia — Cut Rival Kite Strings in Sky Duel | Portrait 393×852 + Haptics | — | PENDING |
 | #097 | UK 9-Ball Pool | Fast Rotation 1-to-9 Pocket Billiards | Portrait 393×852 + Haptics | — | PENDING |
 | #098 | Cribbage Pegging Board | UK/US Classic 15-2, Runs & Wooden Peg Board | Portrait 393×852 + Haptics | — | PENDING |
-| #099 | Classic Spades 4P | 4P Partnership Bid & Spades-Trump + Lifted Playable Cards (`docs/validation/G099_spades.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #100 | Hearts Moonshot | 4P Hearts Parlor — Duck ♥ & ♠Q (`docs/validation/G100_hearts.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
-| #101 | Gin Rummy Classic | 10-Card Emerald Parlor Draw/Discard, Melds & Knock/Gin (`docs/validation/G101_gin_rummy.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #099 | Classic Spades 4P | 4P Partnership Bid & Spades-Trump + Lifted Playable Cards (`docs/validation/G099_spades.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #100 | Hearts Moonshot | 4P Hearts Parlor — Duck ♥ & ♠Q (`docs/validation/G100_hearts.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
+| #101 | Gin Rummy Classic | 10-Card Emerald Parlor Draw/Discard, Melds & Knock/Gin (`docs/validation/G101_gin_rummy.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
 | #102 | Euchre Trump 4P | US Midwest/UK — Right & Left Bower 24-Card Classic | Portrait 393×852 + Haptics | — | PENDING |
 | #103 | Shogi Japanese Chess | Japan — Captured Piece Drop-Back Strategy | Portrait 393×852 + Haptics | — | PENDING |
 | #104 | Xiangqi Chinese Chess | China/East Asia — River, Palace & Cannon Rules | Portrait 393×852 + Haptics | — | PENDING |
@@ -201,7 +201,7 @@
 | #185 | Canfield Solitaire | Reserve Pile & Wrap-Around Foundations | Portrait 393×852 + Haptics | — | PENDING |
 | #186 | Forty Thieves Solitaire | Double-Deck 10-Column Classic Challenge | Portrait 393×852 + Haptics | — | PENDING |
 | #187 | Clock Solitaire | 12-Hour Dial Card Flipping Patience | Portrait 393×852 + Haptics | — | PENDING |
-| #188 | Crazy Eights Parlor | Wild 8 Suit Picker + Lifted Playable Cards (`docs/validation/G188_crazy_eights.png`) | Portrait 393×852 + Haptics | 9.9 | VERIFIED (9.9+) |
+| #188 | Crazy Eights Parlor | Wild 8 Suit Picker + Lifted Playable Cards (`docs/validation/G188_crazy_eights.png`) | Portrait 393×852 + Haptics | — | OLD VERSION, to be rebuilt (the earlier score was not earned) |
 | #189 | President / Scum 4P | Climb Ranks by Beating Last Card Combo | Portrait 393×852 + Haptics | — | PENDING |
 | #190 | Old Maid Match | Fast Family Pair-Dropping Card Game | Portrait 393×852 + Haptics | — | PENDING |
 | #191 | Go Fish Ocean | Ask AI Rivals for Rank Books | Portrait 393×852 + Haptics | — | PENDING |

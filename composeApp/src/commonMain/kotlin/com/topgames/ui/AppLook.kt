@@ -11,7 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -30,18 +32,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.currentHour
 
-/** One set of colours for everything around the games: cream cards, plum ink, one purple for actions. */
+/** One set of colours for everything around the games: cream cards and plum ink by day, plum cards and cream ink at night. */
 internal object Look {
-    val Cream = Color(0xFFFFF6E9)
-    val CreamDeep = Color(0xFFF6E4D3)
-    val Ink = Color(0xFF3F1B45)
-    val InkSoft = Color(0xFF7B5A78)
-    val Plum = Color(0xFF7A3E8E)
-    val Berry = Color(0xFFD8315B)
-    val Leaf = Color(0xFF1B8A52)
-    val Honey = Color(0xFFFFC94A)
+    /** Set at the top of the app. Everything that reads a colour below follows it. */
+    var dark by mutableStateOf(false)
+    private fun pick(day: Long, night: Long) = Color(if (dark) night else day)
 
-    val scheme = lightColorScheme(
+    val Cream get() = pick(0xFFFFF6E9, 0xFF2C2144)
+    val CreamDeep get() = pick(0xFFF6E4D3, 0xFF3D2F5B)
+    val Ink get() = pick(0xFF3F1B45, 0xFFFBF0E2)
+    val InkSoft get() = pick(0xFF7B5A78, 0xFFC4B2D3)
+    /** Filled buttons, always under white words. */
+    val Plum get() = pick(0xFF7A3E8E, 0xFF9450B0)
+    /** Words and icons in the action colour. */
+    val Accent get() = pick(0xFF7A3E8E, 0xFFDDB2F2)
+    val Berry get() = pick(0xFFD8315B, 0xFFFF7C98)
+    val Leaf get() = pick(0xFF1B8A52, 0xFF6CDBA0)
+    val Honey = Color(0xFFFFC94A)
+    val Edge get() = Color.White.copy(alpha = if (dark) .10f else .70f)
+    /** Where pieces lie: a tray, a board, an empty cell in it. */
+    val Tray get() = pick(0xFFE9D5C4, 0xFF1B1430)
+    val Cell get() = pick(0xFFF9ECDF, 0xFF30254B)
+
+    val scheme get() = if (dark) darkColorScheme(
+        primary = Plum, onPrimary = Color.White, secondary = Honey, onSecondary = Color(0xFF3F1B45),
+        tertiary = Leaf, onTertiary = Color(0xFF12301F), background = Color(0xFF1B1430), onBackground = Ink,
+        surface = Cream, onSurface = Ink, surfaceVariant = CreamDeep, onSurfaceVariant = InkSoft,
+        outline = Color(0xFF5C4A7C), surfaceContainerHigh = Cream
+    ) else lightColorScheme(
         primary = Plum, onPrimary = Color.White, secondary = Berry, onSecondary = Color.White,
         tertiary = Leaf, onTertiary = Color.White, background = Cream, onBackground = Ink,
         surface = Cream, onSurface = Ink, surfaceVariant = CreamDeep, onSurfaceVariant = InkSoft,
@@ -49,25 +67,22 @@ internal object Look {
     )
 }
 
-/** The sky outside the window. "Auto" follows the clock on the device. */
+/** The sky outside the window: morning or day in the light look, dusk or night in the dark one. */
 internal enum class Sky(
-    val id: String, val label: String, val greeting: String, val onSky: Color,
+    val onSky: Color,
     val top: Color, val middle: Color, val low: Color, val far: Color, val near: Color, val front: Color
 ) {
-    MORNING("morning", "Dawn", "Good morning", Look.Ink, Color(0xFFFFD9B8), Color(0xFFFFE9CF), Color(0xFFFFF4DE), Color(0xFFBFDCA8), Color(0xFF93C48A), Color(0xFF6BA876)),
-    DAY("day", "Day", "Good afternoon", Look.Ink, Color(0xFF93D5F2), Color(0xFFC5EBF8), Color(0xFFEFFAF4), Color(0xFFA6D99A), Color(0xFF74C07C), Color(0xFF4CA069)),
-    DUSK("dusk", "Dusk", "Good evening", Color.White, Color(0xFF3A2A63), Color(0xFF84497F), Color(0xFFF2A283), Color(0xFFC87596), Color(0xFF8E4C86), Color(0xFF5B3272)),
-    NIGHT("night", "Night", "Good evening", Color.White, Color(0xFF141539), Color(0xFF272A5E), Color(0xFF4B4585), Color(0xFF3B3C78), Color(0xFF2A2B5E), Color(0xFF1B1B45));
+    MORNING(Color(0xFF3F1B45), Color(0xFFFFD9B8), Color(0xFFFFE9CF), Color(0xFFFFF4DE), Color(0xFFBFDCA8), Color(0xFF93C48A), Color(0xFF6BA876)),
+    DAY(Color(0xFF3F1B45), Color(0xFF93D5F2), Color(0xFFC5EBF8), Color(0xFFEFFAF4), Color(0xFFA6D99A), Color(0xFF74C07C), Color(0xFF4CA069)),
+    DUSK(Color.White, Color(0xFF3A2A63), Color(0xFF84497F), Color(0xFFF2A283), Color(0xFFC87596), Color(0xFF8E4C86), Color(0xFF5B3272)),
+    NIGHT(Color.White, Color(0xFF141539), Color(0xFF272A5E), Color(0xFF4B4585), Color(0xFF3B3C78), Color(0xFF2A2B5E), Color(0xFF1B1B45));
 
     val isDark get() = onSky == Color.White
 
     companion object {
-        fun of(id: String): Sky = entries.firstOrNull { it.id == id } ?: when (currentHour()) {
-            in 5..9 -> MORNING
-            in 10..16 -> DAY
-            in 17..20 -> DUSK
-            else -> NIGHT
-        }
+        fun now(dark: Boolean = Look.dark): Sky = currentHour().let { if (dark) (if (it in 15..20) DUSK else NIGHT) else if (it in 4..9) MORNING else DAY }
+
+        fun greeting(): String = when (currentHour()) { in 4..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
     }
 }
 
@@ -143,7 +158,7 @@ internal fun LookIcon(icon: ImageVector, label: String, modifier: Modifier = Mod
         onClick = onClick, interactionSource = touch, modifier = modifier.size(size).pressSink(touch).semantics { contentDescription = label },
         shape = CircleShape, color = if (plain) Color.Transparent else Look.Cream, shadowElevation = if (plain) 0.dp else 3.dp
     ) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(size * .50f), tint = if (on) Look.Plum else Look.InkSoft.copy(alpha = .55f)) }
+        Box(contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(size * .50f), tint = if (on) Look.Accent else Look.InkSoft.copy(alpha = .55f)) }
     }
 }
 
@@ -163,7 +178,7 @@ internal fun LookChip(label: String, selected: Boolean, modifier: Modifier = Mod
 
 @Composable
 internal fun LookCard(modifier: Modifier = Modifier, radius: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier, shape = RoundedCornerShape(radius), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 5.dp, border = BorderStroke(1.dp, Color.White.copy(alpha = .7f))) {
+    Surface(modifier, shape = RoundedCornerShape(radius), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 5.dp, border = BorderStroke(1.dp, Look.Edge)) {
         Column(content = content)
     }
 }

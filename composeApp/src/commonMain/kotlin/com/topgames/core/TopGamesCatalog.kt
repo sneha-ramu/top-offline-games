@@ -840,8 +840,13 @@ data class TopGamesConfig(
     val soundByGame: Map<String, Boolean> = emptyMap(),
     /** Games whose picture guide has been shown once. */
     val seenGuides: List<String> = emptyList(),
-    /** auto, morning, day, dusk or night. */
-    val skyId: String = "auto",
+    /** Games last played in their never-ending mode. */
+    val endlessGames: List<String> = emptyList(),
+    /** auto (like the device), light or dark. */
+    val brightnessId: String = "auto",
+    /** "own" gives every game its own world; otherwise one world for all. */
+    val worldId: String = "own",
+    val movingWorlds: Boolean = true,
     val proLifetimeUnlocked: Boolean = true,
     val kidsSafeModeEnabled: Boolean = false,
     val dailyStreak: Int = 1,
@@ -849,17 +854,7 @@ data class TopGamesConfig(
     val totalScorePoints: Int = 0,
     val casinoChips: Int = 1000,
     val completedDailyKeys: List<String> = emptyList(),
-    val favoriteGameIds: List<String> = listOf(
-        GameId.CHESS_BOT.id,
-        GameId.AIR_HOCKEY_2P.id,
-        GameId.POOL_8_BALL.id,
-        GameId.BUBBLE_WRAP_ZEN.id
-    ),
-    val recentGameIds: List<String> = listOf(
-        GameId.CHESS_BOT.id,
-        GameId.LUDO_RACE.id,
-        GameId.AIR_HOCKEY_2P.id,
-        GameId.KLONDIKE_SOLITAIRE.id
-    ),
+    val favoriteGameIds: List<String> = emptyList(),
+    val recentGameIds: List<String> = emptyList(),
     val statsByGame: Map<String, GameStats> = emptyMap()
 )

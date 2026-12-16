@@ -729,9 +729,9 @@ fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                QuietButton(
                     onClick = {
-                        val snap = undoStack.lastOrNull() ?: return@OutlinedButton
+                        val snap = undoStack.lastOrNull() ?: return@QuietButton
                         tableau = snap.tableau; stock = snap.stock; waste = snap.waste; foundations = snap.foundations
                         undoStack = undoStack.dropLast(1)
                         hintedSource = null
@@ -749,7 +749,7 @@ fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                     ) { Text("★ Auto-Finish", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
                 } else {
-                    OutlinedButton(
+                    QuietButton(
                         onClick = {
                             hintedSource = findSmartHint()
                             store.playGood()
@@ -1186,7 +1186,7 @@ fun BrickBreakerGame(state: TopGamesUiState, store: TopGamesStore) {
                 Spacer(Modifier.width(5.dp))
                 Text("Fire ×$volleyBalls Volley", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
             }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     store.playTap()
                     score = 0; turnCount = 1; launching = false; finished = false; liveBalls = emptyList()

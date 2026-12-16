@@ -138,18 +138,18 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Easy", "Medium", "Hard").forEachIndexed { idx, label ->
-                FilterChip(
+                PickChip(
                     selected = difficulty == idx,
                     onClick = { store.playTap(); difficulty = idx },
                     label = { Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 )
             }
-            FilterChip(
+            PickChip(
                 selected = noteMode,
                 onClick = { store.playTap(); noteMode = !noteMode },
                 label = { Text(if (noteMode) "Pencil ON" else "Pencil", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
-            FilterChip(
+            PickChip(
                 selected = paperCreamMode,
                 onClick = { store.playTap(); paperCreamMode = !paperCreamMode },
                 label = { Text(if (paperCreamMode) "Paper" else "OLED", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
@@ -306,9 +306,9 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    val prev = undoStack.lastOrNull() ?: return@QuietButton
                     board = prev.first
                     notes = prev.second
                     undoStack = undoStack.dropLast(1)
@@ -319,9 +319,9 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
 
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    val pos = selected ?: return@OutlinedButton
+                    val pos = selected ?: return@QuietButton
                     val (r, c) = pos
                     if (fixed[r][c] == 0 && !won) {
                         pushUndo()
@@ -334,9 +334,9 @@ fun ClassicSudoku9x9Game(state: TopGamesUiState, store: TopGamesStore) {
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) { Text("Erase", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
 
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    if (won) return@OutlinedButton
+                    if (won) return@QuietButton
                     val target = selected?.takeIf { (r, c) -> board[r][c] != solution[r][c] }
                         ?: (0..8).flatMap { r -> (0..8).map { c -> r to c } }.firstOrNull { (r, c) -> board[r][c] != solution[r][c] }
                     if (target != null) {
@@ -638,9 +638,9 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    if (hintsLeft <= 0 || won || gameOver) return@OutlinedButton
+                    if (hintsLeft <= 0 || won || gameOver) return@QuietButton
                     val activeMines = if (mines.isEmpty()) ensureMines(size / 2 to size / 2) else mines
                     val safePick = (0 until size).flatMap { ri -> (0 until size).map { ci -> ri to ci } }
                         .firstOrNull { it !in activeMines && it !in revealed && it !in flagged }
@@ -661,7 +661,7 @@ fun MinesweeperGame(state: TopGamesUiState, store: TopGamesStore) {
                 Spacer(Modifier.width(5.dp))
                 Text("Safe Hint ($hintsLeft)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
-            OutlinedButton(
+            QuietButton(
                 onClick = { store.playTap(); round++ },
                 modifier = Modifier.weight(1f).height(38.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -1069,7 +1069,7 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     store.playTap()
                     paths = puzzle.pairs.indices.associateWith { emptyList<Pair<Int, Int>>() }
@@ -1239,9 +1239,9 @@ fun KakuroSumsGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    if (won) return@OutlinedButton
+                    if (won) return@QuietButton
                     val (r, c) = selected
                     if (!(r == 0 && c == 0)) {
                         grid = grid.mapIndexed { ri, row -> row.mapIndexed { ci, v -> if (ri == r && ci == c) solution[r][c] else v } }
@@ -1606,7 +1606,7 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
 
         // Prev / Undo / Clear / Next action bar
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     store.playTap()
                     puzzleIdx = (puzzleIdx - 1 + SLITHER_PUZZLES.size) % SLITHER_PUZZLES.size
@@ -1614,9 +1614,9 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.weight(1f).height(36.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) { Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    val prev = undoStack.lastOrNull() ?: return@QuietButton
                     hEdges = prev.first
                     vEdges = prev.second
                     undoStack = undoStack.dropLast(1)
@@ -1626,7 +1626,7 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.weight(1f).height(36.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) { Text("Undo", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     store.playTap()
                     undoStack = emptyList()
@@ -1797,9 +1797,9 @@ fun SokobanCratesGame(state: TopGamesUiState, store: TopGamesStore) {
             }
             FilledTonalIconButton(onClick = { step(0, 1) }) { Icon(Icons.Rounded.ArrowForward, "Right") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    val prev = undoStack.lastOrNull() ?: return@OutlinedButton
+                    val prev = undoStack.lastOrNull() ?: return@QuietButton
                     undoStack = undoStack.dropLast(1)
                     player = prev.first
                     crates = prev.second
@@ -2099,12 +2099,12 @@ fun TangramFitGame(state: TopGamesUiState, store: TopGamesStore) {
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
+                QuietButton(
                     onClick = { store.playTap(); levelIdx = (levelIdx - 1 + POLY_LEVELS.size) % POLY_LEVELS.size },
                     modifier = Modifier.weight(1f).height(36.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                 ) { Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                OutlinedButton(
+                QuietButton(
                     onClick = {
                         store.playTap()
                         rotations = rotations.mapIndexed { idx, rot -> if (idx == selectedPiece) (rot + 1) % 4 else rot }
@@ -2112,7 +2112,7 @@ fun TangramFitGame(state: TopGamesUiState, store: TopGamesStore) {
                     modifier = Modifier.weight(1.25f).height(36.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                 ) { Text("Rotate 90°", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-                OutlinedButton(
+                QuietButton(
                     onClick = { store.playTap(); board = List(4) { List(4) { -1 } }; won = false },
                     modifier = Modifier.weight(0.95f).height(36.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -2260,7 +2260,7 @@ fun LightsOutGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = { store.playTap(); board = initialBoard; moves = 0; won = false },
                 modifier = Modifier.height(36.dp),
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)

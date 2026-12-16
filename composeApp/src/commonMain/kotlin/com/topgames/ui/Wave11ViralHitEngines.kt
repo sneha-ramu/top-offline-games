@@ -416,7 +416,7 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        OutlinedButton(
+        QuietButton(
             onClick = { roundSeed++ },
             modifier = Modifier.fillMaxWidth().height(38.dp),
             shape = RoundedCornerShape(12.dp)
@@ -678,7 +678,7 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
             Button(onClick = { dropFruitAt(aimX) }, modifier = Modifier.weight(1.2f).height(40.dp), shape = RoundedCornerShape(12.dp)) {
                 Text("Drop ${fruitNames[nextTier]} ↓", fontSize = 12.sp, fontWeight = FontWeight.Black)
             }
-            OutlinedButton(
+            QuietButton(
                 onClick = { fruits = emptyList(); score = 0; dropCount = 0; overflowed = false },
                 modifier = Modifier.weight(0.8f).height(40.dp), shape = RoundedCornerShape(12.dp)
             ) { Text("Clear Jar", fontSize = 12.sp, fontWeight = FontWeight.Bold) }

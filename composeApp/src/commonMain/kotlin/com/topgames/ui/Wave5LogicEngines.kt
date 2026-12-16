@@ -159,7 +159,7 @@ fun LaserOpticsEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        OutlinedButton(onClick = { level += 1 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { level += 1 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Next Optics Bench →", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -267,7 +267,7 @@ fun IceSlideMazeEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        OutlinedButton(onClick = { pos = stage.first; moves = 0 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { pos = stage.first; moves = 0 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Reset Position", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -411,7 +411,7 @@ fun GridDeductionEngine(game: VaultGame, store: TopGamesStore) {
                     contentPadding = PaddingValues(0.dp)
                 ) { Text("$d", fontSize = 18.sp, fontWeight = FontWeight.Black) }
             }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     val empty = (0 until dim).flatMap { r -> (0 until dim).map { c -> r to c } }.firstOrNull { (r, c) -> grid[r][c] != solution[r][c] }
                     if (empty != null) {
@@ -518,7 +518,7 @@ fun FlipSymmetryEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        OutlinedButton(onClick = { board = startBoard; moves = 0 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { board = startBoard; moves = 0 }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Reset Board", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -645,7 +645,7 @@ fun PatternConnectEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        OutlinedButton(onClick = { bridges = emptyMap(); selectedIdx = null }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { bridges = emptyMap(); selectedIdx = null }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Clear Bridges", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }

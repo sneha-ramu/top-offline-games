@@ -485,7 +485,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     val stepsBack = if (vsBot && history.size >= 2) 2 else 1
                     if (history.size >= stepsBack) {
@@ -505,7 +505,7 @@ fun ChessBotGame(state: TopGamesUiState, store: TopGamesStore) {
                 Spacer(Modifier.width(4.dp))
                 Text("Undo", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     if (!botThinking && !gameEnded) {
                         val hint = ChessEngine.findBestBotMove(board, whiteTurn, BotSkillLevel.CLUB)
@@ -1361,7 +1361,7 @@ fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
 
-        OutlinedButton(
+        QuietButton(
             onClick = {
                 store.playTap()
                 grid = List(6) { List(7) { 0 } }
@@ -2043,7 +2043,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
 
-            OutlinedButton(
+            QuietButton(
                 onClick = { resetLudo(mode) },
                 modifier = Modifier.align(Alignment.CenterEnd).height(34.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -2483,7 +2483,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                 }
             }
 
-            OutlinedButton(
+            QuietButton(
                 onClick = { resetSnakes(mode) },
                 modifier = Modifier.align(Alignment.CenterEnd).height(34.dp),
                 shape = RoundedCornerShape(12.dp),

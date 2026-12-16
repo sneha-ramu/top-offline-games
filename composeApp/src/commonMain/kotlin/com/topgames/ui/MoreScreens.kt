@@ -3,6 +3,8 @@ package com.topgames.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -142,7 +144,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 @Composable
 private fun SwitchLine(icon: ImageVector, label: String, note: String, on: Boolean, onChange: () -> Unit) =
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).toggleable(on, role = Role.Switch) { onChange() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Look.Plum, modifier = Modifier.size(24.dp))
+        Icon(icon, null, tint = Look.Accent, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold); Text(note, fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
         }
@@ -159,22 +161,44 @@ private fun <T> PickRow(options: List<T>, picked: T, label: (T) -> String, onPic
         }
     }
 
+/** Little windows onto every world. The first one means "each game its own". */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorldPicker(picked: String, onPick: (String) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+    val across = if (maxWidth > 520.dp) 5 else 3
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = across) {
+        for (w in listOf<World?>(null) + World.entries) {
+            val id = w?.id ?: "own"; val on = id == picked
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).selectable(on, role = Role.RadioButton) { onPick(id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(16.dp)).border(if (on) 3.dp else 1.dp, if (on) Look.Accent else Look.CreamDeep, RoundedCornerShape(16.dp))) {
+                    if (w != null) WorldStage(remember(w, Look.dark) { Scene(w, Look.dark, 5) }, moving = false) {}
+                    else Row(Modifier.fillMaxSize()) { for (m in listOf(World.ISLAND, World.BLOSSOM, World.SPACE)) Box(Modifier.weight(1f)) { WorldStage(remember(m, Look.dark) { Scene(m, Look.dark, 9) }, moving = false) {} } }
+                }
+                Text(w?.label ?: "Each its own", Modifier.padding(top = 5.dp), fontSize = 13.sp, fontWeight = if (on) FontWeight.Black else FontWeight.Medium, color = if (on) Look.Accent else Look.Ink, maxLines = 1, softWrap = false)
+            }
+        }
+        val gap = (across - (World.entries.size + 1) % across) % across
+        repeat(gap) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
 @Composable
 internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
     val cfg = state.config
-    QuietPage("Settings", Sky.of(cfg.skyId), store::openHome) {
+    QuietPage("Settings", Sky.now(), store::openHome) {
         Section("Sound") {
             SwitchLine(Icons.Rounded.MusicNote, "Music", exceptions(cfg.musicByGame, cfg.musicEnabled) ?: "For every game. You can also switch it inside one game.", cfg.musicEnabled, store::toggleMusic)
             SwitchLine(Icons.Rounded.GraphicEq, "Sounds", exceptions(cfg.soundByGame, cfg.soundEnabled) ?: "Pops, cards, dice and pieces. Menus are always silent.", cfg.soundEnabled, store::toggleSound)
         }
         Section("The computer plays") { PickRow(BotSkillLevel.entries, BotSkillLevel.fromId(cfg.botSkillId), { it.label }, store::setBotSkill) }
-        Section("Sky") {
-            Text("Follows the time of day, or pick one.", fontSize = 14.sp, color = Look.InkSoft)
-            PickRow(listOf("auto") + Sky.entries.map { it.id }, cfg.skyId, { id -> if (id == "auto") "Auto" else Sky.of(id).label }, store::setSky)
+        Section("Light or dark") {
+            Text("Auto does what your device does.", fontSize = 14.sp, color = Look.InkSoft)
+            PickRow(listOf("auto", "light", "dark"), cfg.brightnessId, { it.replaceFirstChar(Char::uppercase) }, store::setBrightness)
         }
-        Section("Table colour") {
-            Text("For the games that haven't had their new look yet.", fontSize = 14.sp, color = Look.InkSoft)
-            PickRow(VaultThemeMode.entries, VaultThemeMode.fromId(cfg.themeModeId), { it.label }, store::setThemeMode)
+        Section("Worlds") {
+            Text("Every game has its own place. Or play them all in your favourite one.", fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
+            WorldPicker(cfg.worldId, store::setWorld)
+            SwitchLine(Icons.Rounded.AutoAwesome, "Moving worlds", "Petals, snow and fish drift behind the games.", cfg.movingWorlds, store::toggleMovingWorlds)
         }
         Section("Children") {
             SwitchLine(Icons.Rounded.ChildCare, "Kids mode", "Only gentle games. Leaving it takes a sum for grown-ups.", cfg.kidsSafeModeEnabled) { store.setKidsSafeMode(!cfg.kidsSafeModeEnabled) }
@@ -184,7 +208,7 @@ internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
             LookButton("Add 250 free chips", Modifier.fillMaxWidth().padding(top = 12.dp), quiet = true, height = 48.dp) { store.claimFreeHouseChips(250) }
         }
         Section("Your games") {
-            Text("${cfg.statsByGame.values.sumOf { it.winsCount }} wins  ·  ${state.savedGameIds.size} saved", fontSize = 15.sp, color = Look.InkSoft)
+            Text("${cfg.statsByGame.values.sumOf { it.winsCount }} wins  ·  ${state.savedGameIds.filterNot { "__options" in it }.distinctBy { it.substringBefore("__") }.size} saved", fontSize = 15.sp, color = Look.InkSoft)
             LookButton("See your trophies", Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Rounded.EmojiEvents, quiet = true, height = 48.dp, onClick = store::openTrophyVault)
         }
         Section("Privacy") { Text("This app has no internet permission, so nothing you do here can leave your device.", fontSize = 15.sp, lineHeight = 21.sp, color = Look.InkSoft) }
@@ -201,7 +225,7 @@ private fun exceptions(byGame: Map<String, Boolean>, all: Boolean): String? {
 internal fun TrophyScreen(state: TopGamesUiState, store: TopGamesStore) {
     val stats = state.config.statsByGame
     val wins = stats.values.sumOf { it.winsCount }; val tried = stats.count { it.value.playedCount > 0 }; val top = stats.values.maxOfOrNull { it.currentLevel } ?: 1
-    QuietPage("Trophies", Sky.of(state.config.skyId), store::openHome) {
+    QuietPage("Trophies", Sky.now(), store::openHome) {
         for ((name, how, have, need) in listOf(
             Goal("First win", "Win any game", wins, 1), Goal("Explorer", "Try 5 different games", tried, 5), Goal("Regular", "Win 25 games", wins, 25),
             Goal("Climber", "Reach level 10 in one game", top, 10), Goal("Tourist", "Try 30 different games", tried, 30), Goal("Three in a row", "Play 3 days running", state.config.dailyStreak, 3)
@@ -211,7 +235,7 @@ internal fun TrophyScreen(state: TopGamesUiState, store: TopGamesStore) {
                 Column(Modifier.weight(1f)) {
                     Text(name, fontSize = 18.sp, fontWeight = FontWeight.Black); Text(how, fontSize = 15.sp, color = Look.InkSoft)
                 }
-                Text(if (have >= need) "Done" else "$have of $need", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (have >= need) Look.Leaf else Look.Plum)
+                Text(if (have >= need) "Done" else "$have of $need", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (have >= need) Look.Leaf else Look.Accent)
             }
         }
     }
@@ -220,11 +244,11 @@ internal fun TrophyScreen(state: TopGamesUiState, store: TopGamesStore) {
 private data class Goal(val name: String, val how: String, val have: Int, val need: Int)
 
 @Composable
-internal fun OwnItScreen(state: TopGamesUiState, store: TopGamesStore) = QuietPage("Keep every game", Sky.of(state.config.skyId), store::openHome) {
+internal fun OwnItScreen(state: TopGamesUiState, store: TopGamesStore) = QuietPage("Keep every game", Sky.now(), store::openHome) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CoverFan(150.dp) }
     Section("Pay once, yours for good") {
         Text("All ${GameCatalog500.distinctGameCount} games for ${TopGamesStore.LIFETIME_PRICE}. No subscription, no ads, nothing else to buy.", fontSize = 16.sp, lineHeight = 23.sp, color = Look.InkSoft)
         // Buying isn't connected yet, so this page must not pretend to sell.
-        LookButton("Every game is open in this version", Modifier.fillMaxWidth().padding(top = 16.dp), quiet = true, onClick = store::openHome)
+        LookButton("All games are open now", Modifier.fillMaxWidth().padding(top = 16.dp), quiet = true, onClick = store::openHome)
     }
 }

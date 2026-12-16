@@ -205,7 +205,7 @@ fun PhysicsLaunchEngine(game: VaultGame, store: TopGamesStore) {
                 drawJuiceParticles(particles)
             }
         }
-        OutlinedButton(onClick = { targets = makeTargets(level); shotsLeft = 4; score = 0; flying = false }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { targets = makeTargets(level); shotsLeft = 4; score = 0; flying = false }, modifier = Modifier.fillMaxWidth().height(40.dp), shape = RoundedCornerShape(12.dp)) {
             Text("Reset Targets", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }

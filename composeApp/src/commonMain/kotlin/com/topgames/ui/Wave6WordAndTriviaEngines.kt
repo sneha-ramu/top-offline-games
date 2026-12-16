@@ -338,7 +338,7 @@ fun AnagramScrambleEngine(game: VaultGame, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pickedIndices = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
+            QuietButton(onClick = { pickedIndices = emptyList(); store.playTap() }, modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Clear", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Button(
@@ -512,15 +512,14 @@ fun OfflineTriviaEngine(game: VaultGame, store: TopGamesStore) {
             }
         }
 
-        OutlinedButton(
+        QuietButton(
             onClick = {
                 val wrongs = q.options.indices.filter { it != q.answerIdx && it !in hiddenWrong }.take(2)
                 hiddenWrong = hiddenWrong + wrongs; store.playTap()
             },
             enabled = hiddenWrong.size < 2,
-            border = BorderStroke(1.5.dp, VaultPalette.Gold.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth().height(46.dp),
             shape = RoundedCornerShape(14.dp)
-        ) { Text("50 / 50 Lifeline", fontSize = 13.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold) }
+        ) { Text("50 / 50 Lifeline", fontSize = 13.sp, fontWeight = FontWeight.Black) }
     }
 }

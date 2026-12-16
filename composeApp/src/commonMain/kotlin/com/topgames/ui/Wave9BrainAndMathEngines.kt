@@ -147,7 +147,7 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
                         }
                     }
                 }
-                OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
+                QuietButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
                     Text("Peek Pattern Again", fontWeight = FontWeight.Bold)
                 }
             }

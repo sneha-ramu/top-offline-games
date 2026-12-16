@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.topgames.core.GameId
 import com.topgames.core.SugarPopEngine
 import com.topgames.core.VaultGame
+import com.topgames.ui.games.Rebuilts
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -45,10 +46,12 @@ import kotlin.math.sin
 /** One thing to learn: a moving picture, a short title and one sentence. [loop] is the length of the picture in seconds. */
 internal class GuidePage(val title: String, val text: String, val loop: Float, val draw: DrawScope.(t: Float, ink: TextMeasurer) -> Unit)
 
-/** Games that teach with moving pictures. They open by themselves the first time a game is played. */
+/** Games that teach with moving pictures. Other games show their steps in words. */
 internal fun guideFor(gameId: String): List<GuidePage>? = when (gameId) {
     GameId.GEM_CRUSH.id -> SugarGuide
-    else -> null
+    "european_roulette" -> RouletteGuide
+    GameId.BLOCK_CLEAR.id -> BlockClearGuide
+    else -> Rebuilts[gameId]?.guide
 }
 
 @Composable
@@ -60,16 +63,16 @@ internal fun GameGuide(game: VaultGame, firstTime: Boolean, onClose: () -> Unit)
     ) {
         val pages = guideFor(game.id)
         LookCard(Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 440.dp).fillMaxWidth(), radius = 32.dp) {
-            if (pages != null) PictureGuide(pages, firstTime, onClose) else StepGuide(game, onClose)
+            if (pages != null) PictureGuide(game.id, pages, firstTime, onClose) else StepGuide(game, firstTime, onClose)
         }
     }
 }
 
 @Composable
-private fun PictureGuide(pages: List<GuidePage>, firstTime: Boolean, onClose: () -> Unit) {
+private fun PictureGuide(gameId: String, pages: List<GuidePage>, firstTime: Boolean, onClose: () -> Unit) {
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
-    val ink = rememberTextMeasurer()
+    val ink = rememberTextMeasurer(); val scene = remember(gameId, Look.dark) { Scene.forGame(gameId, "own", Look.dark) }
     HorizontalPager(pager, beyondViewportPageCount = 0) { i ->
         val page = pages[i]
         var t by remember { mutableStateOf(0f) }
@@ -79,9 +82,9 @@ private fun PictureGuide(pages: List<GuidePage>, firstTime: Boolean, onClose: ()
         }
         Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(
-                Modifier.padding(12.dp).fillMaxWidth().aspectRatio(1.28f).clip(RoundedCornerShape(24.dp))
+                Modifier.padding(12.dp).fillMaxWidth().aspectRatio(1.28f).clip(RoundedCornerShape(24.dp)).worldPicture(scene)
                     .semantics { contentDescription = "Moving picture: ${page.title}" }
-            ) { drawSugarHills(); page.draw(this, t, ink) }
+            ) { page.draw(this, t, ink) }
             Text(page.title, Modifier.padding(horizontal = 24.dp), fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
             Text(
                 page.text, Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp), fontSize = 16.sp, lineHeight = 23.sp,
@@ -91,11 +94,11 @@ private fun PictureGuide(pages: List<GuidePage>, firstTime: Boolean, onClose: ()
     }
     val last = pager.currentPage == pages.lastIndex
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally)) {
-        pages.indices.forEach { i -> Box(Modifier.size(if (i == pager.currentPage) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i == pager.currentPage) Look.Plum else Color(0xFFE2CBC6))) }
+        pages.indices.forEach { i -> Box(Modifier.size(if (i == pager.currentPage) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i == pager.currentPage) Look.Plum else Look.InkSoft.copy(alpha = .35f))) }
     }
     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton({ if (pager.currentPage == 0) onClose() else scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }, Modifier.height(54.dp).width(96.dp)) {
-            Text(if (pager.currentPage > 0) "Back" else if (firstTime) "Skip" else "Close", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Look.Plum)
+            Text(if (pager.currentPage > 0) "Back" else if (firstTime) "Skip" else "Close", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Look.Accent)
         }
         Spacer(Modifier.width(8.dp))
         LookButton(if (!last) "Next" else if (firstTime) "Play" else "Back to the game", Modifier.weight(1f)) {
@@ -106,7 +109,7 @@ private fun PictureGuide(pages: List<GuidePage>, firstTime: Boolean, onClose: ()
 
 /** For games whose moving pictures aren't drawn yet: the cover and big numbered steps. */
 @Composable
-private fun StepGuide(game: VaultGame, onClose: () -> Unit) {
+private fun StepGuide(game: VaultGame, firstTime: Boolean, onClose: () -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
         GameCover(game, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(22.dp)))
         Text("How to play ${game.title}", Modifier.padding(top = 16.dp, start = 6.dp, end = 6.dp), fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black)
@@ -118,7 +121,7 @@ private fun StepGuide(game: VaultGame, onClose: () -> Unit) {
                 Text(step, Modifier.weight(1f).padding(top = 5.dp), fontSize = 16.sp, lineHeight = 23.sp)
             }
         }
-        LookButton("Back to the game", Modifier.fillMaxWidth().padding(top = 20.dp), onClick = onClose)
+        LookButton(if (firstTime) "Play" else "Back to the game", Modifier.fillMaxWidth().padding(top = 20.dp), onClick = onClose)
     }
 }
 
@@ -270,5 +273,5 @@ private val SugarGuide = listOf(
     GuidePage("Swap two neighbours", "Line up three of the same sweet and they pop. Drag a sweet, or tap it and then tap the one next to it.", 2.9f) { t, _ -> ThreeInARow.draw(this, t) },
     GuidePage("Four makes a rocket", "Match the rocket again and it clears a whole line.", 4.3f) { t, _ -> FourInARow.draw(this, t) },
     GuidePage("Five is even better", "A corner makes a bomb. A straight five makes a rainbow: swap it with any sweet to clear that colour.", 4.2f) { t, _ -> drawRecipes(t) },
-    GuidePage("Reach the goal in time", "The goal is at the top. Spare moves turn into rockets and earn more stars.", 5.0f) { t, ink -> drawGoals(t, ink) }
+    GuidePage("Reach the goal in time", "The goal is at the top. Spare moves turn into rockets and earn more stars. For no limit at all, tap Endless.", 5.0f) { t, ink -> drawGoals(t, ink) }
 )

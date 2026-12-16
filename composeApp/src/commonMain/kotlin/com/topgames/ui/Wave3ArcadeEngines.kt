@@ -211,7 +211,7 @@ fun BrickArkanoidEngine(game: VaultGame, store: TopGamesStore) {
                 modifier = Modifier.weight(1.4f).height(42.dp),
                 shape = RoundedCornerShape(12.dp)
             ) { Text(if (running) "Pause" else "▶ Launch Ball", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1) }
-            OutlinedButton(
+            QuietButton(
                 onClick = { running = false; score = 0; lives = 3; bricks = makeBricks(level); resetBall() },
                 modifier = Modifier.weight(0.7f).height(42.dp),
                 shape = RoundedCornerShape(12.dp)

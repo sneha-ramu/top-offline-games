@@ -269,7 +269,7 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
                 }
             }
         }
-        OutlinedButton(onClick = { reset(vsBot) }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
+        QuietButton(onClick = { reset(vsBot) }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
             Text("New ${game.title} Match", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
@@ -855,13 +855,13 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
                 Text("Toss 3D Dice", fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
             if (isShutBox) {
-                OutlinedButton(
+                QuietButton(
                     onClick = { shutFlaps = emptySet(); remainingSum = 0; msg = "Flaps reset! Toss the dice." },
                     modifier = Modifier.weight(1f).height(46.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) { Text("Reset Box", fontSize = 13.sp, fontWeight = FontWeight.Black) }
             } else {
-                OutlinedButton(
+                QuietButton(
                     onClick = { bankNow() },
                     enabled = turnPot > 0 && !rolling,
                     modifier = Modifier.weight(1f).height(46.dp),

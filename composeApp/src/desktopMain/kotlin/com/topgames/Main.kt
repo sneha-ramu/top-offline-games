@@ -62,7 +62,7 @@ fun main() = application {
                 !locked && mod && ev.key == Key.Nine -> { store.selectTab(VaultTab.BRAIN); true }
                 !locked && mod && ev.key == Key.Zero -> { store.selectTab(VaultTab.ZEN); true }
                 mod && ev.key == Key.M -> { store.toggleMusic(); true }
-                mod && ev.key == Key.T -> { store.cycleThemeMode(); true }
+                mod && ev.key == Key.T -> { store.setBrightness(if (com.topgames.ui.Look.dark) "light" else "dark"); true }
                 !locked && mod && ev.key == Key.Comma -> { store.openSettings(); true }
                 else -> false
             }

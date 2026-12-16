@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Shuffle
@@ -91,20 +93,27 @@ private fun fallRow(from: Int, to: Int, ms: Float): Float {
 
 @Composable
 fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
+    val endless = !state.dailyModeActive && state.activeVaultGame.id in state.config.endlessGames
+    key(endless) { SugarPopBoard(state, store, endless) }
+}
+
+@Composable
+private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val sessionKey = state.gameSessionKey
     val gameId = state.activeVaultGame.id
     val level = remember(sessionKey) { store.statsFor(GameId.GEM_CRUSH).currentLevel.coerceAtLeast(1) }
-    val spec = remember(level) { SugarPopEngine.levelFor(level) }
     val saved = rememberSavedGame<SugarPopState>(store, gameId, sessionKey) {
-        it.level == level && it.board.size == SugarPopEngine.CELLS
+        it.endless == endless && (endless || it.level == level) && it.board.size == SugarPopEngine.CELLS
     }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
     // `game` is always the settled truth and is what gets saved. The fields below are what is on screen right now.
     var game by remember(sessionKey) {
-        mutableStateOf(saved ?: SugarPopEngine.newGame(level, if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000)))
+        val seed = if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000)
+        mutableStateOf(saved ?: if (endless) SugarPopEngine.newEndless(seed) else SugarPopEngine.newGame(level, seed))
     }
+    val spec = remember(level, endless) { SugarPopEngine.specOf(game) }
     var board by remember(sessionKey) { mutableStateOf(game.board) }
     var frost by remember(sessionKey) { mutableStateOf(game.jelly) }
     var orders by remember(sessionKey) { mutableStateOf(game.ordersLeft) }
@@ -252,10 +261,12 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
 
     fun run(move: SugarMove, before: suspend () -> Unit = {}) {
         busy = true; selected = null; hint = null; hammerArmed = false
+        val gift = endless && move.end.score / SugarPopEngine.GIFT_EVERY > game.score / SugarPopEngine.GIFT_EVERY
         game = move.end
         scope.launch {
             before()
             play(move)
+            if (gift) { banner = "A gift: hammer and shuffle"; store.playEffect(FoleyEffect.SUGAR_SPECIAL); delay(500) }
             settle()
             busy = false
             delay(700); banner = null
@@ -303,6 +314,7 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
 
     LaunchedEffect(sessionKey) {
         if (saved == null) entrance.animateTo(1f, tween(760, easing = LinearEasing))
+        if (saved == null && endless) { banner = "Play as long as you like"; delay(1900); banner = null }
         if (SugarPopEngine.isWon(game) || SugarPopEngine.isLost(game)) { busy = true; settle(); busy = false }
     }
     // A quiet nudge after eight still seconds.
@@ -318,14 +330,14 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
     val locked by rememberUpdatedState(busy || finished)
 
     val goal: @Composable (Modifier) -> Unit = { m ->
-        SugarGoalCard(m, level, spec.goal, score, spec.targetScore, orders, frost.size, spec.jelly.size, game.movesLeft)
+        if (endless) SugarEndlessCard(m, score) else SugarGoalCard(m, level, spec.goal, score, spec.targetScore, orders, frost.size, spec.jelly.size, game.movesLeft)
     }
     val tools: @Composable (Modifier, Boolean) -> Unit = { m, vertical ->
-        val items: @Composable (Modifier) -> Unit = { each ->
-            SugarTool(each, Icons.Rounded.Gavel, if (hammerArmed) "Tap a sweet" else "Hammer", game.hammers, hammerArmed, !busy && !finished) {
+        val first: @Composable (Modifier) -> Unit = { each ->
+            ToolTile(each, Icons.Rounded.Gavel, if (hammerArmed) "Tap one" else "Hammer", game.hammers, hammerArmed, !busy && !finished) {
                 hammerArmed = !hammerArmed; selected = null; store.playTap()
             }
-            SugarTool(each, Icons.Rounded.Shuffle, "Shuffle", game.shuffles, false, !busy && !finished) {
+            ToolTile(each, Icons.Rounded.Shuffle, "Shuffle", game.shuffles, false, !busy && !finished) {
                 game = SugarPopEngine.useShuffle(game); selected = null; hint = null; busy = true
                 store.playEffect(FoleyEffect.SUGAR_SWAP)
                 scope.launch {
@@ -333,12 +345,20 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
                     entrance.animateTo(1f, tween(520, easing = FastOutSlowInEasing)); busy = false
                 }
             }
-            SugarTool(each, Icons.Rounded.Lightbulb, "Hint", null, hint != null, !busy && !finished) {
+        }
+        val second: @Composable (Modifier) -> Unit = { each ->
+            ToolTile(each, Icons.Rounded.Lightbulb, "Hint", null, hint != null, !busy && !finished) {
                 hint = SugarPopEngine.bestMove(game.board); store.playTap()
             }
+            // Named after the place it takes you to. Both games wait for you, so switching never loses anything.
+            if (!state.dailyModeActive) ToolTile(each, if (endless) Icons.Rounded.Flag else Icons.Rounded.AllInclusive, if (endless) "Levels" else "Endless", null, false, !busy && !finished) {
+                store.playTap(); store.setEndless(gameId, !endless)
+            }
         }
-        if (vertical) Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) { items(Modifier.fillMaxWidth()) }
-        else Row(m, horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(Modifier.weight(1f)) }
+        if (vertical) Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { first(Modifier.weight(1f)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { second(Modifier.weight(1f)) }
+        } else Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
     }
 
     val boardView: @Composable (Dp) -> Unit = { cellDp ->
@@ -349,7 +369,7 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
                 Modifier
                     .padding(8.dp)
                     .size(cellDp * COLS, cellDp * ROWS)
-                    .semantics { contentDescription = "Sugar Pop board, ${game.movesLeft} moves left" }
+                    .semantics { contentDescription = if (endless) "Sugar Pop board, no move limit" else "Sugar Pop board, ${game.movesLeft} moves left" }
                     .pointerInput(sessionKey) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -479,8 +499,8 @@ fun SugarPopGame(state: TopGamesUiState, store: TopGamesStore) {
                 LaunchedEffect(text) { grow.animateTo(1f, spring(dampingRatio = .5f, stiffness = 420f)) }
                 Surface(
                     Modifier.graphicsLayer { scaleX = grow.value; scaleY = grow.value },
-                    shape = CircleShape, color = Color(0xFFFFF6E9), shadowElevation = 10.dp
-                ) { Text(text, Modifier.padding(horizontal = 22.dp, vertical = 11.dp), color = Color(0xFF7A2350), fontWeight = FontWeight.Black, fontSize = 18.sp, maxLines = 1) }
+                    shape = CircleShape, color = Look.Cream, shadowElevation = 10.dp
+                ) { Text(text, Modifier.padding(horizontal = 22.dp, vertical = 11.dp), color = Look.Ink, fontWeight = FontWeight.Black, fontSize = 18.sp, maxLines = 1) }
             }
         }
     }
@@ -511,7 +531,7 @@ private fun SugarGoalCard(
     orders: Map<Int, Int>, frostLeft: Int, frostTotal: Int, moves: Int
 ) {
     val low = moves <= 5
-    Surface(modifier, shape = RoundedCornerShape(24.dp), color = Color(0xFFFFF6E9), shadowElevation = 8.dp) {
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = Look.Cream, shadowElevation = 8.dp) {
         Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -519,32 +539,32 @@ private fun SugarGoalCard(
                         SugarGoal.SCORE -> "Level $level  ·  Reach $target"
                         SugarGoal.COLLECT -> "Level $level  ·  Collect"
                         SugarGoal.JELLY -> "Level $level  ·  Clear the frost"
-                    }, color = Color(0xFF8A5570), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    }, color = Look.InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1
                 )
                 when (goal) {
                     SugarGoal.SCORE -> {
-                        Text("$score", color = Color(0xFF5A1F45), fontSize = 25.sp, lineHeight = 27.sp, fontWeight = FontWeight.Black)
+                        Text("$score", color = Look.Ink, fontSize = 25.sp, lineHeight = 27.sp, fontWeight = FontWeight.Black)
                         SugarBar(score.toFloat() / target)
                     }
                     SugarGoal.COLLECT -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         orders.forEach { (type, left) ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Canvas(Modifier.size(36.dp)) { drawSweet(type, 0, center, size.width) }
-                                Text(if (left > 0) "$left" else "✓", color = if (left > 0) Color(0xFF5A1F45) else Color(0xFF1E9E57), fontSize = 21.sp, fontWeight = FontWeight.Black)
+                                Text(if (left > 0) "$left" else "✓", color = if (left > 0) Look.Ink else Look.Leaf, fontSize = 21.sp, fontWeight = FontWeight.Black)
                             }
                         }
                     }
                     SugarGoal.JELLY -> {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF6B4A86))) { Canvas(Modifier.fillMaxSize()) { drawFrost(Offset.Zero, size.width) } }
-                            Text("$frostLeft left", color = Color(0xFF5A1F45), fontSize = 21.sp, fontWeight = FontWeight.Black)
+                            Text("$frostLeft left", color = Look.Ink, fontSize = 21.sp, fontWeight = FontWeight.Black)
                         }
                         SugarBar(1f - frostLeft.toFloat() / frostTotal.coerceAtLeast(1))
                     }
                 }
             }
             Column(
-                Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(if (low) Color(0xFFD8315B) else Color(0xFF7A3E8E)),
+                Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(if (low) Color(0xFFD8315B) else Look.Plum),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
                 Text("$moves", color = Color.White, fontSize = 28.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
@@ -554,32 +574,32 @@ private fun SugarGoalCard(
     }
 }
 
+/** Endless play: the score only ever climbs, and the bar fills towards the next gift. */
 @Composable
-private fun SugarBar(value: Float) {
-    val shown by animateFloatAsState(value.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessLow))
-    Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Color(0xFFEBD3D6))) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceAtLeast(.03f)).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFF2385F), Color(0xFFFF9A3D)))))
+private fun SugarEndlessCard(modifier: Modifier, score: Int) {
+    val toGo = SugarPopEngine.GIFT_EVERY - score % SugarPopEngine.GIFT_EVERY
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = Look.Cream, shadowElevation = 8.dp) {
+        Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Endless  ·  Gift in ${grouped(toGo)}", color = Look.InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(grouped(score), color = Look.Ink, fontSize = 25.sp, lineHeight = 27.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                SugarBar(1f - toGo.toFloat() / SugarPopEngine.GIFT_EVERY)
+            }
+            Column(
+                Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(Look.Plum),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+            ) {
+                Icon(Icons.Rounded.AllInclusive, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Text("moves", color = Color.White.copy(alpha = .88f), fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }
 
 @Composable
-private fun SugarTool(modifier: Modifier, icon: ImageVector, label: String, left: Int?, active: Boolean, ready: Boolean, onClick: () -> Unit) {
-    val touch = remember { MutableInteractionSource() }
-    val usable = ready && (left == null || left > 0)
-    Surface(
-        onClick = onClick, enabled = usable, interactionSource = touch, modifier = modifier.height(64.dp).pressSink(touch), shape = RoundedCornerShape(20.dp),
-        color = if (active) Color(0xFFFFD45E) else Color(0xFFFFF6E9).copy(alpha = if (left == 0) .45f else 1f), shadowElevation = if (usable) 6.dp else 0.dp,
-        border = if (active) BorderStroke(2.dp, Color.White) else null
-    ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.width(76.dp), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color(0xFF7A3E8E), modifier = Modifier.size(25.dp))
-                if (left != null) Text(
-                    "$left", color = Color.White, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, maxLines = 1,
-                    modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Color(0xFF7A3E8E)).padding(horizontal = 6.dp, vertical = 1.dp)
-                )
-            }
-            Text(label, color = Color(0xFF5A1F45), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
-        }
+private fun SugarBar(value: Float) {
+    val shown by animateFloatAsState(value.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessLow))
+    Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Look.CreamDeep)) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(shown.coerceAtLeast(.03f)).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFF2385F), Color(0xFFFF9A3D)))))
     }
 }

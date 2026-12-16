@@ -250,23 +250,3 @@ internal fun DrawScope.drawFrost(topLeft: Offset, cell: Float, alpha: Float = 1f
         }
     }
 }
-
-/** Dusk over sugar hills: the calm backdrop behind the board. */
-internal fun DrawScope.drawSugarHills() {
-    val w = size.width; val h = size.height
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF3A2A63), Color(0xFF7D4A86), Color(0xFFD9798C), Color(0xFFF7B489))))
-    for ((x, y, s) in listOf(Triple(.12f, .07f, .5f), Triple(.82f, .05f, .7f), Triple(.55f, .12f, .4f), Triple(.30f, .16f, .6f), Triple(.93f, .19f, .5f), Triple(.06f, .24f, .6f))) {
-        drawCircle(Color.White.copy(alpha = .60f), minOf(w, h) * .0026f * (1 + s), Offset(w * x, h * y))
-    }
-    fun hill(top: Float, dip: Float, a: Color, b: Color) {
-        val p = Path().apply {
-            moveTo(0f, h * top)
-            cubicTo(w * .28f, h * (top - dip), w * .42f, h * (top + dip * .7f), w * .62f, h * (top - dip * .1f))
-            cubicTo(w * .78f, h * (top - dip * .8f), w * .92f, h * (top - dip * .2f), w, h * (top + dip * .25f))
-            lineTo(w, h); lineTo(0f, h); close()
-        }
-        drawPath(p, Brush.verticalGradient(listOf(a, b), h * (top - dip), h))
-    }
-    hill(.80f, .07f, Color(0xFFE58CA4), Color(0xFFB05A8A))
-    hill(.89f, .05f, Color(0xFFB7659A), Color(0xFF6C3A7C))
-}

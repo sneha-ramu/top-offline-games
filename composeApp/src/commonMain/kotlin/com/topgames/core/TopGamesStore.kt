@@ -81,6 +81,12 @@ data class TopGamesUiState(
     val savedGameIds: Set<String> = emptySet()
 )
 
+/** Where a game's ordinary (not daily) progress is kept: its levels, or its never-ending mode if that was played last. */
+internal fun TopGamesConfig.usualSlot(gameId: String): String = if (gameId in endlessGames) "${gameId}__endless" else gameId
+
+/** True when opening this game continues something already started. */
+fun TopGamesUiState.isWaiting(gameId: String): Boolean = config.usualSlot(gameId) in savedGameIds
+
 class TopGamesStore(
     private val storage: LocalVaultStorage = LocalVaultStorage(),
     private val sound: VaultSoundEngine = VaultSoundEngine()
@@ -146,7 +152,9 @@ class TopGamesStore(
         if (gameId !in cfg.seenGuides) persist(cfg.copy(seenGuides = cfg.seenGuides + gameId))
     }
 
-    fun setSky(id: String) = persist(_state.value.config.copy(skyId = id))
+    fun setBrightness(id: String) = persist(_state.value.config.copy(brightnessId = id))
+    fun setWorld(id: String) = persist(_state.value.config.copy(worldId = id))
+    fun toggleMovingWorlds() = persist(_state.value.config.copy(movingWorlds = !_state.value.config.movingWorlds))
 
     // ==================== SAVE & RESUME (UNFINISHED GAMES) ====================
     /** Writes the visible game's latest state immediately. Set by `AutoSaveGame` while a game is on screen. */
@@ -165,7 +173,13 @@ class TopGamesStore(
 
     /** Daily puzzles get their own slot so they never overwrite the player's normal game. */
     fun saveSlotFor(gameId: String): String =
-        if (_state.value.dailyModeActive) "${gameId}__daily_${currentEpochDay()}" else gameId
+        if (_state.value.dailyModeActive) "${gameId}__daily_${currentEpochDay()}" else _state.value.config.usualSlot(gameId)
+
+    /** Switches a game between its levels and its never-ending mode. Each keeps its own save. */
+    fun setEndless(gameId: String, on: Boolean) {
+        val cfg = _state.value.config
+        if (on != (gameId in cfg.endlessGames)) persist(cfg.copy(endlessGames = if (on) cfg.endlessGames + gameId else cfg.endlessGames - gameId))
+    }
 
     fun loadGameJson(slot: String): String? = storage.loadSlot(slot)
 
@@ -184,7 +198,7 @@ class TopGamesStore(
         _state.value = _state.value.copy(savedGameIds = _state.value.savedGameIds - slot)
     }
 
-    fun hasSavedGame(gameId: String): Boolean = gameId in _state.value.savedGameIds
+    fun hasSavedGame(gameId: String): Boolean = _state.value.isWaiting(gameId)
 
     private fun stopGameMusicCleanly() {
         activeGameMusicProfile = null
@@ -861,6 +875,9 @@ class TopGamesStore(
     /** Plays one bundled effect. [step] picks the note for musical effects and gently raises pitch for others. */
     fun playEffect(effect: FoleyEffect, step: Int = 0) =
         soundBank.play(effect, comboStreak = step, enabled = isGameAudioActive)
+
+    /** Plays a recording from composeResources/files/audio by file name. [step] raises it by semitones, [gain] 0..1 makes it softer. */
+    fun playClip(file: String, step: Int = 0, gain: Float = 1f) = soundBank.playClip(file, step, gain.toDouble(), isGameAudioActive)
 
     fun playCandyCascade(comboStep: Int = 0) {
         soundBank.play(FoleyEffect.CANDY_CHIME, comboStreak = comboStep, enabled = isGameAudioActive)

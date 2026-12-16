@@ -1069,11 +1069,10 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14))
             ) { Text(if (shots == 0) "Power Break" else "Shoot Cue", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1) }
-            OutlinedButton(
+            QuietButton(
                 onClick = { balls = buildLevelRack(currentLevel); shots = 0; won = false; pullPower = 0f; aimAngle = (-PI / 2.0).toFloat(); store.clearOutcome(); store.playTap() },
                 modifier = Modifier.weight(1f).height(40.dp),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, VaultPalette.Gold.copy(alpha = 0.45f))
+                shape = RoundedCornerShape(12.dp)
             ) { Text("Re-Rack Lv.$currentLevel", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
         }
     }
@@ -1173,9 +1172,9 @@ fun TankBattle2PGame(state: TopGamesUiState, store: TopGamesStore) {
 
         if (!vsBot) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(onClick = { p2X = (p2X - 0.1f).coerceAtLeast(0.12f); p2Angle = (p2Angle + 15f).coerceAtMost(145f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ P2", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                QuietButton(onClick = { p2X = (p2X - 0.1f).coerceAtLeast(0.12f); p2Angle = (p2Angle + 15f).coerceAtMost(145f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ P2", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 Button(onClick = { fire(2) }, modifier = Modifier.weight(1.3f).height(36.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Coral), contentPadding = PaddingValues(0.dp)) { Text("🔥 P2 Fire", fontSize = 11.5.sp, fontWeight = FontWeight.Black) }
-                OutlinedButton(onClick = { p2X = (p2X + 0.1f).coerceAtMost(0.88f); p2Angle = (p2Angle - 15f).coerceAtLeast(35f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("P2 ▶", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                QuietButton(onClick = { p2X = (p2X + 0.1f).coerceAtMost(0.88f); p2Angle = (p2Angle - 15f).coerceAtLeast(35f) }, modifier = Modifier.weight(1f).height(36.dp), contentPadding = PaddingValues(0.dp)) { Text("P2 ▶", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
         }
 
@@ -1226,9 +1225,9 @@ fun TankBattle2PGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { p1X = (p1X - 0.1f).coerceAtLeast(0.12f); p1Angle = (p1Angle - 15f).coerceAtLeast(-145f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ Left", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { p1X = (p1X - 0.1f).coerceAtLeast(0.12f); p1Angle = (p1Angle - 15f).coerceAtLeast(-145f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("◀ Left", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             Button(onClick = { fire(1) }, modifier = Modifier.weight(1.4f).height(42.dp), colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Emerald), contentPadding = PaddingValues(0.dp)) { Text("🔥 Fire Shell", fontSize = 12.5.sp, fontWeight = FontWeight.Black) }
-            OutlinedButton(onClick = { p1X = (p1X + 0.1f).coerceAtMost(0.88f); p1Angle = (p1Angle + 15f).coerceAtMost(-35f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("Right ▶", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            QuietButton(onClick = { p1X = (p1X + 0.1f).coerceAtMost(0.88f); p1Angle = (p1Angle + 15f).coerceAtMost(-35f) }, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(0.dp)) { Text("Right ▶", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
         }
     }
 }
@@ -2015,7 +2014,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                 ),
                 modifier = Modifier.weight(1f)
             )
-            OutlinedButton(
+            QuietButton(
                 onClick = { resetCarromMatch(mode, fourPlayerPass) },
                 modifier = Modifier.height(34.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
             ) { Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.Bold) }

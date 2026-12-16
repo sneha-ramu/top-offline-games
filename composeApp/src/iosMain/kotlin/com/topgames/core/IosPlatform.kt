@@ -17,9 +17,9 @@ actual object BundledAudioLoader {
     actual fun loadWavPcm(assetFileName: String): ShortArray? {
         val baseName = assetFileName.substringBeforeLast('.')
         val ext = assetFileName.substringAfterLast('.', "wav")
-        val path = NSBundle.mainBundle.pathForResource(baseName, ofType = ext, inDirectory = "compose-resources/files/audio")
-            ?: NSBundle.mainBundle.pathForResource(baseName, ofType = ext)
-            ?: return null
+        // Where the Compose resources plugin puts bundled files inside the app.
+        val path = listOf("compose-resources/composeResources/topofflinegames.composeapp.generated.resources/files/audio", "compose-resources/files/audio", null)
+            .firstNotNullOfOrNull { NSBundle.mainBundle.pathForResource(baseName, ofType = ext, inDirectory = it) } ?: return null
         val nsData = NSData.dataWithContentsOfFile(path) ?: return null
         val len = nsData.length.toInt()
         if (len < 44) return null
@@ -56,26 +56,20 @@ actual class LocalVaultStorage actual constructor() {
 
 @OptIn(ExperimentalForeignApi::class)
 actual class VaultSoundEngine actual constructor() {
-    private var activePlayer: platform.AVFAudio.AVAudioPlayer? = null
+    /** Sounds still ringing. Several can play at once, like pieces landing one after the other. */
+    private val ringing = ArrayList<platform.AVFAudio.AVAudioPlayer>()
     private var musicPlayer: platform.AVFAudio.AVAudioPlayer? = null
 
-    private fun duckMusicTemporarily() {
-        musicPlayer?.setVolume(0.32f, fadeDuration = 0.04)
-        platform.darwin.dispatch_after(
-            platform.darwin.dispatch_time(platform.darwin.DISPATCH_TIME_NOW, 250_000_000L),
-            platform.darwin.dispatch_get_main_queue()
-        ) {
-            musicPlayer?.setVolume(0.65f, fadeDuration = 0.08)
-        }
+    init {
+        // Plays along with the player's own music and stays quiet when the phone is on silent.
+        runCatching { platform.AVFAudio.AVAudioSession.sharedInstance().setCategory(platform.AVFAudio.AVAudioSessionCategoryAmbient, error = null) }
     }
 
     actual fun playTone(freqHz: Double, durationMs: Int) {
-        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeTone(freqHz, durationMs)))
     }
 
     actual fun playMelody(freqsHz: List<Double>, stepMs: Int) {
-        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(SharedGameSoundSynth.synthesizeMelody(freqsHz, stepMs)))
     }
 
@@ -85,7 +79,6 @@ actual class VaultSoundEngine actual constructor() {
 
     actual fun playSamples(samples: ShortArray) {
         if (samples.isEmpty()) return
-        duckMusicTemporarily()
         playWav(SharedGameSoundSynth.encodeWavBytes(samples))
     }
 
@@ -124,7 +117,9 @@ actual class VaultSoundEngine actual constructor() {
             wav.usePinned { pinned ->
                 val data = NSData.create(bytes = pinned.addressOf(0), length = wav.size.toULong())
                 val player = platform.AVFAudio.AVAudioPlayer(data = data, error = null)
-                activePlayer = player
+                ringing.removeAll { !it.playing }
+                if (ringing.size >= 12) ringing.removeAt(0).stop()
+                ringing += player
                 player.prepareToPlay()
                 player.play()
             }

@@ -3,20 +3,22 @@ package com.topgames.ui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.*
 import kotlinx.coroutines.delay
+
+/** Games laid out for the whole width themselves, without the soft panel around them on wide screens. */
+private val VaultGame.fillsScreen get() = id in RebuiltGames
 
 /** The app: one screen at a time, plus short messages that slide in at the bottom. */
 @Composable
@@ -29,11 +31,11 @@ fun TopOfflineGamesApp(
 ) {
     val state by store.state.collectAsState()
     val place = remember { HomePlace() }
-    val sky = Sky.of(state.config.skyId)
+    Look.dark = when (state.config.brightnessId) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+    val sky = Sky.now()
 
     val lightIcons = when (state.currentScreen) {
         VaultScreen.ONBOARDING -> false
-        VaultScreen.GAME -> ownWorld(state.activeVaultGame.id) != null || VaultThemeMode.fromId(state.config.themeModeId) != VaultThemeMode.DAYLIGHT_PAPER
         else -> sky.isDark
     }
     LaunchedEffect(lightIcons) { onLightBarIcons(lightIcons) }
@@ -53,7 +55,7 @@ fun TopOfflineGamesApp(
                         VaultScreen.SPLASH -> SplashScreen(sky, autoAdvanceSplash, store::finishSplash)
                         VaultScreen.ONBOARDING -> WelcomeScreen(initialOnboardingPage, store::completeOnboarding)
                         VaultScreen.HOME -> HomeScreen(state, store, place)
-                        VaultScreen.GAME -> TopOfflineGamesTheme(VaultThemeMode.fromId(state.config.themeModeId)) { GameHost(state, store) }
+                        VaultScreen.GAME -> TopOfflineGamesTheme { GameHost(state, store) }
                         VaultScreen.SETTINGS -> SettingsScreen(state, store)
                         VaultScreen.PAYWALL -> OwnItScreen(state, store)
                         VaultScreen.TROPHY_VAULT -> TrophyScreen(state, store)
@@ -66,7 +68,7 @@ fun TopOfflineGamesApp(
                     state.toastMessage != null, enter = fadeIn() + slideInVertically { it }, exit = fadeOut(),
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = if (state.currentScreen == VaultScreen.HOME) 100.dp else 20.dp)
                 ) {
-                    Surface(shape = RoundedCornerShape(22.dp), color = Look.Ink, contentColor = Color.White, shadowElevation = 8.dp) {
+                    Surface(shape = RoundedCornerShape(22.dp), color = Look.Ink, contentColor = Look.Cream, shadowElevation = 8.dp) {
                         Text(words, Modifier.padding(horizontal = 20.dp, vertical = 13.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
@@ -75,27 +77,22 @@ fun TopOfflineGamesApp(
     }
 }
 
-/** Games that paint their own world right up to the edges. */
-private fun ownWorld(gameId: String): (DrawScope.() -> Unit)? = when (gameId) {
-    GameId.GEM_CRUSH.id -> { { drawSugarHills() } }
-    else -> null
-}
-
 @Composable
 private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
     val game = state.activeVaultGame
     val stats = store.statsFor(game)
     val bot = BotSkillLevel.fromId(state.config.botSkillId)
-    val world = ownWorld(game.id)
+    val scene = remember(game.id, state.config.worldId, Look.dark) { Scene.forGame(game.id, state.config.worldId, Look.dark) }
     // The picture guide opens by itself once per game, and always from the "?" button.
-    var guide by remember(game.id) { mutableStateOf(guideFor(game.id) != null && game.id !in state.config.seenGuides) }
+    var guide by remember(game.id) { mutableStateOf(game.id !in state.config.seenGuides) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 820.dp
         val stage: @Composable BoxScope.() -> Unit = {
             Column(Modifier.fillMaxSize()) {
                 GameHeader(
-                    game = game, level = state.activeOutcome?.takeIf { it.kind == OutcomeKind.WIN }?.levelCleared ?: stats.currentLevel, bot = bot,
+                    game = game, bot = bot,
+                    place = if (!state.dailyModeActive && game.id in state.config.endlessGames) "Endless" else "Level ${state.activeOutcome?.takeIf { it.kind == OutcomeKind.WIN }?.levelCleared ?: stats.currentLevel}",
                     musicOn = store.isMusicOn(game.id), soundOn = store.isSoundOn(game.id), wide = wide,
                     onBack = store::openHome, onBot = { store.setBotSkill(BotSkillLevel.entries[(bot.ordinal + 1) % BotSkillLevel.entries.size]) },
                     onMusic = { store.toggleGameMusic(game) }, onSound = { store.toggleGameSound(game) }, onHelp = { guide = true }
@@ -108,15 +105,16 @@ private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
                             }
                         }
                     }
-                    if (world == null && wide) Surface(
+                    if (wide && !game.fillsScreen) Surface(
                         Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp).widthIn(max = 1100.dp).fillMaxSize(),
-                        shape = RoundedCornerShape(28.dp), color = Color.Black.copy(alpha = .20f), contentColor = MaterialTheme.colorScheme.onSurface
+                        shape = RoundedCornerShape(28.dp), color = (if (Look.dark) Color.Black.copy(alpha = .20f) else Color.White.copy(alpha = .38f)), contentColor = MaterialTheme.colorScheme.onSurface
                     ) { content() } else content()
                 }
             }
         }
-        if (world != null) Box(Modifier.fillMaxSize().drawBehind(world), content = stage)
-        else GameFeelSurfaceStage(dna = state.activeGameFeelDNA, tensionLevel = state.tensionLevel, content = stage)
+        CompositionLocalProvider(LocalGameFeelDNA provides state.activeGameFeelDNA) {
+            WorldStage(scene, state.config.movingWorlds, content = stage)
+        }
 
         state.activeOutcome?.let { outcome ->
             ResultCard(

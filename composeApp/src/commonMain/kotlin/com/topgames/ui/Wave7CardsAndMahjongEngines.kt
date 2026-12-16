@@ -777,9 +777,9 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                         modifier = Modifier.weight(1.1f).height(46.dp), shape = RoundedCornerShape(12.dp)
                     ) { Text(if (dealerDrawing) "Dealer…" else "Stand", fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
 
-                    OutlinedButton(
+                    QuietButton(
                         onClick = {
-                            if (!canDouble) return@OutlinedButton
+                            if (!canDouble) return@QuietButton
                             store.playChipClink()
                             val nextCard = deck[deckPtr % deck.size]; deckPtr++
                             store.playCardSlide()
@@ -802,10 +802,9 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                             }
                         },
                         enabled = canDouble,
-                        border = BorderStroke(1.2.dp, if (canDouble) VaultPalette.Gold else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.weight(0.95f).height(46.dp), shape = RoundedCornerShape(12.dp)
-                    ) { Text("2× Dbl", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = if (canDouble) VaultPalette.Gold else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+                    ) { Text("2× Dbl", fontSize = 11.5.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
 
                     Button(
                         onClick = {
@@ -1033,7 +1032,7 @@ fun SolitaireVariantsEngine(game: VaultGame, store: TopGamesStore) {
                     modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text("Draw Stock (${stock.size})", fontWeight = FontWeight.Black) }
             }
-            OutlinedButton(onClick = { level += 1 }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)) {
+            QuietButton(onClick = { level += 1 }, modifier = Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Fresh Deal", fontWeight = FontWeight.Bold)
             }
         }

@@ -3,8 +3,6 @@ package com.topgames.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -22,7 +20,6 @@ import com.topgames.core.GameArtworkKind
 import com.topgames.core.GameCategory
 import com.topgames.core.GameId
 import com.topgames.core.VaultGame
-import com.topgames.core.VaultThemeMode
 
 object VaultPalette {
     val ObsidianBg = Color(0xFF0B0E14)
@@ -75,59 +72,7 @@ private val VaultTypography: Typography = run {
 }
 
 @Composable
-fun TopOfflineGamesTheme(
-    themeMode: VaultThemeMode,
-    content: @Composable () -> Unit
-) {
-    val scheme = when (themeMode) {
-        VaultThemeMode.OBSIDIAN_DARK -> darkColorScheme(
-            primary = Color(0xFF9C5FB8),
-            onPrimary = Color.White,
-            secondary = VaultPalette.Gold,
-            onSecondary = Color(0xFF0F172A),
-            tertiary = VaultPalette.Emerald,
-            onTertiary = Color.White,
-            background = VaultPalette.ObsidianBg,
-            surface = VaultPalette.ObsidianSurface,
-            surfaceVariant = VaultPalette.ObsidianSurfaceAlt,
-            onBackground = Color(0xFFF8FAFC),
-            onSurface = Color(0xFFF1F5F9),
-            onSurfaceVariant = Color(0xFF94A3B8),
-            outline = VaultPalette.ObsidianOutline
-        )
-        VaultThemeMode.DAYLIGHT_PAPER -> lightColorScheme(
-            primary = Color(0xFF3E4EB8),
-            onPrimary = Color.White,
-            secondary = Color(0xFFD97706),
-            onSecondary = Color.White,
-            tertiary = Color(0xFF059669),
-            onTertiary = Color.White,
-            background = VaultPalette.PaperBg,
-            surface = VaultPalette.PaperSurface,
-            surfaceVariant = Color(0xFFF1ECE2),
-            onBackground = Color(0xFF111827),
-            onSurface = Color(0xFF1F2937),
-            onSurfaceVariant = Color(0xFF64748B),
-            outline = VaultPalette.PaperOutline
-        )
-        VaultThemeMode.EMERALD_CLUB -> darkColorScheme(
-            primary = Color(0xFFE5B85C),
-            onPrimary = Color(0xFF121A17),
-            secondary = Color(0xFF34D399),
-            onSecondary = Color(0xFF082018),
-            tertiary = Color(0xFF38BDF8),
-            onTertiary = Color(0xFF082018),
-            background = VaultPalette.FeltBg,
-            surface = VaultPalette.FeltSurface,
-            surfaceVariant = Color(0xFF1A3E33),
-            onBackground = Color(0xFFF7F5EE),
-            onSurface = Color(0xFFF3F4F6),
-            onSurfaceVariant = Color(0xFF9FB8AE),
-            outline = VaultPalette.FeltOutline
-        )
-    }
-    MaterialTheme(colorScheme = scheme, typography = VaultTypography, content = content)
-}
+fun TopOfflineGamesTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = Look.scheme, typography = VaultTypography, content = content)
 
 /**
  * Crisp zero-bloat miniature board artwork drawn dynamically per game so all 50 cards

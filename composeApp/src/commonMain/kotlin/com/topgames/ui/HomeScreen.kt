@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.*
+import com.topgames.ui.games.Rebuilts
 
 internal enum class Shelf(val label: String, val icon: ImageVector) {
     ALL("Games", Icons.Rounded.SportsEsports),
@@ -84,14 +85,14 @@ internal fun playersLabel(g: VaultGame): String = when {
 }
 
 /** Games rebuilt to the new standard. Grows one by one. */
-internal val RebuiltGames = setOf(GameId.GEM_CRUSH.id)
+internal val RebuiltGames by lazy { setOf(GameId.GEM_CRUSH.id, GameId.BLOCK_CLEAR.id, "european_roulette") + Rebuilts.keys }
 
 /** A small world for each game: its own sky and ground in its colour, with the game's pieces standing on it. */
 @Composable
 internal fun GameCover(game: VaultGame, modifier: Modifier = Modifier) {
+    val world = modifier.worldPicture(remember(game.id, Look.dark) { Scene.forGame(game.id, "own", Look.dark) })
     if (game.id == GameId.GEM_CRUSH.id) {
-        Canvas(modifier) {
-            drawSugarHills()
+        Canvas(world) {
             val u = minOf(size.width * .30f, size.height * .50f); val c = Offset(size.width / 2, size.height * .50f)
             drawSweet(2, 0, c + Offset(-u * 1.02f, -u * .30f), u * .86f)
             drawSweet(3, SugarPopEngine.ROW, c + Offset(u * 1.04f, -u * .22f), u * .88f)
@@ -103,30 +104,20 @@ internal fun GameCover(game: VaultGame, modifier: Modifier = Modifier) {
     }
     val accent = Color(game.accentHex)
     val ink = rememberTextMeasurer()
+    Rebuilts[game.id]?.let { r -> Canvas(world) { r.cover(this, ink) }; return }
     val drawn = game.legacyGameId?.let { it in DrawnCovers } == true
-    if (hasDrawnCover(game.id)) Canvas(modifier) { drawCoverWorld(accent); drawNamedCover(game.id, accent, ink) }
-    else if (drawn) Canvas(modifier) { drawCoverWorld(accent); drawGamePieces(game.legacyGameId!!, accent, ink) }
-    else VaultGameCardArtwork(game, modifier.drawBehind { drawCoverWorld(accent) })
-}
-
-private fun DrawScope.drawCoverWorld(accent: Color) {
-    val w = size.width; val h = size.height
-    val soft = lerp(accent, Color(0xFFFFF1DE), .62f)
-    drawRect(Brush.verticalGradient(listOf(lerp(soft, Color.White, .25f), soft)))
-    fun hill(y: Float, dip: Float, c: Color) = drawPath(Path().apply {
-        moveTo(0f, h * y); cubicTo(w * .3f, h * (y - dip), w * .6f, h * (y + dip), w, h * (y - dip * .4f)); lineTo(w, h); lineTo(0f, h); close()
-    }, c)
-    hill(.66f, .12f, lerp(accent, Color(0xFFFFF1DE), .34f))
-    hill(.84f, .08f, lerp(accent, Color(0xFF3F1B45), .12f))
+    if (hasDrawnCover(game.id)) Canvas(world) { drawNamedCover(game.id, accent, ink) }
+    else if (drawn) Canvas(world) { drawGamePieces(game.legacyGameId!!, accent, ink) }
+    else VaultGameCardArtwork(game, world)
 }
 
 @Composable
 internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: HomePlace) {
-    val sky = Sky.of(state.config.skyId)
+    val sky = Sky.now()
     val kids = state.config.kidsSafeModeEnabled
     var askParent by remember { mutableStateOf(false) }
     val all = remember(kids) { (if (kids) GameCatalog500.uniqueKidsSafeGames else GameCatalog500.uniqueGames).sortedByDescending { it.id in RebuiltGames } }
-    val saved = remember(state.savedGameIds, kids) { all.filter { it.id in state.savedGameIds }.sortedBy { state.config.recentGameIds.indexOf(it.id).let { i -> if (i < 0) 99 else i } } }
+    val saved = remember(state.savedGameIds, state.config.endlessGames, kids) { all.filter { state.isWaiting(it.id) }.sortedBy { state.config.recentGameIds.indexOf(it.id).let { i -> if (i < 0) 99 else i } } }
     val q = place.search.trim()
     val games = when {
         q.isNotEmpty() -> all.filter { g -> g.title.contains(q, true) || g.subtitle.contains(q, true) || g.category.tab.plain.contains(q, true) }
@@ -140,7 +131,7 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
     LaunchedEffect(place.shelf, state.activeTab, q) { if (place.key != "${place.shelf}${state.activeTab}$q") { place.key = "${place.shelf}${state.activeTab}$q"; place.grid.scrollToItem(0) } }
 
     val shift by remember { derivedStateOf { ((place.grid.firstVisibleItemIndex * 160 + place.grid.firstVisibleItemScrollOffset) / 9000f).coerceIn(0f, 1f) } }
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawSky(sky, shift, if (size.width < size.height) Offset(.70f, .078f) else Offset(.84f, .13f)) }) {
+    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawSky(sky, shift, if (size.width < size.height) Offset(.83f, .105f) else Offset(.84f, .13f)) }) {
         val wide = maxWidth >= 840.dp
         Row(Modifier.fillMaxSize()) {
             if (wide) SidePanel(state, store, place, all, saved.size, kids) { askParent = true }
@@ -155,12 +146,12 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
                 ) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Greeting(sky, state, kids, all.size, wide) { askParent = true } }
                     if (!wide) item(span = { GridItemSpan(maxLineSpan) }) { SearchBox(place.search, all.size) { place.search = it } }
-                    if (front) item(span = { GridItemSpan(maxLineSpan) }) { Feature(store, featured, saved.isNotEmpty(), wide) }
-                    if (front && !kids) item(span = { GridItemSpan(maxLineSpan) }) { TodayRow(store, sky) }
+                    if (front) item(span = { GridItemSpan(maxLineSpan) }) { Feature(store, featured, saved.isNotEmpty(), featured.id in state.config.endlessGames, wide) }
+                    if (front && !kids) item(span = { GridItemSpan(maxLineSpan) }) { TodayRow(store, sky, state.config.dailyStreak) }
                     if (!wide && !kids && q.isEmpty() && place.shelf == Shelf.ALL) item(span = { GridItemSpan(maxLineSpan) }) { GroupChips(state.activeTab) { store.selectTab(it) } }
                     if (games.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { EmptyShelf(place.shelf, q) }
                     items(if (front) games.filterNot { it.id == featured.id } else games, key = { it.id }) { g ->
-                        GameTile(g, store.statsFor(g), g.id in state.config.favoriteGameIds, g.id in state.savedGameIds, { store.toggleFavoriteGame(g) }) { store.openVaultGame(g) }
+                        GameTile(g, store.statsFor(g), g.id in state.config.favoriteGameIds, state.isWaiting(g.id), { store.toggleFavoriteGame(g) }) { store.openVaultGame(g) }
                     }
                 }
                 if (!wide) BottomBar(place, saved.size, Modifier.align(Alignment.BottomCenter)) { store.selectTab(VaultTab.HOME) }
@@ -182,10 +173,9 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
 private fun Greeting(sky: Sky, state: TopGamesUiState, kids: Boolean, count: Int, wide: Boolean, onLeaveKids: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = if (wide || kids) 0.dp else 60.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(if (kids) "Kids mode" else sky.greeting, fontSize = if (wide) 34.sp else 28.sp, lineHeight = if (wide) 40.sp else 34.sp, fontWeight = FontWeight.Black, color = sky.onSky)
-            val days = state.config.dailyStreak
+            Text(if (kids) "Kids mode" else Sky.greeting(), fontSize = if (wide) 34.sp else 28.sp, lineHeight = if (wide) 40.sp else 34.sp, fontWeight = FontWeight.Black, color = sky.onSky)
             Text(
-                if (kids) "$count gentle games, no ads" else "$count games, no ads, no internet" + if (days > 1) "  ·  $days days in a row" else "",
+                if (kids) "$count gentle games, no ads" else "$count games, no ads, no internet",
                 fontSize = 15.sp, lineHeight = 20.sp, color = sky.onSky.copy(alpha = .86f)
             )
         }
@@ -197,7 +187,7 @@ private fun Greeting(sky: Sky, state: TopGamesUiState, kids: Boolean, count: Int
 private fun SearchBox(value: String, count: Int, onChange: (String) -> Unit) {
     Surface(Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, color = Look.Cream, shadowElevation = 3.dp) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = Look.Plum, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Search, null, tint = Look.Accent, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) Text("Find a game", fontSize = 16.sp, color = Look.InkSoft)
@@ -210,14 +200,14 @@ private fun SearchBox(value: String, count: Int, onChange: (String) -> Unit) {
 
 /** The one big card. If a game is waiting it offers exactly that, otherwise it suggests one. */
 @Composable
-private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, wide: Boolean) {
+private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, endless: Boolean, wide: Boolean) {
     val level = store.statsFor(game).currentLevel
     Surface(onClick = { store.openVaultGame(game) }, shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 6.dp) {
         val words: @Composable (Modifier) -> Unit = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(if (waiting) "Waiting for you" else if (game.id in RebuiltGames) "Newly rebuilt" else "Try this one", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Look.Berry)
                 Text(game.title, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black)
-                Text(if (waiting) "Level $level, right where you stopped" else game.subtitle, fontSize = 15.sp, lineHeight = 20.sp, color = Look.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(if (waiting) (if (endless) "Endless" else "Level $level") + ", right where you stopped" else game.subtitle, fontSize = 15.sp, lineHeight = 20.sp, color = Look.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         val go: @Composable (Modifier) -> Unit = { m -> LookButton(if (waiting) "Carry on" else "Play", m, Icons.Rounded.PlayArrow) { store.openVaultGame(game) } }
@@ -232,10 +222,16 @@ private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, wid
 }
 
 @Composable
-private fun TodayRow(store: TopGamesStore, sky: Sky) {
+private fun TodayRow(store: TopGamesStore, sky: Sky, days: Int) {
     val games = remember { store.todaysDailyLineup() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Today's puzzles", Modifier.padding(top = 6.dp), fontSize = 19.sp, fontWeight = FontWeight.Black, color = sky.onSky)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Today's puzzles", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Black, color = sky.onSky, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (days > 1) Row(Modifier.clip(CircleShape).background(Look.Cream).padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Rounded.LocalFireDepartment, null, tint = Look.Berry, modifier = Modifier.size(18.dp))
+                Text("$days days in a row", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = Look.Ink, maxLines = 1, softWrap = false)
+            }
+        }
         Row(Modifier.bleed(16.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             games.forEach { id ->
                 val done = store.isDailyCompletedToday(id)
@@ -245,7 +241,7 @@ private fun TodayRow(store: TopGamesStore, sky: Sky) {
                             GameCover(GameCatalog500.fromLegacy(id), Modifier.fillMaxWidth().height(76.dp))
                             if (done) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(26.dp).clip(CircleShape).background(Look.Leaf), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, "Done today", tint = Color.White, modifier = Modifier.size(18.dp)) }
                         }
-                        Text(GameCatalog500.fromLegacy(id).title, Modifier.padding(horizontal = 12.dp, vertical = 10.dp), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(GameCatalog500.fromLegacy(id).title, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -339,7 +335,7 @@ private fun SidePanel(state: TopGamesUiState, store: TopGamesStore, place: HomeP
 
 @Composable
 private fun SearchBoxPlain(value: String, onChange: (String) -> Unit) = Row(Modifier.height(44.dp).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(Icons.Rounded.Search, null, tint = Look.Plum, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
+    Icon(Icons.Rounded.Search, null, tint = Look.Accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
     Box(Modifier.weight(1f)) {
         if (value.isEmpty()) Text("Find a game", fontSize = 15.sp, color = Look.InkSoft)
         BasicTextField(value, onChange, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(fontSize = 15.sp, color = Look.Ink), cursorBrush = SolidColor(Look.Plum))

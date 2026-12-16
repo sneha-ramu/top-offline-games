@@ -110,4 +110,25 @@ class SugarPopEngineTest {
         (1..3).forEach { assertTrue(rates.getValue(it) >= 80, "level $it should welcome beginners: ${rates[it]}%") }
         (4..30).forEach { assertTrue(rates.getValue(it) in 30..97, "level $it unfair or trivial: ${rates[it]}%") }
     }
+
+    @Test fun levelsStayFairHoweverFarYouGet() {
+        val n = 40
+        val rates = ((31..60) + (101..106) + (501..506) + (9_996..10_001)).associateWith { lv -> (0 until n).count { casualWins(lv, it) } * 100 / n }
+        println("SUGAR_FAR_RATES " + rates.entries.joinToString(" ") { (lv, r) -> "$lv${E.levelFor(lv).goal.name.first()}:$r" })
+        rates.forEach { (lv, r) -> assertTrue(r in 25..99, "level $lv unfair or trivial: $r%") }
+    }
+
+    @Test fun endlessNeverStopsAndKeepsGivingGifts() {
+        var s = E.newEndless(7)
+        repeat(3000) { n ->
+            val (a, z) = assertNotNull(E.bestMove(s.board), "stuck after $n moves")
+            val next = assertNotNull(E.play(s, a, z)).end
+            assertTrue(next.score > s.score)
+            if (next.score / E.GIFT_EVERY > s.score / E.GIFT_EVERY) assertTrue(next.hammers > s.hammers || next.hammers == 9)
+            assertFalse(E.isWon(next)); assertFalse(E.isLost(next))
+            s = next
+        }
+        println("SUGAR_ENDLESS points per move ${s.score / 3000}")
+        assertNotNull(E.hammer(s, 10)); assertNull(E.finale(s))
+    }
 }

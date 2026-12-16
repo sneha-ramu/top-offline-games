@@ -343,9 +343,9 @@ fun MiniCrosswordGame(state: TopGamesUiState, store: TopGamesStore) {
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    if (won) return@OutlinedButton
+                    if (won) return@QuietButton
                     val (r, c) = selected
                     entries = entries.mapIndexed { ri, row -> row.mapIndexed { ci, v -> if (ri == r && ci == c) puzzle.grid[r][c] else v } }
                     selected = advanceCursor(r, c)
@@ -552,12 +552,12 @@ fun SpellingHiveGame(state: TopGamesUiState, store: TopGamesStore) {
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = { store.playTap(); input = input.dropLast(1) },
                 modifier = Modifier.weight(1f).height(38.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
             ) { Text("Delete", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
-            OutlinedButton(
+            QuietButton(
                 onClick = {
                     store.playTap()
                     outerLetters = outerLetters.shuffled()
@@ -596,7 +596,7 @@ fun SpellingHiveGame(state: TopGamesUiState, store: TopGamesStore) {
                 modifier = Modifier.weight(1.1f).height(38.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) { Text("Enter", fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false) }
-            OutlinedButton(
+            QuietButton(
                 onClick = { store.playTap(); puzzleIdx = (puzzleIdx + 1) % HIVE_PUZZLES.size },
                 modifier = Modifier.weight(0.95f).height(38.dp),
                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -736,9 +736,9 @@ fun CryptogramQuotesGame(state: TopGamesUiState, store: TopGamesStore) {
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            QuietButton(
                 onClick = {
-                    if (won) return@OutlinedButton
+                    if (won) return@QuietButton
                     val truePlain = cipherMap.entries.firstOrNull { it.value == selectedCipher }?.key
                     if (truePlain != null) {
                         val next = guesses + (selectedCipher to truePlain)
@@ -929,7 +929,7 @@ fun ImpostorPartyGame(state: TopGamesUiState, store: TopGamesStore) {
         if (phase == 0 && currentPlayer == 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(3, 4, 5, 6).forEach { cnt ->
-                    FilterChip(
+                    PickChip(
                         selected = playerCount == cnt,
                         onClick = { store.playTap(); playerCount = cnt },
                         label = { Text("${cnt}P", fontSize = 12.sp, fontWeight = FontWeight.Bold) }

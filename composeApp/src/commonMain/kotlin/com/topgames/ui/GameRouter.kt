@@ -6,6 +6,7 @@ import com.topgames.core.GameId
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import com.topgames.core.VaultGame
+import com.topgames.ui.games.Rebuilts
 
 /**
  * Exhaustive 500-game router:
@@ -14,6 +15,7 @@ import com.topgames.core.VaultGame
  */
 @Composable
 fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    Rebuilts[game.id]?.let { it.screen(game, state, store); return }
     when (game.variantTag) {
         "PIANO_TILES" -> { PianoTilesRhythmEngine(game, store); return }
         "HILL_CLIMB" -> { HillClimbProAAAEngine(game, state, store); return }
@@ -27,7 +29,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "HOTEL_TYCOON", "COZY_SIM" -> { PocketHotelAAAEngine(game, state, store); return }
         "PET_BUDDY" -> { PocketPetBuddyEngine(game, store); return }
         "ROYAL_SLOTS" -> { Royal777SlotsEngine(game, store); return }
-        "ROULETTE" -> { EuropeanRouletteEngine(game, store); return }
+        "ROULETTE" -> { RouletteGame(game, state, store); return }
         "FORTUNE_WHEEL" -> { MegaFortuneWheelEngine(game, store); return }
         "VIDEO_POKER" -> { RoyalVideoPokerEngine(game, store); return }
         "VEGAS_5REEL" -> { Vegas5ReelSlotsEngine(game, store); return }
@@ -113,7 +115,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
 fun RenderGameById(game: GameId, state: TopGamesUiState, store: TopGamesStore) {
     when (game) {
         // Tab 1: Daily Brain Shorts & Viral Hits (1–10)
-        GameId.BLOCK_CLEAR -> BlockClear8x8Game(state, store)
+        GameId.BLOCK_CLEAR -> BlockClearGame(state, store)
         GameId.GEM_CRUSH -> SugarPopGame(state, store)
         GameId.LIQUID_SORT -> LiquidSortGame(state, store)
         GameId.TILE_2048 -> Tile2048Game(state, store)

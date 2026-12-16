@@ -104,15 +104,15 @@ internal fun ResultCard(
 
 @Composable
 private fun Figure(label: String, value: Int) = Column(horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(grouped(value), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black, color = Look.Plum)
+    Text(grouped(value), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black, color = Look.Accent)
     Text(label, fontSize = 13.sp, color = Look.InkSoft)
 }
 
 @Composable
 private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) =
     androidx.compose.material3.TextButton(onClick, Modifier.heightIn(min = 48.dp)) {
-        androidx.compose.material3.Icon(icon, null, Modifier.size(19.dp), tint = Look.Plum); Spacer(Modifier.width(7.dp))
-        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Look.Plum)
+        androidx.compose.material3.Icon(icon, null, Modifier.size(19.dp), tint = Look.Accent); Spacer(Modifier.width(7.dp))
+        Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Look.Accent)
     }
 
 internal fun grouped(n: Int): String = n.toString().reversed().chunked(3).joinToString(",").reversed()

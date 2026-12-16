@@ -132,6 +132,8 @@ enum class FoleyEffect {
     SYNTH_HIT,
     CHIP_CLINK,
     CARD_RIFFLE,
+    ROULETTE_SPIN,
+    WHEEL_TICK,
     SUGAR_POP,
     SUGAR_SWAP,
     SUGAR_LAND,
@@ -141,8 +143,8 @@ enum class FoleyEffect {
     SUGAR_NO,
     SUGAR_WIN;
 
-    /** Musical effects stay exactly in tune with the background music, so they skip the random pitch wobble. */
-    val inTune: Boolean get() = this == SUGAR_POP || this == SUGAR_SPECIAL || this == SUGAR_WIN
+    /** Musical effects stay in tune with the music, and the roulette ball in step with its picture, so neither gets the random pitch wobble. */
+    val inTune: Boolean get() = this == SUGAR_POP || this == ROULETTE_SPIN || this == SUGAR_SPECIAL || this == SUGAR_WIN
 }
 
 class StudioSoundBank(
@@ -168,6 +170,8 @@ class StudioSoundBank(
         FoleyEffect.SYNTH_HIT to listOf("air_hockey_puck_wall.wav", "brick_laser_ping.wav"),
         FoleyEffect.CHIP_CLINK to listOf("chip_stack_clink.wav") + List(5) { "chip_stack_clink_0${it + 2}.wav" },
         FoleyEffect.CARD_RIFFLE to listOf("card_shuffle_riffle.wav"),
+        FoleyEffect.ROULETTE_SPIN to listOf("roulette_spin.wav"),
+        FoleyEffect.WHEEL_TICK to listOf("wheel_tick.wav"),
         FoleyEffect.SUGAR_POP to List(8) { "sugar_pop_${it + 1}.wav" },
         FoleyEffect.SUGAR_SWAP to listOf("sugar_swap.wav"),
         FoleyEffect.SUGAR_LAND to listOf("sugar_land.wav"),
@@ -188,6 +192,7 @@ class StudioSoundBank(
 
     private fun synthesizeFallback(eff: FoleyEffect): ShortArray = when (eff) {
         FoleyEffect.SOFT_TICK -> SharedGameSoundSynth.synthesizeSoftTick()
+        FoleyEffect.ROULETTE_SPIN, FoleyEffect.WHEEL_TICK -> SharedGameSoundSynth.synthesizeSoftTick()
         FoleyEffect.WOOD_THUD -> SharedGameSoundSynth.synthesizeWoodPieceThud()
         FoleyEffect.DICE_ROLL -> SharedGameSoundSynth.synthesizeWoodenDiceRoll()
         FoleyEffect.CARD_SNAP, FoleyEffect.CARD_SLIDE, FoleyEffect.CARD_RIFFLE -> SharedGameSoundSynth.synthesizeCardSnap()
@@ -243,6 +248,16 @@ class StudioSoundBank(
             pitchMultiplier = pitchJitter * semitoneBoost,
             gainMultiplier = gainJitter
         )
+    }
+
+    private val clips = HashMap<String, ShortArray?>()
+
+    /** Plays any bundled recording by file name, so a game can bring its own sounds. [step] raises it by that many semitones. */
+    fun playClip(file: String, step: Int = 0, gain: Double = 1.0, enabled: Boolean = true) {
+        if (!enabled) return
+        val base = clips.getOrPut(file) { BundledAudioLoader.loadWavPcm(file) } ?: return
+        totalPlaysTriggered++
+        engine.playSamples(if (step == 0 && gain == 1.0) base else SharedGameSoundSynth.resamplePitchAndGain(base, 2.0.pow(step / 12.0), gain))
     }
 
     var totalPlaysTriggered: Int = 0

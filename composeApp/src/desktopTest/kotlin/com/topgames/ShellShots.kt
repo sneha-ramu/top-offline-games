@@ -17,7 +17,7 @@ class ShellShots {
         DesktopVaultTestControl.fixedHour = hour
         TopGamesStore()
     }
-    private fun home(hour: Int = 18) = fresh(hour).also { it.finishSplash(); it.completeOnboarding() }
+    private fun home(hour: Int = 18) = fresh(hour).also { it.finishSplash(); it.completeOnboarding(); it.setBrightness(if (hour in 6..17) "light" else "dark"); it.clearToast() }
 
     private fun shoot(name: String, s: TopGamesStore, w: Int, h: Int, d: Float, ms: Int = 900, page: Int = 0) {
         val dir = System.getenv("SHOTS") ?: return
@@ -39,6 +39,10 @@ class ShellShots {
         desk("home_day", home(13)); desk("home_dusk", home(18))
         val waiting = home(13).also { it.markGuideSeen("gem_crush"); it.openGame(GameId.GEM_CRUSH); it.saveGameJson("gem_crush", it.state.value.gameSessionKey, "{}"); it.openHome() }
         phone("home_waiting", waiting); desk("home_waiting", waiting)
+        DesktopVaultTestControl.clearMemory()
+        LocalVaultStorage().saveConfigJson("""{"dailyStreak":3,"lastPlayedEpochDay":${currentEpochDay()},"hasSeenOnboarding":true,"audioPrefsVersion":2}""")
+        val streak = TopGamesStore().also { it.finishSplash(); it.completeOnboarding() }
+        phone("home_streak", streak); desk("home_streak", streak); shoot("s_home_streak", streak, 720, 1280, 2.2f)
         phone("kids", home(13).also { it.setKidsSafeMode(true); it.clearToast() })
         phone("settings", home(18).also { it.openSettings() }); desk("settings", home(13).also { it.openSettings() })
         phone("trophies", home(23).also { it.openTrophyVault() }); phone("own", home(8).also { it.openPaywall() })

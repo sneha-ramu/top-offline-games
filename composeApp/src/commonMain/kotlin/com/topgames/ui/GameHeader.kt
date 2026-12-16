@@ -13,6 +13,10 @@ import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,7 +30,7 @@ import com.topgames.core.VaultGame
 /** The same bar above every game: back, name, this game's music and sound, and help. */
 @Composable
 internal fun GameHeader(
-    game: VaultGame, level: Int, bot: BotSkillLevel, musicOn: Boolean, soundOn: Boolean, wide: Boolean,
+    game: VaultGame, place: String, bot: BotSkillLevel, musicOn: Boolean, soundOn: Boolean, wide: Boolean,
     onBack: () -> Unit, onBot: () -> Unit, onMusic: () -> Unit, onSound: () -> Unit, onHelp: () -> Unit
 ) {
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = if (wide) 20.dp else 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -34,11 +38,14 @@ internal fun GameHeader(
             Row(Modifier.height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 LookIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to all games", plain = true, onClick = onBack)
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(game.title, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    var titleSize by remember(game.title) { mutableStateOf(16f) }
+                    // A long title shrinks a little (down to 12) before it is ever cut short.
+                    Text(game.title, fontSize = titleSize.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow && titleSize > 12f) titleSize -= 1f })
                     if (game.supportsThinkingBot) Text(
-                        "Computer: ${bot.label}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Look.Plum, maxLines = 1,
+                        "Computer: ${bot.label}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = Look.Accent, maxLines = 1,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change how well the computer plays", onClick = onBot)
-                    ) else Text("Level $level", fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, maxLines = 1)
+                    ) else Text(place, fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, maxLines = 1)
                 }
                 LookIcon(if (musicOn) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, if (musicOn) "Turn music off for this game" else "Turn music on for this game", on = musicOn, size = 40.dp, plain = true, onClick = onMusic)
                 LookIcon(if (soundOn) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (soundOn) "Turn sounds off for this game" else "Turn sounds on for this game", on = soundOn, size = 40.dp, plain = true, onClick = onSound)

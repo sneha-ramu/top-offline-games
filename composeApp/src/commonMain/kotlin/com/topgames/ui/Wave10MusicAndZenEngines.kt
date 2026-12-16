@@ -101,7 +101,7 @@ fun MusicInstrumentEngine(game: VaultGame, store: TopGamesStore) {
                     colors = ButtonDefaults.buttonColors(containerColor = VaultPalette.Gold, contentColor = Color(0xFF0B0E14)),
                     modifier = Modifier.weight(1.4f).height(46.dp), shape = RoundedCornerShape(14.dp)
                 ) { Text(if (playing) "⏸ Stop Loop" else "▶ Play Beat Loop", fontWeight = FontWeight.Black) }
-                OutlinedButton(onClick = { grid = List(4) { List(8) { false } }; playing = false }, modifier = Modifier.weight(0.8f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
+                QuietButton(onClick = { grid = List(4) { List(8) { false } }; playing = false }, modifier = Modifier.weight(0.8f).height(46.dp), shape = RoundedCornerShape(14.dp)) {
                     Text("Clear", fontWeight = FontWeight.Bold)
                 }
             }
@@ -218,7 +218,7 @@ fun CreativeZenCanvasEngine(game: VaultGame, store: TopGamesStore) {
                         }
                     }
                 }
-                OutlinedButton(onClick = { pixels = List(dim) { List(dim) { Color.Transparent } }; store.playTap() }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
+                QuietButton(onClick = { pixels = List(dim) { List(dim) { Color.Transparent } }; store.playTap() }, modifier = Modifier.fillMaxWidth().height(42.dp), shape = RoundedCornerShape(12.dp)) {
                     Text("Clear Canvas", fontWeight = FontWeight.Bold)
                 }
             }
@@ -249,7 +249,7 @@ fun CreativeZenCanvasEngine(game: VaultGame, store: TopGamesStore) {
                 Slider(value = rRatio, onValueChange = { rRatio = it }, valueRange = 0.18f..0.72f)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { hueIdx = (hueIdx + 1) % cols.size; store.playChime(523.25 + hueIdx * 65.0) }, modifier = Modifier.weight(1f).height(42.dp)) { Text("Next Color", fontWeight = FontWeight.Black) }
-                    OutlinedButton(onClick = { rRatio = Random.nextFloat() * 0.5f + 0.2f; penOffset = Random.nextFloat() * 0.6f + 0.3f; store.playTap() }, modifier = Modifier.weight(1f).height(42.dp)) { Text("Random Gear", fontWeight = FontWeight.Bold) }
+                    QuietButton(onClick = { rRatio = Random.nextFloat() * 0.5f + 0.2f; penOffset = Random.nextFloat() * 0.6f + 0.3f; store.playTap() }, modifier = Modifier.weight(1f).height(42.dp)) { Text("Random Gear", fontWeight = FontWeight.Bold) }
                 }
             }
         }
