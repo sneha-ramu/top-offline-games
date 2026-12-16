@@ -14,4 +14,10 @@ internal val LogicGames: Map<String, Rebuilt> = mapOf(
     "path_zip" to Rebuilt(NumberPathGuide, NumberPathCover) { g, s, st -> NumberPathGame(g, s, st) },
     "slitherlink_loop" to Rebuilt(LoopLineGuide, LoopLineCover) { g, s, st -> LoopLineGame(g, s, st) },
     "island_bridges_hashi" to Rebuilt(IslandBridgesGuide, IslandBridgesCover) { g, s, st -> IslandBridgesGame(g, s, st) },
+    "unblock_escape" to Rebuilt(UnblockGuide, UnblockCover) { g, s, st -> UnblockGame(g, s, st) },
+    "sokoban_crates" to Rebuilt(CrateGuide, CrateCover) { g, s, st -> CrateGame(g, s, st) },
+    "lights_out" to Rebuilt(LanternGuide, LanternCover) { g, s, st -> LanternGame(g, s, st) },
+    "pipe_rotate" to Rebuilt(PipeFlowGuide, PipeFlowCover) { g, s, st -> PipeFlowGame(g, s, st) },
+    "slide_15" to Rebuilt(SlideTileGuide, SlideTileCover) { g, s, st -> SlideTileGame(g, s, st) },
+    "tangram_fit" to Rebuilt(ShapeFitGuide, ShapeFitCover) { g, s, st -> ShapeFitGame(g, s, st) },
 )
