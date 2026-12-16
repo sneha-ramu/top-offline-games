@@ -221,7 +221,7 @@ private fun DerbyRibbons(have: Int, need: Int) = Canvas(Modifier.fillMaxWidth().
 private fun DrawScope.drawDerbyRosette(c: Offset, r: Float) {
     for (s in listOf(-1f, 1f)) { val p = Path().apply { moveTo(c.x + s * r * .15f, c.y); lineTo(c.x + s * r * .75f, c.y + r * 1.15f); lineTo(c.x + s * r * .45f, c.y + r * .95f); lineTo(c.x + s * r * .25f, c.y + r * 1.25f); close() }; drawPath(p, DerbyRed) }
     for (i in 0 until 10) { val a = i * DerbyPi / 5; drawCircle(DerbyGold.lit(-.15f), r * .32f, c + Offset(cos(a), sin(a)) * (r * .62f)) }
-    drawCircle(Brush.radialGradient(listOf(DerbyGold.lit(.45f), DerbyGold, DerbyGold.lit(-.3f)), c - Offset(r * .3f, r * .3f), r * 1.2f), r * .72f, c); drawCircle(Color.White.copy(alpha = .9f), r * .25f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(DerbyGold.lit(.45f), DerbyGold, DerbyGold.lit(-.3f)), c - Offset(r * .3f, r * .3f), r * 1.2f), r * .72f, c); drawCircle(Color.White.copy(alpha = .9f), r * .25f, c)
 }
 
 private fun derbyCross(h: DerbyHit): Int { val w = Derby.fence(h.spray.coerceIn(-.78f, .78f)); return h.path.indexOfFirst { hypot(it.x, it.z) >= w } }
@@ -267,7 +267,7 @@ private fun DrawScope.drawDerbyGround(cam: SportCamera, time: Float) {
     cam.ground(DerbyDirt, derbyPath)?.let { drawPath(it, Brush.verticalGradient(listOf(Color(0xFFB0744B), Color(0xFFC88A5B)), hz, size.height)) }
     cam.ground(DerbyInfield, derbyPath)?.let { drawPath(it, Color(0xFF36923F)) }
     cam.ground(DerbyHomeDirt, derbyPath)?.let { drawPath(it, Color(0xFFC0835A)) }
-    cam.ground(DerbyMoundShape, derbyPath)?.let { drawPath(it, Brush.radialGradient(listOf(Color(0xFFD69A69), Color(0xFFB37148)), cam.at(V3(-.6f, 0f, 18.0f)), cam.scale(DerbyMound) * 3.2f)) }
+    cam.ground(DerbyMoundShape, derbyPath)?.let { drawPath(it, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD69A69), Color(0xFFB37148)), cam.at(V3(-.6f, 0f, 18.0f)), cam.scale(DerbyMound) * 3.2f)) }
     cam.line(this, V3(-.30f, .02f, 18.44f), V3(.30f, .02f, 18.44f), .15f, Color.White)
     // Chalk: the foul lines to the poles, the boxes round the plate.
     val chalk = Color.White.copy(alpha = .92f); val pole = Derby.fence(.785f) * .707f
@@ -353,8 +353,8 @@ private fun DrawScope.drawDerbyBallAt(c: DerbyScene, cam: SportCamera, b: V3) {
     // The streak: points a moment ago.
     val back = if (h != null) (0..8).map { h.path[((c.ht / Derby.DT).toInt() - it * 2).coerceIn(0, h.path.lastIndex)] } else if (pitchLive) (0..8).map { c.ball.at((c.t - it * .012f).coerceAtLeast(0f)) } else emptyList()
     for (i in 1 until back.size) { val a = back[i - 1]; val q = back[i]; if (cam.sees(a, .3f) && cam.sees(q, .3f)) drawLine(trailCol.copy(alpha = .55f * (1f - i / back.size.toFloat())), cam.at(a), cam.at(q), r * 1.6f * (1f - i / 10f), StrokeCap.Round) }
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .45f), Color.Transparent), o, r * 3f), r * 3f, o)
-    drawCircle(Brush.radialGradient(0f to Color.White, .7f to Color(0xFFF1ECE2), 1f to Color(0xFFC9C1B2), center = o - Offset(r * .3f, r * .35f), radius = r * 1.4f), r, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .45f), Color.Transparent), o, r * 3f), r * 3f, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .7f to Color(0xFFF1ECE2), 1f to Color(0xFFC9C1B2), center = o - Offset(r * .3f, r * .35f), radius = r * 1.4f), r, o)
     val spin = if (h != null) c.ht * 30f else c.t * c.ball.spin * (if (c.ball.kind == DerbyPitch.CURVE) -1f else 1f)
     rotate(spin * 57.3f, o) { for (s in listOf(-1f, 1f)) drawArc(Color(0xFFD23A33), if (s < 0) -60f else 120f, 120f, false, o + Offset(s * r * .55f - r * .7f, -r * .7f), Size(r * 1.4f, r * 1.4f), style = Stroke(max(1f, r * .16f))) }
 }
@@ -470,9 +470,9 @@ internal val DerbyGuide = listOf(
 
 internal fun DrawScope.drawDerbyCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF2E58B8), Color(0xFF0E1A44)), c - Offset(0f, h * .25f), h * .7f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2E58B8), Color(0xFF0E1A44)), c - Offset(0f, h * .25f), h * .7f), h * .5f, c)
     // Floodlight glow and a slice of green field.
-    for (sx in listOf(-1f, 1f)) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c + Offset(sx * h * .3f, -h * .3f), h * .18f), h * .18f, c + Offset(sx * h * .3f, -h * .3f))
+    for (sx in listOf(-1f, 1f)) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c + Offset(sx * h * .3f, -h * .3f), h * .18f), h * .18f, c + Offset(sx * h * .3f, -h * .3f))
     val field = Path().apply { moveTo(c.x - h * .45f, c.y + h * .18f); quadraticTo(c.x, c.y + h * .05f, c.x + h * .45f, c.y + h * .18f); lineTo(c.x + h * .45f, c.y + h * .5f); lineTo(c.x - h * .45f, c.y + h * .5f); close() }
     drawPath(field, Brush.verticalGradient(listOf(Color(0xFF2F8A40), Color(0xFF1F6B33)), c.y + h * .1f, c.y + h * .5f))
     val dirt = Path().apply { moveTo(c.x, c.y + h * .46f); lineTo(c.x - h * .22f, c.y + h * .32f); lineTo(c.x, c.y + h * .2f); lineTo(c.x + h * .22f, c.y + h * .32f); close() }; drawPath(dirt, Color(0xFFC88A5B))
@@ -483,7 +483,7 @@ internal fun DrawScope.drawDerbyCover() {
     }
     val b = c + Offset(h * .22f, -h * .16f)
     for (i in 1..5) drawCircle(Color.White.copy(alpha = .32f - i * .055f), h * (.07f - i * .008f), b + Offset(-h * .07f * i, h * .05f * i))
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFE6DFD2)), b - Offset(h * .02f, h * .02f), h * .1f), h * .075f, b)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFE6DFD2)), b - Offset(h * .02f, h * .02f), h * .1f), h * .075f, b)
     for (s in listOf(-1f, 1f)) drawArc(Color(0xFFD23A33), if (s < 0) -60f else 120f, 120f, false, b + Offset(s * h * .04f - h * .05f, -h * .05f), Size(h * .1f, h * .1f), style = Stroke(h * .01f))
     drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f))
 }

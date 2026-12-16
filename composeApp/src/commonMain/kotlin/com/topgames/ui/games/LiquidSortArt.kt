@@ -131,7 +131,7 @@ internal fun DrawScope.drawStream(from: Offset, to: Offset, ink: Color, w: Float
 
 /** The shelf a row of tubes stands in. [y] is where the glass ends. */
 internal fun DrawScope.drawTubeShelf(l: Float, r: Float, y: Float, w: Float, tubes: List<Float>) {
-    drawOval(Brush.radialGradient(listOf(Color(0x55081830), Color.Transparent), Offset((l + r) / 2, y + w * .52f), (r - l) / 2), Offset(l, y + w * .38f), Size(r - l, w * .30f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x55081830), Color.Transparent), Offset((l + r) / 2, y + w * .52f), (r - l) / 2), Offset(l, y + w * .38f), Size(r - l, w * .30f))
     val top = Path().apply { moveTo(l + w * .22f, y - w * .30f); lineTo(r - w * .22f, y - w * .30f); lineTo(r, y + w * .04f); lineTo(l, y + w * .04f); close() }
     drawPath(top, Brush.verticalGradient(listOf(Color(0xFFE3B27C), Color(0xFFF7D6A6)), y - w * .30f, y + w * .04f))
     for (x in tubes) { drawOval(Color(0xFF6B4224), Offset(x - w * .56f, y - w * .27f), Size(w * 1.12f, w * .27f)); drawOval(Color(0xFF3E2413), Offset(x - w * .51f, y - w * .24f), Size(w * 1.02f, w * .21f)) }

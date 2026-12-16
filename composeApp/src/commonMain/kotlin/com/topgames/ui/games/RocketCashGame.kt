@@ -206,11 +206,11 @@ private fun DrawScope.rocketSkyDraw(p: RocketPlan, dark: Boolean, t: Float, cloc
         // A ringed planet below, sinking away as the rocket climbs.
         val sink = (t * .035f).coerceAtMost(1.2f) * s.height
         val pc = Offset(s.left + s.width * .78f, s.bottom + s.height * .12f + sink); val pr = s.width * .32f
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFB27A), Color(0xFFE0507A), Color(0xFF5A1A6A)), pc - Offset(pr * .35f, pr * .45f), pr * 1.4f), pr, pc)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFF9AC8).copy(alpha = .35f), Color.Transparent), pc, pr * 1.35f), pr * 1.35f, pc)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFB27A), Color(0xFFE0507A), Color(0xFF5A1A6A)), pc - Offset(pr * .35f, pr * .45f), pr * 1.4f), pr, pc)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF9AC8).copy(alpha = .35f), Color.Transparent), pc, pr * 1.35f), pr * 1.35f, pc)
         rotate(-12f, pc) { drawOval(Color(0xFFFFE0B0).copy(alpha = .55f), Offset(pc.x - pr * 1.55f, pc.y - pr * .18f), Size(pr * 3.1f, pr * .36f), style = Stroke(pr * .05f)) }
         // A small moon high on the left.
-        val mc = Offset(s.left + s.width * .14f, s.top + s.height * .2f + sink * .3f); drawCircle(Brush.radialGradient(listOf(Color(0xFFF4F0FF), Color(0xFFB8B0E0)), mc - Offset(6 * p.dp, 6 * p.dp), 26 * p.dp), 15 * p.dp, mc)
+        val mc = Offset(s.left + s.width * .14f, s.top + s.height * .2f + sink * .3f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF4F0FF), Color(0xFFB8B0E0)), mc - Offset(6 * p.dp, 6 * p.dp), 26 * p.dp), 15 * p.dp, mc)
     }
     drawRoundRect(Color.White.copy(alpha = .18f), s.topLeft, s.size, CornerRadius(round), style = Stroke(1.5f * p.dp))
 }
@@ -250,7 +250,7 @@ private fun DrawScope.rocketShip(c: Offset, len: Float, ang: Float, t: Float, bu
             val fl = len * (.5f + .18f * sin(t * 40f) + .08f * sin(t * 23f))
             val flame = Path().apply { moveTo(c.x - w * .38f, bot); quadraticTo(c.x, bot + fl * 1.3f, c.x + w * .38f, bot); close() }
             drawPath(flame, Brush.verticalGradient(listOf(Color(0xFFFFF6C0), Color(0xFFFFA23A), Color(0x00FF4A2A)), bot, bot + fl * 1.2f))
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC46A).copy(alpha = .5f), Color.Transparent), Offset(c.x, bot + fl * .3f), len * .5f), len * .5f, Offset(c.x, bot + fl * .3f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFC46A).copy(alpha = .5f), Color.Transparent), Offset(c.x, bot + fl * .3f), len * .5f), len * .5f, Offset(c.x, bot + fl * .3f))
         }
         // Fins.
         for (s in listOf(-1f, 1f)) { val fin = Path().apply { moveTo(c.x + s * w * .45f, c.y + len * .05f); lineTo(c.x + s * w * 1.05f, bot + len * .08f); lineTo(c.x + s * w * .45f, bot); close() }; drawPath(fin, Brush.verticalGradient(listOf(Color(0xFFFF6A7A), Color(0xFFB0142E)), c.y, bot)) }
@@ -259,7 +259,7 @@ private fun DrawScope.rocketShip(c: Offset, len: Float, ang: Float, t: Float, bu
         drawPath(body, Brush.horizontalGradient(listOf(Color(0xFF8A93A0), Color.White, Color(0xFFD8DEE8), Color(0xFF6A727E)), c.x - w * .6f, c.x + w * .6f))
         val nose = Path().apply { moveTo(c.x, top); cubicTo(c.x + w * .5f, top + len * .1f, c.x + w * .55f, top + len * .2f, c.x + w * .56f, top + len * .24f); lineTo(c.x - w * .56f, top + len * .24f); cubicTo(c.x - w * .55f, top + len * .2f, c.x - w * .5f, top + len * .1f, c.x, top); close() }
         drawPath(nose, Brush.horizontalGradient(listOf(Color(0xFFB0142E), Color(0xFFFF6A7A), Color(0xFF8A0A20)), c.x - w * .6f, c.x + w * .6f))
-        val port = Offset(c.x, c.y - len * .05f); drawCircle(Color(0xFF3A4250), w * .3f, port); drawCircle(Brush.radialGradient(listOf(Color(0xFFB8F0FF), Color(0xFF2A7AC8)), port - Offset(w * .08f, w * .08f), w * .3f), w * .22f, port)
+        val port = Offset(c.x, c.y - len * .05f); drawCircle(Color(0xFF3A4250), w * .3f, port); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB8F0FF), Color(0xFF2A7AC8)), port - Offset(w * .08f, w * .08f), w * .3f), w * .22f, port)
         drawCircle(Color.White.copy(alpha = .8f), w * .06f, port - Offset(w * .08f, w * .08f))
         drawPath(body, Color(0xFF3A4250).copy(alpha = .5f), style = Stroke(len * .02f))
     }

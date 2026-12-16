@@ -204,7 +204,7 @@ private fun DrawScope.drawGolfPark(lay: GolfLayout, h: GolfHole, seed: Int) {
     val stripe = u * .14f; var y = -stripe; var k = 0; while (y < size.height) { if (k++ % 2 == 0) drawRect(Color.White.copy(alpha = .05f), Offset(0f, y), Size(size.width, stripe)); y += stripe }
     repeat(140) { val p = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height); drawCircle(listOf(Color(0xFFFFF4C2), Color(0xFFFFB3C7), Color(0xFFFFFFFF), Color(0xFFFFD34D))[r.nextInt(4)].copy(alpha = .8f), u * (.004f + .004f * r.nextFloat()), p) }
     val cs = h.cells.map { lay.at((it.c + .5f) * MiniGolf.CELL, (it.r + .5f) * MiniGolf.CELL) }
-    repeat(18) { val p = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height); if (cs.none { (it - p).getDistance() < u * .30f }) { val br = u * (.05f + .05f * r.nextFloat()); drawCircle(Color.Black.copy(alpha = .16f), br, p + Offset(br * .25f, br * .35f)); for (j in 0..4) { val a = j * 1.26f; drawCircle(Color(0xFF2F7D3A).lit(.08f * (j % 3)), br * .62f, p + Offset(cos(a), sin(a)) * (br * .42f)) }; drawCircle(Brush.radialGradient(listOf(Color(0xFF7FC86A), Color(0xFF3E8F45)), p - Offset(br * .3f, br * .3f), br), br * .62f, p) } }
+    repeat(18) { val p = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height); if (cs.none { (it - p).getDistance() < u * .30f }) { val br = u * (.05f + .05f * r.nextFloat()); drawCircle(Color.Black.copy(alpha = .16f), br, p + Offset(br * .25f, br * .35f)); for (j in 0..4) { val a = j * 1.26f; drawCircle(Color(0xFF2F7D3A).lit(.08f * (j % 3)), br * .62f, p + Offset(cos(a), sin(a)) * (br * .42f)) }; drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF7FC86A), Color(0xFF3E8F45)), p - Offset(br * .3f, br * .3f), br), br * .62f, p) } }
     // A soft shadow under the whole course, then the felt.
     for (c in h.cells) { val q = cellRect(lay, c.c, c.r, -.012f); drawRect(Color.Black.copy(alpha = .14f), q.topLeft + Offset(u * .012f, u * .02f), q.size) }
     for (c in h.cells) {
@@ -212,9 +212,9 @@ private fun DrawScope.drawGolfPark(lay: GolfLayout, h: GolfHole, seed: Int) {
         when (c.lie) {
             Lie.WATER -> { drawRect(Brush.linearGradient(listOf(Color(0xFF3FA7E0), Color(0xFF1F6FB8)), q.topLeft, q.bottomRight), q.topLeft, q.size)
                 repeat(6) { val p = Offset(q.left + r.nextFloat() * q.width, q.top + r.nextFloat() * q.height); drawArc(Color.White.copy(alpha = .35f), 200f, 140f, false, p - Offset(u * .03f, u * .01f), Size(u * .06f, u * .02f), style = Stroke(u * .004f)) } }
-            Lie.SAND -> { drawRect(Brush.radialGradient(listOf(Color(0xFFF3DEA6), Color(0xFFE2C383)), q.center, q.width * .8f), q.topLeft, q.size); repeat(90) { drawCircle(Color(0xFFB89357).copy(alpha = .45f), u * .002f, Offset(q.left + r.nextFloat() * q.width, q.top + r.nextFloat() * q.height)) }
+            Lie.SAND -> { drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF3DEA6), Color(0xFFE2C383)), q.center, q.width * .8f), q.topLeft, q.size); repeat(90) { drawCircle(Color(0xFFB89357).copy(alpha = .45f), u * .002f, Offset(q.left + r.nextFloat() * q.width, q.top + r.nextFloat() * q.height)) }
                 repeat(4) { j -> drawArc(Color(0xFFC9A66A).copy(alpha = .6f), 0f, 180f, false, Offset(q.left + q.width * .1f, q.top + q.height * (.1f + .2f * j)), Size(q.width * .8f, q.height * .12f), style = Stroke(u * .003f)) } }
-            else -> drawRect(Brush.radialGradient(listOf(Felt.lit(.06f), Felt), q.center, q.width), q.topLeft, q.size)
+            else -> drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Felt.lit(.06f), Felt), q.center, q.width), q.topLeft, q.size)
         }
         if (c.lie == Lie.SLOPE) {
             val d = when (c.way) { 0 -> Offset(0f, -1f); 1 -> Offset(1f, 0f); 2 -> Offset(0f, 1f); else -> Offset(-1f, 0f) }.let { lay.way(it.x, it.y) }
@@ -235,7 +235,7 @@ private fun DrawScope.drawGolfPark(lay: GolfLayout, h: GolfHole, seed: Int) {
     val tee = lay.at(h.tee.first, h.tee.second); val tw = u * .09f; drawRoundRect(Color(0xFF1F6B3A), tee - Offset(tw, tw * .55f), Size(tw * 2, tw * 1.1f), CornerRadius(tw * .2f)); drawRoundRect(Color.White.copy(alpha = .25f), tee - Offset(tw, tw * .55f), Size(tw * 2, tw * 1.1f), CornerRadius(tw * .2f), style = Stroke(u * .003f))
     // The cup: a dark hole with a white lip.
     val cup = lay.at(h.cup.first, h.cup.second); val cr = MiniGolf.CUP * u * .78f
-    drawCircle(Color.Black.copy(alpha = .12f), cr * 1.9f, cup); drawCircle(Color.White, cr * 1.12f, cup); drawCircle(Brush.radialGradient(listOf(Color(0xFF0E1A10), Color(0xFF26382A)), cup + Offset(cr * .3f, cr * .3f), cr * 1.2f), cr, cup)
+    drawCircle(Color.Black.copy(alpha = .12f), cr * 1.9f, cup); drawCircle(Color.White, cr * 1.12f, cup); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF0E1A10), Color(0xFF26382A)), cup + Offset(cr * .3f, cr * .3f), cr * 1.2f), cr, cup)
     // Wooden borders, raised: a shadow on the felt, the side, the lit top.
     val ws = MiniGolf.walls(h); val bw = u * .020f
     for (w in ws) { val a = lay.at(w.ax, w.ay); val b = lay.at(w.bx, w.by); drawLine(Color.Black.copy(alpha = .28f), a + Offset(bw * .45f, bw * .75f), b + Offset(bw * .45f, bw * .75f), bw * 1.3f, StrokeCap.Round) }
@@ -250,7 +250,7 @@ private fun DrawScope.drawGolfMoving(lay: GolfLayout, h: GolfHole, c: GolfScene,
     for (cell in h.cells) if (cell.lie == Lie.WATER) { val q = cellRect(lay, cell.c, cell.r); for (j in 0..2) { val y = q.top + q.height * ((c.clock * .07f + j * .33f + cell.c * .1f) % 1f); drawLine(Color.White.copy(alpha = .14f), Offset(q.left + q.width * .15f, y), Offset(q.left + q.width * (.45f + .3f * sin(c.clock + j)), y), u * .004f, StrokeCap.Round) } }
     // Posts: round bumpers striped red and white.
     for (cell in h.cells) if (cell.lie == Lie.POST) { val p = lay.at((cell.c + .5f) * MiniGolf.CELL, (cell.r + .5f) * MiniGolf.CELL); val pr = MiniGolf.CELL * .15f * u
-        drawCircle(Color.Black.copy(alpha = .3f), pr, p + Offset(pr * .25f, pr * .4f)); drawCircle(Color(0xFFD8423A), pr, p); drawCircle(Color.White, pr * .72f, p); drawCircle(Color(0xFFD8423A), pr * .45f, p); drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), p - Offset(pr * .35f, pr * .4f), pr * .6f), pr, p) }
+        drawCircle(Color.Black.copy(alpha = .3f), pr, p + Offset(pr * .25f, pr * .4f)); drawCircle(Color(0xFFD8423A), pr, p); drawCircle(Color.White, pr * .72f, p); drawCircle(Color(0xFFD8423A), pr * .45f, p); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), p - Offset(pr * .35f, pr * .4f), pr * .6f), pr, p) }
     // The splash where the ball went in.
     val sp = c.clock - c.splash; if (sp in 0f..1.2f) { val p = lay.at(c.splashAt.x, c.splashAt.y); for (j in 0..2) { val k = ((sp - j * .18f) / .9f).coerceIn(0f, 1f); if (k > 0f) drawCircle(Color.White.copy(alpha = .7f * (1f - k)), u * (.01f + .09f * k), p, style = Stroke(u * .006f)) } }
     // The ball.
@@ -285,7 +285,7 @@ private fun DrawScope.drawGolfMoving(lay: GolfLayout, h: GolfHole, c: GolfScene,
 
 private fun DrawScope.drawGolfBall(p: Offset, r: Float) {
     drawCircle(Color.Black.copy(alpha = .30f), r * 1.05f, p + Offset(r * .35f, r * .55f))
-    drawCircle(Brush.radialGradient(0f to Color.White, .6f to Color(0xFFF2F2EE), 1f to Color(0xFFBFC3C8), center = p - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, p)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .6f to Color(0xFFF2F2EE), 1f to Color(0xFFBFC3C8), center = p - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, p)
     for (j in 0 until 6) { val a = j * 1.05f; drawCircle(Color.Black.copy(alpha = .06f), r * .14f, p + Offset(cos(a), sin(a)) * (r * .55f)) }
 }
 
@@ -341,7 +341,7 @@ internal val MiniGolfGuide = listOf(
 
 internal fun DrawScope.drawMiniGolfCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF8BD27A), Color(0xFF3E8F45)), c - Offset(0f, h * .15f), h * .7f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF8BD27A), Color(0xFF3E8F45)), c - Offset(0f, h * .15f), h * .7f), h * .5f, c)
     val cup = c + Offset(h * .12f, -h * .10f); drawCircle(Color.Black.copy(alpha = .15f), h * .16f, cup); drawCircle(Color.White, h * .095f, cup); drawCircle(Color(0xFF16261A), h * .08f, cup)
     drawLine(Color.Black.copy(alpha = .2f), cup, cup + Offset(h * .12f, -h * .02f), h * .02f, StrokeCap.Round); drawLine(Color(0xFFEDEDED), cup, cup - Offset(0f, h * .36f), h * .022f, StrokeCap.Round)
     golfPath.reset(); val top = cup - Offset(0f, h * .36f); golfPath.moveTo(top.x, top.y); golfPath.cubicTo(top.x + h * .1f, top.y + h * .02f, top.x + h * .14f, top.y - h * .02f, top.x + h * .22f, top.y + h * .06f); golfPath.lineTo(top.x, top.y + h * .14f); golfPath.close(); drawPath(golfPath, Color(0xFFE8394A))

@@ -173,7 +173,7 @@ private fun CheckersTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                 fun square(s: Int, col: Color) = drawRect(col, space.mid(s) - Offset(c / 2, c / 2), Size(c, c))
                 now.moves.lastOrNull()?.let { p -> for (s in p) square(s, Color(0xFFFFD23F).copy(alpha = if (s == p.last()) .66f else .40f)) }
                 // Pieces that can move stand on a soft light when a jump has to be taken.
-                if (free && way.isEmpty() && (must || shake.value > 0f)) for (s in legal.map { it.path[0] }.distinct()) drawCircle(Brush.radialGradient(0f to Color(0xFFFFE27A), .62f to Color(0xFFFFD23F).copy(alpha = .85f), 1f to Color.Transparent, center = space.mid(s), radius = c * .62f), c * .62f, space.mid(s))
+                if (free && way.isEmpty() && (must || shake.value > 0f)) for (s in legal.map { it.path[0] }.distinct()) drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFFFFE27A), .62f to Color(0xFFFFD23F).copy(alpha = .85f), 1f to Color.Transparent, center = space.mid(s), radius = c * .62f), c * .62f, space.mid(s))
                 if (way.isNotEmpty()) { square(way.last(), Color(0xFF6FD08C).copy(alpha = .60f))
                     for (m in open) for (i in way.size until m.path.size) { val p = space.mid(m.path[i]); val last = i == m.path.size - 1; if (last) { drawCircle(Color.Black.copy(alpha = .30f), c * .155f, p + Offset(0f, c * .02f)); drawCircle(Color(0xFF4CC47C), c * .145f, p); drawCircle(Color.White.copy(alpha = .4f), c * .05f, p - Offset(c * .04f, c * .05f)) } else drawCircle(Color(0xFF4CC47C).copy(alpha = .8f), c * .08f, p) } }
                 aim?.let { drawRect(Color.White.copy(alpha = .9f), space.mid(it) - Offset(c * .46f, c * .46f), Size(c * .92f, c * .92f), style = Stroke(c * .05f)) }
@@ -243,7 +243,7 @@ internal val CheckersGuide = listOf(
     },
     GuidePage("Jump to take", "Jump over a piece to take it, and go on as long as you can. If a jump is there, you must take it.", 4f) { t, _ ->
         checkersPage { g, set -> val path = listOf(g.m(0, 3), g.m(2, 1), g.m(4, 3)); val k = ramp(t, .9f, 1.4f) + ramp(t, 1.55f, 2.05f); val (p, h) = hopAt(path, k)
-            drawCircle(Brush.radialGradient(0f to Color(0xFFFFE27A), .62f to Color(0xFFFFD23F).copy(alpha = .85f), 1f to Color.Transparent, center = path[0], radius = g.c * .62f), g.c * .62f, path[0], alpha = 1f - ramp(t, .8f, 1f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFFFFE27A), .62f to Color(0xFFFFD23F).copy(alpha = .85f), 1f to Color.Transparent, center = path[0], radius = g.c * .62f), g.c * .62f, path[0], alpha = 1f - ramp(t, .8f, 1f))
             with(set) { for ((i, q) in listOf(g.m(1, 2), g.m(3, 2)).withIndex()) { val x = ((k - i - .45f) / .5f).coerceIn(0f, 1f); disc(1, false, q, 1f - .45f * x, 1f - x, x * .8f) }; disc(1, false, g.m(1, 0)); disc(0, false, p, 1f + .08f * h, 1f, h * 1.25f) } }
     },
     GuidePage("Reach the far side", "There a piece becomes a king. Kings move and jump forward and back.", 4f) { t, _ ->

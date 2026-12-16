@@ -119,7 +119,7 @@ fun LaserOpticsEngine(game: VaultGame, store: TopGamesStore) {
                         }
                     }
                 ) {
-                    drawRect(Brush.radialGradient(listOf(Color(0xFF14213D), Color(0xFF070B16)), center = Offset(size.width * 0.5f, size.height * 0.5f), radius = size.maxDimension * 0.78f))
+                    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF14213D), Color(0xFF070B16)), center = Offset(size.width * 0.5f, size.height * 0.5f), radius = size.maxDimension * 0.78f))
                     val cell = size.width / dim
                     for (r in 0 until dim) for (c in 0 until dim) {
                         drawRect(Color(0xFF38BDF8).copy(alpha = 0.11f), Offset(c * cell, r * cell), Size(cell, cell), style = Stroke(1.2f))
@@ -137,13 +137,13 @@ fun LaserOpticsEngine(game: VaultGame, store: TopGamesStore) {
                     // 4-Layer Crystal Emitter
                     val ec = Offset(cell * 0.5f, (startRow + 0.5f) * cell)
                     drawCircle(accent.copy(alpha = 0.35f), radius = cell * 0.44f, center = ec)
-                    drawCircle(Brush.radialGradient(listOf(Color.White, accent, Color(0xFF0F172A)), center = Offset(ec.x - 4f, ec.y - 4f), radius = cell * 0.34f), radius = cell * 0.30f, center = ec)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, accent, Color(0xFF0F172A)), center = Offset(ec.x - 4f, ec.y - 4f), radius = cell * 0.34f), radius = cell * 0.30f, center = ec)
                     drawCircle(Color.White.copy(alpha = 0.85f), radius = cell * 0.30f, center = ec, style = Stroke(2f))
                     // 4-Layer Target Receiver Crystal
                     val tc = Offset((target.second + 0.5f) * cell, (target.first + 0.5f) * cell)
                     val tCol = if (solved) VaultPalette.Emerald else VaultPalette.Gold
                     drawCircle(tCol.copy(alpha = 0.32f), radius = cell * 0.48f, center = tc)
-                    drawCircle(Brush.radialGradient(listOf(Color.White, tCol, Color(0xFF451A03)), center = Offset(tc.x - 4f, tc.y - 4f), radius = cell * 0.36f), radius = cell * 0.33f, center = tc)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, tCol, Color(0xFF451A03)), center = Offset(tc.x - 4f, tc.y - 4f), radius = cell * 0.36f), radius = cell * 0.33f, center = tc)
                     drawCircle(Color.White.copy(alpha = 0.85f), radius = cell * 0.33f, center = tc, style = Stroke(2.2f))
                     // Brushed Chrome & Gold Beveled Mirrors
                     mirrors.forEach { (pos, dir) ->
@@ -239,7 +239,7 @@ fun IceSlideMazeEngine(game: VaultGame, store: TopGamesStore) {
                     }
                 ) {
                     // Crystalline Arctic Ice Floor Radial Sheen
-                    drawRect(Brush.radialGradient(listOf(Color(0xFF17365D), Color(0xFF0C213E), Color(0xFF071326)), center = Offset(size.width * 0.45f, size.height * 0.35f), radius = size.maxDimension * 0.85f))
+                    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF17365D), Color(0xFF0C213E), Color(0xFF071326)), center = Offset(size.width * 0.45f, size.height * 0.35f), radius = size.maxDimension * 0.85f))
                     val cell = size.width / dim
                     for (r in 0 until dim) for (c in 0 until dim) {
                         drawRect(Color(0xFFBAE6FD).copy(alpha = 0.12f), Offset(c * cell, r * cell), Size(cell, cell), style = Stroke(1.2f))
@@ -256,12 +256,12 @@ fun IceSlideMazeEngine(game: VaultGame, store: TopGamesStore) {
                     val gc = Offset((goal.second + 0.5f) * cell, (goal.first + 0.5f) * cell)
                     drawCircle(VaultPalette.Gold.copy(alpha = 0.30f), radius = cell * 0.46f, center = gc)
                     drawCircle(VaultPalette.Gold, radius = cell * 0.32f, center = gc, style = Stroke(3.5f))
-                    drawCircle(Brush.radialGradient(listOf(Color.White, VaultPalette.Gold), center = gc, radius = cell * 0.24f), radius = cell * 0.20f, center = gc)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, VaultPalette.Gold), center = gc, radius = cell * 0.24f), radius = cell * 0.20f, center = gc)
                     // 4-Layer Gliding Ice Puck
                     val pc = Offset((pos.second + 0.5f) * cell, (pos.first + 0.5f) * cell)
                     drawCircle(Color.Black.copy(alpha = 0.45f), radius = cell * 0.38f, center = Offset(pc.x + 2.5f, pc.y + 4f))
                     drawCircle(accent.copy(alpha = 0.36f), radius = cell * 0.48f, center = pc)
-                    drawCircle(Brush.radialGradient(listOf(Color.White, accent, Color(0xFF0369A1)), center = Offset(pc.x - cell * 0.12f, pc.y - cell * 0.12f), radius = cell * 0.45f), radius = cell * 0.36f, center = pc)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, accent, Color(0xFF0369A1)), center = Offset(pc.x - cell * 0.12f, pc.y - cell * 0.12f), radius = cell * 0.45f), radius = cell * 0.36f, center = pc)
                     drawCircle(Color.White.copy(alpha = 0.85f), radius = cell * 0.36f, center = pc, style = Stroke(2f))
                     drawCircle(Color.White.copy(alpha = 0.9f), radius = cell * 0.11f, center = Offset(pc.x - cell * 0.12f, pc.y - cell * 0.12f))
                 }
@@ -503,7 +503,7 @@ fun FlipSymmetryEngine(game: VaultGame, store: TopGamesStore) {
                                 ) {
                                     Box(
                                         Modifier.fillMaxSize().background(
-                                            if (on) Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), accent, accent.copy(alpha = 0.72f)))
+                                            if (on) com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), accent, accent.copy(alpha = 0.72f)))
                                             else Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
                                         ),
                                         contentAlignment = Alignment.Center
@@ -580,7 +580,7 @@ fun PatternConnectEngine(game: VaultGame, store: TopGamesStore) {
                 Box(Modifier.fillMaxSize()) {
                     // Archipelago Ocean Radial Canvas & Wooden/Gold Bridges
                     Canvas(Modifier.fillMaxSize()) {
-                        drawRect(Brush.radialGradient(listOf(Color(0xFF0E3A53), Color(0xFF071E2E), Color(0xFF05131F)), center = Offset(size.width * 0.5f, size.height * 0.45f), radius = size.maxDimension * 0.8f))
+                        drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF0E3A53), Color(0xFF071E2E), Color(0xFF05131F)), center = Offset(size.width * 0.5f, size.height * 0.45f), radius = size.maxDimension * 0.8f))
                         // Subtle nautical chart rings & grid
                         drawCircle(Color(0x1838BDF8), radius = size.minDimension * 0.25f, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(1.4f))
                         drawCircle(Color(0x1438BDF8), radius = size.minDimension * 0.42f, center = Offset(size.width / 2f, size.height / 2f), style = Stroke(1.4f))

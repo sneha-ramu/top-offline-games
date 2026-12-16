@@ -159,7 +159,7 @@ fun AsmrPopIt3DEngine(game: VaultGame, store: TopGamesStore) {
                         if (!isPopped) {
                             // Raised 3D silicone dome highlight + inner specular glint
                             drawCircle(
-                                brush = Brush.radialGradient(
+                                brush = com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color.White.copy(alpha = 0.80f), rowColor, rowColor.copy(alpha = 0.65f)),
                                     center = Offset(cx - r * 0.28f, cy - r * 0.30f),
                                     radius = r * 1.18f
@@ -175,7 +175,7 @@ fun AsmrPopIt3DEngine(game: VaultGame, store: TopGamesStore) {
                         } else {
                             // Concave popped dimple shadow
                             drawCircle(
-                                brush = Brush.radialGradient(
+                                brush = com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color.Black.copy(alpha = 0.52f), rowColor.copy(alpha = 0.35f)),
                                     center = Offset(cx, cy + r * 0.14f),
                                     radius = r * 0.92f
@@ -296,7 +296,7 @@ fun AsmrNewtonChimesEngine(game: VaultGame, store: TopGamesStore) {
                     )
                     // Polished metallic chrome sphere
                     drawCircle(
-                        brush = Brush.radialGradient(
+                        brush = com.topgames.ui.SafeBrush.radialGradient(
                             listOf(Color.White, Color(0xFFCBD5E1), Color(0xFF334155)),
                             center = Offset(bx - r * 0.3f, by - r * 0.3f),
                             radius = r * 1.35f
@@ -1030,7 +1030,7 @@ fun PartySumoRingEngine(game: VaultGame, store: TopGamesStore) {
                     // 2.5D Dohyo wooden ring with warm specular lighting
                     drawCircle(Color.Black.copy(alpha = 0.44f), r * 1.06f, Offset(center.x, center.y + 12f))
                     drawCircle(
-                        Brush.radialGradient(listOf(Color(0xFFE7CE9E), Color(0xFFC5A36E)), center, r),
+                        com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE7CE9E), Color(0xFFC5A36E)), center, r),
                         r,
                         center
                     )

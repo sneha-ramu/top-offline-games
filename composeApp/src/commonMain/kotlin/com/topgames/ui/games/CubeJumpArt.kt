@@ -26,7 +26,7 @@ import kotlin.math.sin
 internal fun neon(h: Float, s: Float = .95f, l: Float = .62f, a: Float = 1f) = Color.hsl(((h % 360f) + 360f) % 360f, s, l, a)
 
 /** A soft light around a point. */
-internal fun DrawScope.glow(c: Offset, r: Float, color: Color, a: Float = .6f) = drawCircle(Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = a * .35f), Color.Transparent), c, r), r, c)
+internal fun DrawScope.glow(c: Offset, r: Float, color: Color, a: Float = .6f) = drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = a * .35f), Color.Transparent), c, r), r, c)
 /** A line like a glass tube with light in it. */
 internal fun DrawScope.tube(p: Path, color: Color, w: Float, power: Float = 1f) {
     drawPath(p, color, style = Stroke(w * 4.2f, join = StrokeJoin.Round, cap = StrokeCap.Round), alpha = .12f * power); drawPath(p, color, style = Stroke(w * 2.2f, join = StrokeJoin.Round, cap = StrokeCap.Round), alpha = .26f * power)
@@ -82,12 +82,12 @@ internal fun DrawScope.drawCubeThing(t: CubeThing, o: Offset, u: Float, hue: Flo
         CubeKind.SAW -> {
             val r = t.w * u; val col = neon(hue + 172, 1f, .66f); glow(o, r * 1.9f, col, .34f)
             rotate(time * 210f, o) { path.rewind(); val n = 10; for (i in 0 until n) { val a = i * 2 * PI.toFloat() / n; val b = a + .40f; val c = Offset(cos(a) * r * .78f, sin(a) * r * .78f); val d = Offset(cos(b) * r * 1.08f, sin(b) * r * 1.08f); if (i == 0) path.moveTo(o.x + c.x, o.y + c.y) else path.lineTo(o.x + c.x, o.y + c.y); path.lineTo(o.x + d.x, o.y + d.y) }; path.close()
-                drawPath(path, Brush.radialGradient(listOf(neon(hue + 176, .5f, .30f), neon(hue + 172, .9f, .54f)), o, r)); drawPath(path, lerp(col, Color.White, .5f), style = Stroke(u * .06f, join = StrokeJoin.Round)); for (i in 0..2) { val a = i * 2.094f; drawCircle(neon(hue + 176, .7f, .18f), r * .13f, o + Offset(cos(a) * r * .46f, sin(a) * r * .46f)) } }
+                drawPath(path, com.topgames.ui.SafeBrush.radialGradient(listOf(neon(hue + 176, .5f, .30f), neon(hue + 172, .9f, .54f)), o, r)); drawPath(path, lerp(col, Color.White, .5f), style = Stroke(u * .06f, join = StrokeJoin.Round)); for (i in 0..2) { val a = i * 2.094f; drawCircle(neon(hue + 176, .7f, .18f), r * .13f, o + Offset(cos(a) * r * .46f, sin(a) * r * .46f)) } }
             drawCircle(neon(hue + 176, .5f, .14f), r * .30f, o); drawCircle(lerp(col, Color.White, .4f), r * .30f, o, style = Stroke(u * .05f))
         }
         CubeKind.ORB -> {
             val r = t.w * u * (1f + .10f * beat + .12f * near); val col = Color(0xFFFFD84A); glow(o, r * (2f + near * .5f), col, .40f + .35f * near); drawCircle(Color(0xFF4A3208), r * .98f, o, alpha = .35f)
-            drawCircle(col, r * .86f, o, style = Stroke(u * .13f)); drawCircle(Color.White, r * .86f, o, style = Stroke(u * .045f)); drawCircle(Brush.radialGradient(listOf(Color.White, col, Color(0xFFFF9F1C)), o - Offset(r * .14f, r * .16f), r * .62f), r * .50f, o)
+            drawCircle(col, r * .86f, o, style = Stroke(u * .13f)); drawCircle(Color.White, r * .86f, o, style = Stroke(u * .045f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, col, Color(0xFFFF9F1C)), o - Offset(r * .14f, r * .16f), r * .62f), r * .50f, o)
             drawCircle(col, r * (.9f + .7f * ((time * .9f) % 1f)), o, style = Stroke(u * .04f), alpha = 1f - (time * .9f) % 1f)
         }
         CubeKind.PAD -> {
@@ -104,7 +104,7 @@ internal fun DrawScope.drawCubeThing(t: CubeThing, o: Offset, u: Float, hue: Flo
 /** The ring the cube flies through when it becomes something else. */
 internal fun DrawScope.drawCubeGate(c: Offset, u: Float, mode: CubeMode, time: Float, front: Boolean) {
     val col = when (mode) { CubeMode.CUBE -> Color(0xFF6BFF9E); CubeMode.SHIP -> Color(0xFFFF8AD8); CubeMode.BALL -> Color(0xFFFFA84D) }; val w = u * 1.05f; val h = u * 2.1f
-    if (!front) { glow(c, u * 2.8f, col, .42f); drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .50f), col.copy(alpha = .40f), col.copy(alpha = .12f)), c, h), c - Offset(w, h), Size(w * 2, h * 2)); for (i in 0..2) { val q = (time * .7f + i / 3f) % 1f; drawOval(Color.White, c - Offset(w * (1 - q), h * (1 - q)), Size(w * 2 * (1 - q), h * 2 * (1 - q)), style = Stroke(u * .05f), alpha = q * .7f) } }
+    if (!front) { glow(c, u * 2.8f, col, .42f); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .50f), col.copy(alpha = .40f), col.copy(alpha = .12f)), c, h), c - Offset(w, h), Size(w * 2, h * 2)); for (i in 0..2) { val q = (time * .7f + i / 3f) % 1f; drawOval(Color.White, c - Offset(w * (1 - q), h * (1 - q)), Size(w * 2 * (1 - q), h * 2 * (1 - q)), style = Stroke(u * .05f), alpha = q * .7f) } }
     val from = if (front) 90f else -90f; drawArc(col, from, 180f, false, c - Offset(w, h), Size(w * 2, h * 2), style = Stroke(u * .30f, cap = StrokeCap.Round)); drawArc(Color.White, from + 6, 168f, false, c - Offset(w, h), Size(w * 2, h * 2), style = Stroke(u * .09f, cap = StrokeCap.Round))
 }
 

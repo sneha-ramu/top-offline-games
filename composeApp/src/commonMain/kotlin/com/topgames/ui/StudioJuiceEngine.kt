@@ -172,7 +172,7 @@ fun DrawScope.drawSculptedCandy(
     // Color Swirl Bomb (Match-5!)
     if (special == 4) {
         drawCircle(
-            brush = Brush.radialGradient(
+            brush = com.topgames.ui.SafeBrush.radialGradient(
                 listOf(Color(0xFF5C3317), Color(0xFF2B1406)),
                 center = Offset(center.x - r * 0.22f, center.y - r * 0.22f),
                 radius = r * 1.4f
@@ -237,7 +237,7 @@ fun DrawScope.drawSculptedCandy(
         blue = (darkColors[cIdx].blue * 0.55f).coerceIn(0f, 1f),
         alpha = 0.85f * alpha
     )
-    val grad = Brush.radialGradient(
+    val grad = com.topgames.ui.SafeBrush.radialGradient(
         colors = listOf(Color.White.copy(alpha = 0.65f * alpha), hi, lo),
         center = Offset(center.x - r * 0.30f, center.y - r * 0.34f),
         radius = r * 1.50f
@@ -511,7 +511,7 @@ fun DrawScope.draw3DBoardPawn(
     )
     drawPath(
         path = innerPath,
-        brush = Brush.radialGradient(
+        brush = com.topgames.ui.SafeBrush.radialGradient(
             colors = listOf(Color.White.copy(alpha = 0.55f), color, darkerTone),
             center = Offset(center.x - innerHeadR * 0.30f, headCy - innerHeadR * 0.30f),
             radius = innerHeadR * 2.15f

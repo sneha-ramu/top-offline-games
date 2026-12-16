@@ -165,7 +165,7 @@ fun SuperOverCricketEngine(game: VaultGame, store: TopGamesStore) {
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 // Lush stadium outfield rings
-                drawRect(Brush.radialGradient(listOf(Color(0xFF22C55E), Color(0xFF15803D), Color(0xFF14532D))))
+                drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF22C55E), Color(0xFF15803D), Color(0xFF14532D))))
                 drawCircle(Color.White.copy(alpha = 0.25f), size.width * 0.48f, Offset(size.width / 2f, size.height * 0.52f), style = Stroke(3f))
                 // 22-yard tan cricket pitch strip
                 val pw = size.width * 0.34f
@@ -353,7 +353,7 @@ fun PubSnooker147Engine(game: VaultGame, store: TopGamesStore) {
             border = BorderStroke(3.dp, Color(0xFF78350F))
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.radialGradient(listOf(Color(0xFF15803D), Color(0xFF064E3B))))
+                drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF15803D), Color(0xFF064E3B))))
                 pockets.forEach { p -> drawCircle(Color(0xFF0B0E14), 17f, Offset(p.x * size.width, p.y * size.height)) }
                 val cp = Offset(cue.x * size.width, cue.y * size.height)
                 if (!moving && !finished) {

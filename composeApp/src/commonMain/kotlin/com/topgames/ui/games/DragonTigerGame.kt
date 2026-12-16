@@ -197,7 +197,7 @@ internal fun DrawScope.drawDragon(c0: Offset, r: Float, pose: Float) {
     for (s in listOf(-1f, 1f)) { val base = c + Offset(s * r * .45f, -r * .7f); val tip = base + Offset(s * r * .35f, -r * .75f); drawLine(Color(0xFFE9C46A), base, tip, r * .16f, StrokeCap.Round); drawLine(Color(0xFFE9C46A), base + (tip - base) * .5f, base + (tip - base) * .5f + Offset(s * r * .3f, -r * .05f), r * .12f, StrokeCap.Round) }
     // Head and snout.
     drawOval(line.copy(alpha = .3f), c - Offset(r * .95f, r * .82f) + Offset(0f, r * .06f), Size(r * 1.9f, r * 1.6f))
-    drawOval(Brush.radialGradient(listOf(lerp(body, Color.White, .3f), body, lerp(body, Color.Black, .2f)), c - Offset(r * .3f, r * .4f), r * 1.6f), c - Offset(r * .95f, r * .85f), Size(r * 1.9f, r * 1.6f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(body, Color.White, .3f), body, lerp(body, Color.Black, .2f)), c - Offset(r * .3f, r * .4f), r * 1.6f), c - Offset(r * .95f, r * .85f), Size(r * 1.9f, r * 1.6f))
     val snout = Rect(c.x - r * .62f, c.y + r * .05f, c.x + r * .62f, c.y + r * .75f + r * .2f * up)
     drawRoundRect(lerp(body, belly, .35f), snout.topLeft, snout.size, CornerRadius(r * .4f))
     for (s in listOf(-1f, 1f)) drawCircle(line, r * .07f, Offset(c.x + s * r * .2f, snout.top + r * .2f))
@@ -228,7 +228,7 @@ internal fun DrawScope.drawTiger(c0: Offset, r: Float, pose: Float) {
     for (s in listOf(-1f, 1f)) { val e = c + Offset(s * r * (.7f + .15f * down), -r * (.75f - .3f * down)); drawCircle(fur, r * .32f, e); drawCircle(Color(0xFFF2A0A8), r * .17f, e + Offset(0f, r * .04f)); drawCircle(line, r * .32f, e, style = Stroke(r * .04f)) }
     // Head.
     drawCircle(line.copy(alpha = .25f), r * 1.02f, c + Offset(0f, r * .06f))
-    drawCircle(Brush.radialGradient(listOf(lerp(fur, Color.White, .3f), fur, lerp(fur, Color.Black, .15f)), c - Offset(r * .3f, r * .35f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(fur, Color.White, .3f), fur, lerp(fur, Color.Black, .15f)), c - Offset(r * .3f, r * .35f), r * 1.5f), r, c)
     for (s in listOf(-1f, 1f)) { drawLine(stripe, c + Offset(s * r * .98f, -r * .1f), c + Offset(s * r * .62f, -r * .02f), r * .11f, StrokeCap.Round); drawLine(stripe, c + Offset(s * r * .95f, r * .2f), c + Offset(s * r * .62f, r * .22f), r * .1f, StrokeCap.Round) }
     for (k in -1..1) drawLine(stripe, c + Offset(k * r * .18f, -r * .95f), c + Offset(k * r * .12f, -r * (.62f + if (k == 0) .1f else 0f)), r * .1f, StrokeCap.Round)
     // Muzzle, nose and mouth.
@@ -273,7 +273,7 @@ private fun duelWords(view: DragonTigerState, now: DragonTigerState) = buildStri
 // ==================== HOW TO PLAY ====================
 
 private fun ease(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-private fun DrawScope.lanternCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFFD23A2F), Color(0xFF7A1010)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.minDimension * .08f)) }
+private fun DrawScope.lanternCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD23A2F), Color(0xFF7A1010)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.minDimension * .08f)) }
 
 internal val DragonTigerGuide = listOf(
     GuidePage("One card each", "The Dragon gets one card and the Tiger gets one. The higher card wins.", 3.4f) { t, ink ->

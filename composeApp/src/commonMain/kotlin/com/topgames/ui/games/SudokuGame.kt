@@ -343,7 +343,7 @@ internal fun DrawScope.drawBlossom(c: Offset, r: Float, turn: Float) {
     drawCircle(Color.Black.copy(alpha = .16f), r * .95f, c + Offset(r * .10f, r * .20f))
     for (i in 0 until 5) rotate(turn + i * 72f, c) {
         val p = Path().apply { moveTo(c.x, c.y); cubicTo(c.x - r * .85f, c.y - r * .35f, c.x - r * .55f, c.y - r * 1.15f, c.x - r * .12f, c.y - r * 1.05f); lineTo(c.x, c.y - r * .90f); lineTo(c.x + r * .12f, c.y - r * 1.05f); cubicTo(c.x + r * .55f, c.y - r * 1.15f, c.x + r * .85f, c.y - r * .35f, c.x, c.y); close() }
-        drawPath(p, Brush.radialGradient(listOf(Color(0xFFF58FB0), Color(0xFFFFC9D9), Color(0xFFFFEAF0)), c, r * 1.1f))
+        drawPath(p, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF58FB0), Color(0xFFFFC9D9), Color(0xFFFFEAF0)), c, r * 1.1f))
     }
     for (i in 0 until 5) { val a = (turn + 36f + i * 72f) * PI.toFloat() / 180f; val q = c + Offset(sin(a), -cos(a)) * (r * .42f); drawLine(Color(0xFFE0668E), c, q, r * .05f); drawCircle(Color(0xFFFFD35C), r * .09f, q) }
     drawCircle(Color(0xFFE0668E), r * .12f, c)
@@ -420,7 +420,7 @@ internal val SudokuClassicGuide = listOf(
             with(ink) { mapOf(0 to 2, 2 to 6, 4 to 4, 7 to 1, 8 to 5, 9 to 3, 11 to 8, 12 to 8, 13 to 9, 14 to 3, 15 to 2, 17 to 1).forEach { (i, v) -> word("$v", at(i % 6, i / 6), u * .6f, Paper.ink) }; word("4", at(0, 1), u * .62f, Paper.pen, FontWeight.Bold, smooth(t, 1.6f, 1.9f)) }
             if (a > 0f) for ((f, e) in listOf(at(4, 0) to at(1, 0))) drawLine(Color(0xFF2FA36B), f + Offset(-u * .4f, 0f), f + (e - f) * a, u * .05f, StrokeCap.Round, alpha = a * .8f)
         }
-        val c = Offset(size.width / 2, size.height * .81f); val r = size.height * .095f; drawCircle(Look.Cream, r, c); val on = .6f + .4f * abs(sin(t * 2.6f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = on * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
+        val c = Offset(size.width / 2, size.height * .81f); val r = size.height * .095f; drawCircle(Look.Cream, r, c); val on = .6f + .4f * abs(sin(t * 2.6f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = on * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
         drawCircle(Color(0xFFF2A41F), r * .42f, c - Offset(0f, r * .14f)); drawRoundRect(Color(0xFFB87A1C), c + Offset(-r * .20f, r * .28f), Size(r * .40f, r * .26f), CornerRadius(r * .08f))
     }
 )

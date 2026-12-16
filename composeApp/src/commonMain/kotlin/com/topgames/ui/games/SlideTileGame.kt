@@ -265,7 +265,7 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
     when (kind) {
         1 -> { // Sunset over the sea with a sailing boat.
             drawRect(Brush.verticalGradient(listOf(Color(0xFF4B3B8F), Color(0xFFE8628A), Color(0xFFFFB067), Color(0xFFFFE0A3)), 0f, s * .62f), Offset.Zero, Size(s, s * .62f))
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFC75A), Color(0x00FFC75A)), at(.62f, .55f), s * .3f), s * .3f, at(.62f, .55f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFC75A), Color(0x00FFC75A)), at(.62f, .55f), s * .3f), s * .3f, at(.62f, .55f))
             drawCircle(Color(0xFFFFE89A), s * .13f, at(.62f, .56f))
             drawRect(Brush.verticalGradient(listOf(Color(0xFFE77B6A), Color(0xFF6D4A8C), Color(0xFF263D73)), s * .6f, s), at(0f, .6f), Size(s, s * .4f))
             for (k in 0 until 9) { val y = .64f + k * .04f; drawLine(Color(0xFFFFD98A).copy(alpha = .5f - k * .045f), at(.62f - .14f + k * .005f, y), at(.62f + .14f - k * .005f, y), s * .008f, StrokeCap.Round) }
@@ -286,7 +286,7 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
             for (k in 0 until 3) { val x = listOf(.3f, .72f, .52f)[k]; val w = listOf(.4f, .42f, .3f)[k]; val top = listOf(.22f, .14f, .34f)[k]; drawPath(Path().apply { moveTo(s * (x - w), s * .63f); lineTo(s * x, s * (1.26f - top) * .92f + s * .05f); lineTo(s * (x + w), s * .63f); close() }, Color(0xFF6E81AE).copy(alpha = .28f)) }
             for (k in 0 until 7) { val x = .04f + k * .15f + (k % 2) * .03f; val h = .12f + (k % 3) * .03f; drawPath(Path().apply { moveTo(s * x, s * (.6f - h)); lineTo(s * (x + .045f), s * .62f); lineTo(s * (x - .045f), s * .62f); close() }, Color(0xFF1F5A3A)) }
             for (k in 0 until 6) drawLine(Color.White.copy(alpha = .35f), at(.1f + k * .14f, .72f + (k % 3) * .07f), at(.18f + k * .14f, .72f + (k % 3) * .07f), s * .006f, StrokeCap.Round)
-            drawCircle(Brush.radialGradient(listOf(Color(0xAAFFF6C8), Color.Transparent), at(.86f, .1f), s * .16f), s * .16f, at(.86f, .1f)); drawCircle(Color(0xFFFFF0A8), s * .05f, at(.86f, .1f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xAAFFF6C8), Color.Transparent), at(.86f, .1f), s * .16f), s * .16f, at(.86f, .1f)); drawCircle(Color(0xFFFFF0A8), s * .05f, at(.86f, .1f))
             for ((x, y) in listOf(.55f to .1f, .6f to .13f, .42f to .2f)) drawPath(Path().apply { moveTo(s * (x - .022f), s * y); quadraticTo(s * (x - .011f), s * (y - .016f), s * x, s * y); quadraticTo(s * (x + .011f), s * (y - .016f), s * (x + .022f), s * y) }, Color(0xFF3A4A6A), style = Stroke(s * .006f))
             // A cabin on the shore and a little rowing boat.
             drawRect(Color(0xFF8B5A3C), at(.8f, .5f), Size(s * .1f, s * .08f)); drawPath(Path().apply { moveTo(s * .785f, s * .5f); lineTo(s * .85f, s * .45f); lineTo(s * .915f, s * .5f); close() }, Color(0xFFB8463A)); drawRect(Color(0xFFFFD46B), at(.82f, .52f), Size(s * .025f, s * .025f))
@@ -297,7 +297,7 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
         3 -> { // Hot-air balloons over green hills.
             drawRect(Brush.verticalGradient(listOf(Color(0xFF8FD0FF), Color(0xFFE1F4FF)), 0f, s), Offset.Zero, Size(s, s))
             for ((x, y, r) in listOf(Triple(.2f, .2f, .07f), Triple(.75f, .12f, .06f), Triple(.55f, .45f, .05f))) { drawCircle(Color.White, s * r, at(x, y)); drawCircle(Color.White, s * r * 1.3f, at(x + r, y - r * .3f)); drawCircle(Color.White, s * r, at(x + r * 2.1f, y)) }
-            drawCircle(Brush.radialGradient(listOf(Color(0xCCFFF3B0), Color.Transparent), at(.08f, .06f), s * .22f), s * .22f, at(.08f, .06f)); drawCircle(Color(0xFFFFE07A), s * .07f, at(.08f, .06f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xCCFFF3B0), Color.Transparent), at(.08f, .06f), s * .22f), s * .22f, at(.08f, .06f)); drawCircle(Color(0xFFFFE07A), s * .07f, at(.08f, .06f))
             for ((x, y) in listOf(.44f to .14f, .5f to .18f, .86f to .52f, .4f to .58f)) drawPath(Path().apply { moveTo(s * (x - .025f), s * y); quadraticTo(s * (x - .012f), s * (y - .018f), s * x, s * y); quadraticTo(s * (x + .012f), s * (y - .018f), s * (x + .025f), s * y) }, Color(0xFF4A5A7A), style = Stroke(s * .006f))
             drawCircle(Color(0xFF9FD48A), s * .9f, at(.5f, 1.62f))
             drawCircle(Color(0xFF7CC46A), s * .7f, at(.2f, 1.35f)); drawCircle(Color(0xFF5AAE57), s * .8f, at(.95f, 1.45f))
@@ -310,7 +310,7 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
             fun balloon(c: Offset, r: Float, a: Color, b: Color) {
                 val body = Path().apply { moveTo(c.x, c.y + r * 1.25f); cubicTo(c.x - r * 1.5f, c.y + r * .2f, c.x - r * 1.1f, c.y - r * 1.2f, c.x, c.y - r * 1.15f); cubicTo(c.x + r * 1.1f, c.y - r * 1.2f, c.x + r * 1.5f, c.y + r * .2f, c.x, c.y + r * 1.25f); close() }
                 drawPath(body, a); clipPath(body) { for (k in -2..2 step 2) drawOval(b, Offset(c.x + k * r * .32f - r * .16f, c.y - r * 1.3f), Size(r * .32f, r * 2.8f)) }
-                drawPath(body, Brush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), c - Offset(r * .4f, r * .5f), r * .9f))
+                drawPath(body, com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), c - Offset(r * .4f, r * .5f), r * .9f))
                 drawLine(Color(0xFF6B4A2B), c + Offset(-r * .2f, r * 1.2f), c + Offset(-r * .18f, r * 1.55f), r * .05f); drawLine(Color(0xFF6B4A2B), c + Offset(r * .2f, r * 1.2f), c + Offset(r * .18f, r * 1.55f), r * .05f)
                 drawRoundRect(Color(0xFF8B5A2B), c + Offset(-r * .22f, r * 1.52f), Size(r * .44f, r * .3f), CornerRadius(r * .06f))
             }
@@ -322,8 +322,8 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
             val rnd = Random(5); repeat(70) { val y = rnd.nextFloat() * .55f; drawCircle(Color.White.copy(alpha = (.5f + rnd.nextFloat() * .5f) * (1f - y)), s * (.003f + rnd.nextFloat() * .007f), at(rnd.nextFloat(), y)) }
             for ((x, y) in listOf(.86f to .1f, .55f to .07f, .1f to .36f, .92f to .44f)) { drawLine(Color.White, at(x - .018f, y), at(x + .018f, y), s * .005f, StrokeCap.Round); drawLine(Color.White, at(x, y - .018f), at(x, y + .018f), s * .005f, StrokeCap.Round) }
             val moon = at(.3f, .22f)
-            drawCircle(Brush.radialGradient(listOf(Color(0x80FFF3C2), Color(0x22FFF3C2), Color.Transparent), moon, s * .26f), s * .26f, moon)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFBE6), Color(0xFFFFE7A0)), moon - Offset(s * .03f, s * .03f), s * .13f), s * .11f, moon)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x80FFF3C2), Color(0x22FFF3C2), Color.Transparent), moon, s * .26f), s * .26f, moon)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFBE6), Color(0xFFFFE7A0)), moon - Offset(s * .03f, s * .03f), s * .13f), s * .11f, moon)
             for ((dx, dy, r) in listOf(Triple(-.03f, -.02f, .022f), Triple(.04f, .03f, .016f), Triple(.01f, .06f, .012f), Triple(-.05f, .04f, .01f))) drawCircle(Color(0x33C9A24A), s * r, moon + Offset(s * dx, s * dy))
             for ((x, y, w) in listOf(Triple(.5f, .3f, .42f), Triple(.05f, .47f, .3f), Triple(.62f, .5f, .32f))) { drawRoundRect(Color(0x55E8C8F0), at(x, y), Size(s * w, s * .035f), CornerRadius(s * .02f)); drawRoundRect(Color(0x40E8C8F0), at(x + w * .2f, y - .025f), Size(s * w * .5f, s * .03f), CornerRadius(s * .02f)) }
             drawPath(Path().apply { moveTo(0f, s * .66f); cubicTo(s * .2f, s * .55f, s * .35f, s * .62f, s * .5f, s * .6f); cubicTo(s * .7f, s * .56f, s * .85f, s * .63f, s, s * .58f); lineTo(s, s * .8f); lineTo(0f, s * .8f); close() }, Color(0xFF4A3F7E))
@@ -338,7 +338,7 @@ private fun DrawScope.slideTilePicture(kind: Int, o: Offset, s: Float) = transla
                 drawRect(walls[k], at(x, y), Size(s * w, s * (.86f - y))); drawPath(Path().apply { moveTo(s * (x - .015f), s * y); lineTo(s * (x + w / 2), s * (y - w * .5f)); lineTo(s * (x + w + .015f), s * y); close() }, roofs[k])
                 if (k % 2 == 0) drawRect(Color(0xFF2A2440), at(x + w * .66f, y - w * .42f), Size(s * w * .14f, s * w * .3f))
                 val lit = Color(0xFFFFD46B); val win = s * w * .2f
-                drawCircle(Brush.radialGradient(listOf(Color(0x40FFD46B), Color.Transparent), at(x + w * .3f, y + .04f), s * w * .5f), s * w * .5f, at(x + w * .3f, y + .04f))
+                drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x40FFD46B), Color.Transparent), at(x + w * .3f, y + .04f), s * w * .5f), s * w * .5f, at(x + w * .3f, y + .04f))
                 drawRect(lit, at(x + w * .18f, y + w * .25f), Size(win, win)); drawRect(if (k % 3 == 1) Color(0xFF2A2440) else lit, at(x + w * .6f, y + w * .25f), Size(win, win))
                 drawRect(Color(0xFF241C30), at(x + w * .4f, .86f - w * .5f), Size(s * w * .22f, s * w * .5f))
             }

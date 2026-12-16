@@ -308,9 +308,9 @@ private fun bakeSnookerTable(lay: SnookerLayout, size: Size, density: Float): Im
     val d = Snooker.DEEP * u; val a = lay.o - Offset(d, d); val bed = Size(t.width - 2 * e + 2 * d, t.height - 2 * e + 2 * d)
     drawRect(Color(0xFF1A0804), a - Offset(u * .006f, u * .006f), Size(bed.width + u * .012f, bed.height + u * .012f))
     drawRect(Color(0xFF1E7A33), a, bed)
-    drawRect(Brush.radialGradient(0f to Color(0xFF3AAE52), .5f to Color(0xFF26923F), 1f to Color(0xFF15632A), center = a + Offset(bed.width / 2, bed.height / 2), radius = maxOf(bed.width, bed.height) * .58f), a, bed)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF3AAE52), .5f to Color(0xFF26923F), 1f to Color(0xFF15632A), center = a + Offset(bed.width / 2, bed.height / 2), radius = maxOf(bed.width, bed.height) * .58f), a, bed)
     val long = bed.height > bed.width
-    for (k in 0..2) { val f = .18f + k * .32f; val g = if (long) Offset(a.x + bed.width / 2, a.y + bed.height * f) else Offset(a.x + bed.width * f, a.y + bed.height / 2); drawRect(Brush.radialGradient(listOf(Color(0xFFD9FFB0).copy(alpha = .10f), Color.Transparent), g, minOf(bed.width, bed.height) * .7f), a, bed) }
+    for (k in 0..2) { val f = .18f + k * .32f; val g = if (long) Offset(a.x + bed.width / 2, a.y + bed.height * f) else Offset(a.x + bed.width * f, a.y + bed.height / 2); drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD9FFB0).copy(alpha = .10f), Color.Transparent), g, minOf(bed.width, bed.height) * .7f), a, bed) }
     repeat(3600) { val p = a + Offset(rng.nextFloat() * bed.width, rng.nextFloat() * bed.height); val n = if (long) Offset(0f, 2.4f * density) else Offset(-2.4f * density, 0f); drawLine((if (it % 2 == 0) Color.White else Color.Black).copy(alpha = .03f), p, p + n * rng.nextFloat(), density * .8f) }
     // Baulk line, the D and the six spots, in thin chalk.
     val chalk = Color.White.copy(alpha = .55f); val thin = 1.0f * density
@@ -331,7 +331,7 @@ private fun bakeSnookerTable(lay: SnookerLayout, size: Size, density: Float): Im
         val m = lay.at(p.x, p.y); val r = u * (if (i == 2 || i == 3) .052f else .060f)
         drawCircle(Brush.linearGradient(listOf(Color(0xFFDCD5C8), Color(0xFF6E665B), Color(0xFFB8AF9F)), m - Offset(r, r), m + Offset(r, r)), r * 1.34f, m)
         drawCircle(Color(0xFF15100D), r * 1.16f, m)
-        drawCircle(Brush.radialGradient(0f to Color.Black, .70f to Color(0xFF0A0706), 1f to Color(0xFF2F241E), center = m + Offset(r * .12f, r * .16f), radius = r * 1.1f), r * 1.05f, m)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.Black, .70f to Color(0xFF0A0706), 1f to Color(0xFF2F241E), center = m + Offset(r * .12f, r * .16f), radius = r * 1.1f), r * 1.05f, m)
     }
 }
 
@@ -344,14 +344,14 @@ private fun Disc.spun(x: Float, y: Float, z: Float): V3 {
 internal fun DrawScope.drawSnookerBall(c: Offset, r: Float, b: Int, d: Disc?, way: (Float, Float) -> Offset = { x, y -> Offset(x, y) }) {
     val col = snookerColour(b); drawCircle(col, r, c)
     if (b == 0 && d != null) for (s in listOf(V3(1f, 0f, 0f), V3(-1f, 0f, 0f), V3(0f, 1f, 0f), V3(0f, -1f, 0f), V3(0f, 0f, 1f), V3(0f, 0f, -1f))) { val p = d.spun(s.x, s.y, s.z); if (p.z > .1f) { val w = way(p.x, p.y); val o = c + w * (r * .9f); drawCircle(Color(0xFFD23A45), r * .14f * p.z.coerceIn(.4f, 1f), o) } }
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .40f), .38f to Color.Transparent, .78f to Color.Black.copy(alpha = .14f), 1f to Color.Black.copy(alpha = .52f), center = c - Offset(r * .34f, r * .40f), radius = r * 1.5f), r, c)
-    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = 0f)), c - Offset(r * .36f, r * .44f), r * .32f), c - Offset(r * .68f, r * .72f), Size(r * .64f, r * .52f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .40f), .38f to Color.Transparent, .78f to Color.Black.copy(alpha = .14f), 1f to Color.Black.copy(alpha = .52f), center = c - Offset(r * .34f, r * .40f), radius = r * 1.5f), r, c)
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = 0f)), c - Offset(r * .36f, r * .44f), r * .32f), c - Offset(r * .68f, r * .72f), Size(r * .64f, r * .52f))
 }
 
 private fun DrawScope.drawSnookerBalls(lay: SnookerLayout, scene: SnookerScene, blend: Float, show: Float, rolling: Boolean) {
     val r = lay.u * Snooker.R; val discs = scene.table.discs
     fun spot(d: Disc) = if (rolling) lay.at(d.px + (d.x - d.px) * blend, d.py + (d.y - d.py) * blend) else lay.at(d.x, d.y)
-    for (i in 0..21) { val d = discs[i]; if (!d.live) continue; val c = spot(d); drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .50f), Color.Transparent), c + Offset(r * .35f, r * .55f), r * 1.4f), c + Offset(r * (.35f - 1.4f), r * (.55f - 1.25f)), Size(r * 2.8f, r * 2.5f), alpha = show) }
+    for (i in 0..21) { val d = discs[i]; if (!d.live) continue; val c = spot(d); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .50f), Color.Transparent), c + Offset(r * .35f, r * .55f), r * 1.4f), c + Offset(r * (.35f - 1.4f), r * (.55f - 1.25f)), Size(r * 2.8f, r * 2.5f), alpha = show) }
     for ((i, t) in scene.sunk) { if (t > .34f) continue; val d = discs[i]; val (hx, hy) = scene.sunkAt.getValue(i); val k = t / .34f; val c = lay.at(d.x + (hx - d.x) * k.coerceAtMost(1f), d.y + (hy - d.y) * k.coerceAtMost(1f)); val rr = r * (1f - .35f * k); drawSnookerBall(c, rr, i, d, lay::way); drawCircle(Color.Black.copy(alpha = (k * 1.1f).coerceIn(0f, 1f)), rr * 1.02f, c) }
     for (i in 0..21) { val d = discs[i]; if (!d.live) continue; val c = spot(d); val k = ((show * 1.5f) - (21 - i) * .025f).coerceIn(0f, 1f); if (k <= 0f) continue; val rr = r * (1f + .5f * (1f - k)); drawSnookerBall(c - Offset(0f, (1f - k) * r * 3f), rr, i, d, lay::way) }
 }
@@ -391,12 +391,12 @@ private fun DrawScope.drawSnookerBar(lay: SnookerLayout, power: Float, ready: Bo
     drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFFFF0D2), Color(0xFFE0C08A), Color(0xFF9C7A45)), cx - cw, cx + cw), Offset(cx - cw * .72f, t), Size(cw * 1.44f, (end - t) * .64f), CornerRadius(cw * .5f), alpha = dim)
     drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF4A3A33), Color(0xFF0C0807)), cx - cw, cx + cw), Offset(cx - cw, t + (end - t) * .62f), Size(cw * 2, (end - t) * .38f), CornerRadius(cw * .5f), alpha = dim); drawRoundRect(Color(0xFF3A6FD8), Offset(cx - cw * .72f, t), Size(cw * 1.44f, cw * .7f), CornerRadius(cw * .3f), alpha = dim)
     if (ready && power < .01f) for (i in 0..1) { val yy = top + h * (.40f + .05f * i); drawPath(Path().apply { moveTo(cx - w * .22f, yy); lineTo(cx, yy + w * .16f); lineTo(cx + w * .22f, yy) }, Color.White.copy(alpha = .85f - .3f * i), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-    val s = lay.spinAt; val r = lay.spinR; drawCircle(Color(0xFF231812).copy(alpha = .88f), r * 1.2f, s); drawCircle(Brush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EDDC), 1f to Color(0xFFB9B09A), center = s - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, s, alpha = dim); drawCircle(Color(0xFF3A6FD8), r * .20f, s + Offset(side * r * .66f, -follow * r * .66f), alpha = dim)
+    val s = lay.spinAt; val r = lay.spinR; drawCircle(Color(0xFF231812).copy(alpha = .88f), r * 1.2f, s); drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EDDC), 1f to Color(0xFFB9B09A), center = s - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, s, alpha = dim); drawCircle(Color(0xFF3A6FD8), r * .20f, s + Offset(side * r * .66f, -follow * r * .66f), alpha = dim)
 }
 
 private fun DrawScope.drawSnookerSpin(lay: SnookerLayout, side: Float, follow: Float) {
     val r = min(size.width, size.height) * .30f; val c = lay.corner + Offset(lay.table.width / 2, lay.table.height / 2); drawRoundRect(Color.Black.copy(alpha = .42f), lay.corner, lay.table, CornerRadius(lay.u * .06f)); drawCircle(Color.Black.copy(alpha = .3f), r * 1.04f, c + Offset(r * .05f, r * .1f))
-    drawCircle(Brush.radialGradient(0f to Color.White, .55f to Color(0xFFF6F0E0), 1f to Color(0xFFB4AA94), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .55f to Color(0xFFF6F0E0), 1f to Color(0xFFB4AA94), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
     for (k in listOf(.35f, .70f)) drawCircle(Color(0xFFB0A58E).copy(alpha = .6f), r * k, c, style = Stroke(1.5.dp.toPx())); drawLine(Color(0xFFB0A58E).copy(alpha = .6f), c - Offset(r * .8f, 0f), c + Offset(r * .8f, 0f), 1.2.dp.toPx()); drawLine(Color(0xFFB0A58E).copy(alpha = .6f), c - Offset(0f, r * .8f), c + Offset(0f, r * .8f), 1.2.dp.toPx())
     val p = c + Offset(side, -follow) * (r * .70f); drawCircle(Color.Black.copy(alpha = .25f), r * .13f, p + Offset(r * .01f, r * .03f)); drawSportBall(p, r * .12f, Color(0xFF3A6FD8))
 }
@@ -404,7 +404,7 @@ private fun DrawScope.drawSnookerSpin(lay: SnookerLayout, side: Float, follow: F
 // ==================== HOW TO PLAY AND COVER ====================
 
 private fun DrawScope.snookerCloth() {
-    drawRect(Brush.radialGradient(listOf(Color(0xFF34A64E), Color(0xFF186A2D)), center, size.maxDimension * .7f)); val h = size.height * .075f
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF34A64E), Color(0xFF186A2D)), center, size.maxDimension * .7f)); val h = size.height * .075f
     drawRect(Brush.verticalGradient(listOf(Color(0xFF6E2E16), Color(0xFF3A1208)), 0f, h), size = Size(size.width, h)); drawRect(Brush.verticalGradient(listOf(Color(0xFF145A26), Color(0xFF2E9A47)), h, h * 1.8f), Offset(0f, h), Size(size.width, h * .8f)); drawLine(Color(0xFF9BE59F).copy(alpha = .55f), Offset(0f, h * 1.8f), Offset(size.width, h * 1.8f), 1.5.dp.toPx())
 }
 private fun DrawScope.snookerHole(c: Offset, r: Float) { drawCircle(Brush.linearGradient(listOf(Color(0xFFDCD5C8), Color(0xFF6E665B)), c - Offset(r, r), c + Offset(r, r)), r * 1.28f, c); drawCircle(Color(0xFF0B0706), r * 1.08f, c) }
@@ -438,7 +438,7 @@ internal val SnookerGuide = listOf(
 internal fun DrawScope.drawSnookerCover() {
     val h = min(size.width * .86f, size.height * .86f); val c = center; val w = min(size.width * .86f, h * 1.6f); val o = c - Offset(w / 2, h / 2)
     drawRoundRect(Color.Black.copy(alpha = .28f), o + Offset(0f, h * .04f), Size(w, h), CornerRadius(h * .12f)); drawRoundRect(Brush.linearGradient(listOf(Color(0xFF7A3418), Color(0xFF2A0D05)), o, o + Offset(w, h)), o, Size(w, h), CornerRadius(h * .12f))
-    drawRoundRect(Brush.radialGradient(listOf(Color(0xFF3AAE52), Color(0xFF15632A)), c, w * .6f), o + Offset(h * .08f, h * .08f), Size(w - h * .16f, h * .84f), CornerRadius(h * .05f))
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF3AAE52), Color(0xFF15632A)), c, w * .6f), o + Offset(h * .08f, h * .08f), Size(w - h * .16f, h * .84f), CornerRadius(h * .05f))
     snookerHole(o + Offset(w - h * .11f, h * .11f), h * .07f); snookerHole(o + Offset(h * .11f, h * .89f), h * .07f); snookerHole(o + Offset(w / 2, h * .11f), h * .06f)
     val r = h * .062f; val apex = c + Offset(w * .02f, 0f)
     for (row in 0..4) for (i in 0..row) guideSnookerBall(apex + Offset(row * r * 1.74f, (i - row / 2f) * r * 2.02f), r, 1)

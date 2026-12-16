@@ -163,7 +163,7 @@ private fun DrawScope.drawGlideWorld(r: GlideRun, v: GlideView, clock: GameClock
         2 -> glideStar(o, m.r * u * (1.2f - .4f * m.k), m.turn, m.color, 1f - m.k, v.path2)
         else -> drawCircle(m.color, m.r * u, o, alpha = 1f - m.k) } }
     if (dark) for (i in 0 until 9) { val fx = (scatter(i, 81) * size.width + t * u * (.2f + .3f * scatter(i, 82)) - cam * u * .6f).mod(size.width + u) - u * .5f; val fy = size.height * (.62f + .28f * scatter(i, 83)) + sin(t * (1f + scatter(i, 84)) + i) * u * .5f; val a = .5f + .5f * sin(t * 2.3f + i * 1.7f)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF59A).copy(alpha = .55f * a), Color.Transparent), Offset(fx, fy), u * .5f), u * .5f, Offset(fx, fy)); drawCircle(Color(0xFFFFFBD0), u * .06f, Offset(fx, fy), alpha = a) }
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF59A).copy(alpha = .55f * a), Color.Transparent), Offset(fx, fy), u * .5f), u * .5f, Offset(fx, fy)); drawCircle(Color(0xFFFFFBD0), u * .06f, Offset(fx, fy), alpha = a) }
     if (v.flash > 0f) drawRect(Color.White, alpha = v.flash * .25f)
 }
 
@@ -179,8 +179,8 @@ private fun DrawScope.drawGlideBack(land: GlideLand, dark: Boolean, cam: Float, 
     drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF0F1236), Color(0xFF2B2C66), lerp(land.skyTop, Color(0xFF3A3577), .72f)) else listOf(land.skyTop, lerp(land.skyTop, land.skyLow, .55f), land.skyLow), 0f, ground))
     if (dark) {
         for (i in 0 until 46) { val sx = (scatter(i, 3) * w * 1.3f - cam * .02f).mod(w); val sy = scatter(i, 4) * h * .55f; val a = .35f + .65f * (.5f + .5f * sin(t * (1.2f + scatter(i, 5) * 2f) + i)); drawCircle(Color.White, u * (.03f + .05f * scatter(i, 6)), Offset(sx, sy), alpha = a * .8f) }
-        val m = Offset(w * .78f, h * .13f); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4D0).copy(alpha = .35f), Color.Transparent), m, u * 3f), u * 3f, m); drawCircle(Color(0xFFFFF4D6), u * 1.05f, m); drawCircle(Color(0xFFE9DDB8), u * .22f, m + Offset(-u * .3f, u * .18f)); drawCircle(Color(0xFFE9DDB8), u * .14f, m + Offset(u * .35f, -u * .3f))
-    } else { val s = Offset(w * .8f, h * .12f); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFBE0).copy(alpha = .8f), Color(0xFFFFF2B0).copy(alpha = .25f), Color.Transparent), s, u * 3.6f), u * 3.6f, s); drawCircle(Color(0xFFFFFBEA), u * 1.1f, s) }
+        val m = Offset(w * .78f, h * .13f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4D0).copy(alpha = .35f), Color.Transparent), m, u * 3f), u * 3f, m); drawCircle(Color(0xFFFFF4D6), u * 1.05f, m); drawCircle(Color(0xFFE9DDB8), u * .22f, m + Offset(-u * .3f, u * .18f)); drawCircle(Color(0xFFE9DDB8), u * .14f, m + Offset(u * .35f, -u * .3f))
+    } else { val s = Offset(w * .8f, h * .12f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFBE0).copy(alpha = .8f), Color(0xFFFFF2B0).copy(alpha = .25f), Color.Transparent), s, u * 3.6f), u * 3.6f, s); drawCircle(Color(0xFFFFFBEA), u * 1.1f, s) }
     for (i in -1..4) { val gap = w * .62f + u * 4f; val x = (i * gap + scatter(i.mod(7), 9) * u * 3f - (cam * .06f + t * u * .25f)).mod(gap * 5f) - gap * .6f; val y = h * (.10f + .22f * scatter(i.mod(7), 10)); drawPuffCloud(Offset(x, y), u * (.8f + .5f * scatter(i.mod(7), 11)), if (dark) Color(0xFF6B6AA8).copy(alpha = .55f) else Color.White.copy(alpha = .92f)) }
     drawRidge(cam * .12f, ground - u * 2.6f, u * 4.4f, land.at(land.far, dark, .62f), land.at(lerp(land.far, land.skyLow, .5f), dark, .62f), path) { p -> val x = p / u; .55f + .30f * sin(x * .31f) + .15f * sin(x * .83f + 1.3f) }
     val hillBase = ground - u * .6f; val tall = u * 2.6f; fun hill(p: Float): Float { val x = p / u; return .5f + .32f * sin(x * .42f + 2f) + .18f * sin(x * 1.1f) }
@@ -195,7 +195,7 @@ private fun DrawScope.drawGlideTree(base: Offset, s: Float, land: GlideLand, dar
     drawRoundRect(trunk, base - Offset(s * .09f, s * 1.0f), Size(s * .18f, s * 1.05f), CornerRadius(s * .05f))
     if (land.pine) { for (j in 0..2) { val y = base.y - s * (.6f + .55f * j); val wd = s * (1.0f - .25f * j); val p = Path(); p.moveTo(base.x, y - s * .75f); p.lineTo(base.x + wd * .6f, y); p.lineTo(base.x - wd * .6f, y); p.close(); drawPath(p, Brush.horizontalGradient(listOf(lerp(leaf, Color.White, .2f), lerp(leaf, Color.Black, .25f)), base.x - wd * .6f, base.x + wd * .6f)); drawPath(Path().apply { moveTo(base.x, y - s * .75f); lineTo(base.x + wd * .25f, y - s * .42f); lineTo(base.x - wd * .3f, y - s * .38f); close() }, land.at(Color.White, dark), alpha = .9f) }; return }
     val sway = sin(t * .8f) * s * .03f; val c = base - Offset(-sway, s * 1.35f)
-    for ((dx, dy, rr) in listOf(Triple(-.38f, .18f, .5f), Triple(.38f, .16f, .52f), Triple(0f, -.18f, .66f))) { val o = c + Offset(dx * s, dy * s); drawCircle(Brush.radialGradient(listOf(lerp(leaf, Color.White, .28f), leaf, lerp(leaf, Color.Black, .28f)), o - Offset(s * .2f, s * .25f), s * rr * 1.5f), s * rr, o) }
+    for ((dx, dy, rr) in listOf(Triple(-.38f, .18f, .5f), Triple(.38f, .16f, .52f), Triple(0f, -.18f, .66f))) { val o = c + Offset(dx * s, dy * s); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(leaf, Color.White, .28f), leaf, lerp(leaf, Color.Black, .28f)), o - Offset(s * .2f, s * .25f), s * rr * 1.5f), s * rr, o) }
     if (land.name == "Blossom" || land.name == "Meadow") for (j in 0..3) drawCircle(land.at(if (land.name == "Meadow") Color(0xFFE8305A) else Color.White, dark), s * .07f, c + Offset((scatter(j + seed * 5, 31) - .5f) * s * .9f, (scatter(j + seed * 5, 32) - .6f) * s * .7f), alpha = .9f)
 }
 
@@ -238,9 +238,9 @@ private fun DrawScope.drawGlideFlag(foot: Offset, u: Float, up: Boolean, t: Floa
 }
 
 private fun DrawScope.drawGlideBerry(c: Offset, u: Float, land: GlideLand, t: Float) {
-    val glow = .5f + .5f * sin(t * 3f); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE2EC).copy(alpha = .55f * glow), Color.Transparent), c, u * .9f), u * .9f, c)
+    val glow = .5f + .5f * sin(t * 3f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE2EC).copy(alpha = .55f * glow), Color.Transparent), c, u * .9f), u * .9f, c)
     drawLine(Color(0xFF5A7A2E), c + Offset(0f, -u * .1f), c + Offset(u * .05f, -u * .5f), u * .05f, StrokeCap.Round); drawOval(Color(0xFF6DB04E), c + Offset(u * .03f, -u * .56f), Size(u * .32f, u * .16f))
-    for ((dx, dy) in listOf(-.17f to .06f, .17f to .06f, 0f to -.12f)) { val o = c + Offset(dx * u, dy * u); drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8FAE), Color(0xFFE02350), Color(0xFF8E0F33)), o - Offset(u * .07f, u * .08f), u * .26f), u * .19f, o); drawCircle(Color.White, u * .05f, o - Offset(u * .06f, u * .07f), alpha = .85f) }
+    for ((dx, dy) in listOf(-.17f to .06f, .17f to .06f, 0f to -.12f)) { val o = c + Offset(dx * u, dy * u); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8FAE), Color(0xFFE02350), Color(0xFF8E0F33)), o - Offset(u * .07f, u * .08f), u * .26f), u * .19f, o); drawCircle(Color.White, u * .05f, o - Offset(u * .06f, u * .07f), alpha = .85f) }
 }
 
 private fun DrawScope.drawGlideGround(land: GlideLand, dark: Boolean, cam: Float, u: Float, t: Float) {
@@ -258,7 +258,7 @@ private fun DrawScope.drawGlideGround(land: GlideLand, dark: Boolean, cam: Float
 private fun DrawScope.drawGlideNest(c: Offset, u: Float, land: GlideLand, dark: Boolean, t: Float, path: Path) {
     val ground = Glide.GROUND * u; val bark = land.at(Color(0xFF8A5A3A), dark, .5f)
     drawRoundRect(Brush.horizontalGradient(listOf(lerp(bark, Color.White, .2f), bark, lerp(bark, Color.Black, .35f)), c.x - u * .55f, c.x + u * .55f), Offset(c.x - u * .55f, c.y + u * .2f), Size(u * 1.1f, ground - c.y), CornerRadius(u * .3f))
-    for (s in listOf(-1f, 1f)) { path.rewind(); path.moveTo(c.x, c.y + u * 1.4f); path.quadraticTo(c.x + s * u * 1.0f, c.y + u * .9f, c.x + s * u * 1.8f, c.y + u * .2f); drawPath(path, bark, style = Stroke(u * .22f, cap = StrokeCap.Round)); drawCircle(Brush.radialGradient(listOf(lerp(land.at(land.leaf, dark), Color.White, .25f), land.at(land.leaf, dark)), c + Offset(s * u * 1.9f - u * .2f, -u * .1f), u * 1.1f), u * .85f, c + Offset(s * u * 1.9f, 0f)) }
+    for (s in listOf(-1f, 1f)) { path.rewind(); path.moveTo(c.x, c.y + u * 1.4f); path.quadraticTo(c.x + s * u * 1.0f, c.y + u * .9f, c.x + s * u * 1.8f, c.y + u * .2f); drawPath(path, bark, style = Stroke(u * .22f, cap = StrokeCap.Round)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(land.at(land.leaf, dark), Color.White, .25f), land.at(land.leaf, dark)), c + Offset(s * u * 1.9f - u * .2f, -u * .1f), u * 1.1f), u * .85f, c + Offset(s * u * 1.9f, 0f)) }
     drawOval(Color.Black, Offset(c.x - u * 1.25f, c.y + u * .05f), Size(u * 2.5f, u * .7f), alpha = .2f)
     drawOval(Brush.verticalGradient(listOf(Color(0xFFC79A5E), Color(0xFF7C5230)), c.y - u * .3f, c.y + u * .45f), Offset(c.x - u * 1.2f, c.y - u * .3f), Size(u * 2.4f, u * .75f))
     for (j in 0..8) { val a = c.x - u * 1.1f + j * u * .27f; drawLine(Color(0xFFE6C38C), Offset(a, c.y - u * .2f), Offset(a + u * .35f, c.y + u * .3f), u * .05f, StrokeCap.Round, alpha = .7f); drawLine(Color(0xFF5E3C20), Offset(a + u * .3f, c.y - u * .22f), Offset(a, c.y + u * .32f), u * .04f, StrokeCap.Round, alpha = .6f) }
@@ -271,7 +271,7 @@ internal fun DrawScope.drawGlideBird(c: Offset, r: Float, angle: Float, beat: Fl
     val body = Color(0xFFFF8A5B); val deep = Color(0xFFD9502F)
     // Tail feathers.
     for (j in -1..1) rotate(170f + j * 18f, c) { drawOval(Brush.horizontalGradient(listOf(Color(0xFFE2603B), Color(0xFFB8402A)), c.x + r * .6f, c.x + r * 1.4f), Offset(c.x + r * .55f, c.y - r * .17f), Size(r * .85f, r * .34f)) }
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC7A1), body, deep), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFC7A1), body, deep), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
     drawOval(Brush.verticalGradient(listOf(Color(0xFFFFF4E0), Color(0xFFFFDDB4)), c.y, c.y + r), Offset(c.x - r * .62f, c.y - r * .05f), Size(r * 1.15f, r * .95f))
     // Head tuft.
     for (j in 0..1) rotate(-80f - j * 25f, c) { drawOval(Color(0xFFE9643F), Offset(c.x + r * .82f, c.y - r * .1f), Size(r * .5f, r * .2f)) }

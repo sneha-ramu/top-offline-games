@@ -218,7 +218,7 @@ private fun DrawScope.drawHoopCourt(c: HoopScene, arena: Arena, size: Size) {
     for (i in -28..28) { val x = i * .5f + bx % 1f; cam.line(this, V3(x, 0f, -8f), V3(x, 0f, line + 1.2f), .006f, Color(0xFF5A3518).copy(alpha = .25f)) }
     cam.ground(listOf(V3(bx - 2.45f, 0f, line - 5.8f), V3(bx + 2.45f, 0f, line - 5.8f), V3(bx + 2.45f, 0f, line), V3(bx - 2.45f, 0f, line)), hoopPath)?.let { drawPath(it, Color(0xFF1E4FB8).copy(alpha = .78f)) }
     // Lamps mirrored in the varnish.
-    for (lx in listOf(-6f, 0f, 6f)) { val o = cam.at(V3(bx + lx, 0f, bz - 2f)); val r = cam.scale(V3(bx + lx, 0f, bz - 2f)) * 2.4f; if (r > 2f) drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .22f), Color.Transparent), o, r), o - Offset(r, r * .45f), Size(r * 2, r * .9f)) }
+    for (lx in listOf(-6f, 0f, 6f)) { val o = cam.at(V3(bx + lx, 0f, bz - 2f)); val r = cam.scale(V3(bx + lx, 0f, bz - 2f)) * 2.4f; if (r > 2f) drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .22f), Color.Transparent), o, r), o - Offset(r, r * .45f), Size(r * 2, r * .9f)) }
     val white = Color.White.copy(alpha = .92f); fun l(x0: Float, z0: Float, x1: Float, z1: Float) { val n = 8; for (i in 0 until n) cam.line(this, V3(x0 + (x1 - x0) * i / n, 0f, z0 + (z1 - z0) * i / n), V3(x0 + (x1 - x0) * (i + 1) / n, 0f, z0 + (z1 - z0) * (i + 1) / n), .05f, white) }
     l(bx - 15f, line, bx + 15f, line); l(bx - 2.45f, line, bx - 2.45f, line - 5.8f); l(bx + 2.45f, line, bx + 2.45f, line - 5.8f); l(bx - 2.45f, line - 5.8f, bx + 2.45f, line - 5.8f)
     var last: V3? = null; for (i in 0..48) { val a = -PIf / 2 + PIf * i / 48f; val p = V3(bx + sin(a) * 1.8f, 0f, line - 5.8f - cos(a) * 1.8f); if (last != null) cam.line(this, last, p, .05f, white); last = p }
@@ -268,7 +268,7 @@ private fun DrawScope.drawHoopAndBall(c: HoopScene) {
 private fun DrawScope.drawHoopBall(c: HoopScene, b: V3) {
     val cam = c.cam; if (!cam.sees(b, .35f)) return
     val g = cam.at(b.copy(y = 0f)); val gs = cam.scale(b.copy(y = 0f)); val lift = b.y; drawOval(Color.Black.copy(alpha = (.38f / (1f + lift * .6f))), g - Offset(gs * .16f, gs * .05f), Size(gs * .32f, gs * .10f))
-    if (c.s.fire || c.flight != null && c.s.streak >= 3) { val n = c.trail.size; for (i in 0 until n) { val q = c.trail[i]; val k = i / n.toFloat(); val r = cam.scale(q) * Hoop.BALL * (.5f + .7f * k); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE07A).copy(alpha = .7f * k), Color(0xFFFF5A1A).copy(alpha = .35f * k), Color.Transparent), cam.at(q), r * 1.4f), r * 1.4f, cam.at(q), blendMode = BlendMode.Plus) } }
+    if (c.s.fire || c.flight != null && c.s.streak >= 3) { val n = c.trail.size; for (i in 0 until n) { val q = c.trail[i]; val k = i / n.toFloat(); val r = cam.scale(q) * Hoop.BALL * (.5f + .7f * k); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE07A).copy(alpha = .7f * k), Color(0xFFFF5A1A).copy(alpha = .35f * k), Color.Transparent), cam.at(q), r * 1.4f), r * 1.4f, cam.at(q), blendMode = BlendMode.Plus) } }
     else { val n = c.trail.size; for (i in 0 until n) { val q = c.trail[i]; val k = i / n.toFloat(); drawCircle(Color.White.copy(alpha = .10f * k), cam.scale(q) * Hoop.BALL * (.4f + .5f * k), cam.at(q)) } }
     drawBasketball(cam.at(b), cam.scale(b) * Hoop.BALL, c.spin)
     if (c.s.fire && c.flight == null) { val o = cam.at(b); val r = cam.scale(b) * Hoop.BALL; for (i in 0 until 6) { val a = c.clock * 3f + i; drawFlame(o + Offset(sin(a) * r * .6f, -r * (.9f + .2f * sin(c.clock * 7f + i))), r * .32f, .65f) } }
@@ -276,13 +276,13 @@ private fun DrawScope.drawHoopBall(c: HoopScene, b: V3) {
 
 /** An orange ball with its black seams, turning backwards as it flies. */
 internal fun DrawScope.drawBasketball(c: Offset, r: Float, spin: Float) {
-    drawCircle(Brush.radialGradient(0f to Color(0xFFFFB066), .45f to Color(0xFFE8742A), 1f to Color(0xFF8A3A10), center = c - Offset(r * .35f, r * .42f), radius = r * 1.6f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFFFFB066), .45f to Color(0xFFE8742A), 1f to Color(0xFF8A3A10), center = c - Offset(r * .35f, r * .42f), radius = r * 1.6f), r, c)
     val cs = cos(spin); val sn = sin(spin); val w = max(1f, r * .045f); val seam = Color(0xFF2A1408)
     fun put(x: Float, y: Float, z: Float): Pair<Offset, Float> { val y2 = y * cs - z * sn; val z2 = y * sn + z * cs; return Offset(c.x + x * r, c.y - y2 * r) to z2 }
     fun curve(f: (Float) -> V3) { var last: Offset? = null; for (i in 0..40) { val v = f(i / 40f * 2 * PIf); val (o, z) = put(v.x, v.y, v.z); if (z > -.05f) { last?.let { drawLine(seam, it, o, w, StrokeCap.Round) }; last = o } else last = null } }
     curve { a -> V3(0f, sin(a), cos(a)) }; curve { a -> V3(sin(a), 0f, cos(a)) }
     val k = .62f; val q = sqrt(1 - k * k); for (s in listOf(-1f, 1f)) curve { a -> V3(s * k, sin(a) * q, cos(a) * q) }
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .30f), .4f to Color.Transparent, 1f to Color.Black.copy(alpha = .25f), center = c - Offset(r * .38f, r * .45f), radius = r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .30f), .4f to Color.Transparent, 1f to Color.Black.copy(alpha = .25f), center = c - Offset(r * .38f, r * .45f), radius = r * 1.5f), r, c)
 }
 
 // ==================== HOW TO PLAY AND COVER ====================
@@ -320,7 +320,7 @@ internal val HoopGuide = listOf(
 
 internal fun DrawScope.drawHoopCover() {
     val h = min(size.width * .86f, size.height * .86f); val c = center
-    drawCircle(Brush.radialGradient(0f to Color(0xFF3E66C8), 1f to Color(0xFF12204C), center = c - Offset(0f, h * .2f), radius = h * .7f), h * .5f, c); drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF3E66C8), 1f to Color(0xFF12204C), center = c - Offset(0f, h * .2f), radius = h * .7f), h * .5f, c); drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f))
     val sc = HoopScene(HoopState(1, 4)); sc.cam.zoom = h / size.height * 2.5f; sc.cam.fit(size); sc.cam.look(V3(-.2f, 2.6f, 1.9f), V3(0f, 3.1f, 4.2f)); sc.clock = .6f; sc.swish = .2f; drawHoopAndBall(sc)
     drawBasketball(c + Offset(h * .20f, h * .16f), h * .19f, .6f); for (i in 1..4) drawCircle(Color.White.copy(alpha = .22f - i * .04f), h * (.17f - i * .02f), c + Offset(h * .20f + i * h * .05f, h * .16f + i * h * .055f))
 }

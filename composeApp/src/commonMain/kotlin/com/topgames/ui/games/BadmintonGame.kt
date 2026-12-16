@@ -233,7 +233,7 @@ private fun DrawScope.drawBadmintonHall(c: BadmintonScene, blend: Float, ink: Te
     for (z in listOf(-hzw, hzw, -sz, sz)) cam.line(this, V3(-hx, .01f, z), V3(hx, .01f, z), lw, w)
     for (x in listOf(-hx, hx, -hx + .76f, hx - .76f, -1.98f, 1.98f)) cam.line(this, V3(x, .01f, -hzw), V3(x, .01f, hzw), lw, w)
     cam.line(this, V3(-hx, .01f, 0f), V3(-1.98f, .01f, 0f), lw, w); cam.line(this, V3(1.98f, .01f, 0f), V3(hx, .01f, 0f), lw, w)
-    if (dark) cam.ground(BadmintonCourtMat, badmintonPath)?.let { drawPath(it, Brush.radialGradient(listOf(Color.White.copy(alpha = .14f), Color.Transparent), cam.at(V3(0f, 0f, 0f)), cam.scale(V3(0f, 0f, 0f)) * 7f)) }
+    if (dark) cam.ground(BadmintonCourtMat, badmintonPath)?.let { drawPath(it, com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .14f), Color.Transparent), cam.at(V3(0f, 0f, 0f)), cam.scale(V3(0f, 0f, 0f)) * 7f)) }
     // Shuttle shadow and where it last fell.
     if (sy > 0f) { val g = cam.at(V3(sx, 0f, 0f)); val s = cam.scale(V3(sx, 0f, 0f)); drawOval(Color.Black.copy(alpha = .25f), g - Offset(s * .06f, s * .02f), Size(s * .12f, s * .04f)) }
     if (c.clock - (r.landAt + 0f) < 2f && r.landAt > 0f) { val g = cam.at(V3(r.landX, .01f, 0f)); val s = cam.scale(V3(r.landX, 0f, 0f)); drawOval(Color.White.copy(alpha = .5f), g - Offset(s * .3f, s * .08f), Size(s * .6f, s * .16f), style = Stroke(s * .03f)) }
@@ -316,11 +316,11 @@ private fun DrawScope.drawBadmintonShuttle(cam: SportCamera, at: V3, angle: Floa
     val back = V3(-cos(angle), -sin(angle), 0f); val o = cam.at(at); val tail = cam.at(at + back * .075f); val s = max(cam.scale(at), 50f)
     val side = Offset(-(tail.y - o.y), tail.x - o.x).let { val l = it.getDistance().coerceAtLeast(1f); it / l }
     val r0 = s * .013f; val r1 = s * .032f
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .5f), Color.Transparent), o, s * .09f), s * .09f, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .5f), Color.Transparent), o, s * .09f), s * .09f, o)
     drawPath(Path().apply { moveTo(o.x + side.x * r0, o.y + side.y * r0); lineTo(tail.x + side.x * r1, tail.y + side.y * r1); lineTo(tail.x - side.x * r1, tail.y - side.y * r1); lineTo(o.x - side.x * r0, o.y - side.y * r0); close() }, Color(0xFFF8F8F4))
     for (k in -2..2) { val e = tail + side * (r1 * k / 2.2f); drawLine(Color(0xFFB9BCC4), o + side * (r0 * k / 2.5f), e, max(1f, s * .002f)) }
     drawLine(Color(0xFF2F6FE0).copy(alpha = .8f), o + (tail - o) * .35f + side * r0 * 1.5f, o + (tail - o) * .35f - side * r0 * 1.5f, max(1.2f, s * .004f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6E6), Color(0xFFE0C9A0)), o - Offset(r0 * .3f, r0 * .3f), r0 * 2f), max(r0 * 1.1f, 2.6f * density), o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6E6), Color(0xFFE0C9A0)), o - Offset(r0 * .3f, r0 * .3f), r0 * 2f), max(r0 * 1.1f, 2.6f * density), o)
 }
 
 // ==================== HOW TO PLAY AND COVER ====================
@@ -360,7 +360,7 @@ internal val BadmintonGuide = listOf(
 
 internal fun DrawScope.drawBadmintonCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF3FAE70), Color(0xFF1E6B42)), c - Offset(0f, h * .1f), h * .6f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF3FAE70), Color(0xFF1E6B42)), c - Offset(0f, h * .1f), h * .6f), h * .5f, c)
     for (k in -2..2) drawLine(Color.White.copy(alpha = .5f), c + Offset(k * h * .2f, -h * .45f), c + Offset(k * h * .2f, h * .45f), h * .008f)
     // Racket.
     val head = c + Offset(-h * .1f, -h * .05f)

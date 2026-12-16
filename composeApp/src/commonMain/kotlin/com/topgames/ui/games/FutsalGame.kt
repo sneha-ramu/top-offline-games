@@ -169,7 +169,7 @@ private fun DrawScope.drawFutsalGoal(v: FutsalView, end: Int, shake: Boolean, si
 
 /** A football with patches turned by [spin]. */
 internal fun DrawScope.drawFutsalBall(c: Offset, r: Float, spin: Float) {
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFD4D6E0)), c - Offset(r * .35f, r * .35f), r * 1.4f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFD4D6E0)), c - Offset(r * .35f, r * .35f), r * 1.4f), r, c)
     val ink = Color(0xFF262838); val a0 = spin * .35f
     // A black pentagon in the middle, seams out to five half-seen patches at the edge.
     fun pent(at: Offset, rr: Float, turn: Float, squash: Float) { val p = Path(); for (k in 0..4) { val a = turn + k * 1.2566f - 1.5708f; val q = at + Offset(cos(a) * rr * squash, sin(a) * rr); if (k == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, ink) }

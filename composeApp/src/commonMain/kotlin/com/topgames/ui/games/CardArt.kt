@@ -327,7 +327,7 @@ internal fun DrawScope.drawCardBack(back: CardBack) {
     }
     val clip = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(m, m, w - m, h - m, r)) }
     clipPath(clip) {
-        drawRect(Brush.radialGradient(listOf(lerp(a, Color.White, .10f), a, b), c, h * .62f))
+        drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(a, Color.White, .10f), a, b), c, h * .62f))
         val thin = (w * .008f).coerceAtLeast(.8f)
         when (back) {
             CardBack.ROYAL -> {

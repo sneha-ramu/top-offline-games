@@ -241,7 +241,7 @@ private fun DrawScope.drawTankWorld(lay: TankLayout, c: TankScene, blend: Float,
             else if (k > .8f) drawCircle(pal.glow.copy(alpha = .10f), u * .04f, p + Offset(u * .5f, u * .5f))
         }
         // Scorch marks and tread marks from this round.
-        for (s in c.scorch) { val p = lay.at(s.x, s.y); drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = .42f), Color.Transparent), p, s.r * u), s.r * u, p) }
+        for (s in c.scorch) { val p = lay.at(s.x, s.y); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .42f), Color.Transparent), p, s.r * u), s.r * u, p) }
         for (tr in c.tracks) for (j in 1 until tr.size) { val a = lay.at(tr[j - 1].x, tr[j - 1].y); val b = lay.at(tr[j].x, tr[j].y); val d = b - a; val l = d.getDistance(); if (l < .5f || l > u) continue
             // Two faint tread prints, one under each track.
             val n = Offset(-d.y / l, d.x / l) * (Tank.R * u * .62f); val col = (if (pal.glow != null) Color.White else Color(0xFF5A4630)).copy(alpha = .16f * j / tr.size)
@@ -265,8 +265,8 @@ private fun DrawScope.drawTankWorld(lay: TankLayout, c: TankScene, blend: Float,
         for (s in w.shells) {
             val x = s.px + (s.x - s.px) * blend; val y = s.py + (s.y - s.py) * blend; val p = lay.at(x, y); val col = if (s.owner == 0) TankBlue.lit(.45f) else TankOrange.lit(.35f)
             val back = lay.at(x - s.vx * .09f, y - s.vy * .09f); drawLine(col.copy(alpha = .45f), back, p, Tank.SHELL * u * 1.6f, StrokeCap.Round)
-            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), p, Tank.SHELL * u * 4f), Tank.SHELL * u * 4f, p)
-            drawCircle(Color(0xFF26262C), Tank.SHELL * u * 1.15f, p + Offset(u * .015f, u * .025f)); drawCircle(Brush.radialGradient(listOf(Color.White, col), p - Offset(Tank.SHELL * u * .3f, Tank.SHELL * u * .3f), Tank.SHELL * u * 1.3f), Tank.SHELL * u, p)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), p, Tank.SHELL * u * 4f), Tank.SHELL * u * 4f, p)
+            drawCircle(Color(0xFF26262C), Tank.SHELL * u * 1.15f, p + Offset(u * .015f, u * .025f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, col), p - Offset(Tank.SHELL * u * .3f, Tank.SHELL * u * .3f), Tank.SHELL * u * 1.3f), Tank.SHELL * u, p)
         }
         for ((i, tk) in w.tanks.withIndex()) if (tk.alive) drawTankBody(lay, tk, i, blend, c.clock) else drawTankWreck(lay.at(tk.x, tk.y), u, i, w.time - w.hitAt)
         c.motes.each { m -> val p = lay.at(m.x, m.y); val k = m.k
@@ -282,7 +282,7 @@ private fun DrawScope.drawTankBody(lay: TankLayout, t: TankBody, who: Int, blend
     val u = lay.u; val x = t.px + (t.x - t.px) * blend; val y = t.py + (t.py - t.py + (t.y - t.py) * blend); val c = lay.at(x, y)
     var h = t.heading; val col = if (who == 0) TankBlue else TankOrange; val r = Tank.R * u
     drawOval(Color.Black.copy(alpha = .28f), c - Offset(r * 1.05f, r * .85f) + Offset(r * .16f, r * .26f), Size(r * 2.1f, r * 1.7f))
-    if (t.shield > 0f) { val a = (if (t.shield < 2f) (sin(time * 20f) * .5f + .5f) else 1f); drawCircle(Brush.radialGradient(listOf(Color(0x009EE6FF), Color(0x669EE6FF)), c, r * 1.55f), r * 1.55f, c, alpha = a); drawCircle(Color(0xFFBDF1FF), r * 1.55f, c, style = Stroke(r * .08f), alpha = a) }
+    if (t.shield > 0f) { val a = (if (t.shield < 2f) (sin(time * 20f) * .5f + .5f) else 1f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x009EE6FF), Color(0x669EE6FF)), c, r * 1.55f), r * 1.55f, c, alpha = a); drawCircle(Color(0xFFBDF1FF), r * 1.55f, c, style = Stroke(r * .08f), alpha = a) }
     if (t.fast > 0f) for (i in 1..3) { val p = c - Offset(cos(h), sin(h)) * (r * (1.1f + i * .3f)); drawCircle(Color.White.copy(alpha = .22f / i), r * (.18f + .06f * i), p) }
     rotate(h * 57.2958f, c) {
         // Treads, their links sliding past.
@@ -300,10 +300,10 @@ private fun DrawScope.drawTankBody(lay: TankLayout, t: TankBody, who: Int, blend
         val kick = t.recoil * r * .22f
         drawRoundRect(Color(0xFF2E3038), c + Offset(r * .15f - kick, -r * .13f), Size(r * 1.15f, r * .26f), CornerRadius(r * .08f)); drawRoundRect(col.lit(-.15f), c + Offset(r * .15f - kick, -r * .10f), Size(r * 1.10f, r * .20f), CornerRadius(r * .06f))
         drawRoundRect(Color(0xFF2E3038), c + Offset(r * 1.15f - kick, -r * .16f), Size(r * .18f, r * .32f), CornerRadius(r * .05f))
-        if (t.recoil > .5f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2B0), Color(0x00FF9A2A)), c + Offset(r * 1.5f, 0f), r * .5f * t.recoil), r * .5f * t.recoil, c + Offset(r * 1.5f, 0f))
+        if (t.recoil > .5f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF2B0), Color(0x00FF9A2A)), c + Offset(r * 1.5f, 0f), r * .5f * t.recoil), r * .5f * t.recoil, c + Offset(r * 1.5f, 0f))
         // Turret, with a different mark for each side.
         drawCircle(Color.Black.copy(alpha = .3f), r * .50f, c + Offset(r * .05f, r * .08f))
-        drawCircle(Brush.radialGradient(listOf(col.lit(.45f), col.lit(-.15f)), c - Offset(r * .18f, r * .2f), r * .7f), r * .48f, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.lit(.45f), col.lit(-.15f)), c - Offset(r * .18f, r * .2f), r * .7f), r * .48f, c)
         if (who == 0) { val st = Path(); for (i in 0 until 10) { val a = i * TankPi / 5 - TankPi / 2; val rr = if (i % 2 == 0) r * .26f else r * .11f; val p = c + Offset(cos(a) * rr, sin(a) * rr); if (i == 0) st.moveTo(p.x, p.y) else st.lineTo(p.x, p.y) }; st.close(); drawPath(st, Color.White.copy(alpha = .92f)) }
         else for (k in listOf(-1f, 1f)) drawLine(Color.White.copy(alpha = .9f), c + Offset(-r * .2f, k * r * .12f), c + Offset(r * .2f, k * r * .12f), r * .09f, StrokeCap.Round)
         if (t.spread > 0) for (k in 0 until t.spread) drawCircle(Color(0xFFFFE27A), r * .07f, c + Offset(-r * .62f, (k - 1) * r * .2f))
@@ -318,7 +318,7 @@ private fun DrawScope.drawTankWreck(c: Offset, u: Float, who: Int, since: Float)
 
 private fun DrawScope.drawTankCrate(c: Offset, u: Float, kind: TankPower, age: Float, pal: TankPalette) {
     val pop = glide(age, 0f, .35f).let { it + .25f * sin(it * TankPi) }; val s = u * .26f * pop; if (s < 1f) return
-    val glow = Color(0xFFFFE27A); drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = .35f + .15f * sin(age * 4f)), Color.Transparent), c, s * 2.4f), s * 2.4f, c)
+    val glow = Color(0xFFFFE27A); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(glow.copy(alpha = .35f + .15f * sin(age * 4f)), Color.Transparent), c, s * 2.4f), s * 2.4f, c)
     drawRoundRect(Color.Black.copy(alpha = .3f), c - Offset(s, s) + Offset(s * .15f, s * .25f), Size(s * 2, s * 2), CornerRadius(s * .2f))
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFFC88B4A), Color(0xFF8E5A2B)), c - Offset(s, s), c + Offset(s, s)), c - Offset(s, s), Size(s * 2, s * 2), CornerRadius(s * .2f))
     drawRoundRect(Color(0xFF6B4120), c - Offset(s * .82f, s * .82f), Size(s * 1.64f, s * 1.64f), CornerRadius(s * .12f), style = Stroke(s * .12f))
@@ -341,14 +341,14 @@ private fun DrawScope.drawTankPad(lay: TankLayout, who: Int, c: TankScene, two: 
     val st = lay.stick(who); val fr = lay.fire(who)
     // Stick well: a ring where the thumb starts, a knob that follows it.
     val s = c.sticks[who]; val base = if (s.on && st.contains(s.origin)) s.origin else st.center; val rr = min(st.width, st.height) * .30f
-    drawCircle(Color.Black.copy(alpha = .35f), rr * 1.05f, base + Offset(0f, 2.dp.toPx())); drawCircle(Brush.radialGradient(listOf(Color(0xFF2A2E3A), Color(0xFF181B24)), base, rr), rr, base); drawCircle(Color.White.copy(alpha = .14f), rr, base, style = Stroke(2.dp.toPx()))
+    drawCircle(Color.Black.copy(alpha = .35f), rr * 1.05f, base + Offset(0f, 2.dp.toPx())); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2A2E3A), Color(0xFF181B24)), base, rr), rr, base); drawCircle(Color.White.copy(alpha = .14f), rr, base, style = Stroke(2.dp.toPx()))
     for (k in 0 until 4) { val a = k * TankPi / 2; drawCircle(Color.White.copy(alpha = .22f), 2.5.dp.toPx(), base + Offset(cos(a), sin(a)) * (rr * .78f)) }
     val pull = if (s.on) (s.now - s.origin).let { d -> val l = d.getDistance(); if (l > rr * .9f) d * (rr * .9f / l) else d } else Offset.Zero
-    val knob = base + pull; drawCircle(Color.Black.copy(alpha = .35f), rr * .5f, knob + Offset(0f, 3.dp.toPx())); drawCircle(Brush.radialGradient(listOf(col.lit(.5f), col, col.lit(-.35f)), knob - Offset(rr * .15f, rr * .18f), rr * .65f), rr * .48f, knob); drawCircle(Color.White.copy(alpha = .5f), rr * .48f, knob, style = Stroke(1.5.dp.toPx()))
+    val knob = base + pull; drawCircle(Color.Black.copy(alpha = .35f), rr * .5f, knob + Offset(0f, 3.dp.toPx())); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.lit(.5f), col, col.lit(-.35f)), knob - Offset(rr * .15f, rr * .18f), rr * .65f), rr * .48f, knob); drawCircle(Color.White.copy(alpha = .5f), rr * .48f, knob, style = Stroke(1.5.dp.toPx()))
     // Fire.
     val fc = fr.center; val fr2 = min(fr.width, fr.height) * .34f; val pressed = c.firing[who]
     drawCircle(Color.Black.copy(alpha = .4f), fr2 * 1.08f, fc + Offset(0f, 4.dp.toPx())); drawCircle(Color(0xFF7A1C1C), fr2 * 1.08f, fc)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A7A), Color(0xFFE0392B), Color(0xFF9E1E16)), fc - Offset(fr2 * .3f, fr2 * .35f), fr2 * 1.4f), fr2 * (if (pressed) .92f else 1f), fc + Offset(0f, if (pressed) 2.dp.toPx() else 0f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8A7A), Color(0xFFE0392B), Color(0xFF9E1E16)), fc - Offset(fr2 * .3f, fr2 * .35f), fr2 * 1.4f), fr2 * (if (pressed) .92f else 1f), fc + Offset(0f, if (pressed) 2.dp.toPx() else 0f))
     rotate(if (flip) 180f else 0f, fc) { boardWords(ink, "Fire", fc, 15f, Color.White, shadow = true) }
     rotate(if (flip) 180f else 0f, mid) { val lbl = if (two) (if (who == 0) "Blue" else "Orange") else "Drive"; boardWords(ink, lbl, if (flip) Offset(mid.x, body.bottom - 14.dp.toPx()) .let { Offset(2 * mid.x - it.x, 2 * mid.y - it.y) } else Offset(base.x, body.top + 14.dp.toPx()), 12f, Color.White.copy(alpha = .6f)) }
 }
@@ -386,7 +386,7 @@ internal fun DrawScope.drawTankCover() {
     // A shell's path off the wall.
     val p0 = c + Offset(-h * .18f, h * .18f); val p1 = c + Offset(h * .04f, -h * .14f); val p2 = c + Offset(h * .30f, h * .02f); val dash = PathEffect.dashPathEffect(floatArrayOf(h * .04f, h * .03f))
     drawLine(TankBlue.copy(alpha = .55f), p0, p1, h * .02f, StrokeCap.Round, dash); drawLine(TankBlue.copy(alpha = .55f), p1, p2, h * .02f, StrokeCap.Round, dash)
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFF8DBBFF)), p2, h * .04f), h * .03f, p2)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFF8DBBFF)), p2, h * .04f), h * .03f, p2)
     drawTankCoverBody(c + Offset(-h * .26f, h * .26f), h * .36f, -.85f, 0)
     drawTankCoverBody(c + Offset(h * .27f, -h * .28f), h * .30f, 2.3f, 1)
     drawRoundRect(Color.White.copy(alpha = .85f), c - Offset(h * .5f, h * .5f), Size(h, h), CornerRadius(h * .18f), style = Stroke(h * .022f))

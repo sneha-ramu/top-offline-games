@@ -57,7 +57,7 @@ private const val SandFrame = .028f
 /** Fine sand: a soft wash of colour and thousands of grains, light and dark. */
 private fun DrawScope.drawSandBase(u: Float, w: Float, h: Float, tone: SandTone) {
     drawRect(Brush.verticalGradient(listOf(tone.top, tone.low), 0f, h))
-    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = .18f), Color.Transparent), Offset(w * .3f, h * .25f), w * .8f))
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .18f), Color.Transparent), Offset(w * .3f, h * .25f), w * .8f))
     val n = (w * h / (u * u) * 2600).toInt().coerceIn(400, 9000)
     for (k in 0 until n) { val x = (sandNoise(k, 1) * .5f + .5f) * w; val y = (sandNoise(k, 2) * .5f + .5f) * h; val light = k % 3 == 0
         drawCircle(if (light) tone.grainLight else tone.grainDark, u * (.0018f + .0012f * (sandNoise(k, 3) * .5f + .5f)), Offset(x, y), alpha = if (light) .55f else .30f) }
@@ -107,10 +107,10 @@ internal fun DrawScope.drawSandStone(t: SandThing, u: Float, dark: Boolean, lift
     val body = Path(); val n = 14
     for (i in 0..n) { val a = i * 2 * PI.toFloat() / n; val d = r * (.9f + .1f * sandNoise(i + k * 31 + (t.x * 1000).toInt(), 7)); val q = c + Offset(cos(a) * d * 1.12f, sin(a) * d * .86f); if (i == 0) body.moveTo(q.x, q.y) else body.lineTo(q.x, q.y) }
     body.close()
-    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent), c + Offset(r * .25f, r * .45f), r * 1.5f), c + Offset(-r * 1.1f, -r * .5f), Size(r * 2.6f, r * 2f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent), c + Offset(r * .25f, r * .45f), r * 1.5f), c + Offset(-r * 1.1f, -r * .5f), Size(r * 2.6f, r * 2f))
     val cols = when (k) { 0 -> listOf(Color(0xFFB7B4AC), Color(0xFF7E7B74), Color(0xFF4F4C47)); 1 -> listOf(Color(0xFF6E737C), Color(0xFF41454D), Color(0xFF24262B)); else -> listOf(Color(0xFFD8B994), Color(0xFFA88360), Color(0xFF6E5038)) }
     val tint = if (dark) .25f else 0f
-    drawPath(body, Brush.radialGradient(cols.map { lerp(it, Color(0xFF2A2C48), tint) }, c - Offset(r * .4f, r * .45f), r * 1.8f))
+    drawPath(body, com.topgames.ui.SafeBrush.radialGradient(cols.map { lerp(it, Color(0xFF2A2C48), tint) }, c - Offset(r * .4f, r * .45f), r * 1.8f))
     drawPath(body, Color.Black.copy(alpha = .25f), style = Stroke(r * .05f))
     for (i in 0..5) drawCircle(Color.White.copy(alpha = .08f), r * (.06f + .05f * (sandNoise(i, k) * .5f + .5f)), c + Offset(sandNoise(i, 11 + k) * r * .6f, sandNoise(i, 12 + k) * r * .4f))
     drawOval(Color.White.copy(alpha = if (dark) .25f else .4f), c - Offset(r * .7f, r * .6f), Size(r * .8f, r * .35f))
@@ -120,7 +120,7 @@ internal fun DrawScope.drawSandStone(t: SandThing, u: Float, dark: Boolean, lift
 /** A cushion of moss: many small round tufts in several greens, with a few bright tips. */
 internal fun DrawScope.drawSandMoss(t: SandThing, u: Float, dark: Boolean) {
     val c = Offset(t.x * u, t.y * u); val r = t.r * u
-    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .3f), Color.Transparent), c + Offset(r * .1f, r * .3f), r * 1.4f), c - Offset(r * 1.3f, r * .9f), Size(r * 2.6f, r * 2.2f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .3f), Color.Transparent), c + Offset(r * .1f, r * .3f), r * 1.4f), c - Offset(r * 1.3f, r * .9f), Size(r * 2.6f, r * 2.2f))
     val greens = if (dark) listOf(Color(0xFF2E5A40), Color(0xFF3F7550), Color(0xFF558F5E)) else listOf(Color(0xFF4F8A3C), Color(0xFF6BA845), Color(0xFF8CC456))
     val seed = (t.x * 997 + t.y * 131).toInt() + t.kind * 17
     for (i in 0 until 26) { val a = sandNoise(i, seed) * PI.toFloat(); val d = r * .75f * (sandNoise(i, seed + 1) * .5f + .5f); val q = c + Offset(cos(a) * d, sin(a) * d * .8f)
@@ -300,7 +300,7 @@ private fun SandGardenBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                         hint?.let { (a, b, _) -> val p = .5f + .5f * sin(pulse * 5f)
                             for (i in a..b) { val g = now.guide[i]; drawCircle(Look.Honey, u * .009f, Offset(SandGarden.ux(g) * u, SandGarden.uy(g) * u), alpha = .5f + .4f * p) }
                             val g = now.guide[a]; val c = Offset(SandGarden.ux(g) * u, SandGarden.uy(g) * u)
-                            drawCircle(Brush.radialGradient(listOf(Look.Honey.copy(alpha = .8f), Color.Transparent), c, u * .06f), u * .06f, c); drawCircle(Color.White, u * (.014f + .004f * p), c)
+                            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Look.Honey.copy(alpha = .8f), Color.Transparent), c, u * .06f), u * .06f, c); drawCircle(Color.White, u * (.014f + .004f * p), c)
                             val g2 = now.guide[(a + 3).coerceAtMost(b)]; val ang = atan2(SandGarden.uy(g2) - SandGarden.uy(g), SandGarden.ux(g2) - SandGarden.ux(g))
                             rotate(ang * 180f / PI.toFloat(), c) { val tip = c + Offset(u * .07f, 0f); drawLine(Look.Honey, c + Offset(u * .025f, 0f), tip, u * .008f, StrokeCap.Round); drawLine(Look.Honey, tip, tip + Offset(-u * .02f, -u * .015f), u * .008f, StrokeCap.Round); drawLine(Look.Honey, tip, tip + Offset(-u * .02f, u * .015f), u * .008f, StrokeCap.Round) } }
                         for (m in now.garden.moss) drawSandMoss(m, u, dark)

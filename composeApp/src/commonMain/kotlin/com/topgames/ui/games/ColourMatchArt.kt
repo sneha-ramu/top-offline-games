@@ -103,7 +103,7 @@ internal fun DrawScope.matchPlayer(who: Int, c: Offset, r: Float, mood: Float, s
         // Hair behind the head.
         when (who) { 1 -> for (i in 0..11) { val a = i * PI.toFloat() / 6; drawCircle(hair, r * .30f, h + Offset(cos(a) * r * .52f, -r * .16f + sin(a) * r * .50f)) }; 3 -> drawRoundRect(hair, h - Offset(r * .64f, r * .66f), Size(r * 1.28f, r * 1.55f), CornerRadius(r * .60f)) ; else -> drawCircle(hair, r * .60f, h + Offset(0f, -r * .12f)) }
         drawOval(Brush.verticalGradient(listOf(lerp(wear, Color.White, .2f), wear), c.y + r * .5f, c.y + r), c + Offset(-r * .82f, r * .58f), Size(r * 1.64f, r * 1.1f)); drawRoundRect(lerp(skin, line, .22f), c + Offset(-r * .17f, r * .34f), Size(r * .34f, r * .36f), CornerRadius(r * .12f))
-        for (q in listOf(-1f, 1f)) drawCircle(lerp(skin, line, .10f), r * .12f, h + Offset(q * r * .52f, r * .06f)); drawOval(Brush.radialGradient(listOf(lerp(skin, Color.White, .18f), skin, lerp(skin, line, .12f)), h - Offset(r * .15f, r * .2f), r * .95f), h - Offset(r * .51f, r * .56f), Size(r * 1.02f, r * 1.14f))
+        for (q in listOf(-1f, 1f)) drawCircle(lerp(skin, line, .10f), r * .12f, h + Offset(q * r * .52f, r * .06f)); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(skin, Color.White, .18f), skin, lerp(skin, line, .12f)), h - Offset(r * .15f, r * .2f), r * .95f), h - Offset(r * .51f, r * .56f), Size(r * 1.02f, r * 1.14f))
         for (q in listOf(-1f, 1f)) drawCircle(Color(0xFFF0685F).copy(alpha = .20f + .14f * mood.coerceAtLeast(0f)), r * .13f, h + Offset(q * r * .33f, r * .22f))
         // Hair in front.
         when (who) {

@@ -346,7 +346,7 @@ private fun ginWords(s: GinState, a: GinArrangement, name: String) = buildString
 // ==================== HOW TO PLAY ====================
 
 private fun DrawScope.ginCards(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.CLASSIC, CardBack.GARNET)
-private fun DrawScope.ginCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF6FA552), Color(0xFF2A5A2A)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.ginCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF6FA552), Color(0xFF2A5A2A)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun DrawScope.ginBand(x0: Float, x1: Float, y: Float, h: Float, run: Boolean, ink: TextMeasurer) {
     drawRoundRect(if (run) GinRunBand else GinSetBand, Offset(x0, y), Size(x1 - x0, h), CornerRadius(h * .3f)); clothWords(if (run) "Run" else "Set", Offset((x0 + x1) / 2, y + h * .78f), h * .26f, Color(0xFF3F2A12), ink)
 }

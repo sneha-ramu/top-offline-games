@@ -197,7 +197,7 @@ private fun DrawScope.crown(c: Offset, r: Float, glint: Float = 0f) {
     clipPath(body) { drawPath(Path().apply { moveTo(c.x, c.y - r * .9f); lineTo(c.x + r * .4f, c.y + r * .3f); lineTo(c.x, c.y + r * .5f); lineTo(c.x - r * .4f, c.y + r * .3f); close() }, Color.White.copy(alpha = .28f)); if (glint > 0f && glint < 1f) { val x = c.x - r * 1.4f + r * 2.8f * glint; drawPath(Path().apply { moveTo(x - r * .20f, c.y + r); lineTo(x + r * .12f, c.y - r); lineTo(x + r * .42f, c.y - r); lineTo(x + r * .10f, c.y + r); close() }, Color.White.copy(alpha = .75f)) } }
     val band = Path().apply { moveTo(c.x - r * .80f, c.y + r * .34f); quadraticTo(c.x, c.y + r * .54f, c.x + r * .80f, c.y + r * .34f); lineTo(c.x + r * .74f, c.y + r * .68f); quadraticTo(c.x, c.y + r * .88f, c.x - r * .74f, c.y + r * .68f); close() }
     drawPath(band, Brush.horizontalGradient(listOf(low, light, gold, low), c.x - r * .8f, c.x + r * .8f)); drawPath(band, edge, style = Stroke(r * .05f), alpha = .8f)
-    fun ball(o: Offset, q: Float, col: Color) { drawCircle(edge, q * 1.26f, o); drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .65f), col), o - Offset(q * .35f, q * .4f), q * 1.5f), q, o) }
+    fun ball(o: Offset, q: Float, col: Color) { drawCircle(edge, q * 1.26f, o); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .65f), col), o - Offset(q * .35f, q * .4f), q * 1.5f), q, o) }
     ball(c + Offset(-r * .94f, -r * .42f), r * .13f, gold); ball(c + Offset(r * .94f, -r * .42f), r * .13f, gold); ball(c + Offset(0f, -r * .84f), r * .16f, gold); ball(c + Offset(0f, r * .62f), r * .12f, Color(0xFFE5355B)); ball(c + Offset(-r * .42f, r * .56f), r * .09f, Color(0xFF2F8FE0)); ball(c + Offset(r * .42f, r * .56f), r * .09f, Color(0xFF2F8FE0))
 }
 

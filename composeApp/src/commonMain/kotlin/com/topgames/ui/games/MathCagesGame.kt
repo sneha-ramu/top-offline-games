@@ -463,7 +463,7 @@ internal val MathCagesGuide = listOf(
             with(ink) { word("1", at(13) + Offset(0f, u * .12f), u * .46f, MathCagesTiles.pen, FontWeight.Bold, smooth(t, 1.7f, 2f)) }
             for (kk in MathCagesGuideLabels.indices) mathCagesMiniTag(ink, MathCagesGuideLabels[kk], at(MathCagesGuideCage.indexOf(kk)), u, kk == 5 && t > 2f)
         }
-        val c = Offset(size.width / 2, size.height * .86f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); val on = .6f + .4f * kotlin.math.abs(sin(t * 2.6f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = on * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
+        val c = Offset(size.width / 2, size.height * .86f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); val on = .6f + .4f * kotlin.math.abs(sin(t * 2.6f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = on * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
         drawCircle(Color(0xFFF2A41F), r * .42f, c - Offset(0f, r * .14f)); drawRoundRect(Color(0xFFB87A1C), c + Offset(-r * .20f, r * .28f), Size(r * .40f, r * .26f), CornerRadius(r * .08f))
     }
 )

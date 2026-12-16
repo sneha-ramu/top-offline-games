@@ -74,7 +74,7 @@ internal fun DrawScope.drawClayTile(c: Offset, s: Float, power: Int, ink: TextMe
     drawRoundRect(lerp(deep, Color.Black, .22f), at + Offset(0f, foot), a, r); drawRoundRect(Brush.verticalGradient(listOf(body, deep), at.y + s * .7f, at.y + s), at + Offset(0f, foot * .75f), a, r)
     val face = Path().apply { addRoundRect(RoundRect(Rect(at, a), r)) }; drawPath(face, Brush.linearGradient(listOf(lerp(light, body, .30f), body, lerp(body, deep, .30f)), at, at + Offset(a.width, a.height)))
     clipPath(face) {
-        drawCircle(Brush.radialGradient(listOf(light.copy(alpha = .85f), Color.Transparent), at + Offset(s * .24f, s * .10f), s * .72f), s * .72f, at + Offset(s * .24f, s * .10f))
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(light.copy(alpha = .85f), Color.Transparent), at + Offset(s * .24f, s * .10f), s * .72f), s * .72f, at + Offset(s * .24f, s * .10f))
         // Specks in the clay, and a long soft reflection.
         val rng = Random(power * 7 + 3); repeat(9) { drawCircle(deep.copy(alpha = .16f), s * (.006f + .010f * rng.nextFloat()), at + Offset(rng.nextFloat() * s, rng.nextFloat() * a.height)) }
         val gleam = Path().apply { moveTo(at.x, at.y + s * .40f); cubicTo(at.x + s * .3f, at.y + s * .30f, at.x + s * .62f, at.y + s * .26f, at.x + s, at.y + s * .10f); lineTo(at.x + s, at.y); lineTo(at.x, at.y); close() }; drawPath(gleam, Brush.verticalGradient(listOf(Color.White.copy(alpha = .42f), Color.White.copy(alpha = .06f)), at.y, at.y + s * .42f))
@@ -95,7 +95,7 @@ private class ClayLayout(size: Size, val n: Int) {
     fun hit(p: Offset): Int? { val q = (p - at - Offset(rim, rim)) / (s + gap); val x = q.x.toInt(); val y = q.y.toInt(); return if (q.x < 0 || q.y < 0 || x >= n || y >= n) null else y * n + x }
 }
 private fun DrawScope.drawClayTray(l: ClayLayout) {
-    drawOval(Brush.radialGradient(listOf(Color(0x66080418), Color.Transparent), l.at + Offset(l.all / 2, l.all), l.all * .56f), l.at + Offset(-l.all * .04f, l.all * .95f), Size(l.all * 1.08f, l.all * .10f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x66080418), Color.Transparent), l.at + Offset(l.all / 2, l.all), l.all * .56f), l.at + Offset(-l.all * .04f, l.all * .95f), Size(l.all * 1.08f, l.all * .10f))
     drawWood(l.at, Size(l.all, l.all - l.all * .012f), l.all * .062f, MatchWood.Walnut, 5, foot = l.all * .022f); for (i in 0 until l.n * l.n) drawHollow(l.cell(i) - Offset(l.s / 2, l.s / 2), Size(l.s, l.s), l.s * .19f, MatchWood.Walnut, .40f)
 }
 
@@ -197,7 +197,7 @@ private fun Tile2048Board(game: VaultGame, state: TopGamesUiState, store: TopGam
                 .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false); if (breaking) { d.consume(); tapNow(d.position) } } }
             ) {
                 val l = ClayLayout(size, now.side); val px = l.s.roundToInt().coerceAtLeast(8); val box = (px * 1.10f).roundToInt(); val sh = show; val t = clock; val off = lean * l.all
-                fun tile(power: Int, c: Offset, k: Float = 1f, seen: Float = 1f) = putSprite(sprites.get("clay$power", box) { drawOval(Brush.radialGradient(listOf(Color(0x77160A04), Color.Transparent), Offset(box / 2f, box * .90f), box * .5f), Offset(box * .03f, box * .80f), Size(box * .94f, box * .20f)); drawClayTile(Offset(box / 2f, box / 2f), px * .985f, power, ink) }, c, box * k * l.s / px, box * k * l.s / px, seen)
+                fun tile(power: Int, c: Offset, k: Float = 1f, seen: Float = 1f) = putSprite(sprites.get("clay$power", box) { drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x77160A04), Color.Transparent), Offset(box / 2f, box * .90f), box * .5f), Offset(box * .03f, box * .80f), Size(box * .94f, box * .20f)); drawClayTile(Offset(box / 2f, box / 2f), px * .985f, power, ink) }, c, box * k * l.s / px, box * k * l.s / px, seen)
                 if (sh == null) now.tiles.forEachIndexed { i, x -> val e = if (enter >= 1f) 1f else (enter * (1f + now.tiles.size * .10f) - i * .10f).coerceIn(0f, 1f); tile(x.power, l.cell(x.cell) + off, if (enter >= 1f) 1f else e + .18f * sin(e * 3.1416f), if (e > 0f) 1f else 0f) }
                 else if (t < ClayShow.GLIDE) { val q = (t / ClayShow.GLIDE); val k = 1f - (1f - q) * (1f - q) * (1f - q * .4f); for (x in sh.before.sortedBy { it.power }) tile(x.power, matchMix(l.cell(x.cell), l.cell(sh.move.to[x.id] ?: x.cell), k.coerceIn(0f, 1f))) }
                 else { val q = (t - ClayShow.GLIDE) / ClayShow.POP; val grown = sh.move.merged.map { it.id }.toSet()

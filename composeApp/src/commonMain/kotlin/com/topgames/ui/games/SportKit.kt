@@ -487,7 +487,7 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
         val sk = tone(kit.skin)
         if (!fine) { drawCircle(tone(kit.hair), r, o); if (front > -.1f) drawCircle(sk, r * .9f, o + (on(0f, 0f, 1f) - o) * .25f) }
         else {
-            drawCircle(Brush.radialGradient(0f to sk.lit(.06f), 1f to sk.lit(-.22f), center = o - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, o)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to sk.lit(.06f), 1f to sk.lit(-.22f), center = o - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, o)
             // Hair reaches down the back of the head.
             skin.clear(); for (a in 0 until 12) { val t = a * 2 * PI.toFloat() / 12; for (y in listOf(.30f, if (sin(t) < -.15f) -.38f else .30f, .75f)) { val k = sqrt(max(0f, 1f - y * y)) * 1.02f; val w = hr * (cos(t) * k) + hu * y + hf * (sin(t) * k - .03f); if ((dir(w) dot eye) > -.02f) skin.add(on(cos(t) * k, y, sin(t) * k - .03f)) } }
             if (front < .75f) drawPath(skin.close(), tone(kit.hair))
@@ -495,7 +495,7 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
             if (front > -.55f) {
                 skin.clear(); for (a in 0 until 14) { val t = a * 2 * PI.toFloat() / 14; val x = cos(t) * .86f; val y = sin(t) * .92f - .16f; val z = sqrt(max(0f, 1f - min(.98f, x * x + y * y))); val p = hr * x + hu * y + hf * z; if ((dir(p) dot eye) > -.05f) skin.add(on(x, y, z)) }
                 if (front > 0f) { val m = on(0f, -.1f, .75f); skin.add(m, r * .5f, 12) }
-                drawPath(skin.close(), Brush.radialGradient(0f to sk.lit(.16f), 1f to sk.lit(-.14f), center = o - Offset(r * .3f, r * .35f), radius = r * 1.7f))
+                drawPath(skin.close(), com.topgames.ui.SafeBrush.radialGradient(0f to sk.lit(.16f), 1f to sk.lit(-.14f), center = o - Offset(r * .3f, r * .35f), radius = r * 1.7f))
             }
             for (sd in listOf(-1f, 1f)) { val ear = hr * sd; if ((dir(ear) dot eye) > -.15f) drawCircle(sk.lit(-.08f), r * .17f, on(sd * .99f, -.10f, -.05f)) }
             if (front > .15f) {
@@ -506,7 +506,7 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
         }
         val hc = tone(kit.hatColour)
         fun ring(y: Float, k: Float, count: Int) { for (a in 0 until count) { val t = a * 2 * PI.toFloat() / count; skin.add(on(cos(t) * k, y, sin(t) * k)) } }
-        fun shade() = Brush.radialGradient(0f to hc.lit(.34f), .5f to hc, 1f to hc.lit(-.35f), center = o - Offset(r * .45f, r * .8f), radius = r * 2.1f)
+        fun shade() = com.topgames.ui.SafeBrush.radialGradient(0f to hc.lit(.34f), .5f to hc, 1f to hc.lit(-.35f), center = o - Offset(r * .45f, r * .8f), radius = r * 2.1f)
         fun peak(y: Float, reach: Float, wide: Float) { skin.clear(); for (a in -4..4) { val t = a / 4f * wide; skin.add(on(sin(t) * 1.02f, y, cos(t) * .9f)); skin.add(on(sin(t) * 1.02f * .9f, y - .10f, cos(t) * reach)) }; drawPath(skin.close(), hc.lit(if (kit.hat == Hat.HELMET) -.25f else -.16f)) }
         val m = if (fine) 14 else 8
         when (kit.hat) {
@@ -533,7 +533,7 @@ private data class Leg(val side: Float, val hip: V3, val foot: V3, val pitch: Fl
 
 /** A shiny ball with its light from the upper left. */
 internal fun DrawScope.drawSportBall(at: Offset, r: Float, col: Color) {
-    drawCircle(Brush.radialGradient(0f to col.lit(.55f), .45f to col, 1f to col.lit(-.45f), center = at - Offset(r * .35f, r * .42f), radius = r * 1.7f), r, at)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to col.lit(.55f), .45f to col, 1f to col.lit(-.45f), center = at - Offset(r * .35f, r * .42f), radius = r * 1.7f), r, at)
 }
 
 /** Draws straight into a picture that is kept, for things too heavy to draw every frame. */
@@ -550,7 +550,7 @@ internal class Bay(val ax: Float, val az: Float, val bx: Float, val bz: Float) {
 internal class Arena(private val bays: List<Bay>, private val lamps: List<V3>, private val tint: List<Color>, private val words: List<String>, private val ink: TextMeasurer, private val lampHeight: Float = 36f) {
     private val people = listOf(false, true).map { up -> crowd(up) }
     private val boards = boardPicture()
-    private val glow = bake(256, 256) { drawRect(Brush.radialGradient(0f to Color.White, .10f to Color(0xEEFFFFFF), .26f to Color(0x66DCE8FF), .55f to Color(0x1EB9CCFF), 1f to Color.Transparent, center = center, radius = 128f)) }
+    private val glow = bake(256, 256) { drawRect(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .10f to Color(0xEEFFFFFF), .26f to Color(0x66DCE8FF), .55f to Color(0x1EB9CCFF), 1f to Color.Transparent, center = center, radius = 128f)) }
     private val stars = Random(4).let { r -> List(70) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
     private val flash = Random(9)
     /** Which way is outwards at the start of each bay: half way between it and the one before, so that stands meet without gaps, also in corners. */

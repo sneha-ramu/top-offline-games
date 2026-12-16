@@ -262,7 +262,7 @@ private fun fiveWords(s: FiveReelState, busy: Boolean) = buildString {
 private fun DrawScope.fiveCabinet(p: FivePlan, dark: Boolean, mood: Float, t: Float, chase: Boolean, ink: TextMeasurer) {
     val c = p.cab; val round = 26 * p.dp
     // A soft glow behind the machine; magenta while the free spins run.
-    drawCircle(Brush.radialGradient(listOf(lerp(Color(0xFF3FE0C8), FivePink, mood).copy(alpha = if (dark) .28f else .22f), Color.Transparent), c.center, c.width * .8f), c.width * .8f, c.center)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(Color(0xFF3FE0C8), FivePink, mood).copy(alpha = if (dark) .28f else .22f), Color.Transparent), c.center, c.width * .8f), c.width * .8f, c.center)
     for (i in 0..5) drawRoundRect(Color.Black.copy(alpha = .06f), c.topLeft + Offset(0f, i * 1.4f * p.dp), c.size, CornerRadius(round))
     val teal = if (dark) listOf(Color(0xFF136C70), Color(0xFF0A3F48), Color(0xFF05222A)) else listOf(Color(0xFF1FB5A8), Color(0xFF0D7C80), Color(0xFF07474F))
     val violet = if (dark) listOf(Color(0xFF7A2AB4), Color(0xFF481070), Color(0xFF26063E)) else listOf(Color(0xFFB146E8), Color(0xFF7A1FB8), Color(0xFF45106E))
@@ -289,9 +289,9 @@ private fun DrawScope.fiveCabinet(p: FivePlan, dark: Boolean, mood: Float, t: Fl
 private fun DrawScope.fiveTabs(p: FivePlan, lit: Set<Int>, t: Float) {
     for (k in 0 until 20) for (c in listOf(p.left[k], p.right[k])) {
         val on = k in lit; val r = if (on) p.tabR * 1.45f else p.tabR; val col = FiveLineColours[k]
-        if (on) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .7f), Color.Transparent), c, r * 3.2f), r * 3.2f, c)
+        if (on) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .7f), Color.Transparent), c, r * 3.2f), r * 3.2f, c)
         drawCircle(Color.Black.copy(alpha = .35f), r * 1.15f, c + Offset(0f, r * .2f))
-        drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .6f), col, lerp(col, Color.Black, .45f)), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .6f), col, lerp(col, Color.Black, .45f)), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
         drawCircle(Color.White.copy(alpha = if (on) .9f else .55f), r * .3f, c - Offset(r * .3f, r * .3f))
     }
 }
@@ -384,7 +384,7 @@ private fun DrawScope.fiveLemon(c: Offset, s: Float) {
         moveTo(o.x - w / 2, o.y); cubicTo(o.x - w * .42f, o.y - h * .66f, o.x + w * .42f, o.y - h * .66f, o.x + w / 2, o.y)
         cubicTo(o.x + w * .42f, o.y + h * .66f, o.x - w * .42f, o.y + h * .66f, o.x - w / 2, o.y); close()
     }
-    drawPath(body, Brush.radialGradient(listOf(Color(0xFFFFFAB8), Color(0xFFFFDA2A), Color(0xFFD99A00)), o - Offset(w * .15f, h * .25f), w * .62f))
+    drawPath(body, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFAB8), Color(0xFFFFDA2A), Color(0xFFD99A00)), o - Offset(w * .15f, h * .25f), w * .62f))
     drawPath(body, Color(0xFF9A6A00).copy(alpha = .5f), style = Stroke(s * .015f))
     for (k in 0..14) { val a = k * .9f; drawCircle(Color(0xFFB88400).copy(alpha = .22f), s * .008f, o + Offset(cos(a) * w * .3f, sin(a * 1.3f) * h * .25f)) }
     drawOval(Color.White.copy(alpha = .55f), Offset(o.x - w * .28f, o.y - h * .36f), Size(w * .26f, h * .16f))
@@ -394,10 +394,10 @@ private fun DrawScope.fiveLemon(c: Offset, s: Float) {
 private fun DrawScope.fivePlum(c: Offset, s: Float) {
     val r = s * .32f; val o = c + Offset(0f, s * .06f)
     fiveShadow(o + Offset(0f, r * .95f), r * 1.5f, r * .35f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFD69BFF), Color(0xFF8A36C8), Color(0xFF3C0E68)), o - Offset(r * .35f, r * .4f), r * 1.5f), r, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD69BFF), Color(0xFF8A36C8), Color(0xFF3C0E68)), o - Offset(r * .35f, r * .4f), r * 1.5f), r, o)
     // The seam and the soft bloom of a ripe plum.
     drawArc(Color(0xFF2A0848).copy(alpha = .45f), -80f, 150f, false, Offset(o.x - r * .3f, o.y - r), Size(r * .9f, r * 2f), style = Stroke(s * .018f, cap = StrokeCap.Round))
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), o - Offset(r * .35f, r * .4f), r * .6f), r * .6f, o - Offset(r * .35f, r * .4f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), o - Offset(r * .35f, r * .4f), r * .6f), r * .6f, o - Offset(r * .35f, r * .4f))
     drawLine(Color(0xFF6A4020), o - Offset(0f, r * .9f), o + Offset(r * .15f, -r * 1.35f), s * .035f, StrokeCap.Round)
     fiveLeaf(o + Offset(r * .12f, -r * 1.2f), s * .26f, -20f)
 }
@@ -408,7 +408,7 @@ private fun DrawScope.fiveMelon(c: Offset, s: Float) {
     fun half(r: Float) = Path().apply { moveTo(o.x - r, o.y); arcTo(Rect(o.x - r, o.y - r, o.x + r, o.y + r), 180f, -180f, false); close() }
     drawPath(half(R), Brush.verticalGradient(listOf(Color(0xFF3FAE4A), Color(0xFF1A6A2A)), o.y, o.y + R))
     drawPath(half(R * .9f), Color(0xFFE8FFD8))
-    drawPath(half(R * .84f), Brush.radialGradient(listOf(Color(0xFFFF8A8A), Color(0xFFF2324A), Color(0xFFC0122E)), o, R * .9f))
+    drawPath(half(R * .84f), com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8A8A), Color(0xFFF2324A), Color(0xFFC0122E)), o, R * .9f))
     for (k in 0..4) {
         val a = (PI * (.18 + k * .16)).toFloat(); val d = R * (if (k % 2 == 0) .5f else .62f); val p = Offset(o.x + cos(a) * d, o.y + sin(a) * d)
         rotate(a * 57.3f + 90f, p) { drawOval(Color(0xFF2A0A0A), Offset(p.x - s * .02f, p.y - s * .035f), Size(s * .04f, s * .07f)) }
@@ -503,10 +503,10 @@ private fun fiveStarPath(c: Offset, R: Float, r: Float) = Path().apply {
 
 private fun DrawScope.fiveBonusStar(c: Offset, s: Float) {
     val o = c + Offset(0f, s * .03f)
-    drawCircle(Brush.radialGradient(listOf(FivePink.copy(alpha = .55f), Color.Transparent), o, s * .5f), s * .5f, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(FivePink.copy(alpha = .55f), Color.Transparent), o, s * .5f), s * .5f, o)
     drawPath(fiveStarPath(o + Offset(0f, s * .03f), s * .44f, s * .2f), Color.Black.copy(alpha = .25f))
     drawPath(fiveStarPath(o, s * .44f, s * .2f), Brush.linearGradient(listOf(Color(0xFFFFF2B0), FiveGold, Color(0xFFD9820A)), o - Offset(s * .3f, s * .4f), o + Offset(s * .3f, s * .4f)))
-    drawPath(fiveStarPath(o, s * .33f, s * .15f), Brush.radialGradient(listOf(Color(0xFFFFC6F2), Color(0xFFE23BC0), Color(0xFF7A0D8A)), o - Offset(s * .08f, s * .1f), s * .36f))
+    drawPath(fiveStarPath(o, s * .33f, s * .15f), com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFC6F2), Color(0xFFE23BC0), Color(0xFF7A0D8A)), o - Offset(s * .08f, s * .1f), s * .36f))
     drawPath(fiveStarPath(o, s * .44f, s * .2f), Color(0xFF8A4A00), style = Stroke(s * .016f, join = StrokeJoin.Round))
     fiveSparkle(o - Offset(s * .1f, s * .1f), s * .09f); fiveSparkle(o + Offset(s * .3f, -s * .3f), s * .07f, .8f)
 }

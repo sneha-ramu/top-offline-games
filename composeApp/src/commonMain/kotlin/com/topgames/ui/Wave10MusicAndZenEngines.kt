@@ -132,7 +132,7 @@ fun MusicInstrumentEngine(game: VaultGame, store: TopGamesStore) {
                 Row(
                     Modifier
                         .fillMaxSize()
-                        .background(Brush.radialGradient(listOf(Color(0xFF533018), Color(0xFF281509))))
+                        .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF533018), Color(0xFF281509))))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.Bottom

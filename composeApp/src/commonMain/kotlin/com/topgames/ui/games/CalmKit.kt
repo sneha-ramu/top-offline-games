@@ -177,5 +177,5 @@ internal fun CalmPicker(options: List<String>, selected: Int, modifier: Modifier
 
 /** Light from the upper left on a round thing: a soft highlight spot. */
 internal fun DrawScope.calmShine(c: Offset, r: Float, alpha: Float = .7f) {
-    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.White.copy(alpha = 0f)), c - Offset(r * .35f, r * .4f), r * .55f), r * .55f, c - Offset(r * .35f, r * .4f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = alpha), Color.White.copy(alpha = 0f)), c - Offset(r * .35f, r * .4f), r * .55f), r * .55f, c - Offset(r * .35f, r * .4f))
 }

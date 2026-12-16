@@ -67,7 +67,7 @@ internal fun DrawScope.drawChessMan(kind: Int, white: Boolean, foot: Offset, u: 
 }
 
 private fun DrawScope.bead(c: Offset, r: Float, m: Turned) {
-    drawCircle(Brush.radialGradient(0f to m.at(1f, .8f), .35f to m.at(.80f, 0f), .8f to m.at(.40f, 0f), 1f to m.at(.16f, 0f), center = c - Offset(r * .35f, r * .42f), radius = r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to m.at(1f, .8f), .35f to m.at(.80f, 0f), .8f to m.at(.40f, 0f), 1f to m.at(.16f, 0f), center = c - Offset(r * .35f, r * .42f), radius = r * 1.5f), r, c)
 }
 
 /** Battlements: a hollow with a wall around it, cut four times. [c] is the middle of the top rim of the turned part. */
@@ -116,7 +116,7 @@ private fun DrawScope.drawHorse(o: Offset, u: Float, m: Turned, edge: Color) {
         for (i in 1..7) { val w = u * .018f * i; drawPath(Path().apply { addPath(head, Offset(-u * .010f * i, -u * .006f * i)) }, m.at(.05f, 0f).copy(alpha = .085f), style = Stroke(w)) }
         for (i in 1..5) drawPath(Path().apply { addPath(head, Offset(u * .006f * i, u * .006f * i)) }, m.at(1f, .5f).copy(alpha = .10f), style = Stroke(u * .010f * i))
         // Neck muscle and cheek.
-        fun glow(x: Float, y: Float, r: Float, lit: Boolean, a: Float) { val q = p(x, y); drawCircle(Brush.radialGradient(listOf((if (lit) m.at(1f, .35f) else m.at(.05f, 0f)).copy(alpha = a), Color.Transparent), q, r * u), r * u, q) }
+        fun glow(x: Float, y: Float, r: Float, lit: Boolean, a: Float) { val q = p(x, y); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf((if (lit) m.at(1f, .35f) else m.at(.05f, 0f)).copy(alpha = a), Color.Transparent), q, r * u), r * u, q) }
         glow(-.045f, .385f, .115f, true, .55f); glow(.030f, .130f, .15f, true, .35f); glow(-.045f, .205f, .085f, false, .55f); glow(-.205f, .245f, .07f, true, .45f)
         // Mane: carved locks along the neck.
         val dark = m.at(.04f, 0f); val bright = m.at(.98f, .2f)

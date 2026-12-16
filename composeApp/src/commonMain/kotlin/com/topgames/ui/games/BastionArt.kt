@@ -82,7 +82,7 @@ internal fun DrawScope.drawBastionTower(c: Offset, u: Float, kind: Int, level: I
             bastionStripes(c, u, level) }
         Bastion.FROST -> { val tall = u * .22f; bastionPlinth(c, u, tall, Color(0xFFD6E4F2)); val top = c - Offset(0f, tall)
             // Ice crystals rising from a frosted bowl.
-            val glow = .5f + .5f * wave(t * .6f); drawCircle(Brush.radialGradient(listOf(Color(0xFFBFF4FF).copy(alpha = .55f * glow + .2f), Color.Transparent), top - Offset(0f, u * .35f), u * .55f), u * .55f, top - Offset(0f, u * .35f))
+            val glow = .5f + .5f * wave(t * .6f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFBFF4FF).copy(alpha = .55f * glow + .2f), Color.Transparent), top - Offset(0f, u * .35f), u * .55f), u * .55f, top - Offset(0f, u * .35f))
             val ice = Color(0xFF8FD8F5); for ((x, h, wdt) in listOf(Triple(-.20f, .42f, .13f), Triple(.20f, .38f, .12f), Triple(0f, .62f + level * .08f, .17f))) { val b = top + Offset(x * u, u * .02f); val tip = b - Offset(x * u * .25f, h * u)
                 poly(Brush.horizontalGradient(listOf(Color(0xFFF2FDFF), ice, ice.dim(.25f)), b.x - wdt * u, b.x + wdt * u), b - Offset(wdt * u, 0f), b - Offset(wdt * u * .8f, h * u * .7f), tip, b + Offset(wdt * u * .8f, -h * u * .7f), b + Offset(wdt * u, 0f))
                 drawLine(Color.White, b - Offset(wdt * u * .4f, h * u * .1f), tip + Offset(-wdt * u * .1f, h * u * .2f), u * .02f, StrokeCap.Round, alpha = .7f) }
@@ -95,7 +95,7 @@ internal fun DrawScope.drawBastionTower(c: Offset, u: Float, kind: Int, level: I
             val cu = Color(0xFFD98A4A); val mast = u * (.48f + level * .06f); drawRect(Brush.horizontalGradient(listOf(cu.warm(.4f), cu, cu.dim(.35f)), top.x - u * .08f, top.x + u * .08f), Offset(top.x - u * .08f, top.y - mast), Size(u * .16f, mast))
             for (k in 0..(2 + level)) { val y = top.y - u * .06f - k * (mast - u * .1f) / (2f + level); drawOval(Brush.horizontalGradient(listOf(Color(0xFFFFD08A), cu.dim(.2f)), top.x - u * .17f, top.x + u * .17f), Offset(top.x - u * .17f, y - u * .035f), Size(u * .34f, u * .07f)) }
             val orb = top - Offset(0f, mast + u * .1f); val pulse = .6f + .4f * wave(t * 1.7f) + kick * .6f
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF7B0).copy(alpha = .7f * pulse), Color(0xFF9AE4FF).copy(alpha = .25f * pulse), Color.Transparent), orb, u * .45f), u * .45f, orb)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF7B0).copy(alpha = .7f * pulse), Color(0xFF9AE4FF).copy(alpha = .25f * pulse), Color.Transparent), orb, u * .45f), u * .45f, orb)
             ball(orb, u * .13f, Color(0xFF7FD6FF)); drawCircle(Color.White, u * .05f, orb - Offset(u * .04f, u * .04f), .8f)
             for (k in 0..2) { val a = t * 5f + k * 2.1f; val q = orb + Offset(cos(a) * u * .2f, sin(a) * u * .2f); drawLine(Color(0xFFE9FBFF), orb, q, u * .015f, alpha = .4f + .5f * kick) }
             bastionStripes(c, u, level) }
@@ -152,7 +152,7 @@ internal fun DrawScope.drawBastionFoe(f: Offset, g: Float, kind: Int, step: Floa
             Bastion.SLIME, Bastion.BLOB -> { val small = kind == Bastion.BLOB; val k = if (small) .62f else 1f; val hop = abs(sin(step * PI.toFloat() * 2f)); val sq = 1f + .12f * (1f - hop); val col = if (small) Color(0xFF6FE0C0) else Color(0xFF4FC7A8)
                 shade(f, g * .28f * k, g * .08f * k); val c = f - Offset(0f, g * (.20f * k + .10f * hop * k))
                 val rx = g * .30f * k * sq; val ry = g * .24f * k / sq; val bp = Path().apply { moveTo(c.x - rx, c.y + ry * .8f); cubicTo(c.x - rx * 1.1f, c.y - ry * .4f, c.x - rx * .5f, c.y - ry * 1.3f, c.x, c.y - ry * 1.25f); cubicTo(c.x + rx * .5f, c.y - ry * 1.3f, c.x + rx * 1.1f, c.y - ry * .4f, c.x + rx, c.y + ry * .8f); quadraticTo(c.x, c.y + ry * 1.05f, c.x - rx, c.y + ry * .8f); close() }
-                drawPath(bp, Brush.radialGradient(listOf(col.warm(.5f), col, col.dim(.35f)), c - Offset(rx * .4f, ry * .6f), rx * 1.6f), alpha = .93f)
+                drawPath(bp, com.topgames.ui.SafeBrush.radialGradient(listOf(col.warm(.5f), col, col.dim(.35f)), c - Offset(rx * .4f, ry * .6f), rx * 1.6f), alpha = .93f)
                 drawOval(Color.White.copy(alpha = .55f), c - Offset(rx * .55f, ry * .95f), Size(rx * .45f, ry * .35f)); bastionEyes(c + Offset(g * .02f * k, -ry * .2f), g * .13f * k, .4f); drawArc(BastionInk, 20f, 140f, false, c + Offset(-g * .05f * k, ry * .15f), Size(g * .12f * k, g * .07f * k), style = Stroke(g * .022f * k, cap = StrokeCap.Round)) }
             else -> { shade(f, g * .36f, g * .10f); val skin = Color(0xFF9AA86A); val hip = f - Offset(0f, g * .26f + bob)
                 for (m in intArrayOf(-1, 1)) { val foot = f + Offset(m * g * .14f + m * w * g * .05f, -maxOf(0f, m * w) * g * .06f); stick(hip + Offset(m * g * .11f, 0f), foot - Offset(0f, g * .04f), g * .15f, skin.dim(.3f)); drawOval(skin.dim(.45f), foot - Offset(g * .10f, g * .06f), Size(g * .21f, g * .10f)) }

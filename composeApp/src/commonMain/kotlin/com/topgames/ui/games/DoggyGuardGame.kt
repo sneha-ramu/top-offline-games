@@ -146,7 +146,7 @@ private fun DrawScope.drawDoggyGarden(dark: Boolean, u: Float, oy: Float, t: Flo
     val w = size.width; val h = size.height
     drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF2A2660), Color(0xFF5A3F7E), Color(0xFF7E5A80)) else listOf(Color(0xFF8ED2F5), Color(0xFFC8ECFA), Color(0xFFFFF4DA))))
     if (dark) { for (i in 0 until 30) drawCircle(Color.White, u * (.03f + .04f * scatter(i, 3)), Offset(scatter(i, 4) * w, scatter(i, 5) * h * .5f), alpha = .3f + .4f * scatter(i, 6)); drawCircle(Color(0xFFFFF2C8), u * .8f, Offset(w * .8f, oy + u * 1.6f)) }
-    else { drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFE07A).copy(alpha = 0f)), Offset(w * .15f, oy + u * 1.4f), u * 2.4f), u * 2.4f, Offset(w * .15f, oy + u * 1.4f)); drawCircle(Color(0xFFFFF0A8), u * .8f, Offset(w * .15f, oy + u * 1.4f)) }
+    else { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFE07A).copy(alpha = 0f)), Offset(w * .15f, oy + u * 1.4f), u * 2.4f), u * 2.4f, Offset(w * .15f, oy + u * 1.4f)); drawCircle(Color(0xFFFFF0A8), u * .8f, Offset(w * .15f, oy + u * 1.4f)) }
     for (i in 0 until 3) drawPuffCloud(Offset(((scatter(i, 7) * w + t * u * .15f * (i + 1)) % (w + u * 4)) - u * 2, oy + u * (2.2f + i * 1.3f)), u * (.6f + .2f * i), if (dark) Color(0xFF8A7AB8).copy(alpha = .35f) else Color.White.copy(alpha = .85f))
     // A hedge and a fence far behind the grass.
     val g = oy + Doggy.GROUND * u
@@ -211,7 +211,7 @@ internal fun DrawScope.drawDoggyPup(c: Offset, r: Float, mood: Int, t: Float, da
     // Head.
     val h = c + Offset(0f, -r * .35f + bob); val hr = r * .62f
     for (s in listOf(-1f, 1f)) { p.rewind(); p.moveTo(h.x + s * hr * .45f, h.y - hr * .7f); p.lineTo(h.x + s * hr * 1.0f, h.y - hr * 1.25f + (if (mood == 1) hr * .5f else 0f)); p.lineTo(h.x + s * hr * .95f, h.y - hr * .25f); p.close(); drawPath(p, deep); }
-    drawCircle(Brush.radialGradient(listOf(lerp(fur, Color.White, .2f), fur, deep), h - Offset(hr * .3f, hr * .35f), hr * 1.5f), hr, h)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(fur, Color.White, .2f), fur, deep), h - Offset(hr * .3f, hr * .35f), hr * 1.5f), hr, h)
     drawOval(cream, Offset(h.x - hr * .55f, h.y - hr * .05f), Size(hr * 1.1f, hr * .9f))
     // Face.
     val ey = h.y - hr * .12f

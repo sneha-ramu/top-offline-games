@@ -807,8 +807,8 @@ fun CheckersBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                                     Modifier
                                                         .fillMaxSize()
                                                         .background(
-                                                            if (isIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1E8D6), Color(0xFFBCA88A)))
-                                                            else Brush.radialGradient(listOf(Color(0xFFF87171), Color(0xFFB91C1C), Color(0xFF5A0F1B)))
+                                                            if (isIvory) com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1E8D6), Color(0xFFBCA88A)))
+                                                            else com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF87171), Color(0xFFB91C1C), Color(0xFF5A0F1B)))
                                                         )
                                                         .padding(3.5.dp)
                                                         .border(1.2.dp, if (isIvory) Color(0x44475569) else Color(0x55FFFFFF), CircleShape)
@@ -1001,7 +1001,7 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                     modifier = Modifier
                                         .weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(5.dp))
-                                        .background(Brush.radialGradient(listOf(Color(0xFF0E6E4E), Color(0xFF074934))))
+                                        .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF0E6E4E), Color(0xFF074934))))
                                         .clickable(enabled = isValid) {
                                             val token = if (playerTurn) 1 else 2
                                             lastMoveOrigin = r to c
@@ -1048,8 +1048,8 @@ fun ReversiBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                                 Modifier
                                                     .fillMaxSize()
                                                     .background(
-                                                        if (showIvory) Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD), Color(0xFFC2B79E)))
-                                                        else Brush.radialGradient(listOf(Color(0xFF475569), Color(0xFF131A26), Color(0xFF05070C)))
+                                                        if (showIvory) com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF3ECDD), Color(0xFFC2B79E)))
+                                                        else com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF475569), Color(0xFF131A26), Color(0xFF05070C)))
                                                     )
                                                     .padding(3.dp)
                                                     .border(0.9.dp, Color.White.copy(alpha = if (showIvory) 0.55f else 0.22f), CircleShape)
@@ -1316,7 +1316,7 @@ fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                             .fillMaxWidth()
                                             .aspectRatio(1f)
                                             .clip(CircleShape)
-                                            .background(Brush.radialGradient(listOf(Color(0xFF060913), Color(0xFF0E162B))))
+                                            .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF060913), Color(0xFF0E162B))))
                                             .border(
                                                 if (isWinning) 2.6.dp else 1.4.dp,
                                                 if (isWinning) Color(0xFFFDE047) else Color(0xFF3B82F6).copy(alpha = 0.45f),
@@ -1332,9 +1332,9 @@ fun FourInRowBotGame(state: TopGamesUiState, store: TopGamesStore) {
                                                     .clip(CircleShape)
                                                     .background(
                                                         if (cell == 1) {
-                                                            Brush.radialGradient(listOf(Color(0xFFFEF9C3), VaultPalette.Gold, Color(0xFFB45309)))
+                                                            com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFEF9C3), VaultPalette.Gold, Color(0xFFB45309)))
                                                         } else {
-                                                            Brush.radialGradient(listOf(Color(0xFFFECACA), Color(0xFFEF4444), Color(0xFF991B1B)))
+                                                            com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFECACA), Color(0xFFEF4444), Color(0xFF991B1B)))
                                                         }
                                                     )
                                                     .border(
@@ -2005,7 +2005,7 @@ fun LudoRaceGame(state: TopGamesUiState, store: TopGamesStore) {
                 Row(
                     modifier = Modifier
                         .background(
-                            Brush.radialGradient(
+                            com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(
                                     if (turnReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
                                     Color(0xFF07251A)
@@ -2445,7 +2445,7 @@ fun SnakesLaddersGame(state: TopGamesUiState, store: TopGamesStore) {
                 Row(
                     modifier = Modifier
                         .background(
-                            Brush.radialGradient(
+                            com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(
                                     if (snakesReadyToRoll) Color(0xFF17724F) else Color(0xFF104B35),
                                     Color(0xFF07251A)

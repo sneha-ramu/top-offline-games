@@ -54,11 +54,11 @@ internal fun DrawScope.drawHillSky(land: Int, dark: Boolean, at: Float, m: Float
     if (dark || moon) for (i in 0 until 46) { val b = scatter(i, 5); drawCircle(Color.White, u * (.0014f + .0024f * b), Offset(w * scatter(i, 1), horizon * .9f * scatter(i, 2)), alpha = .35f + .5f * abs(sin(time * (.6f + b) + i))) }
     val orb = Offset(w * .76f, horizon * .26f)
     if (moon) { // Home, far away.
-        val r = u * .105f; drawCircle(Brush.radialGradient(listOf(c(0x6FC6FF).copy(alpha = .40f), Color.Transparent), orb, r * 2f), r * 2f, orb)
-        drawCircle(Brush.radialGradient(listOf(c(0x8FDBFF), c(0x2F7FD0), c(0x14357C)), orb - Offset(r * .4f, r * .4f), r * 1.8f), r, orb)
+        val r = u * .105f; drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(c(0x6FC6FF).copy(alpha = .40f), Color.Transparent), orb, r * 2f), r * 2f, orb)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(c(0x8FDBFF), c(0x2F7FD0), c(0x14357C)), orb - Offset(r * .4f, r * .4f), r * 1.8f), r, orb)
         path.rewind(); path.addOval(Rect(orb, r)); clipPath(path) { for ((x, y, q) in listOf(Triple(-.4f, -.35f, .42f), Triple(-.1f, .05f, .30f), Triple(.45f, .45f, .40f), Triple(.35f, -.55f, .22f))) drawOval(c(0x63B86A), orb + Offset((x - q) * r, (y - q * .6f) * r), Size(q * 2 * r, q * 1.3f * r)); drawOval(Color.White.copy(alpha = .75f), orb + Offset(-r, -r * .18f), Size(r * 1.3f, r * .16f)); drawCircle(Color.Black.copy(alpha = .28f), r * 1.1f, orb + Offset(r * .75f, r * .6f)) }
     } else {
-        drawCircle(Brush.radialGradient(listOf(k.orb.copy(alpha = if (dark) .35f else .75f), Color.Transparent), orb, u * .34f), u * .34f, orb); drawCircle(k.orb, u * .062f, orb)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(k.orb.copy(alpha = if (dark) .35f else .75f), Color.Transparent), orb, u * .34f), u * .34f, orb); drawCircle(k.orb, u * .062f, orb)
         if (dark) drawCircle(k.sky[0].copy(alpha = .9f), u * .054f, orb + Offset(u * .026f, -u * .014f))
         for (i in 0..4) { val span = w * 1.5f; val x = ((scatter(i, 7) * span - at * m * .02f - time * u * .006f).mod(span)) - w * .25f; drawPuffCloud(Offset(x, horizon * (.10f + .42f * scatter(i, 8))), u * (.045f + .035f * scatter(i, 9)), k.cloud.copy(alpha = (if (dark) .22f else .80f) * (.6f + .4f * scatter(i, 10)))) }
     }
@@ -94,7 +94,7 @@ internal fun DrawScope.drawHillThing(land: Int, k: HillInk, i: Int, p: Offset, m
     fun shade(w: Float) = drawOval(Color.Black.copy(alpha = .13f), p + Offset(-w / 2, -w * .07f), Size(w, w * .16f))
     fun tree(leaf: Color, round: Boolean) = rotate(sway, p) {
         val trunk = c(0x7A4B2C); drawRoundRect(Brush.horizontalGradient(listOf(lerp(trunk, Color.White, .18f), trunk, lerp(trunk, Color.Black, .3f)), p.x - s * .16f, p.x + s * .16f), p + Offset(-s * .13f, -s * 1.5f), Size(s * .26f, s * 1.55f), CornerRadius(s * .08f))
-        for ((x, y, r) in if (round) RoundCrown else TallCrown) { val q = p + Offset(x * s, y * s); drawCircle(Brush.radialGradient(listOf(lerp(leaf, Color.White, .30f), leaf, lerp(leaf, Color.Black, .26f)), q - Offset(r * s * .4f, r * s * .5f), r * s * 1.6f), r * s, q) }
+        for ((x, y, r) in if (round) RoundCrown else TallCrown) { val q = p + Offset(x * s, y * s); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(leaf, Color.White, .30f), leaf, lerp(leaf, Color.Black, .26f)), q - Offset(r * s * .4f, r * s * .5f), r * s * 1.6f), r * s, q) }
     }
     fun pine(snow: Boolean) = rotate(sway * .5f, p) {
         drawRect(c(0x5D3F30), p + Offset(-s * .10f, -s * .5f), Size(s * .20f, s * .5f))
@@ -104,7 +104,7 @@ internal fun DrawScope.drawHillThing(land: Int, k: HillInk, i: Int, p: Offset, m
     }
     when (land) {
         0 -> when { v < .30f -> { shade(s * 1.8f); tree(k.leaf, true) }; v < .48f -> { shade(s * 1.4f); tree(lerp(k.leaf, c(0x9ED94A), .4f), false) }
-            v < .66f -> { for ((x, r) in listOf(-.42f to .34f, .38f to .30f, 0f to .44f)) { val q = p + Offset(x * s, -r * s * .7f); drawCircle(Brush.radialGradient(listOf(lerp(k.leaf, Color.White, .28f), lerp(k.leaf, Color.Black, .16f)), q - Offset(s * .12f, s * .16f), r * s * 1.5f), r * s, q) } ; if (v > .56f) for (j in 0..4) drawCircle(c(0xFF6B81), s * .055f, p + Offset((j - 2) * s * .17f, -s * (.30f + .22f * scatter(i * 5 + j, 3)))) }
+            v < .66f -> { for ((x, r) in listOf(-.42f to .34f, .38f to .30f, 0f to .44f)) { val q = p + Offset(x * s, -r * s * .7f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(k.leaf, Color.White, .28f), lerp(k.leaf, Color.Black, .16f)), q - Offset(s * .12f, s * .16f), r * s * 1.5f), r * s, q) } ; if (v > .56f) for (j in 0..4) drawCircle(c(0xFF6B81), s * .055f, p + Offset((j - 2) * s * .17f, -s * (.30f + .22f * scatter(i * 5 + j, 3)))) }
             else -> for (j in 0..2) { val q = p + Offset((j - 1) * s * .30f, 0f); val top = q + Offset(sway * s * .012f, -s * (.34f + .12f * scatter(i + j, 4))); drawLine(k.turfDark, q, top, s * .04f, StrokeCap.Round); val col = listOf(c(0xFFD84D), c(0xFF7DA0), Color.White, c(0xB488F0))[(scatter(i + j, 5) * 4).toInt().coerceIn(0, 3)]; for (a in 0..4) drawCircle(col, s * .065f, top + Offset(cos(a * 1.2566f) * s * .075f, sin(a * 1.2566f) * s * .075f)); drawCircle(c(0xFFB020), s * .05f, top) } }
         1 -> when { v < .45f -> { shade(s * 1.3f); val g = Brush.horizontalGradient(listOf(lerp(k.leaf, Color.White, .30f), k.leaf, lerp(k.leaf, Color.Black, .28f)), p.x - s * .22f, p.x + s * .22f)
                 fun arm(q: Float, y: Float, up: Float) { path.rewind(); path.moveTo(p.x, p.y - s * y); path.lineTo(p.x + q * s * .48f, p.y - s * y); path.lineTo(p.x + q * s * .48f, p.y - s * (y + up)); drawPath(path, k.leaf, style = Stroke(s * .24f, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(path, lerp(k.leaf, Color.White, .2f), style = Stroke(s * .07f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
@@ -115,7 +115,7 @@ internal fun DrawScope.drawHillThing(land: Int, k: HillInk, i: Int, p: Offset, m
             v < .70f -> { for (j in intArrayOf(-2, 2, -1, 1, 0)) drawOval(Brush.verticalGradient(listOf(c(0xFFB04A), c(0xDB6A1E)), p.y - s * .44f, p.y), p + Offset(j * s * .11f - s * .16f, -s * .44f), Size(s * .32f, s * .46f)); drawLine(c(0x5E7A32), p + Offset(0f, -s * .42f), p + Offset(s * .05f, -s * .56f), s * .07f, StrokeCap.Round) }
             else -> for (j in -2..2) drawLine(lerp(k.turf, c(0xC98A35), .5f), p, p + Offset(j * s * .12f + sway * .012f * s, -s * (.40f - abs(j) * .05f)), s * .035f, StrokeCap.Round) }
         3 -> when { v < .52f -> { shade(s * 1.5f); pine(true) }
-            v < .64f -> { val y = p.y; for ((r, up) in listOf(.34f to .26f, .25f to .70f, .18f to 1.04f)) drawCircle(Brush.radialGradient(listOf(Color.White, c(0xC4DDF2)), Offset(p.x - r * s * .3f, y - up * s - r * s * .3f), r * s * 1.7f), r * s, Offset(p.x, y - up * s)); for (q in intArrayOf(-1, 1)) drawCircle(c(0x2A3350), s * .026f, Offset(p.x + q * s * .065f, y - s * 1.08f)); path.rewind(); path.moveTo(p.x, y - s * 1.03f); path.lineTo(p.x - s * .20f, y - s * .99f); path.lineTo(p.x, y - s * .97f); path.close(); drawPath(path, c(0xF5862E)); drawLine(c(0xE04358), Offset(p.x - s * .16f, y - s * .89f), Offset(p.x + s * .16f, y - s * .89f), s * .085f, StrokeCap.Round); drawLine(c(0xE04358), Offset(p.x + s * .12f, y - s * .89f), Offset(p.x + s * .19f, y - s * .66f), s * .07f, StrokeCap.Round) }
+            v < .64f -> { val y = p.y; for ((r, up) in listOf(.34f to .26f, .25f to .70f, .18f to 1.04f)) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, c(0xC4DDF2)), Offset(p.x - r * s * .3f, y - up * s - r * s * .3f), r * s * 1.7f), r * s, Offset(p.x, y - up * s)); for (q in intArrayOf(-1, 1)) drawCircle(c(0x2A3350), s * .026f, Offset(p.x + q * s * .065f, y - s * 1.08f)); path.rewind(); path.moveTo(p.x, y - s * 1.03f); path.lineTo(p.x - s * .20f, y - s * .99f); path.lineTo(p.x, y - s * .97f); path.close(); drawPath(path, c(0xF5862E)); drawLine(c(0xE04358), Offset(p.x - s * .16f, y - s * .89f), Offset(p.x + s * .16f, y - s * .89f), s * .085f, StrokeCap.Round); drawLine(c(0xE04358), Offset(p.x + s * .12f, y - s * .89f), Offset(p.x + s * .19f, y - s * .66f), s * .07f, StrokeCap.Round) }
             else -> stone(p, s * .6f, c(0xA9BDD2), i, path, snow = true) }
         else -> when { v < .55f -> stone(p, s * (.4f + .5f * v), k.turfDark, i, path); v < .72f -> { drawOval(lerp(k.turfDark, Color.Black, .22f), p + Offset(-s * .7f, -s * .10f), Size(s * 1.4f, s * .26f)); drawOval(k.turf, p + Offset(-s * .7f, -s * .13f), Size(s * 1.4f, s * .26f), style = Stroke(s * .05f)) }
             v < .80f -> { drawLine(c(0xE8E8F4), p, p + Offset(0f, -s * 1.5f), s * .05f, StrokeCap.Round); path.rewind(); path.moveTo(p.x, p.y - s * 1.5f); path.lineTo(p.x + s * .8f, p.y - s * 1.42f); path.lineTo(p.x + s * .8f, p.y - s * .98f); path.lineTo(p.x, p.y - s * 1.02f); path.close(); drawPath(path, Brush.horizontalGradient(listOf(c(0xFF8A5C), c(0xFFC24F)), p.x, p.x + s * .8f)); drawCircle(Color.White, s * .10f, p + Offset(s * .4f, -s * 1.23f)) }
@@ -202,7 +202,7 @@ internal fun DrawScope.drawHillCar(kind: Int, at: Offset, m: Float, angle: Float
     }
     val lx = listOf(1.20f, 1.18f, 1.36f, 1.24f, 1.20f)[kind]; val ly = listOf(-.20f, -.30f, -.02f, -.32f, -.24f)[kind]
     if (pose.night) { path.rewind(); path.moveTo(lx, ly - .04f); path.lineTo(lx + 4.6f, ly - .55f); path.lineTo(lx + 4.6f, ly + 1.25f); path.lineTo(lx, ly + .08f); path.close(); drawPath(path, Brush.horizontalGradient(listOf(c(0xFFF3B8).copy(alpha = .42f), Color.Transparent), lx, lx + 4.4f)) }
-    drawCircle(Brush.radialGradient(listOf(Color.White, c(0xFFE890), c(0xE8B33C)), Offset(lx - .03f, ly - .03f), .13f), .105f, Offset(lx, ly)); drawCircle(c(0x8A93A2), .105f, Offset(lx, ly), style = Stroke(.03f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, c(0xFFE890), c(0xE8B33C)), Offset(lx - .03f, ly - .03f), .13f), .105f, Offset(lx, ly)); drawCircle(c(0x8A93A2), .105f, Offset(lx, ly), style = Stroke(.03f))
     drawRoundRect(c(0xFF4B4B), Offset(-1.27f, ly.coerceIn(-.3f, -.05f)), Size(.07f, .14f), CornerRadius(.03f))
     // ---- Wheels.
     wheel(Offset(-s.back, s.hang + pose.backY), s.wheelBack, pose.backTurn - angle, angle, kind); wheel(Offset(s.front, s.hang + pose.frontY), s.wheelFront, pose.frontTurn - angle, angle, kind)
@@ -231,8 +231,8 @@ private fun DrawScope.drawHillDriver(x: Float, y: Float, kind: Int, p: CarPose, 
     val o = Offset(x, y); val r = .27f; val lid = listOf(c(0x2F7DEB), c(0xFFC23D), c(0xFFFFFF), c(0xFF6F91), c(0xFFFFFF))[kind]; val scarf = listOf(c(0xFFC23D), c(0xE0483C), c(0xF04E5C), c(0x44C5B0), c(0xF0A63A))[kind]
     val wind = .35f + (p.push * .5f).coerceIn(0f, 1f)
     for (j in 0..1) { path.rewind(); path.moveTo(x - .08f, y + .24f); val w = sin(p.time * (9f + 3 * j) + j) * .07f; val w2 = sin(p.time * (9f + 3 * j) - 1.2f + j) * .12f; path.quadraticTo(x - .26f * wind - .12f, y + .22f + w + j * .06f, x - .62f * wind - .16f, y + .24f + w2 + j * .10f - .10f * wind); drawPath(path, lerp(scarf, Color.Black, j * .18f), style = Stroke(.11f, cap = StrokeCap.Round)) }
-    if (kind != 4) drawCircle(Brush.radialGradient(listOf(c(0xFFE7CC), c(0xF6BF95), c(0xDB9468)), o + Offset(-.02f, -.06f), r * 1.5f), r, o)
-    else { drawCircle(Brush.radialGradient(listOf(c(0xFFE7CC), c(0xF6BF95)), o, r), r * .92f, o) }
+    if (kind != 4) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(c(0xFFE7CC), c(0xF6BF95), c(0xDB9468)), o + Offset(-.02f, -.06f), r * 1.5f), r, o)
+    else { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(c(0xFFE7CC), c(0xF6BF95)), o, r), r * .92f, o) }
     drawLine(scarf, Offset(x - .12f, y + .25f), Offset(x + .12f, y + .25f), .11f, StrokeCap.Round)
     // Face looks ahead.
     val ink = c(0x35223A)
@@ -245,10 +245,10 @@ private fun DrawScope.drawHillDriver(x: Float, y: Float, kind: Int, p: CarPose, 
         3 -> drawLine(ink, Offset(x + .07f, y + .115f), Offset(x + .17f, y + .105f), .026f, StrokeCap.Round)
         else -> { path.rewind(); path.moveTo(x + .05f, y + .08f); path.quadraticTo(x + .12f, y + .17f, x + .19f, y + .075f); drawPath(path, ink, style = Stroke(.026f, cap = StrokeCap.Round)) }
     }
-    if (kind == 4) { drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .12f), c(0x9ADCF6).copy(alpha = .42f)), o, r * 1.35f), r * 1.32f, o); drawCircle(Color.White, r * 1.32f, o, style = Stroke(.045f)); drawArc(Color.White.copy(alpha = .8f), 195f, 60f, false, o - Offset(r * 1.1f, r * 1.1f), Size(r * 2.2f, r * 2.2f), style = Stroke(.05f, cap = StrokeCap.Round)) }
+    if (kind == 4) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .12f), c(0x9ADCF6).copy(alpha = .42f)), o, r * 1.35f), r * 1.32f, o); drawCircle(Color.White, r * 1.32f, o, style = Stroke(.045f)); drawArc(Color.White.copy(alpha = .8f), 195f, 60f, false, o - Offset(r * 1.1f, r * 1.1f), Size(r * 2.2f, r * 2.2f), style = Stroke(.05f, cap = StrokeCap.Round)) }
     else {
         path.rewind(); path.moveTo(x + r * .98f, y - r * .30f); path.cubicTo(x + r * .80f, y - r * 1.45f, x - r * 1.22f, y - r * 1.45f, x - r * 1.10f, y + r * .10f); path.quadraticTo(x - r * 1.0f, y + r * .75f, x - r * .55f, y + r * .70f); path.quadraticTo(x - r * .62f, y - r * .10f, x - r * .05f, y - r * .32f); path.close()
-        drawPath(path, Brush.radialGradient(listOf(lerp(lid, Color.White, .55f), lid, lerp(lid, Color.Black, .28f)), Offset(x - .12f, y - .24f), .46f)); drawLine(lerp(lid, Color.Black, .35f), Offset(x - r * .05f, y - r * .34f), Offset(x + r * 1.08f, y - r * .30f), .05f, StrokeCap.Round)
+        drawPath(path, com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(lid, Color.White, .55f), lid, lerp(lid, Color.Black, .28f)), Offset(x - .12f, y - .24f), .46f)); drawLine(lerp(lid, Color.Black, .35f), Offset(x - r * .05f, y - r * .34f), Offset(x + r * 1.08f, y - r * .30f), .05f, StrokeCap.Round)
         path.rewind(); path.moveTo(x + .02f, y - r * 1.18f); path.quadraticTo(x - r * .5f, y - r * 1.1f, x - r * .92f, y - r * .40f); drawPath(path, if (kind == 2) c(0xF04E5C) else Color.White.copy(alpha = .85f), style = Stroke(.06f, cap = StrokeCap.Round))
     }
 }
@@ -264,7 +264,7 @@ internal fun DrawScope.drawHillCoin(o: Offset, r: Float, turn: Float) {
 }
 internal fun DrawScope.drawHillGem(o: Offset, r: Float, path: Path) {
     fun p(vararg v: Float, col: Color) { path.rewind(); path.moveTo(o.x + v[0] * r, o.y + v[1] * r); for (i in 2 until v.size step 2) path.lineTo(o.x + v[i] * r, o.y + v[i + 1] * r); path.close(); drawPath(path, col) }
-    drawCircle(Brush.radialGradient(listOf(c(0x7CF1FF).copy(alpha = .5f), Color.Transparent), o, r * 2f), r * 2f, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(c(0x7CF1FF).copy(alpha = .5f), Color.Transparent), o, r * 2f), r * 2f, o)
     p(-.62f, -.72f, .62f, -.72f, 1.05f, -.18f, 0f, 1.1f, -1.05f, -.18f, col = c(0x1FA7D8)); p(-.62f, -.72f, -.35f, -.18f, -1.05f, -.18f, col = c(0x8EEBFF)); p(-.62f, -.72f, .62f, -.72f, .35f, -.18f, -.35f, -.18f, col = c(0xC8F8FF)); p(.62f, -.72f, 1.05f, -.18f, .35f, -.18f, col = c(0x45C6EC)); p(-1.05f, -.18f, -.35f, -.18f, 0f, 1.1f, col = c(0x4FD0F2)); p(-.35f, -.18f, .35f, -.18f, 0f, 1.1f, col = c(0x2EB7E4)); p(.35f, -.18f, 1.05f, -.18f, 0f, 1.1f, col = c(0x1583B8))
 }
 /** [o] is the foot of the can, [s] its height. */

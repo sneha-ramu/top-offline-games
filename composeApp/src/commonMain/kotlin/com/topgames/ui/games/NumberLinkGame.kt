@@ -58,10 +58,10 @@ internal fun linkWord(power: Int): String = when { power < 14 -> "${1 shl power}
 
 /** A glass marble with its number. From 1024 on it carries a golden ring. */
 internal fun DrawScope.drawLinkBead(c: Offset, r: Float, power: Int, ink: TextMeasurer, shadow: Boolean = true) {
-    val body = linkInk(power); if (shadow) drawOval(Brush.radialGradient(listOf(Color(0x88200C04), Color.Transparent), c + Offset(r * .10f, r * .82f), r * 1.02f), c + Offset(-r * .92f, r * .46f), Size(r * 2.04f, r * .74f))
-    drawCircle(lerp(body, Color.Black, .42f), r, c); drawCircle(Brush.radialGradient(0f to lerp(body, Color.White, .52f), .42f to lerp(body, Color.White, .08f), .80f to lerp(body, Color.Black, .12f), 1f to lerp(body, Color.Black, .34f), center = c + Offset(-r * .34f, -r * .42f), radius = r * 1.62f), r * .965f, c)
+    val body = linkInk(power); if (shadow) drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x88200C04), Color.Transparent), c + Offset(r * .10f, r * .82f), r * 1.02f), c + Offset(-r * .92f, r * .46f), Size(r * 2.04f, r * .74f))
+    drawCircle(lerp(body, Color.Black, .42f), r, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to lerp(body, Color.White, .52f), .42f to lerp(body, Color.White, .08f), .80f to lerp(body, Color.Black, .12f), 1f to lerp(body, Color.Black, .34f), center = c + Offset(-r * .34f, -r * .42f), radius = r * 1.62f), r * .965f, c)
     // Light gathers at the far side, as it does in glass.
-    drawCircle(Brush.radialGradient(listOf(lerp(body, Color.White, .62f).copy(alpha = .70f), Color.Transparent), c + Offset(r * .34f, r * .58f), r * .62f), r * .60f, c + Offset(r * .24f, r * .36f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(body, Color.White, .62f).copy(alpha = .70f), Color.Transparent), c + Offset(r * .34f, r * .58f), r * .62f), r * .60f, c + Offset(r * .24f, r * .36f))
     if (power >= 10) { drawCircle(Color(0xFF8A5206), r * .90f, c, style = Stroke(r * .13f)); drawCircle(Brush.linearGradient(listOf(Color(0xFFFFF6C4), Color(0xFFF3BB34), Color(0xFFB97A10)), c - Offset(r, r), c + Offset(r, r)), r * .90f, c, style = Stroke(r * .09f)) }
     val t = linkWord(power); val px = r * when (t.length) { 1 -> 1.12f; 2 -> 1.0f; 3 -> .80f; else -> .62f }
     matchText(ink, t, c + Offset(0f, r * .06f), px, lerp(body, Color.Black, .55f), .85f); matchText(ink, t, c + Offset(0f, r * .02f), px, Color.White)
@@ -76,9 +76,9 @@ private class LinkLayout(size: Size, val cols: Int, val rows: Int) {
     fun hit(p: Offset, reach: Float = .44f): Int? { val q = (p - at) / u - Offset(.23f, .23f); val x = kotlin.math.floor(q.x).toInt(); val y = kotlin.math.floor(q.y).toInt(); if (x !in 0 until cols || y !in 0 until rows) return null; val i = y * cols + x; return if ((p - cell(i)).getDistance() <= u * reach) i else null }
 }
 private fun DrawScope.drawLinkTray(l: LinkLayout) {
-    drawOval(Brush.radialGradient(listOf(Color(0x55101408), Color.Transparent), l.at + Offset(l.box.width / 2, l.box.height), l.box.width * .56f), l.at + Offset(-l.u * .1f, l.box.height - l.u * .2f), Size(l.box.width + l.u * .2f, l.u * .6f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x55101408), Color.Transparent), l.at + Offset(l.box.width / 2, l.box.height), l.box.width * .56f), l.at + Offset(-l.u * .1f, l.box.height - l.u * .2f), Size(l.box.width + l.u * .2f, l.u * .6f))
     drawWood(l.at, l.box, l.u * .34f, MatchWood.Maple, 9, upright = true, foot = l.u * .12f); drawRoundRect(MatchWood.Maple.deep.copy(alpha = .35f), l.at + Offset(l.u * .12f, l.u * .12f), Size(l.box.width - l.u * .24f, l.box.height - l.u * .24f), CornerRadius(l.u * .26f), style = Stroke(l.u * .025f))
-    for (i in 0 until l.cols * l.rows) { val c = l.cell(i); drawCircle(Color.White.copy(alpha = .55f), l.u * .40f, c + Offset(0f, l.u * .025f)); drawCircle(Color(0xFF8E5C30), l.u * .40f, c); drawCircle(Brush.radialGradient(listOf(Color(0xFFC58D55), Color(0xFF7D4C26)), c + Offset(l.u * .06f, l.u * .16f), l.u * .46f), l.u * .39f, c + Offset(0f, l.u * .012f)) }
+    for (i in 0 until l.cols * l.rows) { val c = l.cell(i); drawCircle(Color.White.copy(alpha = .55f), l.u * .40f, c + Offset(0f, l.u * .025f)); drawCircle(Color(0xFF8E5C30), l.u * .40f, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFC58D55), Color(0xFF7D4C26)), c + Offset(l.u * .06f, l.u * .16f), l.u * .46f), l.u * .39f, c + Offset(0f, l.u * .012f)) }
 }
 /** A glowing cord from marble to marble. */
 private fun DrawScope.drawCord(points: List<Offset>, u: Float, ink: Color, loose: Offset? = null) {
@@ -177,11 +177,11 @@ private fun NumberLinkBoard(game: VaultGame, state: TopGamesUiState, store: TopG
             fun cord(list: List<Int>, tip: Offset?) { if (list.isNotEmpty()) { val i = linkInk(now.board[list.last()].power); drawCord(list.map(l::cell), u, i, tip) } }
             if (s == null) {
                 val picked = chain; val lit = picked.ifEmpty { hint }; val may = if (picked.isNotEmpty()) now.board.indices.filter { NumberLink.fits(now, picked, it) }.toSet() else emptySet(); val mx = mixing
-                if (picked.isNotEmpty()) { val tip = l.cell(picked.last()).let { c -> val v = finger - c; val d = v.getDistance(); if (d > u * .5f) c + v * (minOf(d, u * .95f) / d) else null }; for (i in picked) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .9f), linkInk(now.board[i].power).copy(alpha = .55f), Color.Transparent), l.cell(i), u * .70f), u * .70f, l.cell(i)); cord(picked, tip) }
+                if (picked.isNotEmpty()) { val tip = l.cell(picked.last()).let { c -> val v = finger - c; val d = v.getDistance(); if (d > u * .5f) c + v * (minOf(d, u * .95f) / d) else null }; for (i in picked) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .9f), linkInk(now.board[i].power).copy(alpha = .55f), Color.Transparent), l.cell(i), u * .70f), u * .70f, l.cell(i)); cord(picked, tip) }
                 now.board.forEachIndexed { i, b ->
                     val e = (enter.value * 1.8f - (now.rows - 1 - i / now.cols) * .09f - (i % now.cols) * .02f).coerceIn(0f, 1.05f); var c = l.cell(i) - Offset(0f, (1f - e).let { if (it > 0) it * it else 0f } * u * (now.rows + 1)); if (mx != null) { val was = mx.indexOfFirst { it.id == b.id }; if (was >= 0) c = matchMix(l.cell(was), c, mixAt.value) }
                     val on = i in lit; val k = when { i == picked.lastOrNull() -> 1.05f + .12f * swell.value; on && picked.isNotEmpty() -> 1.06f; on -> 1.04f + .05f * sin(glow * 5f - hint.indexOf(i) * .5f); else -> 1f }
-                    if (on && picked.isEmpty()) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .9f), linkInk(b.power).copy(alpha = .55f), Color.Transparent), c, u * .66f), u * .66f, c) else if (i in may) drawCircle(Color.White.copy(alpha = .75f), u * .475f, c, style = Stroke(u * .05f))
+                    if (on && picked.isEmpty()) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .9f), linkInk(b.power).copy(alpha = .55f), Color.Transparent), c, u * .66f), u * .66f, c) else if (i in may) drawCircle(Color.White.copy(alpha = .75f), u * .475f, c, style = Stroke(u * .05f))
                     bead(b.power, c, k, seen = if (picked.isNotEmpty() && !on && i !in may) .62f else 1f); if (on && picked.isNotEmpty()) drawCircle(Color.White, u * .425f * k, c, style = Stroke(u * .055f))
                 }
                 if (hint.isNotEmpty() && picked.isEmpty()) { val p = hint.map(l::cell); val run = (glow * 3.2f) % (p.size + 1.5f); val seg = run.toInt(); if (seg < p.size - 1) drawFinger(matchMix(p[seg], p[seg + 1], run - seg) + Offset(u * .05f, u * .12f), u * .9f, 1f, true) }

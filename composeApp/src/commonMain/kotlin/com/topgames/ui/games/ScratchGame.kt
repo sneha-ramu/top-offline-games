@@ -280,7 +280,7 @@ private fun DrawScope.scratchPattern(c: Rect, design: Int, dp: Float) {
 /** A spot's paper bed; it glows gold if it is one of the three that won. */
 private fun DrawScope.scratchSpot(r: Rect, dp: Float, won: Boolean, t: Float) {
     val round = r.width * .12f
-    if (won) drawRoundRect(Brush.radialGradient(listOf(ScratchGold.copy(alpha = .8f), Color.Transparent), r.center, r.width * .8f), r.topLeft - Offset(r.width * .15f, r.height * .15f), Size(r.width * 1.3f, r.height * 1.3f), CornerRadius(round))
+    if (won) drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(ScratchGold.copy(alpha = .8f), Color.Transparent), r.center, r.width * .8f), r.topLeft - Offset(r.width * .15f, r.height * .15f), Size(r.width * 1.3f, r.height * 1.3f), CornerRadius(round))
     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFFDF4), Color(0xFFF0E8D4)), r.top, r.bottom), r.topLeft, r.size, CornerRadius(round))
     if (won) drawRoundRect(ScratchGold, r.topLeft, r.size, CornerRadius(round), style = Stroke((3.5f + 1.5f * sin(t * 7f)) * dp))
 }
@@ -336,7 +336,7 @@ private fun DrawScope.scratchClover(c: Offset, s: Float, flat: Color?) {
         rotate(a + 90f, lc) {
             val leaf = Path().apply { moveTo(lc.x, lc.y + s * .42f); cubicTo(lc.x - s * .62f, lc.y - s * .05f, lc.x - s * .28f, lc.y - s * .55f, lc.x, lc.y - s * .2f); cubicTo(lc.x + s * .28f, lc.y - s * .55f, lc.x + s * .62f, lc.y - s * .05f, lc.x, lc.y + s * .42f); close() }
             if (flat != null) drawPath(leaf, flat) else {
-                drawPath(leaf, Brush.radialGradient(listOf(Color(0xFF9CF27A), Color(0xFF3AB04A), Color(0xFF16702A)), lc - Offset(0f, s * .15f), s * .7f))
+                drawPath(leaf, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF9CF27A), Color(0xFF3AB04A), Color(0xFF16702A)), lc - Offset(0f, s * .15f), s * .7f))
                 drawLine(Color(0xFFCFFFB8).copy(alpha = .6f), lc + Offset(0f, s * .35f), lc - Offset(0f, s * .1f), s * .04f, StrokeCap.Round)
             }
         }
@@ -358,7 +358,7 @@ private fun DrawScope.scratchCoin(c: Offset, s: Float) {
     val r = s * .36f
     drawOval(Color.Black.copy(alpha = .15f), Offset(c.x - r * .9f, c.y + r * .95f), Size(r * 1.8f, r * .25f))
     drawCircle(Color(0xFF9A6A08), r, c + Offset(0f, r * .08f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4B8), Color(0xFFFFC83A), Color(0xFFC88A10)), c - Offset(r * .35f, r * .4f), r * 1.4f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4B8), Color(0xFFFFC83A), Color(0xFFC88A10)), c - Offset(r * .35f, r * .4f), r * 1.4f), r, c)
     drawCircle(Color(0xFFB07810), r * .8f, c, style = Stroke(r * .07f))
     scratchStarShape(c, r * .5f, Color(0xFFD8960E))
     drawArc(Color.White.copy(alpha = .55f), 200f, 60f, false, c - Offset(r * .7f, r * .7f), Size(r * 1.4f, r * 1.4f), style = Stroke(r * .08f, cap = StrokeCap.Round))

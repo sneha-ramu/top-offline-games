@@ -58,7 +58,7 @@ private const val MancalaH = 3.9f
 
 /** A glass bead: deep colour, a swirl of light inside and a bright spot on top. */
 private fun DrawScope.drawMancalaBead(c: Offset, r: Float, col: Color) {
-    drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .45f), col, lerp(col, Color.Black, .45f)), c - Offset(r * .3f, r * .35f), r * 1.35f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .45f), col, lerp(col, Color.Black, .45f)), c - Offset(r * .3f, r * .35f), r * 1.35f), r, c)
     drawArc(Color.White.copy(alpha = .28f), 200f, 110f, false, c - Offset(r * .62f, r * .62f), Size(r * 1.24f, r * 1.24f), style = Stroke(r * .16f, cap = StrokeCap.Round))
     drawCircle(lerp(col, Color.White, .7f).copy(alpha = .35f), r * .42f, c + Offset(r * .25f, r * .3f))
     drawCircle(Color.White.copy(alpha = .9f), r * .2f, c - Offset(r * .38f, r * .42f))
@@ -290,7 +290,7 @@ private fun DrawScope.drawMancalaBoard(sp: MancalaSpace, fine: Boolean) {
     fun bowl(r: Rect, round: Float, tint: Color?) {
         val rr = CornerRadius(round); val m = r.center
         drawRoundRect(Color.White.copy(alpha = .22f), r.topLeft + Offset(c * .03f, c * .04f), r.size, rr)
-        drawRoundRect(Brush.radialGradient(listOf(Color(0xFF6E3C17), Color(0xFF4A250C), Color(0xFF2A1405)), m + Offset(r.width * .08f, r.height * .1f), max(r.width, r.height) * .65f), r.topLeft, r.size, rr)
+        drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF6E3C17), Color(0xFF4A250C), Color(0xFF2A1405)), m + Offset(r.width * .08f, r.height * .1f), max(r.width, r.height) * .65f), r.topLeft, r.size, rr)
         if (fine) clipPath(Path().apply { addRoundRect(RoundRect(r, rr)) }) { drawWood(r, WoodTone(Color(0xFF8A5126), Color(0xFF6A3A17), Color(0xFF3A1D08)), (m.x + m.y).toInt(), strong = .5f); drawRoundRect(Color(0xFF2A1405).copy(alpha = .35f), r.topLeft, r.size, rr) }
         // Shade inside the far wall, light on the near one.
         drawRoundRect(Brush.linearGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent, Color.White.copy(alpha = .14f)), r.topLeft, r.bottomRight), r.topLeft, r.size, rr)

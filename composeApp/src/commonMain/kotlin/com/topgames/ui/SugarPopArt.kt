@@ -92,7 +92,7 @@ internal fun DrawScope.drawSweet(type: Int, special: Int, center: Offset, size: 
 
     if (special == SugarPopEngine.BOMB) {
         drawCircle(
-            Brush.radialGradient(listOf(Color.White.copy(alpha = .95f), tone.light.copy(alpha = .55f), Color.Transparent), center, r * 1.28f),
+            com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .95f), tone.light.copy(alpha = .55f), Color.Transparent), center, r * 1.28f),
             r * 1.28f, center
         )
         for (k in 0 until 8) {
@@ -105,7 +105,7 @@ internal fun DrawScope.drawSweet(type: Int, special: Int, center: Offset, size: 
     val body = sweetPath(type, center, rr)
 
     drawOval(
-        Brush.radialGradient(listOf(Color.Black.copy(alpha = .42f), Color.Transparent), Offset(center.x, center.y + rr * .92f), rr * 1.05f),
+        com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .42f), Color.Transparent), Offset(center.x, center.y + rr * .92f), rr * 1.05f),
         Offset(center.x - rr, center.y + rr * .50f), Size(rr * 2f, rr * .80f)
     )
     // Thick lower edge gives the sweet real height.
@@ -128,7 +128,7 @@ internal fun DrawScope.drawSweet(type: Int, special: Int, center: Offset, size: 
                         )
                         close()
                     }
-                    drawPath(seg, Brush.radialGradient(listOf(tone.light, tone.body), center, rr * .8f))
+                    drawPath(seg, com.topgames.ui.SafeBrush.radialGradient(listOf(tone.light, tone.body), center, rr * .8f))
                 }
             }
             3 -> {
@@ -148,7 +148,7 @@ internal fun DrawScope.drawSweet(type: Int, special: Int, center: Offset, size: 
         }
         // Light bouncing back up from below, then the glossy glaze on top.
         drawOval(
-            Brush.radialGradient(listOf(tone.light.copy(alpha = .75f), Color.Transparent), Offset(center.x, center.y + rr * .86f), rr * .80f),
+            com.topgames.ui.SafeBrush.radialGradient(listOf(tone.light.copy(alpha = .75f), Color.Transparent), Offset(center.x, center.y + rr * .86f), rr * .80f),
             Offset(center.x - rr * .8f, center.y + rr * .25f), Size(rr * 1.6f, rr * 1.0f)
         )
         drawOval(
@@ -188,7 +188,7 @@ internal fun DrawScope.drawSweet(type: Int, special: Int, center: Offset, size: 
 }
 
 private fun DrawScope.drawRainbowBall(c: Offset, r: Float) {
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .75f), Color.Transparent), c, r * 1.28f), r * 1.28f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .75f), Color.Transparent), c, r * 1.28f), r * 1.28f, c)
     drawCircle(Color.Black.copy(alpha = .32f), r * .96f, Offset(c.x, c.y + r * .14f))
     drawCircle(Brush.sweepGradient(SweetTones.map { it.body } + SweetTones[0].body, c), r, c)
     for (k in 0 until 6) {
@@ -200,8 +200,8 @@ private fun DrawScope.drawRainbowBall(c: Offset, r: Float) {
             r * .06f, StrokeCap.Round
         )
     }
-    drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .38f)), Offset(c.x - r * .2f, c.y - r * .25f), r * 1.35f), r, c)
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFFE9F3)), c, r * .34f), r * .32f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .38f)), Offset(c.x - r * .2f, c.y - r * .25f), r * 1.35f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFFE9F3)), c, r * .34f), r * .32f, c)
     drawOval(
         Brush.verticalGradient(listOf(Color.White.copy(alpha = .85f), Color.White.copy(alpha = .04f)), c.y - r * .92f, c.y - r * .05f),
         Offset(c.x - r * .62f, c.y - r * .90f), Size(r * 1.24f, r * .74f)

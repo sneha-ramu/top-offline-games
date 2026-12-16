@@ -102,7 +102,7 @@ internal fun Felt(look: FeltLook, modifier: Modifier = Modifier, shape: FeltShap
         val w = rim.toPx(); val round = 22.dp.toPx(); val (lit, deep) = if (dark) look.night else look.day; val (ra, rb) = if (dark) look.rimNight else look.rimDay
         val outer = Rect(Offset.Zero, size); val inner = Rect(w, w, size.width - w, size.height - w)
         val outerPath = feltPath(shape, outer, round); val innerPath = feltPath(shape, inner, (round - w * .55f).coerceAtLeast(4f))
-        val cloth = Brush.radialGradient(listOf(lerp(lit, Color.White, .06f), lerp(lit, deep, .5f), deep), Offset(size.width * .40f, size.height * .30f), size.maxDimension * .80f)
+        val cloth = com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(lit, Color.White, .06f), lerp(lit, deep, .5f), deep), Offset(size.width * .40f, size.height * .30f), size.maxDimension * .80f)
         val felt = ShaderBrush(ImageShader(feltTile(look.ordinal + 3), TileMode.Repeated, TileMode.Repeated))
         val fine = 1.dp.toPx(); val rng = Random(look.ordinal * 7 + 1)
         val grain = List(70) { Triple(rng.nextFloat(), rng.nextFloat(), rng.nextFloat()) }
@@ -225,7 +225,7 @@ internal fun DrawScope.drawRival(who: Int, c: Offset, r: Float, mood: Float = 0f
         else -> {}
     }
     drawCircle(Color.Black.copy(alpha = .18f), r * 1.0f, head + Offset(r * .04f, r * .08f))
-    drawCircle(Brush.radialGradient(listOf(lerp(p.skin, Color.White, .22f), p.skin, lerp(p.skin, Color.Black, .14f)), head - Offset(r * .3f, r * .35f), r * 1.5f), r, head)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(p.skin, Color.White, .22f), p.skin, lerp(p.skin, Color.Black, .14f)), head - Offset(r * .3f, r * .35f), r * 1.5f), r, head)
     for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFE8604A).copy(alpha = .22f + .18f * m.coerceAtLeast(0f)), r * .17f, head + Offset(s * r * .55f, r * .28f))
     // Hair on top.
     when (p.look) {
@@ -261,7 +261,7 @@ internal fun DrawScope.drawRival(who: Int, c: Offset, r: Float, mood: Float = 0f
 /** One bead of a score road: a coloured ball with a letter, and a small mark under it for a side win such as a pair. */
 internal fun DrawScope.drawBead(c: Offset, r: Float, colour: Color, letter: String, ink: TextMeasurer, ring: Boolean = false) {
     drawCircle(Color.Black.copy(alpha = .22f), r, c + Offset(r * .06f, r * .12f))
-    drawCircle(Brush.radialGradient(listOf(lerp(colour, Color.White, .35f), colour, lerp(colour, Color.Black, .2f)), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(colour, Color.White, .35f), colour, lerp(colour, Color.Black, .2f)), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
     if (ring) drawCircle(Color(0xFFFFE08A), r * 1.12f, c, style = Stroke(r * .16f))
     clothWords(letter, c, r * 1.15f, Color.White, ink)
 }
@@ -269,7 +269,7 @@ internal fun DrawScope.drawBead(c: Offset, r: Float, colour: Color, letter: Stri
 /** A round lamp of light, for what has just won. */
 internal fun DrawScope.drawWinGlow(c: Offset, r: Float, strength: Float, colour: Color = Color(0xFFFFE08A)) {
     if (strength <= .01f) return
-    drawCircle(Brush.radialGradient(listOf(colour.copy(alpha = .55f * strength), colour.copy(alpha = .18f * strength), Color.Transparent), c, r), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(colour.copy(alpha = .55f * strength), colour.copy(alpha = .18f * strength), Color.Transparent), c, r), r, c)
 }
 
 /** Angle helper for drawings: a point at [deg] degrees, [d] away from [c]. */

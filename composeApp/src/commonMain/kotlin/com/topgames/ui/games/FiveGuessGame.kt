@@ -312,7 +312,7 @@ private val FiveGrain = Random(8).let { r -> List(22) { Triple(r.nextFloat(), r.
 
 private fun DrawScope.drawFiveStud(c: Offset, r: Float) {
     drawCircle(Color.Black.copy(alpha = .30f), r, c + Offset(r * .12f, r * .2f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1B8), Color(0xFFE0A93A), Color(0xFF8C5A14)), c - Offset(r * .35f, r * .35f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF1B8), Color(0xFFE0A93A), Color(0xFF8C5A14)), c - Offset(r * .35f, r * .35f), r * 1.5f), r, c)
 }
 
 /** One letter tile. [face] is ivory until it turns; [mark] adds a small sign so the colours never stand alone. */
@@ -413,7 +413,7 @@ internal val FiveGuessGuide = listOf(
         val ink = PuzzleInk(m); val w = minOf(size.width * .78f, size.height * .62f * 5f / 3f); val at = Offset((size.width - w) / 2, size.height * .14f)
         fiveMiniTray(ink, listOf("plant" to "smart"), 3, w, at); val step = w / 5f; val ctr = Offset(at.x + 4.5f * step, at.y + 1.5f * step); val a = .5f + .5f * abs(sin(t * 2.8f))
         drawRoundRect(Look.Honey, ctr - Offset(step * .5f, step * .5f), Size(step, step), CornerRadius(step * .2f), style = Stroke(step * .07f), alpha = a); with(ink) { word("T", ctr, step * .5f, Look.Honey, FontWeight.Black, a) }
-        val c = Offset(size.width / 2, size.height * .82f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = a * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
+        val c = Offset(size.width / 2, size.height * .82f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = a * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
         drawCircle(Color(0xFFF2A41F), r * .42f, c - Offset(0f, r * .14f)); drawRoundRect(Color(0xFFB87A1C), c + Offset(-r * .20f, r * .28f), Size(r * .40f, r * .26f), CornerRadius(r * .08f))
     }
 )

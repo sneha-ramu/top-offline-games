@@ -1047,7 +1047,7 @@ fun ColorFlowGame(state: TopGamesUiState, store: TopGamesStore) {
                                 drawCircle(col.copy(alpha = 0.42f), radius = rad * 1.38f, center = center)
                             }
                             drawCircle(
-                                brush = Brush.radialGradient(
+                                brush = com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color.White.copy(alpha = 0.65f), col, Color(0xFF090D16).copy(alpha = 0.42f)),
                                     center = Offset(center.x - rad * 0.28f, center.y - rad * 0.28f),
                                     radius = rad * 1.4f
@@ -1468,7 +1468,7 @@ fun SlitherlinkLoopGame(state: TopGamesUiState, store: TopGamesStore) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Brush.radialGradient(listOf(Color(0xFF172033), Color(0xFF0B0F1A))))
+                        .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF172033), Color(0xFF0B0F1A))))
                 ) {
                     // Luminous numbers centered inside each circuit cell
                     Column(Modifier.fillMaxSize().padding(28.dp)) {

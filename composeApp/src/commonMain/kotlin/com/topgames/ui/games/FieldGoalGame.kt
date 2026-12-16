@@ -241,7 +241,7 @@ private fun DrawScope.drawFootball(cam: SportCamera, p: V3, spin: Float, flying:
     drawOval(Color.Black.copy(alpha = .35f / (1f + p.y * .3f)), g - Offset(gs * .16f, gs * .05f), Size(gs * .32f, gs * .1f))
     val len = max(s * .30f, 13.dp.toPx()); val wid = len * .6f; val squash = if (flying) abs(cos(spin)) * .75f + .25f else 1f
     rotate(if (flying) 90f else -60f, c) {
-        drawOval(Brush.radialGradient(listOf(Color(0xFFB4683A), Color(0xFF7A3E1C), Color(0xFF4A2410)), c - Offset(len * .2f, wid * .3f), len * .7f), c - Offset(len / 2 * squash, wid / 2), Size(len * squash, wid))
+        drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB4683A), Color(0xFF7A3E1C), Color(0xFF4A2410)), c - Offset(len * .2f, wid * .3f), len * .7f), c - Offset(len / 2 * squash, wid / 2), Size(len * squash, wid))
         if (squash > .4f) { drawLine(Color.White, c - Offset(len * .16f * squash, wid * .1f), c + Offset(len * .16f * squash, -wid * .1f), max(1f, s * .012f)); for (j in -2..2) drawLine(Color.White, c + Offset(j * len * .06f * squash, -wid * .2f), c + Offset(j * len * .06f * squash, 0f), max(1f, s * .01f)) }
     }
 }
@@ -283,11 +283,11 @@ internal val FieldGoalGuide = listOf(
 
 internal fun DrawScope.drawFieldGoalCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF3E66C8), Color(0xFF12204C)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF3E66C8), Color(0xFF12204C)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
     drawRect(Color(0xFF3E9443), Offset(c.x - h * .45f, c.y + h * .18f), Size(h * .9f, h * .2f))
     val bar = c.y + h * .02f; drawLine(PostYellow, Offset(c.x, c.y + h * .36f), Offset(c.x, bar), h * .035f); drawLine(PostYellow, Offset(c.x - h * .22f, bar), Offset(c.x + h * .22f, bar), h * .035f, StrokeCap.Round)
     for (sx in listOf(-1f, 1f)) drawLine(PostYellow, Offset(c.x + sx * h * .22f, bar), Offset(c.x + sx * h * .22f, c.y - h * .34f), h * .03f, StrokeCap.Round)
-    val b = c + Offset(h * .02f, -h * .17f); rotate(-35f, b) { drawOval(Brush.radialGradient(listOf(Color(0xFFB4683A), Color(0xFF6A3418)), b - Offset(h * .03f, h * .02f), h * .12f), b - Offset(h * .11f, h * .065f), Size(h * .22f, h * .13f)); drawLine(Color.White, b - Offset(h * .04f, 0f), b + Offset(h * .04f, 0f), h * .012f) }
+    val b = c + Offset(h * .02f, -h * .17f); rotate(-35f, b) { drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB4683A), Color(0xFF6A3418)), b - Offset(h * .03f, h * .02f), h * .12f), b - Offset(h * .11f, h * .065f), Size(h * .22f, h * .13f)); drawLine(Color.White, b - Offset(h * .04f, 0f), b + Offset(h * .04f, 0f), h * .012f) }
     for (i in 1..3) drawCircle(Color.White.copy(alpha = .3f - i * .07f), h * (.05f - i * .008f), b + Offset(-h * .03f * i, h * .09f * i))
     drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f))
 }

@@ -115,7 +115,7 @@ fun BubbleWrapZenGame(state: TopGamesUiState, store: TopGamesStore) {
                             } else {
                                 // Glossy inflated air dome
                                 drawCircle(
-                                    brush = Brush.radialGradient(
+                                    brush = com.topgames.ui.SafeBrush.radialGradient(
                                         listOf(Color(0xFFBAE6FD).copy(alpha = 0.85f), Color(0xFF0284C7).copy(alpha = 0.72f), Color(0xFF0369A1)),
                                         center = Offset(center.x - rad * 0.25f, center.y - rad * 0.25f),
                                         radius = rad * 1.4f
@@ -339,7 +339,7 @@ fun NewtonsCradleZenGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawLine(Color(0xFFCBD5E1).copy(alpha = 0.7f), Offset(ax, barY), Offset(bx, by), strokeWidth = 2.2f)
                         // Polished chrome steel sphere
                         drawCircle(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(Color.White, Color(0xFF94A3B8), Color(0xFF334155)),
                                 center = Offset(bx - ballR * 0.3f, by - ballR * 0.3f),
                                 radius = ballR * 1.3f

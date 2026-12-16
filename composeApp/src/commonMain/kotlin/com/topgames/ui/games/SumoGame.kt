@@ -226,7 +226,7 @@ private fun DrawScope.drawSumoHall(lay: SumoLayout, c: SumoScene, blend: Float, 
         for (i in 0 until n) { val x = r.left + (i + .5f + (row % 2) * .5f) * r.width / n; val hc = scatter(i * 7 + row, 3); val col = (if (dark) Color(0xFF2C2430) else Color(0xFF55392A)).lit(hc * .2f - .1f)
             drawCircle(col, s * .16f, Offset(x, y - s * .34f)); drawRoundRect(col, Offset(x - s * .2f, y - s * .2f), Size(s * .4f, s * .4f), CornerRadius(s * .12f)) } }
     // Light pooled on the ring.
-    drawOval(Brush.radialGradient(listOf(Color(0xFFFFF1CF).copy(alpha = if (dark) .35f else .22f), Color.Transparent), lay.c, s * 4.2f), lay.c - Offset(s * 4.2f, s * 2.6f), Size(s * 8.4f, s * 5.2f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF1CF).copy(alpha = if (dark) .35f else .22f), Color.Transparent), lay.c, s * 4.2f), lay.c - Offset(s * 4.2f, s * 2.6f), Size(s * 8.4f, s * 5.2f))
     val sh = if (c.shake > 0f) Offset(sin(c.clock * 63f) * c.shake * s * .05f, cos(c.clock * 51f) * c.shake * s * .04f) else Offset.Zero
     translate(sh.x, sh.y) {
         // The raised clay square: a top face and two visible sides.
@@ -234,7 +234,7 @@ private fun DrawScope.drawSumoHall(lay: SumoLayout, c: SumoScene, blend: Float, 
         val tl = lay.at(-e, -e, h); val tr = lay.at(e, -e, h); val br = lay.at(e, e, h); val bl = lay.at(-e, e, h); val br0 = lay.at(e, e, 0f); val bl0 = lay.at(-e, e, 0f)
         drawPath(Path().apply { moveTo(bl.x, bl.y); lineTo(br.x, br.y); lineTo(br0.x, br0.y); lineTo(bl0.x, bl0.y); close() }, Brush.verticalGradient(listOf(Color(0xFFB0794E), Color(0xFF7E5232)), bl.y, bl0.y))
         for (k in 1..3) { val y = bl.y + (bl0.y - bl.y) * k / 4f; drawLine(Color.Black.copy(alpha = .12f), Offset(bl.x, y), Offset(br.x, y), density) }
-        drawPath(Path().apply { moveTo(tl.x, tl.y); lineTo(tr.x, tr.y); lineTo(br.x, br.y); lineTo(bl.x, bl.y); close() }, Brush.radialGradient(listOf(Color(0xFFE2BE8E), Color(0xFFC99A68)), lay.at(0f, 0f, h), s * 4f))
+        drawPath(Path().apply { moveTo(tl.x, tl.y); lineTo(tr.x, tr.y); lineTo(br.x, br.y); lineTo(bl.x, bl.y); close() }, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE2BE8E), Color(0xFFC99A68)), lay.at(0f, 0f, h), s * 4f))
         // Sand swept just outside the straw, which shows a foot that stepped out.
         val ringC = lay.at(0f, 0f, h)
         drawOval(Color(0xFFEFD9B4), ringC - Offset((Sumo.RING + .45f) * s, (Sumo.RING + .45f) * s * lay.k), Size((Sumo.RING + .45f) * 2 * s, (Sumo.RING + .45f) * s * 2 * lay.k))
@@ -252,7 +252,7 @@ private fun DrawScope.drawSumoHall(lay: SumoLayout, c: SumoScene, blend: Float, 
         val order = c.bout.w.indices.sortedBy { c.bout.w[it].py + (c.bout.w[it].y - c.bout.w[it].py) * blend }
         for (i in order) { val w = c.bout.w[i]; drawSumoWrestler(lay, w.px + (w.x - w.px) * blend, w.py + (w.y - w.py) * blend, h, w, i, c.clock, c.winnerOf) }
         c.motes.each { m -> if (m.kind != 1 || m.y >= 0f) sumoMote(lay, m, h) }
-        if (c.flash > 0f) { val a = c.bout.w[0]; val b = c.bout.w[1]; val m = lay.at((a.x + b.x) / 2, (a.y + b.y) / 2, h + 1.1f); drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = c.flash), Color.Transparent), m, s * .9f), s * .9f, m) }
+        if (c.flash > 0f) { val a = c.bout.w[0]; val b = c.bout.w[1]; val m = lay.at((a.x + b.x) / 2, (a.y + b.y) / 2, h + 1.1f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = c.flash), Color.Transparent), m, s * .9f), s * .9f, m) }
     }
     // Hanging roof with its four tassels.
     val roofY = r.top + s * .25f; val rw = min(r.width * .8f, s * 7f)
@@ -291,8 +291,8 @@ private fun DrawScope.drawSumoWrestler(lay: SumoLayout, x: Float, y: Float, h: F
         drawOval(skin.lit(-.25f), f - Offset(s * .16f, s * .06f), Size(s * .32f, s * .13f)) }
     // Belly and chest, squashed a moment by a hit.
     val bw = s * (1.02f + sq * .1f); val bh = s * (.95f - sq * .08f); val mid = Offset((hip.x + chest.x) / 2, (hip.y + chest.y) / 2 + s * .04f)
-    drawOval(Brush.radialGradient(listOf(skin.lit(.22f), skin, skin.lit(-.25f)), mid - Offset(bw * .18f, bh * .22f), bw * .75f), mid - Offset(bw / 2, bh / 2), Size(bw, bh))
-    drawOval(Brush.radialGradient(listOf(skin.lit(.15f), skin.lit(-.05f)), chest - Offset(s * .1f, s * .1f), s * .55f), chest - Offset(s * .45f, s * .32f), Size(s * .9f, s * .6f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(skin.lit(.22f), skin, skin.lit(-.25f)), mid - Offset(bw * .18f, bh * .22f), bw * .75f), mid - Offset(bw / 2, bh / 2), Size(bw, bh))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(skin.lit(.15f), skin.lit(-.05f)), chest - Offset(s * .1f, s * .1f), s * .55f), chest - Offset(s * .45f, s * .32f), Size(s * .9f, s * .6f))
     // The belt: a heavy band, its knot or its front, and the stiff cords hanging down.
     val bt = hip.y - s * .06f
     drawRoundRect(belt.lit(-.1f), Offset(hip.x - bw * .5f, bt - s * .14f), Size(bw, s * .24f), CornerRadius(s * .1f))
@@ -303,7 +303,7 @@ private fun DrawScope.drawSumoWrestler(lay: SumoLayout, x: Float, y: Float, h: F
     else drawRoundRect(belt.lit(-.2f), Offset(hip.x - s * .12f, bt - s * .2f), Size(s * .24f, s * .34f), CornerRadius(s * .06f))
     // Head, face and topknot.
     val hr = s * .2f
-    drawCircle(Brush.radialGradient(listOf(skin.lit(.18f), skin.lit(-.12f)), headP - Offset(hr * .3f, hr * .35f), hr * 1.4f), hr, headP)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(skin.lit(.18f), skin.lit(-.12f)), headP - Offset(hr * .3f, hr * .35f), hr * 1.4f), hr, headP)
     drawOval(Color(0xFF15110F), headP - Offset(hr * 1.02f, hr * 1.05f), Size(hr * 2.04f, hr * 1.0f))
     val bun = headP + Offset(-dirX * hr * .25f, -hr * 1.0f); drawOval(Color(0xFF15110F), bun - Offset(hr * .38f, hr * .22f), Size(hr * .76f, hr * .44f)); drawOval(Color.White.copy(alpha = .25f), bun - Offset(hr * .2f, hr * .2f), Size(hr * .3f, hr * .1f))
     if (front) {
@@ -380,7 +380,7 @@ internal val SumoGuide = listOf(
 
 internal fun DrawScope.drawSumoCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFE9C48F), Color(0xFFB98552)), c - Offset(0f, h * .1f), h * .6f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE9C48F), Color(0xFFB98552)), c - Offset(0f, h * .1f), h * .6f), h * .5f, c)
     drawOval(Color(0xFFD8AF7D), c + Offset(-h * .42f, h * .02f), Size(h * .84f, h * .36f))
     for (i in 0 until 28) { val a0 = i * 2 * SumoPi / 28; val a1 = a0 + 2 * SumoPi / 28 * .85f; val p0 = c + Offset(cos(a0) * h * .42f, h * .2f + sin(a0) * h * .18f); val p1 = c + Offset(cos(a1) * h * .42f, h * .2f + sin(a1) * h * .18f); drawLine(Color(0xFFCFB57A), p0, p1, h * .035f, StrokeCap.Round) }
     val lay = SumoLayout(Size(h * 1.4f, h * 1.1f), false, 1f)

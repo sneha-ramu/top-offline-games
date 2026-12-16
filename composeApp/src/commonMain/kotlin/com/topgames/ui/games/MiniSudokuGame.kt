@@ -124,7 +124,7 @@ private fun DrawScope.animal(kind: Int, c: Offset, r: Float, mood: MiniMood, alp
     val dark = Color(0xFF3B2438)
     fun ball(x: Float, y: Float, s: Float, col: Color) = drawCircle(col, r * s, c + Offset(x * r, y * r), alpha = alpha)
     fun oval(x: Float, y: Float, w: Float, h: Float, col: Color, turn: Float = 0f) = rotate(turn, c + Offset(x * r, y * r)) { drawOval(col, c + Offset((x - w) * r, (y - h) * r), Size(2 * w * r, 2 * h * r), alpha = alpha) }
-    fun head(w: Float, h: Float, y: Float, light: Color, low: Color) { oval(0f, y + .06f, w, h, lerp(low, Color.Black, .12f)); drawOval(Brush.radialGradient(listOf(light, low), c + Offset(-.3f * r, (y - .45f) * r), r * 1.9f), c + Offset(-w * r, (y - h) * r), Size(2 * w * r, 2 * h * r), alpha = alpha) }
+    fun head(w: Float, h: Float, y: Float, light: Color, low: Color) { oval(0f, y + .06f, w, h, lerp(low, Color.Black, .12f)); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(light, low), c + Offset(-.3f * r, (y - .45f) * r), r * 1.9f), c + Offset(-w * r, (y - h) * r), Size(2 * w * r, 2 * h * r), alpha = alpha) }
     fun eyes(dx: Float, y: Float, s: Float = .13f, ink: Color = dark) = when (mood) {
         MiniMood.CALM -> for (q in listOf(-1f, 1f)) { oval(q * dx, y, s * .86f, s, ink); ball(q * dx - s * .25f, y - s * .35f, s * .34f, Color.White) }
         MiniMood.HAPPY -> for (q in listOf(-1f, 1f)) drawArc(ink, 200f, 140f, false, c + Offset((q * dx - s * 1.15f) * r, (y - s * .7f) * r), Size(s * 2.3f * r, s * 2f * r), style = Stroke(r * .085f, cap = StrokeCap.Round), alpha = alpha)

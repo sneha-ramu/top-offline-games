@@ -109,7 +109,7 @@ fun TopDiceTrayBar(
             Box(
                 modifier = Modifier
                     .background(
-                        brush = Brush.radialGradient(
+                        brush = com.topgames.ui.SafeBrush.radialGradient(
                             colors = listOf(Color(0xFF146345), Color(0xFF0A3626))
                         ),
                         shape = RoundedCornerShape(14.dp)
@@ -253,7 +253,7 @@ fun PhysicsLockedPremiumDie3D(
             // Dynamic Felt Contact Shadow
             val shadowScale = (1f - (bounceDp.value / 52f)).coerceIn(0.55f, 1f)
             drawOval(
-                brush = Brush.radialGradient(
+                brush = com.topgames.ui.SafeBrush.radialGradient(
                     colors = listOf(
                         Color.Black.copy(alpha = 0.50f * shadowScale),
                         Color.Black.copy(alpha = 0.16f * shadowScale),
@@ -338,7 +338,7 @@ internal fun DrawScope.drawIsometricIvoryGoldCube(
     val faceSize = Size(half * 2f - inset * 2f, half * 2f - inset * 2f)
 
     drawRoundRect(
-        brush = Brush.radialGradient(
+        brush = com.topgames.ui.SafeBrush.radialGradient(
             colors = listOf(ivoryLight, ivoryMid, ivoryShade),
             center = Offset(faceTopLeft.x + faceSize.width * 0.30f, faceTopLeft.y + faceSize.height * 0.25f),
             radius = faceSize.width * 0.95f
@@ -400,7 +400,7 @@ internal fun DrawScope.drawIsometricIvoryGoldCube(
         )
         // Recessed Enamel Center
         drawCircle(
-            brush = Brush.radialGradient(
+            brush = com.topgames.ui.SafeBrush.radialGradient(
                 colors = if (isCrimson) {
                     listOf(Color(0xFF6E0D0D), Color(0xFFC62828), Color(0xFFE53935))
                 } else {

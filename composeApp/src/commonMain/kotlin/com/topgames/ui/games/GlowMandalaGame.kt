@@ -109,13 +109,13 @@ private fun DrawScope.drawGlowStroke(st: GlowStroke, c: Offset, rad: Float, alph
         1 -> { var carry = 0f; var last = glowAt(pts[0], c, rad)
             for (i in 0 until n) { val o = glowAt(pts[i], c, rad); carry += (o - last).getDistance(); last = o
                 if (i == 0 || carry > w * 3.2f) { carry = 0f; val ink = glowInk(st.colour, i, n)
-                    drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = .5f * alpha), Color.Transparent), o, w * 3f), w * 3f, o, blendMode = BlendMode.Plus)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(ink.copy(alpha = .5f * alpha), Color.Transparent), o, w * 3f), w * 3f, o, blendMode = BlendMode.Plus)
                     drawCircle(ink, w * 1.1f, o, alpha = alpha); drawCircle(Color.White, w * .45f, o, alpha = .9f * alpha) } } }
         else -> { var carry = 0f; var last = glowAt(pts[0], c, rad)
             for (i in 0 until n) { val o = glowAt(pts[i], c, rad); carry += (o - last).getDistance(); last = o
                 if (carry > w * 2.4f) { carry = 0f; val ink = glowInk(st.colour, i, n); val s = w * (1.2f + 1.3f * ((i * 7919 % 13) / 13f)); val j = Offset(((i * 31 % 11) - 5) * w * .4f, ((i * 17 % 11) - 5) * w * .4f)
                     val q = o + j
-                    drawCircle(Brush.radialGradient(listOf(ink.copy(alpha = .45f * alpha), Color.Transparent), q, s * 2.2f), s * 2.2f, q, blendMode = BlendMode.Plus)
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(ink.copy(alpha = .45f * alpha), Color.Transparent), q, s * 2.2f), s * 2.2f, q, blendMode = BlendMode.Plus)
                     drawLine(Color.White, q - Offset(s, 0f), q + Offset(s, 0f), w * .3f, StrokeCap.Round, alpha = alpha); drawLine(Color.White, q - Offset(0f, s), q + Offset(0f, s), w * .3f, StrokeCap.Round, alpha = alpha)
                     drawCircle(ink, w * .45f, q, alpha = alpha) } } }
     }
@@ -123,7 +123,7 @@ private fun DrawScope.drawGlowStroke(st: GlowStroke, c: Offset, rad: Float, alph
 
 /** The night canvas: a deep round field with a soft centre glow, faint stars, and thin guides between the slices. */
 private fun DrawScope.drawGlowCanvas(pic: GlowPicture, c: Offset, rad: Float, dark: Boolean) {
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF2A1E5C), Color(0xFF140E33), Color(0xFF07051A)), c, rad), rad, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2A1E5C), Color(0xFF140E33), Color(0xFF07051A)), c, rad), rad, c)
     val r = Random(3); repeat(70) { val a = r.nextFloat() * 2 * PI.toFloat(); val d = sqrtF(r.nextFloat()) * rad * .97f; drawCircle(Color.White, rad * (.002f + r.nextFloat() * .003f), c + Offset(cos(a) * d, sin(a) * d), alpha = .15f + r.nextFloat() * .35f) }
     val seg = 2 * PI.toFloat() / pic.segments
     for (k in 0 until pic.segments) { val a = k * seg; drawLine(Color(0xFF8C7CFF).copy(alpha = .12f), c, c + Offset(cos(a) * rad, sin(a) * rad), rad * .003f) }
@@ -253,8 +253,8 @@ private fun GlowMandalaBoard(game: VaultGame, state: TopGamesUiState, store: Top
                         for ((i, g) in now.guide.withIndex()) if (now.covered[i] == '0') { val hi = hint?.let { i in it.first..it.second } ?: false
                             for ((gx, gy) in GlowMandala.images(pic, GlowMandala.ux(g), GlowMandala.uy(g))) drawCircle(if (hi) Look.Honey else Color.White, rad * (if (hi) .009f else .006f), Offset(c.x + gx * rad, c.y + gy * rad), alpha = if (hi) .5f + .5f * pulse else .35f) }
                         hint?.let { (a, _, _) -> val g = now.guide[a]; val o = Offset(c.x + GlowMandala.ux(g) * rad, c.y + GlowMandala.uy(g) * rad)
-                            drawCircle(Brush.radialGradient(listOf(Look.Honey.copy(alpha = .8f), Color.Transparent), o, rad * .07f), rad * .07f, o); drawCircle(Color.White, rad * (.014f + .005f * pulse), o) }
-                        if (bloom.value > 0f) drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .5f * bloom.value), Color.Transparent), c, rad * (1.2f - bloom.value * .4f)), rad, c, blendMode = BlendMode.Plus)
+                            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Look.Honey.copy(alpha = .8f), Color.Transparent), o, rad * .07f), rad * .07f, o); drawCircle(Color.White, rad * (.014f + .005f * pulse), o) }
+                        if (bloom.value > 0f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .5f * bloom.value), Color.Transparent), c, rad * (1.2f - bloom.value * .4f)), rad, c, blendMode = BlendMode.Plus)
                     }
                 }
                 SparkLayer(sparks, Modifier.fillMaxSize())
@@ -289,7 +289,7 @@ private fun GlowInkRow(colour: Int, fade: Boolean, onPick: (Int) -> Unit, onFade
             Surface(onClick = { onPick(i) }, modifier = Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = (if (i < GlowInks.size) "Colour ${i + 1}" else "Rainbow") + if (on) ", chosen" else "" }, shape = CircleShape, color = Color.Transparent) {
                 Canvas(Modifier.fillMaxSize()) { val r = min(size.width, size.height) * (if (on) .42f else .32f); val ink = if (i < GlowInks.size) GlowInks[i] else Color.White
                     if (on) drawCircle(Look.Plum, r * 1.22f, center)
-                    if (i < GlowInks.size) drawCircle(Brush.radialGradient(listOf(Color.White, ink, lerp(ink, Color.Black, .35f)), center - Offset(r * .3f, r * .3f), r * 1.4f), r, center)
+                    if (i < GlowInks.size) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, ink, lerp(ink, Color.Black, .35f)), center - Offset(r * .3f, r * .3f), r * 1.4f), r, center)
                     else drawCircle(Brush.sweepGradient(GlowInks + GlowInks[0], center), r, center)
                     drawCircle(Color.White.copy(alpha = .7f), r * .25f, center - Offset(r * .35f, r * .35f)) }
             }

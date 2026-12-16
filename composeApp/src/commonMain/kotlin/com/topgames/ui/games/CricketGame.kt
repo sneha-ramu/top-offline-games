@@ -474,7 +474,7 @@ private fun DrawScope.drawPaceBar(n: Float) {
 private fun DrawScope.drawRadar(c: CricketScene, stage: Stage) {
     val r = min(min(size.width * .125f, size.height * .12f), 56.dp.toPx()); val o = Offset(size.width - r - 12.dp.toPx(), r + 12.dp.toPx()); val k = r * .94f / Cricket.ROPE; val flip = if (c.state.bowling) -1f else 1f
     fun at(p: V3) = o + Offset(p.x * k * flip, -(p.z - Cricket.MIDDLE) * k * flip)
-    drawCircle(Color(0xFF10182F).copy(alpha = .62f), r + 4.dp.toPx(), o); drawCircle(Brush.radialGradient(listOf(Color(0xFF55B863), Color(0xFF2F8A48)), o, r), r * .97f, o, alpha = .92f); drawCircle(Color.White.copy(alpha = .75f), r * .97f, o, style = Stroke(1.3.dp.toPx())); drawCircle(Color.White.copy(alpha = .35f), 27f * k, o, style = Stroke(1.dp.toPx()))
+    drawCircle(Color(0xFF10182F).copy(alpha = .62f), r + 4.dp.toPx(), o); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF55B863), Color(0xFF2F8A48)), o, r), r * .97f, o, alpha = .92f); drawCircle(Color.White.copy(alpha = .75f), r * .97f, o, style = Stroke(1.3.dp.toPx())); drawCircle(Color.White.copy(alpha = .35f), 27f * k, o, style = Stroke(1.dp.toPx()))
     drawRoundRect(Color(0xFFE5CF98), at(V3(0f, 0f, 10f)) - Offset(1.6f * k, 11f * k), Size(3.2f * k, 22f * k), CornerRadius(k))
     val p = c.play; c.men.forEachIndexed { i, m -> if (i != 1 || true) { val q = if (p != null && i == p.who) m.to(p.path.last().copy(y = 0f), ((c.t - .22f) / p.metAt.coerceAtLeast(.3f)).coerceIn(0f, 1f)) else m; drawCircle(Color.Black.copy(alpha = .35f), 3.1.dp.toPx(), at(q) + Offset(0f, 1.dp.toPx())); drawCircle(Color.White, 3.1.dp.toPx(), at(q)); drawCircle(if (c.state.bowling) Ours.shirt else c.theirs, 2.2.dp.toPx(), at(q)) } }
     val sw = c.swung; if (sw != null && sw < 90f && !c.state.bowling) { val a = c.aim; drawLine(Color(0xFFFFE27A).copy(alpha = .8f), at(V3.Zero), at(V3(sin(a) * 50f, 0f, cos(a) * 50f)), 1.6.dp.toPx(), StrokeCap.Round) }
@@ -526,7 +526,7 @@ internal val CricketGuide = listOf(
 
 internal fun DrawScope.drawCricketCover(ink: TextMeasurer) {
     val h = min(size.width * .80f, size.height * .86f); val cam = SportCamera(); cam.zoom = h / size.height * 2.05f; cam.fit(size); cam.look(V3(2.4f, 1.5f, 4.4f), V3(-.05f, .98f, .75f)); val c = center
-    drawCircle(Brush.radialGradient(0f to Color(0xFF6FD07A), .8f to Color(0xFF2F8F4B), 1f to Color(0xFF1F6E39), center = c - Offset(h * .1f, h * .14f), radius = h * .62f), h * .50f, c); drawCircle(Color.White.copy(alpha = .85f), h * .50f, c, style = Stroke(h * .022f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF6FD07A), .8f to Color(0xFF2F8F4B), 1f to Color(0xFF1F6E39), center = c - Offset(h * .1f, h * .14f), radius = h * .62f), h * .50f, c); drawCircle(Color.White.copy(alpha = .85f), h * .50f, c, style = Stroke(h * .022f))
     drawStumps(cam, 0f, null, 1f); drawFigure(cam, V3(-.50f, 0f, 1.0f), PIf / 2, Moves.loft.at(.30f), Ours, withBat = true, ink = ink)
     val b = c + Offset(-h * .27f, -h * .27f); for (i in 1..6) drawCircle(Color(0xFFFFF1C0).copy(alpha = .42f - i * .06f), h * (.060f - i * .006f), b + Offset(h * .045f * i, h * (.040f * i + .003f * i * i)))
     drawSportBall(b, h * .075f, Color(0xFFD8344A)); drawArc(Color.White.copy(alpha = .9f), 20f, 130f, false, b - Offset(h * .045f, h * .045f), Size(h * .09f, h * .09f), style = Stroke(h * .009f))

@@ -422,7 +422,7 @@ internal val SumCrossGuide = listOf(
             drawRoundRect(Paper.answer, at(15) - Offset(u * .45f, u * .45f), Size(u * .9f, u * .9f), CornerRadius(u * .1f), alpha = b * (.7f + .3f * sin(t * 5f)))
             with(ink) { word("3", at(14), u * .58f, SumCrossLeather.pen, FontWeight.Bold); word("5", at(15), u * .58f, SumCrossLeather.pen, FontWeight.Bold, smooth(t, 1.7f, 2f)) }
         }
-        val c = Offset(size.width / 2, size.height * .86f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); val lamp = .6f + .4f * kotlin.math.abs(sin(t * 2.6f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = lamp * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
+        val c = Offset(size.width / 2, size.height * .86f); val r = size.height * .085f; drawCircle(Look.Cream, r, c); val lamp = .6f + .4f * kotlin.math.abs(sin(t * 2.6f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = lamp * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
         drawCircle(Color(0xFFF2A41F), r * .42f, c - Offset(0f, r * .14f)); drawRoundRect(Color(0xFFB87A1C), c + Offset(-r * .20f, r * .28f), Size(r * .40f, r * .26f), CornerRadius(r * .08f))
     }
 )

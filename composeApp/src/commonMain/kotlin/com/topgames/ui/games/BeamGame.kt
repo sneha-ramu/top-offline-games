@@ -267,7 +267,7 @@ private fun DrawScope.beamDesk(s: BeamState) {
     // Brushed lines in the brass.
     val rnd = Random(3); for (k in 0 until 40) { val y = rnd.nextFloat() * size.height; drawLine(Color.White.copy(alpha = .05f + rnd.nextFloat() * .06f), Offset(0f, y), Offset(size.width, y + (rnd.nextFloat() - .5f) * u * .2f), u * .012f) }
     drawRoundRect(Color.White.copy(alpha = if (Look.dark) .2f else .5f), Offset(u * .04f, u * .04f), Size(size.width - u * .08f, size.height - u * .08f), round, style = Stroke(u * .05f))
-    for ((x, y) in listOf(g.o.x * .5f to g.o.y * .5f, size.width - g.o.x * .5f to g.o.y * .5f, g.o.x * .5f to size.height - g.o.y * .5f, size.width - g.o.x * .5f to size.height - g.o.y * .5f)) { drawCircle(br[2], u * .09f, Offset(x, y + u * .01f)); drawCircle(Brush.radialGradient(listOf(br[0], br[1]), Offset(x - u * .03f, y - u * .03f), u * .1f), u * .08f, Offset(x, y)) }
+    for ((x, y) in listOf(g.o.x * .5f to g.o.y * .5f, size.width - g.o.x * .5f to g.o.y * .5f, g.o.x * .5f to size.height - g.o.y * .5f, size.width - g.o.x * .5f to size.height - g.o.y * .5f)) { drawCircle(br[2], u * .09f, Offset(x, y + u * .01f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(br[0], br[1]), Offset(x - u * .03f, y - u * .03f), u * .1f), u * .08f, Offset(x, y)) }
     val bed = Size(s.w * u, s.h * u); val tr = CornerRadius(u * .18f)
     drawRoundRect(Brush.verticalGradient(BeamTone.table, g.o.y, g.o.y + bed.height), g.o, bed, tr)
     for (i in 0 until s.w * s.h) {
@@ -294,7 +294,7 @@ private fun DrawScope.beamLamp(c: Offset, u: Float, d: Int, colour: Int) {
         drawRoundRect(Brush.linearGradient(listOf(br[0], br[1], br[2]), c - Offset(u * .32f, u * .3f), c + Offset(u * .32f, u * .34f)), c - Offset(u * .32f, u * .26f), Size(u * .64f, u * .64f), CornerRadius(u * .16f))
         drawRoundRect(br[2], c - Offset(u * .16f, u * .44f), Size(u * .32f, u * .26f), CornerRadius(u * .06f))
         val lens = c - Offset(0f, u * .42f); val col = beamColour(colour)
-        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .7f), Color.Transparent), lens, u * .4f), u * .4f, lens)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .7f), Color.Transparent), lens, u * .4f), u * .4f, lens)
         drawCircle(lerp(col, Color.White, .45f), u * .12f, lens); drawCircle(Color.White, u * .05f, lens - Offset(u * .03f, u * .03f))
         for (k in 0..1) drawLine(br[2].copy(alpha = .7f), c + Offset(-u * .2f, u * (.08f + .12f * k)), c + Offset(u * .2f, u * (.08f + .12f * k)), u * .03f, StrokeCap.Round)
     }
@@ -316,7 +316,7 @@ private fun DrawScope.beamPrism(c: Offset, u: Float) {
 private fun DrawScope.beamMirror(c: Offset, u: Float, angle: Float, split: Boolean, lift: Float = 0f) {
     val br = BeamTone.brass
     drawCircle(Color.Black.copy(alpha = .35f), u * .38f, c + Offset(u * .03f, u * .07f))
-    drawCircle(Brush.radialGradient(listOf(br[0], br[1], br[2]), c - Offset(u * .12f, u * .14f), u * .48f), u * .38f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(br[0], br[1], br[2]), c - Offset(u * .12f, u * .14f), u * .48f), u * .38f, c)
     drawCircle(br[2].copy(alpha = .6f), u * .3f, c, style = Stroke(u * .02f))
     // Little arrows round the mount say "turn me".
     for (k in 0..1) rotate(k * 180f + angle * .2f, c) { drawArc(Color.White.copy(alpha = .35f), 200f, 50f, false, c - Offset(u * .33f, u * .33f), Size(u * .66f, u * .66f), style = Stroke(u * .025f, cap = StrokeCap.Round)) }
@@ -339,7 +339,7 @@ private fun DrawScope.beamMirror(c: Offset, u: Float, angle: Float, split: Boole
 internal fun DrawScope.beamCrystal(c: Offset, u: Float, need: Int, on: Float, wrong: Int, pulse: Float = 0f) {
     val col = beamColour(need); val sides = when (need) { Beam.RED -> 4; Beam.GREEN -> 3; Beam.BLUE -> 6; Beam.RED or Beam.GREEN -> 5; Beam.RED or Beam.BLUE -> 8; Beam.GREEN or Beam.BLUE -> 7; else -> 0 }
     val r = u * (.35f + .04f * pulse)
-    if (on > .01f) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .65f * on), Color.Transparent), c, u * (.75f + .15f * pulse)), u * (.75f + .15f * pulse), c)
+    if (on > .01f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .65f * on), Color.Transparent), c, u * (.75f + .15f * pulse)), u * (.75f + .15f * pulse), c)
     val shape = Path().apply { if (sides == 0) addOval(androidx.compose.ui.geometry.Rect(c.x - r, c.y - r, c.x + r, c.y + r)) else for (k in 0 until sides) { val a = (-90f + 360f / sides * k) * PI.toFloat() / 180f; val p = c + Offset(cos(a), sin(a)) * r; if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
     drawPath(shape, Color.Black.copy(alpha = .35f)); translate(0f, -u * .03f) {
         val dim = lerp(col, Color(0xFF1A1F33), .62f); val face = lerp(dim, col, on)

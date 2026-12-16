@@ -32,8 +32,8 @@ internal fun DrawScope.drawPet(f: Offset, s: Float, t: Float, l: PetLook) {
         val tb = base + Offset(s * .26f, -s * .16f); val tail = Path().apply { moveTo(tb.x - s * .05f, tb.y + s * .05f); cubicTo(tb.x + s * .3f, tb.y + s * .05f, tb.x + s * (.42f + wag * .05f), tb.y - s * .25f, tb.x + s * (.26f + wag * .08f), tb.y - s * .42f); cubicTo(tb.x + s * (.2f + wag * .06f), tb.y - s * .30f, tb.x + s * .18f, tb.y - s * .12f, tb.x - s * .02f, tb.y - s * .08f); close() }
         drawPath(tail, Brush.linearGradient(listOf(PetFur.warm(.15f), PetFur.dim(.15f)), tb, tb + Offset(s * .4f, -s * .4f))); drawCircle(PetBelly, s * .075f, tb + Offset(s * (.27f + wag * .08f), -s * .38f))
         // Body.
-        val body = base - Offset(0f, s * .26f); drawOval(Brush.radialGradient(listOf(PetFur.warm(.3f), PetFur, PetFur.dim(.22f)), body - Offset(s * .1f, s * .1f), s * .4f), body - Offset(s * .27f, s * .25f), Size(s * .54f, s * .52f))
-        drawOval(Brush.radialGradient(listOf(Color.White, PetBelly), body + Offset(-s * .03f, -s * .02f), s * .22f), body - Offset(s * .16f, s * .12f), Size(s * .32f, s * .36f))
+        val body = base - Offset(0f, s * .26f); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(PetFur.warm(.3f), PetFur, PetFur.dim(.22f)), body - Offset(s * .1f, s * .1f), s * .4f), body - Offset(s * .27f, s * .25f), Size(s * .54f, s * .52f))
+        drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, PetBelly), body + Offset(-s * .03f, -s * .02f), s * .22f), body - Offset(s * .16f, s * .12f), Size(s * .32f, s * .36f))
         for (m in intArrayOf(-1, 1)) { val foot = base + Offset(m * s * .14f, -s * .035f); drawOval(PetFur.dim(.12f), foot - Offset(s * .09f, s * .055f), Size(s * .18f, s * .1f)); drawOval(PetBelly, foot - Offset(s * .055f, s * .03f), Size(s * .11f, s * .05f)) }
         val armUp = if (l.cheer) -s * .18f else if (l.munch) -s * .08f else 0f
         for (m in intArrayOf(-1, 1)) drawOval(PetFur.dim(.06f), body + Offset(m * s * .22f - s * .06f, -s * .02f + armUp), Size(s * .12f, s * .17f))
@@ -42,7 +42,7 @@ internal fun DrawScope.drawPet(f: Offset, s: Float, t: Float, l: PetLook) {
         for (m in intArrayOf(-1, 1)) { val tip = head + Offset(m * s * (.28f + droop * .1f), -s * (.36f - droop * .2f)); val e = Path().apply { moveTo(head.x + m * s * .08f, head.y - s * .2f); quadraticTo(tip.x - m * s * .02f, tip.y - s * .02f, tip.x, tip.y); quadraticTo(head.x + m * s * .32f, head.y - s * .12f, head.x + m * s * .27f, head.y - s * .02f); close() }
             drawPath(e, PetFur.dim(.05f)); val inner = Path().apply { moveTo(head.x + m * s * .12f, head.y - s * .18f); quadraticTo(tip.x - m * s * .03f, tip.y + s * .03f, tip.x - m * s * .015f, tip.y + s * .05f); quadraticTo(head.x + m * s * .26f, head.y - s * .1f, head.x + m * s * .23f, head.y - s * .05f); close() }; drawPath(inner, Color(0xFFFFC4C4))
             drawLine(PetInk, tip, tip + Offset(-m * s * .02f, s * .05f), s * .03f, StrokeCap.Round, alpha = .7f) }
-        drawOval(Brush.radialGradient(listOf(PetFur.warm(.35f), PetFur, PetFur.dim(.2f)), head - Offset(s * .1f, s * .12f), s * .42f), head - Offset(s * .31f, s * .26f), Size(s * .62f, s * .5f))
+        drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(PetFur.warm(.35f), PetFur, PetFur.dim(.2f)), head - Offset(s * .1f, s * .12f), s * .42f), head - Offset(s * .31f, s * .26f), Size(s * .62f, s * .5f))
         val muzzle = head + Offset(0f, s * .08f); drawOval(PetBelly, muzzle - Offset(s * .2f, s * .1f), Size(s * .4f, s * .21f))
         for (m in intArrayOf(-1, 1)) drawOval(Color(0xFFFF9AAE), head + Offset(m * s * .2f - s * .05f, s * .04f), Size(s * .1f, s * .05f), alpha = if (l.giggle || l.cheer) .8f else .45f)
         // Eyes: open and shiny, squeezed with giggles, shut when asleep, heavy when tired.
@@ -108,7 +108,7 @@ internal fun DrawScope.drawPetFly(c: Offset, s: Float, t: Float, hue: Int) {
 /** A bubble for the Bubbles game; a gold one is worth three. */
 internal fun DrawScope.drawPetBubble(c: Offset, r: Float, gold: Boolean, gone: Float) {
     if (gone >= 0f) { val q = (gone / .3f).coerceIn(0f, 1f); for (k in 0..7) { val a = k * .785f; drawCircle(if (gold) Color(0xFFFFE27A) else Color.White, r * .12f * (1f - q), c + Offset(cos(a), sin(a)) * (r * (1f + q * .6f)), alpha = 1f - q) }; return }
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .05f), (if (gold) Color(0xFFFFD45E) else Color(0xFF9AD8FF)).copy(alpha = .45f)), c, r), r, c); drawCircle(Color.White, r, c, alpha = .75f, style = Stroke(r * .06f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .05f), (if (gold) Color(0xFFFFD45E) else Color(0xFF9AD8FF)).copy(alpha = .45f)), c, r), r, c); drawCircle(Color.White, r, c, alpha = .75f, style = Stroke(r * .06f))
     drawOval(Color.White.copy(alpha = .8f), c - Offset(r * .55f, r * .6f), Size(r * .4f, r * .25f)); if (gold) star(c, r * .4f, Color(0xFFFFD45E))
 }
 

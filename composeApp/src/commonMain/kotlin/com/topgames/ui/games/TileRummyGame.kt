@@ -338,7 +338,7 @@ private fun DrawScope.tilesMarkOf(colour: Int, c: Offset, r: Float, col: Color) 
     else -> drawPath(Path().apply { moveTo(c.x, c.y - r * 1.15f); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r * 1.15f); lineTo(c.x - r, c.y); close() }, col)
 }
 private fun DrawScope.tilesJokerFace(c: Offset, r: Float, col: Color) {
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A), Color(0xFFF2B33A)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c); drawCircle(col, r, c, style = Stroke(r * .1f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A), Color(0xFFF2B33A)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c); drawCircle(col, r, c, style = Stroke(r * .1f))
     drawCircle(Color(0xFF2B2030), r * .13f, c + Offset(-r * .36f, -r * .2f)); drawCircle(Color(0xFF2B2030), r * .13f, c + Offset(r * .36f, -r * .2f))
     drawArc(Color(0xFF2B2030), 20f, 140f, false, c - Offset(r * .5f, r * .25f), Size(r, r * .85f), style = Stroke(r * .12f, cap = StrokeCap.Round))
     drawCircle(col, r * .14f, c + Offset(0f, -r * 1.12f)); drawCircle(col, r * .14f, c + Offset(-r * .8f, -r * .85f)); drawCircle(col, r * .14f, c + Offset(r * .8f, -r * .85f))
@@ -412,7 +412,7 @@ private fun tilesWords(s: TilesState, name: (Int) -> String) = buildString {
 
 // ==================== HOW TO PLAY ====================
 
-private fun DrawScope.tilesCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF9C6A48), Color(0xFF55321E)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.tilesCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF9C6A48), Color(0xFF55321E)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun tilesId(colour: Int, n: Int) = colour * 13 + n - 1
 
 internal val TileRummyGuide = listOf(

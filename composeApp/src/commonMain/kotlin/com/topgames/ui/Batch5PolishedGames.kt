@@ -348,7 +348,7 @@ fun DotsAndBoxesGame(state: TopGamesUiState, store: TopGamesStore) {
                             val tr = cell * 0.25f * s
                             drawCircle(Color.Black.copy(alpha = 0.22f), tr, center + Offset(tr * 0.10f, tr * 0.22f))
                             drawCircle(
-                                Brush.radialGradient(
+                                com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color.White.copy(alpha = 0.9f), col, dark),
                                     center = center - Offset(tr * 0.35f, tr * 0.35f),
                                     radius = tr * 1.55f
@@ -392,7 +392,7 @@ fun DotsAndBoxesGame(state: TopGamesUiState, store: TopGamesStore) {
                             val p = dot(r, c)
                             drawCircle(Color.Black.copy(alpha = 0.28f), pr, p + Offset(pr * 0.25f, pr * 0.4f))
                             drawCircle(
-                                Brush.radialGradient(
+                                com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color(0xFFFEF3C7), VaultPalette.Gold, Color(0xFF92400E)),
                                     center = p - Offset(pr * 0.35f, pr * 0.35f),
                                     radius = pr * 1.6f
@@ -553,7 +553,7 @@ private fun B5AgateBowl(
                 val w = size.width
                 val h = size.height
                 drawRect(
-                    Brush.radialGradient(
+                    com.topgames.ui.SafeBrush.radialGradient(
                         listOf(Color(0xFF1F0C04), Color(0xFF3A1A0B), Color(0xFF4F2410)),
                         center = Offset(w * 0.5f, h * 0.56f),
                         radius = maxOf(w, h) * 0.65f
@@ -569,7 +569,7 @@ private fun B5AgateBowl(
                     val col = B5PebblePalette[(pitIndex * 3 + k) % B5PebblePalette.size]
                     drawCircle(Color.Black.copy(alpha = 0.42f), pr * 1.05f, Offset(px + 1.5f, py + 2f))
                     drawCircle(
-                        Brush.radialGradient(
+                        com.topgames.ui.SafeBrush.radialGradient(
                             listOf(Color.White.copy(alpha = 0.72f), col, Color(0xFF090D16).copy(alpha = 0.48f)),
                             center = Offset(px - pr * 0.30f, py - pr * 0.30f),
                             radius = pr * 1.35f
@@ -1512,7 +1512,7 @@ fun YatzyDiceGame(state: TopGamesUiState, store: TopGamesStore) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.radialGradient(listOf(Color(0xFF6B1830), Color(0xFF3E0E1B), Color(0xFF240710))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF6B1830), Color(0xFF3E0E1B), Color(0xFF240710))))
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1800,7 +1800,7 @@ fun ClassicSnakeGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawCircle(Color.Black.copy(alpha = 0.30f), ar, fc + Offset(cell * 0.06f, cell * 0.12f))
                         drawCircle(Color(0xFFEF4444).copy(alpha = 0.25f), cell * 0.62f * pulse, fc)
                         drawCircle(
-                            Brush.radialGradient(listOf(Color(0xFFFF9B9B), Color(0xFFDC2626), Color(0xFF7F1D1D)), center = fc - Offset(ar * 0.35f, ar * 0.35f), radius = ar * 1.5f),
+                            com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF9B9B), Color(0xFFDC2626), Color(0xFF7F1D1D)), center = fc - Offset(ar * 0.35f, ar * 0.35f), radius = ar * 1.5f),
                             ar, fc
                         )
                         drawLine(Color(0xFF92400E), Offset(fc.x, fc.y - ar * 0.85f), Offset(fc.x + cell * 0.05f, fc.y - ar * 1.25f), strokeWidth = 2.5f, cap = StrokeCap.Round)
@@ -1811,7 +1811,7 @@ fun ClassicSnakeGame(state: TopGamesUiState, store: TopGamesStore) {
                             val gr = cell * 0.40f * pulse
                             drawCircle(VaultPalette.Gold.copy(alpha = 0.35f), cell * 0.75f * pulse, gc)
                             drawCircle(
-                                Brush.radialGradient(listOf(Color(0xFFFFFBEB), VaultPalette.Gold, Color(0xFF92400E)), center = gc - Offset(gr * 0.35f, gr * 0.35f), radius = gr * 1.5f),
+                                com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFBEB), VaultPalette.Gold, Color(0xFF92400E)), center = gc - Offset(gr * 0.35f, gr * 0.35f), radius = gr * 1.5f),
                                 gr, gc
                             )
                             drawArc(
@@ -1845,7 +1845,7 @@ fun ClassicSnakeGame(state: TopGamesUiState, store: TopGamesStore) {
                             drawLine(Color(0xFFEF4444), hc, tongue, strokeWidth = 3f, cap = StrokeCap.Round)
                         }
                         drawCircle(
-                            Brush.radialGradient(listOf(Color(0xFFBBF7D0), Color(0xFF22C55E), Color(0xFF15803D)), center = hc - Offset(cell * 0.12f, cell * 0.12f), radius = cell * 0.6f),
+                            com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFBBF7D0), Color(0xFF22C55E), Color(0xFF15803D)), center = hc - Offset(cell * 0.12f, cell * 0.12f), radius = cell * 0.6f),
                             cell * 0.46f, hc
                         )
                         val perpX = -dir.first * cell * 0.18f

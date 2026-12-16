@@ -70,7 +70,7 @@ private fun DrawScope.drawFourRowDisc(c: Offset, r: Float, color: Int) {
         val star = Path().also { raceStar(it, c + Offset(r * .03f, r * .04f), r * .30f) }; drawPath(star, deep.copy(alpha = .55f))
         val top = Path().also { raceStar(it, c, r * .30f) }; drawPath(top, Brush.linearGradient(listOf(Color.White.copy(alpha = .95f), lit, col), c - Offset(r * .3f, r * .3f), c + Offset(r * .3f, r * .3f)))
     }
-    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c - Offset(r * .42f, r * .50f), r * .45f), c - Offset(r * .85f, r * .88f), Size(r * .9f, r * .62f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c - Offset(r * .42f, r * .50f), r * .45f), c - Offset(r * .85f, r * .88f), Size(r * .9f, r * .62f))
     drawCircle(Color.Black.copy(alpha = .30f), r * .985f, c, style = Stroke(r * .03f))
 }
 
@@ -244,7 +244,7 @@ private fun FourRowTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                 now.moves.lastOrNull()?.takeIf { d == null && line.isEmpty() }?.let { col -> val m = sp.mid(col, board.height(col) - 1); drawCircle(Color.White.copy(alpha = .55f), sp.hole * .98f, m, style = Stroke(c * .035f)) }
                 if (line.isNotEmpty() && d == null) {
                     val p = pulse(); val a = sp.mid(line.first().first, line.first().second); val b = sp.mid(line.last().first, line.last().second)
-                    for ((col, row) in line) { val m = sp.mid(col, row); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .75f), Color(0xFFFFC93C).copy(alpha = .35f), Color.Transparent), m, c * (.62f + .06f * p)), c * (.62f + .06f * p), m); drawCircle(Color(0xFFFFE27A), sp.hole * (1.02f + .04f * p), m, style = Stroke(c * .07f)) }
+                    for ((col, row) in line) { val m = sp.mid(col, row); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .75f), Color(0xFFFFC93C).copy(alpha = .35f), Color.Transparent), m, c * (.62f + .06f * p)), c * (.62f + .06f * p), m); drawCircle(Color(0xFFFFE27A), sp.hole * (1.02f + .04f * p), m, style = Stroke(c * .07f)) }
                     drawLine(Color(0xFF5A3200).copy(alpha = .45f), a, b, c * .17f, StrokeCap.Round); drawLine(Color(0xFFFFE27A), a, b, c * .11f, StrokeCap.Round); drawLine(Color.White.copy(alpha = .55f + .35f * p), a, b, c * .04f, StrokeCap.Round)
                 }
                 hint?.takeIf { free }?.let { col -> val p = pulse(); val x = sp.x(col.toFloat()); val tip = Offset(x, sp.frame.top - c * .02f + c * .06f * p)
@@ -305,7 +305,7 @@ private fun DrawScope.drawFourRowFront(sp: FourRowSpace, cols: Int = 7, rows: In
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFFFFE7A8), Color(0xFFC08A35), Color(0xFFF3CD7A), Color(0xFF8F5E1E)), plate.topLeft, plate.bottomRight), plate.topLeft, plate.size, CornerRadius(c * .1f))
     for (i in 0..3) { val q = Offset(plate.left + c * (.48f + i * .28f), plate.center.y); drawCircle(Color(0xFF6A4214).copy(alpha = .55f), c * .062f, q + Offset(c * .01f, c * .012f)); drawCircle(Brush.linearGradient(listOf(Color(0xFFFFF4C8), Color(0xFFB98232)), q - Offset(c * .06f, c * .06f), q + Offset(c * .06f, c * .06f)), c * .055f, q) }
 }
-private fun DrawScope.fourRowRivet(m: Offset, r: Float) { drawCircle(Color.Black.copy(alpha = .4f), r, m + Offset(r * .2f, r * .3f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C8), Color(0xFFD9A645), Color(0xFF7A4E16)), m - Offset(r * .35f, r * .4f), r * 1.4f), r, m) }
+private fun DrawScope.fourRowRivet(m: Offset, r: Float) { drawCircle(Color.Black.copy(alpha = .4f), r, m + Offset(r * .2f, r * .3f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C8), Color(0xFFD9A645), Color(0xFF7A4E16)), m - Offset(r * .35f, r * .4f), r * 1.4f), r, m) }
 
 // ==================== COVER AND GUIDE ====================
 
@@ -330,7 +330,7 @@ internal val FourRowCover: DrawScope.(TextMeasurer) -> Unit = {
     val sp = fourRowPieceSpace(4, 3)
     fourRowPiece(sp, 4, 3, { x, y -> when (x to y) { 0 to 0, 1 to 1, 2 to 2, 3 to 0, 1 to 0 -> 0; 2 to 0, 2 to 1, 3 to 1, 0 to 1 -> 1; else -> -1 } })
     val m = listOf(0 to 0, 1 to 1, 2 to 2).map { (x, y) -> pieceMid(sp, x, y, 3) }
-    for (p in m) { drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .7f), Color.Transparent), p, sp.c * .62f), sp.c * .62f, p); drawCircle(Color(0xFFFFE27A), sp.hole * 1.03f, p, style = Stroke(sp.c * .07f)) }
+    for (p in m) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .7f), Color.Transparent), p, sp.c * .62f), sp.c * .62f, p); drawCircle(Color(0xFFFFE27A), sp.hole * 1.03f, p, style = Stroke(sp.c * .07f)) }
     with(FourRowPictures.of(sp.disc, this)) { disc(0, Offset(sp.x(3f), sp.frame.top - sp.c * .62f)) }
 }
 

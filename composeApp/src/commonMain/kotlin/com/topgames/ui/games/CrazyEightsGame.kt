@@ -244,7 +244,7 @@ private fun eightsPlaces(p: ParlourFourPlan, s: EightsState, sel: Card?, gather:
 private fun DrawScope.eightsBadge(c: Offset, r: Float, suit: Int, called: Boolean, k: Float, ink: TextMeasurer) {
     val s = .6f + .4f * k
     withTransform({ scale(s, s, c) }) {
-        drawCircle(Color.Black.copy(alpha = .25f), r * 1.05f, c + Offset(0f, r * .12f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFDF6), Color(0xFFEEDFC4)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c)
+        drawCircle(Color.Black.copy(alpha = .25f), r * 1.05f, c + Offset(0f, r * .12f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFDF6), Color(0xFFEEDFC4)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c)
         drawCircle(if (called) EightsGold else Color(0xFFB9A684), r, c, style = Stroke(r * (if (called) .16f else .08f))); drawPip(suit, c, r * 1.05f)
     }
 }
@@ -313,7 +313,7 @@ private fun eightsWords(s: EightsState, name: (Int) -> String) = buildString {
 
 // ==================== HOW TO PLAY ====================
 
-private fun DrawScope.eightsCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF27AECB), Color(0xFF0B5574)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.eightsCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF27AECB), Color(0xFF0B5574)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun DrawScope.eightsCards(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.CLASSIC, CardBack.FERN)
 
 internal val CrazyEightsGuide = listOf(

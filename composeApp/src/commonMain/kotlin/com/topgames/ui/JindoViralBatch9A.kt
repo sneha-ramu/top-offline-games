@@ -207,7 +207,7 @@ fun ColorCannonBlastEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
                 val radius = min(size.width, size.height) * 0.42f
 
                 drawCircle(
-                    brush = Brush.radialGradient(
+                    brush = com.topgames.ui.SafeBrush.radialGradient(
                         listOf(Color(0xFF1E2B52), Color(0xFF0A1024)),
                         center = Offset(cx, cy),
                         radius = radius * 1.15f

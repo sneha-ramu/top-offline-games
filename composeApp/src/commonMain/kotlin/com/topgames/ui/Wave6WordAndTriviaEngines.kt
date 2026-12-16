@@ -89,7 +89,7 @@ fun BoggleSwipeEngine(game: VaultGame, store: TopGamesStore) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Brush.radialGradient(listOf(Color(0xFF533018), Color(0xFF2B170A))))
+                        .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF533018), Color(0xFF2B170A))))
                         .padding(12.dp)
                 ) {
                     // Interactive 4×4 3D Ivory Scrabble-Style Letter Cubes
@@ -252,7 +252,7 @@ fun AnagramScrambleEngine(game: VaultGame, store: TopGamesStore) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.radialGradient(listOf(Color(0xFF472814), Color(0xFF1F1108))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF472814), Color(0xFF1F1108))))
                     .padding(18.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -455,7 +455,7 @@ fun OfflineTriviaEngine(game: VaultGame, store: TopGamesStore) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color(0xFF151B26))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(accent.copy(alpha = 0.22f), Color(0xFF151B26))))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

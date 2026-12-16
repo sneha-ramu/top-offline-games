@@ -334,7 +334,7 @@ private fun DrawScope.drawLinksStar(c: Offset, r: Float, alpha: Float) {
 /** A found group: a ribbon across the row with its name and its four words. [k] grows it in with a glow. */
 private fun DrawScope.drawLinksRibbon(ink: LinksInk, g: LinksGeometry, row: Int, name: String, words: List<String>, colour: Color, k: Float) {
     val y = g.top + row * (g.cardH + g.gap); val c = Offset(g.left + g.gridW / 2, y + g.cardH / 2); val r = CornerRadius(g.cardH * .16f)
-    if (k < 1f) drawRoundRect(Brush.radialGradient(listOf(colour.copy(alpha = .55f * (1f - k)), Color.Transparent), c, g.gridW * .7f), Offset(g.left - g.gap * 2, y - g.gap * 2), Size(g.gridW + g.gap * 4, g.cardH + g.gap * 4), r)
+    if (k < 1f) drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(colour.copy(alpha = .55f * (1f - k)), Color.Transparent), c, g.gridW * .7f), Offset(g.left - g.gap * 2, y - g.gap * 2), Size(g.gridW + g.gap * 4, g.cardH + g.gap * 4), r)
     val s = .9f + .1f * k
     scale(s, s, c) {
         drawRoundRect(Color.Black.copy(alpha = .18f * k), Offset(g.left, y + g.cardH * .06f), Size(g.gridW, g.cardH), r)
@@ -356,7 +356,7 @@ private fun DrawScope.drawLinksPins(g: LinksGeometry, mistakes: Int, falling: In
         if (gone && !(k == falling && fall < 1f)) { drawCircle(Color(0xFF5E3A1E).copy(alpha = .45f), r * .22f, c); continue }
         val drop = if (gone) fall else 0f
         translate(r * 1.2f * drop, r * 4f * drop * drop) { rotate(drop * 90f, c) {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A7A), Color(0xFFD23C3C), Color(0xFF8E1F28)), c - Offset(r * .35f, r * .35f), r * 1.4f), r, c, alpha = 1f - drop * .8f)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8A7A), Color(0xFFD23C3C), Color(0xFF8E1F28)), c - Offset(r * .35f, r * .35f), r * 1.4f), r, c, alpha = 1f - drop * .8f)
             drawCircle(Color.White.copy(alpha = .55f * (1f - drop)), r * .28f, c - Offset(r * .35f, r * .38f))
         } }
     }
@@ -432,7 +432,7 @@ internal val WordLinksGuide = listOf(
             drawLinksPins(g, 0, -1, 1f)
         }
         val c = Offset(size.width * .88f, size.height * .80f); val r = size.height * .07f; val a = .5f + .5f * kotlin.math.abs(sin(t * 2.8f))
-        drawCircle(Look.Cream, r, c); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = a * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
+        drawCircle(Look.Cream, r, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A).copy(alpha = a * .8f), Color.Transparent), c, r * 2f), r * 2f, c)
         drawCircle(Color(0xFFF2A41F), r * .42f, c - Offset(0f, r * .14f)); drawRoundRect(Color(0xFFB87A1C), c + Offset(-r * .20f, r * .28f), Size(r * .40f, r * .26f), CornerRadius(r * .08f))
     }
 )

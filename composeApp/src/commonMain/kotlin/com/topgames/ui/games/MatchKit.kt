@@ -97,7 +97,7 @@ internal inline fun DrawScope.sheet(c: Offset, s: Float, turn: Float = 0f, cross
 internal fun DrawScope.solid(d: String, light: Color, deep: Color, edge: Color? = null, line: Float = 2.4f) = solid(MatchInk.path(d), light, deep, edge, line)
 internal fun DrawScope.solid(p: Path, light: Color, deep: Color, edge: Color? = null, line: Float = 2.4f) {
     val b = p.getBounds()
-    drawPath(p, Brush.radialGradient(listOf(light, lerp(light, deep, .45f), deep), Offset(b.left + b.width * .32f, b.top + b.height * .26f), maxOf(b.width, b.height, 1f) * .86f))
+    drawPath(p, com.topgames.ui.SafeBrush.radialGradient(listOf(light, lerp(light, deep, .45f), deep), Offset(b.left + b.width * .32f, b.top + b.height * .26f), maxOf(b.width, b.height, 1f) * .86f))
     if (edge != null) drawPath(p, edge, style = Stroke(line, join = StrokeJoin.Round, cap = StrokeCap.Round))
 }
 internal fun DrawScope.flat(d: String, color: Color) = drawPath(MatchInk.path(d), color)

@@ -223,7 +223,7 @@ private fun DrawScope.peelCard(art: CardArt, c: Card, at: Offset, k: Float, turn
 
 private fun DrawScope.pointsBadge(c: Offset, n: Int, colour: Color, won: Boolean, ink: TextMeasurer) {
     val r = 15.dp.toPx(); if (won) drawWinGlow(c, r * 2.6f, 1f)
-    drawCircle(Color.Black.copy(alpha = .3f), r, c + Offset(0f, 2.dp.toPx())); drawCircle(Brush.radialGradient(listOf(lerp(colour, Color.White, .3f), colour), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c)
+    drawCircle(Color.Black.copy(alpha = .3f), r, c + Offset(0f, 2.dp.toPx())); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(colour, Color.White, .3f), colour), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c)
     drawCircle(if (won) Color(0xFFFFE08A) else Color.White.copy(alpha = .8f), r, c, style = Stroke(2.dp.toPx())); clothWords("$n", c, r * 1.1f, Color.White, ink)
 }
 
@@ -271,7 +271,7 @@ private fun salonWords(view: BaccaratState, now: BaccaratState) = buildString {
 
 private fun ease(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 private fun DrawScope.salonArt(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.CLASSIC, CardBack.GARNET)
-private fun DrawScope.salonCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFFB3324A), Color(0xFF5E0F22)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.minDimension * .08f)) }
+private fun DrawScope.salonCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB3324A), Color(0xFF5E0F22)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.minDimension * .08f)) }
 
 internal val BaccaratGuide = listOf(
     GuidePage("Back a side", "Bet on Player, on Banker, or on a tie between them.", 3f) { t, ink ->

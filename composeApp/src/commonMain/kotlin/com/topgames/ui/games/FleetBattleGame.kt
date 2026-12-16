@@ -88,7 +88,7 @@ private fun DrawScope.drawFleetBattleShip(g: FleetBattleGrid, i: Int, code: Int,
 private fun DrawScope.drawFleetBattleSea(g: FleetBattleGrid, ink: TextMeasurer?, seed: Int, dim: Boolean = false) {
     val s = g.sea; val r = CornerRadius(g.cell * .3f)
     drawRoundRect(Color(0xFF041D33), s.topLeft - Offset(g.cell * .12f, g.cell * .12f), Size(s.width + g.cell * .24f, s.height + g.cell * .24f), CornerRadius(g.cell * .38f))
-    drawRoundRect(Brush.radialGradient(listOf(Color(0xFF1C7DB8), Color(0xFF0E5487), Color(0xFF083A63)), s.center - Offset(s.width * .2f, s.height * .25f), s.width * .95f), s.topLeft, s.size, r)
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF1C7DB8), Color(0xFF0E5487), Color(0xFF083A63)), s.center - Offset(s.width * .2f, s.height * .25f), s.width * .95f), s.topLeft, s.size, r)
     val rng = Random(seed); repeat(70) { val o = Offset(s.left + rng.nextFloat() * s.width, s.top + rng.nextFloat() * s.height); val w = g.cell * (.5f + rng.nextFloat() * 1.6f)
         drawArc(Color.White.copy(alpha = .05f + rng.nextFloat() * .06f), 200f, 140f, false, o - Offset(w / 2, w * .15f), Size(w, w * .3f), style = Stroke(g.cell * .04f, cap = StrokeCap.Round)) }
     for (k in 0..10) { val a = k * g.cell; val col = Color.White.copy(alpha = if (k == 0 || k == 10) .30f else .13f)
@@ -108,12 +108,12 @@ private fun DrawScope.drawFleetBattleMark(g: FleetBattleGrid, c: Int, mark: Int,
     val k = c * .37f
     if (mark == 3) {
         // A sunk ship: a scorched patch and one thin wisp, so the wreck itself stays readable.
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF140805).copy(alpha = .7f), Color(0xFF140805).copy(alpha = 0f)), m, u * .24f), u * .24f, m)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF140805).copy(alpha = .7f), Color(0xFF140805).copy(alpha = 0f)), m, u * .24f), u * .24f, m)
         val p = (t * .6f + k) % 1f; drawCircle(Color(0xFF3B3B42).copy(alpha = (1 - p) * .22f), u * (.08f + p * .16f), m + Offset(sin((p + k) * 6f) * u * .08f, -p * u * .6f)); return
     }
     for (j in 0..2) { val p = ((t + j / 3f + k) % 1f); val o = m + Offset(sin((p + k) * 6f) * u * .12f, -p * u * .9f); drawCircle(Color(0xFF3B3B42).copy(alpha = (1 - p) * .55f), u * (.14f + p * .22f), o) }
     val f = .85f + .15f * sin(t * 40f + k * 5f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3B0), Color(0xFFFF9A2E), Color(0xFFE5361B).copy(alpha = .0f)), m, u * .42f * f), u * .42f * f, m)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF3B0), Color(0xFFFF9A2E), Color(0xFFE5361B).copy(alpha = .0f)), m, u * .42f * f), u * .42f * f, m)
     drawCircle(Color(0xFFFFE27A), u * .1f * f, m - Offset(0f, u * .05f))
 }
 

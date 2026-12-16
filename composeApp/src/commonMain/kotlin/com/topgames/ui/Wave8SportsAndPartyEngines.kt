@@ -315,7 +315,7 @@ fun SplitParty2PEngine(game: VaultGame, store: TopGamesStore) {
         ) {
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(VaultPalette.Coral.copy(alpha = if (readyGo || mode == "TUG") 0.35f else 0.14f), Color(0xFF100A0E)))
+                    com.topgames.ui.SafeBrush.radialGradient(listOf(VaultPalette.Coral.copy(alpha = if (readyGo || mode == "TUG") 0.35f else 0.14f), Color(0xFF100A0E)))
                 ),
                 contentAlignment = Alignment.Center
             ) {
@@ -355,7 +355,7 @@ fun SplitParty2PEngine(game: VaultGame, store: TopGamesStore) {
         ) {
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(accent.copy(alpha = if (readyGo || mode == "TUG") 0.38f else 0.16f), Color(0xFF080E18)))
+                    com.topgames.ui.SafeBrush.radialGradient(listOf(accent.copy(alpha = if (readyGo || mode == "TUG") 0.38f else 0.16f), Color(0xFF080E18)))
                 ),
                 contentAlignment = Alignment.Center
             ) {

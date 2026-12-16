@@ -336,7 +336,7 @@ fun StarBlasterEngine(game: VaultGame, store: TopGamesStore) {
                 val w = size.width; val h = size.height
                 // Deep space nebula radial lighting
                 drawRect(
-                    Brush.radialGradient(
+                    com.topgames.ui.SafeBrush.radialGradient(
                         listOf(Color(0xFF1A103D), Color(0xFF0A0D1E), Color(0xFF04060D)),
                         center = Offset(w * 0.5f, h * 0.25f),
                         radius = maxOf(w, h) * 0.85f
@@ -512,7 +512,7 @@ fun LaneRunnerEngine(game: VaultGame, store: TopGamesStore) {
                     if (it.isCoin) {
                         val cr = lw * 0.24f
                         drawCircle(VaultPalette.Gold.copy(alpha = 0.32f), radius = cr * 1.45f, center = Offset(cx, cy))
-                        drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(cx - cr * 0.25f, cy - cr * 0.25f), radius = cr * 1.3f), radius = cr, center = Offset(cx, cy))
+                        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(cx - cr * 0.25f, cy - cr * 0.25f), radius = cr * 1.3f), radius = cr, center = Offset(cx, cy))
                         drawCircle(Color.White.copy(alpha = 0.85f), radius = cr * 0.28f, center = Offset(cx - cr * 0.28f, cy - cr * 0.28f))
                     } else {
                         val bw = lw * 0.72f; val bh = 38f
@@ -656,7 +656,7 @@ fun BubbleCannonEngine(game: VaultGame, store: TopGamesStore) {
                 fun drawGlassBubble(cx: Float, cy: Float, rad: Float, col: Color) {
                     drawCircle(Color.Black.copy(alpha = 0.36f), radius = rad * 1.02f, center = Offset(cx + 2f, cy + 3.5f))
                     drawCircle(
-                        Brush.radialGradient(
+                        com.topgames.ui.SafeBrush.radialGradient(
                             colors = listOf(Color.White.copy(alpha = 0.85f), col, col.copy(alpha = 0.72f), Color(0xFF090D18)),
                             center = Offset(cx - rad * 0.30f, cy - rad * 0.32f),
                             radius = rad * 1.38f
@@ -799,7 +799,7 @@ fun BallzBounceEngine(game: VaultGame, store: TopGamesStore) {
                 }
             ) {
                 val w = size.width; val h = size.height; val bw = w / cols; val bh = h * 0.095f; val topM = h * 0.06f
-                drawRect(Brush.radialGradient(listOf(Color(0xFF19223B), Color(0xFF0A0F1D)), center = Offset(w * 0.5f, h * 0.4f), radius = maxOf(w, h) * 0.8f))
+                drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF19223B), Color(0xFF0A0F1D)), center = Offset(w * 0.5f, h * 0.4f), radius = maxOf(w, h) * 0.8f))
                 bricks.forEach { br ->
                     val col = if (br.hp >= 6) VaultPalette.Coral else if (br.hp >= 3) VaultPalette.Gold else accent
                     val bx = br.col * bw + 4f; val by = topM + br.row * bh + 4f

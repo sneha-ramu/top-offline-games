@@ -299,7 +299,7 @@ private fun DrawScope.glacierHole(c: Offset, u: Float, seed: Int) {
     val w = GlacierTone.water; val rnd = Random(seed)
     val edge = Path().apply { for (k in 0 until 12) { val a = k / 12f * 2f * PI.toFloat(); val r = u * (.36f + rnd.nextFloat() * .06f); val p = c + Offset(kotlin.math.cos(a) * r, kotlin.math.sin(a) * r * .9f); if (k == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
     drawPath(edge, Color.White.copy(alpha = .85f), style = Stroke(u * .08f))
-    drawPath(edge, Brush.radialGradient(listOf(w[0], w[1]), c - Offset(u * .1f, u * .1f), u * .45f))
+    drawPath(edge, com.topgames.ui.SafeBrush.radialGradient(listOf(w[0], w[1]), c - Offset(u * .1f, u * .1f), u * .45f))
     drawArc(Color.White.copy(alpha = .35f), 200f, 70f, false, c - Offset(u * .22f, u * .2f), Size(u * .44f, u * .4f), style = Stroke(u * .025f, cap = StrokeCap.Round))
 }
 
@@ -317,10 +317,10 @@ private fun DrawScope.glacierRock(c: Offset, u: Float, seed: Int, enter: Float =
 
 /** A silver fish flopping on the ice. */
 internal fun DrawScope.glacierFish(c: Offset, u: Float, t: Float, eaten: Float = 0f) {
-    if (eaten >= 1f) return
+    if (eaten >= 1f || u <= .5f) return
     val flop = sin(t * 5f) * 10f; val s = u * (1f - eaten)
     drawOval(Color.Black.copy(alpha = .18f), Offset(c.x - s * .32f, c.y + s * .16f), Size(s * .64f, s * .14f))
-    drawCircle(Brush.radialGradient(listOf(Color(0x66FFF4B0), Color.Transparent), c, s * .6f), s * .6f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x66FFF4B0), Color.Transparent), c, s * .6f), s * .6f, c)
     rotate(flop, c) {
         val body = Path().apply { moveTo(c.x - s * .26f, c.y); cubicTo(c.x - s * .12f, c.y - s * .2f, c.x + s * .18f, c.y - s * .18f, c.x + s * .28f, c.y); cubicTo(c.x + s * .18f, c.y + s * .17f, c.x - s * .12f, c.y + s * .18f, c.x - s * .26f, c.y); close() }
         val tail = Path().apply { moveTo(c.x - s * .22f, c.y); lineTo(c.x - s * .42f, c.y - s * .14f); lineTo(c.x - s * .38f, c.y); lineTo(c.x - s * .42f, c.y + s * .14f); close() }

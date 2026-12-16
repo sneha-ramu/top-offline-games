@@ -323,7 +323,7 @@ private fun DrawScope.crateRoom(s: CrateState) {
 private fun DrawScope.crateSpot(c: Offset, u: Float) {
     drawCircle(Color.Black.copy(alpha = .18f), u * .30f, c + Offset(0f, u * .02f))
     drawCircle(Brush.linearGradient(listOf(CrateTone.brass[0], CrateTone.brass[1], CrateTone.brass[2]), c - Offset(u * .3f, u * .3f), c + Offset(u * .3f, u * .3f)), u * .28f, c)
-    drawCircle(lerp(CrateTone.brass[2], Color(0xFF5A3A12), .3f), u * .2f, c); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0B8), Color(0xFFFFB84A)), c - Offset(u * .05f, u * .05f), u * .2f), u * .16f, c)
+    drawCircle(lerp(CrateTone.brass[2], Color(0xFF5A3A12), .3f), u * .2f, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF0B8), Color(0xFFFFB84A)), c - Offset(u * .05f, u * .05f), u * .2f), u * .16f, c)
     drawCircle(Color.White.copy(alpha = .6f), u * .045f, c - Offset(u * .07f, u * .07f))
 }
 
@@ -361,7 +361,7 @@ private fun DrawScope.crateKeeper(c: Offset, u: Float, facing: Int, step: Int, p
     }
     // Head with a cap; the brim points where he looks.
     val head = body + Offset(0f, -u * .27f) + dir * (u * .03f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD9B8), Color(0xFFEDAF84)), head - Offset(u * .06f, u * .08f), u * .26f), u * .2f, head)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFD9B8), Color(0xFFEDAF84)), head - Offset(u * .06f, u * .08f), u * .26f), u * .2f, head)
     drawArc(Color(0xFFE8613C), 180f, 180f, true, head - Offset(u * .21f, u * .23f), Size(u * .42f, u * .38f))
     drawCircle(Color(0xFFFFB347), u * .035f, head - Offset(0f, u * .17f))
     if (facing != 0) {
@@ -404,7 +404,7 @@ private fun CrateBoard(v: CrateView, modifier: Modifier) {
             if (k == 0) { val shake = v.bump() * sin(v.bump() * 20f) * u * .04f; crateKeeper(p + Offset(shake, 0f), u, s.facing, v.step, v.push(), abs(sin(v.step * 1.7f))) }
             else {
                 val lit = s.cells[k] in s.goals && abs(x - s.cells[k] % s.w) < .05f && abs(y - s.cells[k] / s.w) < .05f
-                if (lit) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = .55f), Color.Transparent), p, u * .75f), u * .75f, p)
+                if (lit) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = .55f), Color.Transparent), p, u * .75f), u * .75f, p)
                 crateBox(p, u * .82f, lit, 0f, enter)
                 if (lit) drawTick(p + Offset(u * .22f, -u * .24f), u * .08f, Color(0xFF1B8A52))
             }

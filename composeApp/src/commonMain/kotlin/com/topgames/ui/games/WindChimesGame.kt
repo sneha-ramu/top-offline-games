@@ -66,7 +66,7 @@ internal fun DrawScope.drawChimeBead(kind: Int, c: Offset, r: Float, alpha: Floa
     }
     if (outline) { drawPath(p, col, alpha = alpha * .9f, style = Stroke(r * .28f, join = StrokeJoin.Round)); return }
     drawPath(p, lerp(col, Color.Black, .35f), alpha = alpha, style = Stroke(r * .22f, join = StrokeJoin.Round))
-    drawPath(p, Brush.radialGradient(listOf(lerp(col, Color.White, .55f), col, lerp(col, Color.Black, .15f)), c - Offset(r * .35f, r * .4f), r * 1.6f), alpha = alpha)
+    drawPath(p, com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .55f), col, lerp(col, Color.Black, .15f)), c - Offset(r * .35f, r * .4f), r * 1.6f), alpha = alpha)
     drawCircle(Color.White, r * .2f, c - Offset(r * .3f, r * .35f), alpha = alpha * .85f)
 }
 
@@ -76,12 +76,12 @@ private fun DrawScope.drawChimeGarden(u: Float, w: Float, h: Float, dark: Boolea
     drawRect(Brush.verticalGradient(sky, 0f, h))
     if (dark) {
         val moon = Offset(w * .82f, h * .22f)
-        drawCircle(Brush.radialGradient(listOf(Color(0x55E6ECFF), Color.Transparent), moon, u * 2.4f), u * 2.4f, moon)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x55E6ECFF), Color.Transparent), moon, u * 2.4f), u * 2.4f, moon)
         drawCircle(Color(0xFFF6F1DC), u * .55f, moon); drawCircle(Color(0xFFE2DCC2), u * .12f, moon + Offset(u * .15f, u * .1f)); drawCircle(Color(0xFFE2DCC2), u * .08f, moon - Offset(u * .2f, u * .18f))
         val r = Random(4); repeat(40) { drawCircle(Color.White, u * (.02f + r.nextFloat() * .03f), Offset(r.nextFloat() * w, r.nextFloat() * h * .55f), alpha = .3f + r.nextFloat() * .5f) }
     } else {
         // Soft light falling through leaves.
-        val r = Random(9); repeat(14) { val c = Offset(r.nextFloat() * w, h * (.2f + r.nextFloat() * .5f)); drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c, u * (.5f + r.nextFloat())), u * (.5f + r.nextFloat()), c) }
+        val r = Random(9); repeat(14) { val c = Offset(r.nextFloat() * w, h * (.2f + r.nextFloat() * .5f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), c, u * (.5f + r.nextFloat())), u * (.5f + r.nextFloat()), c) }
     }
     // Far foliage: rounded shrubs in two tones.
     val far = if (dark) Color(0xFF1E3A44) else Color(0xFFA9D49A); val near = if (dark) Color(0xFF173238) else Color(0xFF86BF7A)
@@ -93,7 +93,7 @@ private fun DrawScope.drawChimeGarden(u: Float, w: Float, h: Float, dark: Boolea
     drawRect(lerp(stone, Color.Black, .15f), Offset(lx - u * .12f, ly - u * 1.1f), Size(u * .24f, u * 1.1f))
     drawRoundRect(stone, Offset(lx - u * .38f, ly - u * 1.62f), Size(u * .76f, u * .55f), CornerRadius(u * .08f))
     drawRect(if (dark) Color(0xFFFFD27A) else Color(0xFF6E6A5E), Offset(lx - u * .18f, ly - u * 1.52f), Size(u * .36f, u * .32f))
-    if (dark) drawCircle(Brush.radialGradient(listOf(Color(0x88FFC861), Color.Transparent), Offset(lx, ly - u * 1.36f), u * 1.4f), u * 1.4f, Offset(lx, ly - u * 1.36f))
+    if (dark) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x88FFC861), Color.Transparent), Offset(lx, ly - u * 1.36f), u * 1.4f), u * 1.4f, Offset(lx, ly - u * 1.36f))
     val roof = Path().apply { moveTo(lx - u * .62f, ly - u * 1.62f); quadraticTo(lx, ly - u * 2.05f, lx + u * .62f, ly - u * 1.62f); close() }
     drawPath(roof, lerp(stone, Color.Black, .1f)); drawCircle(stone, u * .1f, Offset(lx, ly - u * 1.95f))
     // Moss ground with stepping stones.
@@ -117,7 +117,7 @@ private fun DrawScope.drawChime(c: ChimeBody, i: Int, count: Int, set: Int, p: O
         drawLine(if (dark) Color(0xFFD9C8A8) else Color(0xFF5A4632), p, Offset(p.x, top), u * .035f)
         drawChimeBead(i, Offset(p.x, p.y + c.string * u * .55f), u * .13f)
         // Glow while it rings, and when the hint points at it.
-        if (c.glow > 0f) drawRoundRect(Brush.radialGradient(listOf((if (set == 0) Color(0xFFFFE6A0) else Color(0xFFDDF0FF)).copy(alpha = .7f * c.glow), Color.Transparent), Offset(p.x, (top + bot) / 2), (bot - top) * .75f), Offset(x0 - u * .6f, top - u * .3f), Size(hw * 2 + u * 1.2f, bot - top + u * .6f), CornerRadius(u * .6f))
+        if (c.glow > 0f) drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf((if (set == 0) Color(0xFFFFE6A0) else Color(0xFFDDF0FF)).copy(alpha = .7f * c.glow), Color.Transparent), Offset(p.x, (top + bot) / 2), (bot - top) * .75f), Offset(x0 - u * .6f, top - u * .3f), Size(hw * 2 + u * 1.2f, bot - top + u * .6f), CornerRadius(u * .6f))
         if (hint) drawRoundRect(Look.Honey, Offset(x0 - u * .12f, top - u * .12f), Size(hw * 2 + u * .24f, bot - top + u * .24f), CornerRadius(u * .2f), style = Stroke(u * (.06f + .04f * pulse)), alpha = .6f + .4f * pulse)
         // Shadow side and contact line for depth.
         drawRoundRect(Color.Black.copy(alpha = if (dark) .35f else .18f), Offset(x0 + u * .08f, top + u * .1f), Size(hw * 2, bot - top), CornerRadius(hw * .4f))
@@ -261,7 +261,7 @@ private fun WindChimesBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                 for ((i, c) in rig.chimes.withIndex()) if (c.glow > .05f) { val (fx, fy) = rig.foot(i); val mid = Offset((c.x + fx) / 2 * u, (fy / 2 + ChimeTop) * u + c.string * u * .3f); val k = 1f - c.glow
                     for (s in listOf(-1f, 1f)) drawArc(Color.White, if (s < 0) 150f else -30f, 60f, false, mid - Offset(u * (.5f + k * 1.2f), u * (.5f + k * 1.2f)), Size(u * (1f + k * 2.4f), u * (1f + k * 2.4f)), style = Stroke(u * .05f, cap = StrokeCap.Round), alpha = c.glow * .7f) }
                 if (dark) for (f in view.flies) { val x = (f[0] + .05f * sin(t * f[3] + f[2])) * size.width; val y = size.height * (.35f + .5f * f[1]) + u * .4f * cos(t * f[3] * .8f + f[2]); val a = .4f + .6f * (.5f + .5f * sin(t * 2.5f + f[2] * 3f))
-                    drawCircle(Brush.radialGradient(listOf(Color(0xCCF4FF9A), Color.Transparent), Offset(x, y), u * .3f), u * .3f, Offset(x, y), alpha = a); drawCircle(Color(0xFFFBFFD0), u * .04f, Offset(x, y), alpha = a) }
+                    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xCCF4FF9A), Color.Transparent), Offset(x, y), u * .3f), u * .3f, Offset(x, y), alpha = a); drawCircle(Color(0xFFFBFFD0), u * .04f, Offset(x, y), alpha = a) }
             }
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
             CalmHintCard(hint?.second, true) { hint = null }

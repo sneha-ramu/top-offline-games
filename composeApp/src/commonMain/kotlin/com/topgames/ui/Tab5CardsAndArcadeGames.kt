@@ -484,7 +484,7 @@ fun KlondikeSolitaireGame(state: TopGamesUiState, store: TopGamesStore) {
     }
 
     val feltBrush = remember {
-        Brush.radialGradient(
+        com.topgames.ui.SafeBrush.radialGradient(
             colors = listOf(Color(0xFF166534), Color(0xFF0E4426), Color(0xFF072314))
         )
     }
@@ -1164,7 +1164,7 @@ fun BrickBreakerGame(state: TopGamesUiState, store: TopGamesStore) {
                         val c = Offset(b.x * size.width, b.y * size.height)
                         drawCircle(VaultPalette.Sky.copy(alpha = 0.36f), radius = 14f, center = c)
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(Color.White, VaultPalette.Sky), center = c, radius = 9f),
+                            brush = com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, VaultPalette.Sky), center = c, radius = 9f),
                             radius = 8.5f,
                             center = c
                         )

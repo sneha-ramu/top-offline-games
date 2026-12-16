@@ -73,7 +73,7 @@ private fun DrawScope.drawFidgetPlate(rect: Rect, skin: FidgetSkin, board: Int) 
     drawRoundRect(Color.Black.copy(alpha = .3f), rect.topLeft, rect.size, r, style = Stroke(rect.minDimension * .02f))
     if (board != 1) for (cx in listOf(rect.left + rect.width * .07f, rect.right - rect.width * .07f)) for (cy in listOf(rect.top + rect.height * .09f, rect.bottom - rect.height * .09f)) {
         val c = Offset(cx, cy); val s = rect.minDimension * .035f
-        drawCircle(Brush.radialGradient(listOf(lerp(skin.trim, Color.White, .5f), skin.trim, lerp(skin.trim, Color.Black, .4f)), c - Offset(s * .3f, s * .3f), s * 1.4f), s, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(skin.trim, Color.White, .5f), skin.trim, lerp(skin.trim, Color.Black, .4f)), c - Offset(s * .3f, s * .3f), s * 1.4f), s, c)
         drawLine(lerp(skin.trim, Color.Black, .5f), c - Offset(s * .6f, -s * .6f), c + Offset(s * .6f, -s * .6f), s * .3f)
     }
 }
@@ -83,7 +83,7 @@ private fun DrawScope.drawFidgetTarget(rect: Rect, k: FidgetKind, target: Int, v
     if (target < 0) return
     val ok = value == target; val c = Offset(rect.left + rect.width * .16f, rect.top + rect.height * .2f); val s = rect.minDimension * .07f
     val col = if (ok) Color(0xFF5BE08A) else Look.Honey
-    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .6f + .4f * flash), Color.Transparent), c, s * 2.6f), s * 2.6f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .6f + .4f * flash), Color.Transparent), c, s * 2.6f), s * 2.6f, c)
     drawCircle(lerp(col, Color.White, .3f), s, c); drawCircle(Color.White.copy(alpha = .7f), s * .35f, c - Offset(s * .3f, s * .3f))
     // The goal itself, drawn next to the lamp: I and O for things that switch, a number of marks for dials and sliders.
     val g = c + Offset(s * 2.4f, 0f); val ink = if (ok) Color(0xFF5BE08A) else Look.Honey
@@ -103,13 +103,13 @@ private fun DrawScope.drawFidgetControl(rect: Rect, k: FidgetKind, v: Float, pre
         FidgetKind.TOGGLE -> {
             drawCircle(Color.Black.copy(alpha = .4f), s * .2f, c + Offset(0f, s * .02f))
             drawCircle(chrome(c.y - s * .19f, c.y + s * .19f), s * .19f, c)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFE0E5EC), Color(0xFF6E7684)), c, s * .1f), s * .1f, c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE0E5EC), Color(0xFF6E7684)), c, s * .1f), s * .1f, c)
             val end = c + Offset(0f, -s * .36f * (2 * v - 1))
             drawLine(Color.Black.copy(alpha = .3f), c + Offset(s * .03f, s * .03f), end + Offset(s * .05f, s * .04f), s * .085f, StrokeCap.Round)
             drawLine(Brush.horizontalGradient(listOf(Color(0xFF7E8794), Color(0xFFFFFFFF), Color(0xFF9AA3AF)), c.x - s * .04f, c.x + s * .04f), c, end, s * .08f, StrokeCap.Round)
             drawCircle(chrome(end.y - s * .06f, end.y + s * .06f), s * .065f, end)
             val led = Offset(rect.right - rect.width * .16f, rect.top + rect.height * .2f)
-            drawCircle(if (v > .5f) Color(0xFF5BE08A) else Color(0xFF2B3A30), s * .035f, led); if (v > .5f) drawCircle(Brush.radialGradient(listOf(Color(0x995BE08A), Color.Transparent), led, s * .1f), s * .1f, led)
+            drawCircle(if (v > .5f) Color(0xFF5BE08A) else Color(0xFF2B3A30), s * .035f, led); if (v > .5f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x995BE08A), Color.Transparent), led, s * .1f), s * .1f, led)
         }
         FidgetKind.ROCKER -> {
             val w = s * .34f; val h = s * .5f; val tl = c - Offset(w / 2, h / 2)
@@ -121,7 +121,7 @@ private fun DrawScope.drawFidgetControl(rect: Rect, k: FidgetKind, v: Float, pre
             drawRect(Color.Black.copy(alpha = .25f), Offset(tl.x, half), Size(w, h / 2))
             drawLine(Color.White.copy(alpha = .85f), Offset(c.x, tl.y + h * .12f), Offset(c.x, tl.y + h * .34f), s * .025f, StrokeCap.Round)
             drawCircle(Color.White.copy(alpha = .85f), s * .045f, Offset(c.x, tl.y + h * .76f), style = Stroke(s * .02f))
-            if (on > .1f) drawRoundRect(Brush.radialGradient(listOf(glowC.copy(alpha = .4f * on), Color.Transparent), c, s * .5f), c - Offset(s * .5f, s * .5f), Size(s, s), CornerRadius(s * .2f))
+            if (on > .1f) drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(glowC.copy(alpha = .4f * on), Color.Transparent), c, s * .5f), c - Offset(s * .5f, s * .5f), Size(s, s), CornerRadius(s * .2f))
         }
         FidgetKind.BUTTON -> {
             val r = s * .27f; val sink = pressed * s * .03f; val lit = v
@@ -129,8 +129,8 @@ private fun DrawScope.drawFidgetControl(rect: Rect, k: FidgetKind, v: Float, pre
             drawCircle(chrome(c.y - r * 1.15f, c.y + r * 1.15f), r * 1.15f, c)
             drawCircle(lerp(skin.cap, Color.Black, .55f), r * 1.0f, c + Offset(0f, s * .03f - sink * .5f))
             val top = c + Offset(0f, -s * .015f + sink)
-            drawCircle(Brush.radialGradient(listOf(lerp(skin.cap, Color.White, .35f + .3f * lit), lerp(skin.cap, Color.Black, .1f * (1 - lit)), lerp(skin.cap, Color.Black, .35f - .2f * lit)), top - Offset(r * .3f, r * .35f), r * 1.4f), r * .95f, top)
-            if (lit > .05f) { drawCircle(Brush.radialGradient(listOf(lerp(skin.cap, Color.White, .5f).copy(alpha = .55f * lit), Color.Transparent), top, r * 2.2f), r * 2.2f, top); drawCircle(Color.White.copy(alpha = .5f * lit), r * .45f, top) }
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(skin.cap, Color.White, .35f + .3f * lit), lerp(skin.cap, Color.Black, .1f * (1 - lit)), lerp(skin.cap, Color.Black, .35f - .2f * lit)), top - Offset(r * .3f, r * .35f), r * 1.4f), r * .95f, top)
+            if (lit > .05f) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(skin.cap, Color.White, .5f).copy(alpha = .55f * lit), Color.Transparent), top, r * 2.2f), r * 2.2f, top); drawCircle(Color.White.copy(alpha = .5f * lit), r * .45f, top) }
             drawOval(Color.White.copy(alpha = .55f), top - Offset(r * .55f, r * .7f), Size(r * .6f, r * .3f))
         }
         FidgetKind.CLICKER -> {
@@ -150,7 +150,7 @@ private fun DrawScope.drawFidgetControl(rect: Rect, k: FidgetKind, v: Float, pre
             rotate(a, c) {
                 // A knurled edge: many small ridges round the knob.
                 for (k2 in 0 until 36) { val ka = k2 * 10f * PI.toFloat() / 180f; drawLine(if (k2 % 2 == 0) Color(0xFF2A2D33) else Color(0xFF5A606B), c + Offset(cos(ka) * r * .86f, sin(ka) * r * .86f), c + Offset(cos(ka) * r, sin(ka) * r), s * .02f) }
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF6A717C), Color(0xFF2E3238)), c - Offset(r * .3f, r * .3f), r * 1.2f), r * .86f, c)
+                drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF6A717C), Color(0xFF2E3238)), c - Offset(r * .3f, r * .3f), r * 1.2f), r * .86f, c)
                 drawCircle(chrome(c.y - r * .6f, c.y + r * .6f), r * .6f, c)
                 drawLine(skin.accent, c + Offset(0f, -r * .15f), c + Offset(0f, -r * .8f), s * .035f, StrokeCap.Round)
             }

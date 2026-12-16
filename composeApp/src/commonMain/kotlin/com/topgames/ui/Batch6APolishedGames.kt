@@ -44,7 +44,7 @@ import kotlin.random.Random
 //   #27 Unblock Escape        (6x6 Wooden Rush Hour, Drag Slide, Real BFS Optimal Hint)
 // =====================================================================================
 
-private val B6A_FELT_BRUSH = Brush.radialGradient(
+private val B6A_FELT_BRUSH = com.topgames.ui.SafeBrush.radialGradient(
     colors = listOf(Color(0xFF145C3E), Color(0xFF0A3A26), Color(0xFF062417))
 )
 

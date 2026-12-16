@@ -152,7 +152,7 @@ internal class BladeFeel { val last = HashMap<String, Float>(); var camX = 0f; v
     fun DrawScope.marks(v: BladeView, t: Float) { val u = v.u
         for (p in puffs) { val q = (t - p.at) / .45f; if (q !in 0f..1f) continue; val c = v.at(p.x, p.y) - Offset(0f, u * .3f); for (k in 0..4) { val a = k * 1.26f + p.x; drawCircle(Color(0xFFEDE6FF), u * (.10f + q * .06f), c + Offset(cos(a), sin(a)) * (u * .4f * q), alpha = (1f - q) * .75f) } }
         for (b in booms) { val q = (t - b.at) / .5f; if (q !in 0f..1f) continue; val c = v.at(b.x, b.y); val r = u * b.k * (.5f + q * .7f)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C0).copy(alpha = 1f - q), Color(0xFFFF8A3C).copy(alpha = (1f - q) * .7f), Color.Transparent), c, r), r, c); drawCircle(Color.White, r * 1.1f, c, alpha = (1f - q) * .45f, style = Stroke(u * .05f)) }
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C0).copy(alpha = 1f - q), Color(0xFFFF8A3C).copy(alpha = (1f - q) * .7f), Color.Transparent), c, r), r, c); drawCircle(Color.White, r * 1.1f, c, alpha = (1f - q) * .45f, style = Stroke(u * .05f)) }
         for (b in bolts) { val q = (t - b.at) / .25f; if (q !in 0f..1f) continue; val c = v.at(b.x, b.y); val r = Random((b.at * 977).toInt()); val path = Path(); var p = Offset(c.x + (r.nextFloat() - .5f) * u, c.y - u * 6f); path.moveTo(p.x, p.y)
             while (p.y < c.y) { p = Offset(p.x + (r.nextFloat() - .5f) * u * .6f, minOf(c.y, p.y + u * .7f)); path.lineTo(if (p.y >= c.y) c.x else p.x, p.y) }
             drawPath(path, Color(0xFFFFF0A0), alpha = (1f - q) * .5f, style = Stroke(u * .22f, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawPath(path, Color.White, alpha = 1f - q, style = Stroke(u * .07f, cap = StrokeCap.Round, join = StrokeJoin.Round)); drawCircle(Color(0xFFFFF7B0), u * .7f * (1f - q), c, alpha = .6f) } } }
@@ -173,7 +173,7 @@ private fun DrawScope.drawBladeField(v: BladeView, s: BladeState, feel: BladeFee
     for (gx in lx0..lx0 + (size.width / u / 6f).toInt() + 3) for (gy in ly0..ly0 + (size.height / u / 6f).toInt() + 3) { val h = (gx * 73856093) xor (gy * 19349663); if (h and 3 != 0) continue; val p = v.at(gx * 6f + (h shr 4 and 7) * .4f, gy * 6f + (h shr 8 and 7) * .4f); if (p.x in -u..size.width + u && p.y in -u..size.height + u * 2) lanterns += p }
     // The glow ring lies on the ground under everybody.
     Blade.gear(s, Blade.AURA)?.let { val c = v.at(s.x, s.y); val r = Blade.auraRadius(s) * u; val pulse = maxOf(0f, 1f - (t - feel.glowAt) / .4f)
-        drawOval(Brush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .05f), Color(0xFFFFC94A).copy(alpha = .26f + .2f * pulse), Color.Transparent), c, r), c - Offset(r, r * .8f), Size(r * 2, r * 1.6f)); drawOval(Color(0xFFFFE27A), c - Offset(r, r * .8f), Size(r * 2, r * 1.6f), alpha = .35f + .3f * pulse, style = Stroke(u * .04f)) }
+        drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .05f), Color(0xFFFFC94A).copy(alpha = .26f + .2f * pulse), Color.Transparent), c, r), c - Offset(r, r * .8f), Size(r * 2, r * 1.6f)); drawOval(Color(0xFFFFE27A), c - Offset(r, r * .8f), Size(r * 2, r * 1.6f), alpha = .35f + .3f * pulse, style = Stroke(u * .04f)) }
     val g = s.gems; for (k in 0 until g.n) { val p = v.at(g.x[k], g.y[k]); if (p.x in -u..size.width + u && p.y in -u..size.height + u) drawBladeGem(p, u * .5f, g.worth[k], t) }
     // Everybody sorted by their feet: creatures, lanterns and the hero.
     class One(val y: Float, val draw: () -> Unit); val all = ArrayList<One>(s.foes.n + 16); val f = s.foes
@@ -190,7 +190,7 @@ private fun DrawScope.drawBladeField(v: BladeView, s: BladeState, feel: BladeFee
     with(feel) { marks(v, t) }
     if (night) { nightVeil(); for (p in lanterns) lampGlow(p - Offset(0f, u * .9f), u * 2.2f, .5f, Color(0xFFFFB25E)); lampGlow(hero - Offset(0f, u * .6f), u * 2.6f, .22f, Color(0xFFBFD8FF)); for (k in 0 until g.n) { val p = v.at(g.x[k], g.y[k]); if (p.x in 0f..size.width && p.y in 0f..size.height) lampGlow(p - Offset(0f, u * .15f), u * .4f, .35f, Color(0xFF8FDCF7)) }; with(feel) { marks(v, t) } }
     // Edges fade a little so the eye stays on the hero.
-    drawRect(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF1C0F26).copy(alpha = if (night) .35f else .16f)), hero, maxOf(size.width, size.height) * .75f))
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Transparent, Color(0xFF1C0F26).copy(alpha = if (night) .35f else .16f)), hero, maxOf(size.width, size.height) * .75f))
     feel.stick?.let { c -> drawCircle(Color.White, 52f * density, c, alpha = .18f); drawCircle(Color.White, 52f * density, c, alpha = .5f, style = Stroke(2f * density)); drawCircle(Color.White, 24f * density, feel.knob, alpha = .75f); drawCircle(Color(0xFF7A3E8E), 24f * density, feel.knob, alpha = .4f, style = Stroke(2f * density)) }
 }
 
@@ -207,7 +207,7 @@ private fun DrawScope.bladeTile(tp: Float, u: Float, land: BladeLand) {
 
 internal fun DrawScope.drawBladeCover(@Suppress("UNUSED_PARAMETER") ink: TextMeasurer) {
     val z = minOf(size.width, size.height) * .86f; val c = Offset(size.width / 2, size.height / 2); val u = z / 3.2f
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF9AD07A), Color(0xFF6FA858)), c, z * .5f), z * .46f, c); drawCircle(Color(0xFFFFE27A), z * .30f, c + Offset(0f, u * .1f), alpha = .25f)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF9AD07A), Color(0xFF6FA858)), c, z * .5f), z * .46f, c); drawCircle(Color(0xFFFFE27A), z * .30f, c + Offset(0f, u * .1f), alpha = .25f)
     for (k in 0..5) { val a = k * 1.05f + .3f; drawBladeFoe(c + Offset(cos(a) * z * .34f, sin(a) * z * .28f + u * .35f), u * .55f, k % 4, k * .2f, cos(a) > 0) }
     drawBladeHero(c + Offset(0f, u * .55f), u * 1.1f, .2f, true, false, .3f)
     for (k in 0..2) { val a = k * 2.09f + .4f; drawBladeSpinner(c + Offset(cos(a) * u * .85f, sin(a) * u * .65f), u * .45f, a * 57.3f + 90f) }

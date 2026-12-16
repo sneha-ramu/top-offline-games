@@ -249,7 +249,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                         val rw = size.width
                         val rh = size.height
                         drawRect(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 colors = listOf(Color(0xFF162544), Color(0xFF0B1224), Color(0xFF060A16)),
                                 center = Offset(rw * 0.5f, rh * 0.5f),
                                 radius = maxOf(rw, rh) * 0.72f
@@ -271,7 +271,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                             val r = rw * 0.085f
                             drawCircle(Color.Black.copy(alpha = 0.45f), radius = r * 1.08f, center = Offset(center.x + 3f, center.y + 6f))
                             drawCircle(glow.copy(alpha = 0.34f), radius = r * 1.42f, center = center)
-                            drawCircle(Brush.radialGradient(listOf(bodyHi, bodyLo), center = Offset(center.x - r * 0.25f, center.y - r * 0.25f), radius = r * 1.2f), radius = r, center = center)
+                            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(bodyHi, bodyLo), center = Offset(center.x - r * 0.25f, center.y - r * 0.25f), radius = r * 1.2f), radius = r, center = center)
                             drawCircle(Color.White.copy(alpha = 0.85f), radius = r, center = center, style = Stroke(2.4f))
                             drawCircle(Color.Black.copy(alpha = 0.30f), radius = r * 0.52f, center = center, style = Stroke(3f))
                             drawCircle(cap, radius = r * 0.40f, center = center)
@@ -289,7 +289,7 @@ fun AirHockey2PGame(state: TopGamesUiState, store: TopGamesStore) {
                         }
                         drawCircle(Color.Black.copy(alpha = 0.42f), radius = rw * 0.048f, center = Offset(pk.x + 2f, pk.y + 4f))
                         drawCircle(VaultPalette.Gold.copy(alpha = 0.48f), radius = rw * 0.078f, center = pk)
-                        drawCircle(Brush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(pk.x - 3f, pk.y - 3f), radius = rw * 0.055f), radius = rw * 0.046f, center = pk)
+                        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)), center = Offset(pk.x - 3f, pk.y - 3f), radius = rw * 0.055f), radius = rw * 0.046f, center = pk)
                         drawCircle(Color.White.copy(alpha = 0.90f), radius = rw * 0.046f, center = pk, style = Stroke(2f))
                         drawCircle(Color.White.copy(alpha = 0.72f), radius = rw * 0.014f, center = Offset(pk.x - 4f, pk.y - 4f))
                     }
@@ -756,7 +756,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                         val bedH = th - railH * 2f
                         drawRoundRect(Color(0xFF062A14), Offset(bedLeft - 3.5f, bedTop - 3.5f), Size(bedW + 7f, bedH + 7f), CornerRadius(10f, 10f))
                         drawRoundRect(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(Color(0xFF179248), Color(0xFF0E6833), Color(0xFF084220)),
                                 center = Offset(tw * 0.50f, th * 0.46f),
                                 radius = th * 0.68f
@@ -794,7 +794,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                             drawCircle(Color(0xFFD99B38).copy(alpha = 0.55f), radius = pr * 1.14f, center = pc, style = Stroke(1.3f))
                             // Deep recessed pocket cup with interior depth gradient
                             drawCircle(
-                                brush = Brush.radialGradient(
+                                brush = com.topgames.ui.SafeBrush.radialGradient(
                                     listOf(Color(0xFF020305), Color(0xFF0A0D12), Color(0xFF1A100A)),
                                     center = Offset(pc.x + pr * 0.10f, pc.y + pr * 0.10f),
                                     radius = pr
@@ -904,7 +904,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                 if (b.striped) {
                                     // Pure glossy ivory sphere base
                                     drawCircle(
-                                        brush = Brush.radialGradient(
+                                        brush = com.topgames.ui.SafeBrush.radialGradient(
                                             listOf(Color(0xFFFFFFFF), Color(0xFFF8F9FA), Color(0xFFCFD6E0)),
                                             center = Offset(pt.x - r * 0.28f, pt.y - r * 0.28f),
                                             radius = r * 1.45f
@@ -927,7 +927,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                     )
                                     // Subtle 3D spherical rim shadow over both ivory poles and stripe band
                                     drawCircle(
-                                        brush = Brush.radialGradient(
+                                        brush = com.topgames.ui.SafeBrush.radialGradient(
                                             listOf(Color.Transparent, Color.Transparent, Color(0xFF05070C).copy(alpha = 0.34f)),
                                             center = Offset(pt.x - r * 0.22f, pt.y - r * 0.22f),
                                             radius = r * 1.24f
@@ -941,7 +941,7 @@ fun Pool8BallGame(state: TopGamesUiState, store: TopGamesStore) {
                                     val baseDark = if (b.id == 0) Color(0xFFCBD5E1) else Color(0xFF05070C).copy(alpha = 0.50f)
                                     drawCircle(color = b.color.copy(alpha = alpha), radius = r, center = pt)
                                     drawCircle(
-                                        brush = Brush.radialGradient(
+                                        brush = com.topgames.ui.SafeBrush.radialGradient(
                                             listOf(baseHighlight, Color.Transparent, baseDark),
                                             center = Offset(pt.x - r * 0.32f, pt.y - r * 0.32f),
                                             radius = r * 1.38f
@@ -1730,7 +1730,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                     val w = size.width; val h = size.height
                     // Polished blonde birch/maple playing surface with warm overhead studio light
                     drawRoundRect(
-                        brush = Brush.radialGradient(
+                        brush = com.topgames.ui.SafeBrush.radialGradient(
                             colors = listOf(Color(0xFFF9EBD2), Color(0xFFECD5B0), Color(0xFFD9BC8C)),
                             center = Offset(w * 0.5f, h * 0.45f),
                             radius = maxOf(w, h) * 0.72f
@@ -1799,7 +1799,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawCircle(Color(0xFF2C1407), radius = pr * 1.12f, center = pc)
                         drawCircle(Color(0xFFD99B38).copy(alpha = 0.58f), radius = pr * 1.12f, center = pc, style = Stroke(1.4f))
                         drawCircle(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(Color(0xFF030508), Color(0xFF0B0F17), Color(0xFF1F120A)),
                                 center = Offset(pc.x + pr * 0.10f, pc.y + pr * 0.10f),
                                 radius = pr
@@ -1969,7 +1969,7 @@ fun CarromFlickGame(state: TopGamesUiState, store: TopGamesStore) {
                         drawCircle(Color.Black.copy(alpha = 0.36f), radius = r * 1.06f, center = Offset(c.x + 2.5f, c.y + 3.5f))
                         // Layer 2: Multi-stop 3D bevel radial gradient
                         drawCircle(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(Color.White.copy(alpha = 0.48f), d.color, Color(0xFF090D16).copy(alpha = 0.30f)),
                                 center = Offset(c.x - r * 0.25f, c.y - r * 0.25f),
                                 radius = r * 1.35f

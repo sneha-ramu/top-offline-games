@@ -204,7 +204,7 @@ private fun DrawScope.lanternPanel(n: Int) {
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFFF5D68A), Color(0xFFC9973F), Color(0xFF8E6224), Color(0xFFDDB264)), Offset.Zero, Offset(size.width, size.height)), Offset.Zero, size, r)
     val inner = Size(size.width - 2 * g.o.x + u * .16f, size.height - 2 * g.o.y + u * .16f); val io = g.o - Offset(u * .08f, u * .08f)
     drawRoundRect(Brush.verticalGradient(listOf(if (night) Color(0xFF151538) else Color(0xFF232457), if (night) Color(0xFF0C0C24) else Color(0xFF15163A)), io.y, io.y + inner.height), io, inner, CornerRadius(u * .32f))
-    drawRoundRect(Brush.radialGradient(listOf(Color(0xFF4A3F8A).copy(alpha = .45f), Color.Transparent), io + Offset(inner.width * .3f, inner.height * .2f), inner.width * .8f), io, inner, CornerRadius(u * .32f))
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF4A3F8A).copy(alpha = .45f), Color.Transparent), io + Offset(inner.width * .3f, inner.height * .2f), inner.width * .8f), io, inner, CornerRadius(u * .32f))
     val line = Color(0xFFC9973F).copy(alpha = .28f)
     for (k in 1 until n) { drawLine(line, g.o + Offset(k * u, 0f), g.o + Offset(k * u, n * u), u * .03f); drawLine(line, g.o + Offset(0f, k * u), g.o + Offset(n * u, k * u), u * .03f) }
     for (y in 1 until n) for (x in 1 until n) { val c = g.o + Offset(x * u, y * u); drawCircle(Color(0xFF8E6224), u * .05f, c); drawCircle(Color(0xFFF5D68A), u * .03f, c - Offset(u * .01f, u * .01f)) }
@@ -216,14 +216,14 @@ private fun DrawScope.lanternPanel(n: Int) {
  * and the light spills onto the lacquer around it.
  */
 private fun DrawScope.lanternDraw(c: Offset, r: Float, k: Float, alpha: Float = 1f, halo: Boolean = true) {
-    if (halo && k > .01f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC46B).copy(alpha = .55f * k * alpha), Color(0xFFFF8A3D).copy(alpha = .18f * k * alpha), Color.Transparent), c, r * 2.3f), r * 2.3f, c)
+    if (halo && k > .01f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFC46B).copy(alpha = .55f * k * alpha), Color(0xFFFF8A3D).copy(alpha = .18f * k * alpha), Color.Transparent), c, r * 2.3f), r * 2.3f, c)
     val gold = listOf(Color(0xFFF5D68A), Color(0xFFB8862F))
     drawLine(gold[1].copy(alpha = .8f * alpha), c - Offset(0f, r * 1.35f), c - Offset(0f, r * .95f), r * .07f)
     val bw = r * 1.72f; val bh = r * 1.66f; val top = c - Offset(bw / 2, bh / 2)
     drawOval(Color.Black.copy(alpha = .3f * alpha * (1f - k * .6f)), top + Offset(r * .06f, r * .14f), Size(bw, bh))
     val lit = listOf(Color(0xFFFFF7D2), Color(0xFFFFC65A), Color(0xFFF07A2E)); val dark = listOf(Color(0xFF9A3442), Color(0xFF66202D), Color(0xFF34101A))
     val tone = List(3) { lerp(dark[it], lit[it], k) }
-    drawOval(Brush.radialGradient(listOf(tone[0], tone[1], tone[2]), c - Offset(r * .15f, r * .2f), r * 1.05f), top, Size(bw, bh), alpha = alpha)
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(tone[0], tone[1], tone[2]), c - Offset(r * .15f, r * .2f), r * 1.05f), top, Size(bw, bh), alpha = alpha)
     val rib = lerp(Color(0xFF2A0A12), Color(0xFFD5652B), k).copy(alpha = .55f * alpha)
     for (f in listOf(.25f, .55f, .82f)) drawOval(rib, Offset(c.x - bw * f / 2, top.y), Size(bw * f, bh), style = Stroke(r * .045f))
     for (f in listOf(-.42f, -.15f, .15f, .42f)) { val y = c.y + bh * f; val half = bw / 2 * kotlin.math.sqrt(1f - (2 * f) * (2 * f)).coerceAtLeast(.0f); drawLine(rib.copy(alpha = rib.alpha * .6f), Offset(c.x - half, y), Offset(c.x + half, y), r * .03f) }

@@ -46,14 +46,14 @@ private val FiveStonesKaya = WoodTone(Color(0xFFF6D9A0), Color(0xFFE8BC74), Colo
 /** Slate and shell stones, round and a little domed, drawn once. 0 black, 1 white. */
 private fun DrawScope.drawFiveStone(c: Offset, r: Float, color: Int) {
     if (color == 0) {
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF5E5C66), Color(0xFF26252C), Color(0xFF0B0B10)), c - Offset(r * .35f, r * .42f), r * 1.35f), r, c)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .38f), Color.Transparent), c - Offset(r * .38f, r * .45f), r * .45f), r * .45f, c - Offset(r * .38f, r * .45f))
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF5E5C66), Color(0xFF26252C), Color(0xFF0B0B10)), c - Offset(r * .35f, r * .42f), r * 1.35f), r, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .38f), Color.Transparent), c - Offset(r * .38f, r * .45f), r * .45f), r * .45f, c - Offset(r * .38f, r * .45f))
         drawCircle(Color(0xFF8A8A9A).copy(alpha = .30f), r * .96f, c, style = Stroke(r * .05f))
     } else {
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1ECE2), Color(0xFFC9C0B2)), c - Offset(r * .35f, r * .42f), r * 1.4f), r, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1ECE2), Color(0xFFC9C0B2)), c - Offset(r * .35f, r * .42f), r * 1.4f), r, c)
         // The faint growth lines of a shell stone.
         for (i in 1..6) { val y = c.y - r * .7f + i * r * .22f; val half = kotlin.math.sqrt((r * r - (y - c.y) * (y - c.y)).coerceAtLeast(0f)) * .92f; drawLine(Color(0xFFB8AC98).copy(alpha = .16f), Offset(c.x - half, y), Offset(c.x + half, y + r * .05f), r * .035f) }
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .9f), Color.Transparent), c - Offset(r * .36f, r * .44f), r * .5f), r * .5f, c - Offset(r * .36f, r * .44f))
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .9f), Color.Transparent), c - Offset(r * .36f, r * .44f), r * .5f), r * .5f, c - Offset(r * .36f, r * .44f))
         drawCircle(Color(0xFF8F8270).copy(alpha = .45f), r * .97f, c, style = Stroke(r * .05f))
     }
 }
@@ -159,7 +159,7 @@ private fun FiveStonesTable(game: VaultGame, state: TopGamesUiState, store: TopG
                 }
                 if (last >= 0 && line.isEmpty()) { val m = sp.mid(last); drawCircle(Color(0xFFE5484D), g * .12f, m); drawCircle(Color.White.copy(alpha = .7f), g * .12f, m, style = Stroke(g * .03f)) }
                 if (line.isNotEmpty() && !busy) { val p = pulse(); val a = sp.mid(line.first()); val b = sp.mid(line.last())
-                    for (q in line) { val m = sp.mid(q); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .7f), Color.Transparent), m, g * (.75f + .08f * p)), g * (.75f + .08f * p), m) }
+                    for (q in line) { val m = sp.mid(q); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C2).copy(alpha = .7f), Color.Transparent), m, g * (.75f + .08f * p)), g * (.75f + .08f * p), m) }
                     drawLine(Color(0xFF5A3200).copy(alpha = .45f), a, b, g * .2f, StrokeCap.Round); drawLine(Color(0xFFFFE27A), a, b, g * .12f, StrokeCap.Round); drawLine(Color.White.copy(alpha = .5f + .4f * p), a, b, g * .04f, StrokeCap.Round) }
                 hint?.let { p -> val m = sp.mid(p); val q = pulse(); drawCircle(Color(0xFF5A3200).copy(alpha = .55f), g * (.42f + .06f * q), m, style = Stroke(g * .14f)); drawCircle(Color(0xFFFFC93C), g * (.42f + .06f * q), m, style = Stroke(g * .09f)) }
             }

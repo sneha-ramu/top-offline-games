@@ -59,12 +59,12 @@ private fun DrawScope.drawWrapDome(c: Offset, r: Float, paper: Color, dark: Bool
     val glass = ink ?: lerp(paper, Color.White, if (dark) .40f else .20f)
     val deep = lerp(ink ?: paper, Color(0xFF0A1428), if (dark) .42f else .48f)
     val sh = c + Offset(r * .18f, r * .24f)
-    drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = if (dark) .42f else .20f), Color.Transparent), sh, r * 1.12f), r * 1.12f, sh)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = if (dark) .42f else .20f), Color.Transparent), sh, r * 1.12f), r * 1.12f, sh)
     drawCircle(deep.copy(alpha = if (dark) .45f else .22f), r * 1.01f, c, style = Stroke(r * .07f))
-    drawCircle(Brush.radialGradient(0f to glass.copy(alpha = if (ink != null) .62f else if (dark) .18f else .12f), .62f to glass.copy(alpha = if (ink != null) .78f else if (dark) .30f else .26f),
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to glass.copy(alpha = if (ink != null) .62f else if (dark) .18f else .12f), .62f to glass.copy(alpha = if (ink != null) .78f else if (dark) .30f else .26f),
         1f to deep.copy(alpha = if (dark) .62f else .46f), center = c - Offset(r * .14f, r * .18f), radius = r * 1.1f), r, c)
     val glow = c - Offset(r * .36f, r * .40f)
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (dark) .42f else .62f), Color.White.copy(alpha = 0f)), glow, r * .78f), r * .78f, glow)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = if (dark) .42f else .62f), Color.White.copy(alpha = 0f)), glow, r * .78f), r * .78f, glow)
     drawArc(Color.White.copy(alpha = if (dark) .22f else .34f), 20f, 70f, false, c - Offset(r * .80f, r * .80f), Size(r * 1.6f, r * 1.6f), style = Stroke(r * .07f, cap = StrokeCap.Round))
     drawArc(Color.White.copy(alpha = if (dark) .55f else .80f), 198f, 62f, false, c - Offset(r * .95f, r * .95f), Size(r * 1.9f, r * 1.9f), style = Stroke(r * .05f, cap = StrokeCap.Round))
     rotate(-38f, glow) { drawOval(Color.White.copy(alpha = .92f), glow - Offset(r * .25f, r * .11f), Size(r * .50f, r * .22f)) }

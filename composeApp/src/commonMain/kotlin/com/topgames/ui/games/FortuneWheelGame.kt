@@ -286,11 +286,11 @@ private fun wheelWords(s: FortuneWheelState, busy: Boolean, free: Boolean) = bui
 /** The backdrop: rays of light turning slowly behind the wheel, and a soft spotlight. */
 private fun DrawScope.wheelStage(p: WheelPlan, dark: Boolean, t: Float, lively: Boolean) {
     val c = p.c; val far = p.r * 2.6f
-    drawCircle(Brush.radialGradient(listOf((if (dark) Color(0xFF4A3AA8) else Color(0xFFFFF1C8)).copy(alpha = .75f), Color.Transparent), c, far), far, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf((if (dark) Color(0xFF4A3AA8) else Color(0xFFFFF1C8)).copy(alpha = .75f), Color.Transparent), c, far), far, c)
     rotate(t * (if (lively) 12f else 3f), c) {
         for (k in 0 until 16) {
             val a = k * 22.5f; val ray = Path().apply { moveTo(c.x, c.y); val p1 = polar(c, a - 5f, far); val p2 = polar(c, a + 5f, far); lineTo(p1.x, p1.y); lineTo(p2.x, p2.y); close() }
-            drawPath(ray, Brush.radialGradient(listOf((if (dark) Color(0xFF8A7AFF) else Color.White).copy(alpha = .22f), Color.Transparent), c, far))
+            drawPath(ray, com.topgames.ui.SafeBrush.radialGradient(listOf((if (dark) Color(0xFF8A7AFF) else Color.White).copy(alpha = .22f), Color.Transparent), c, far))
         }
     }
     // The stand under the wheel.
@@ -311,7 +311,7 @@ private fun DrawScope.wheelFaceAt(c: Offset, R: Float, ink: TextMeasurer) {
     FortuneWheel.Wedges.forEachIndexed { k, kind ->
         val a0 = -90f + k * WheelStep; val col = wheelColour(kind)
         val wedge = Path().apply { moveTo(c.x, c.y); arcTo(Rect(c.x - face, c.y - face, c.x + face, c.y + face), a0, WheelStep, false); close() }
-        drawPath(wedge, Brush.radialGradient(listOf(lerp(col, Color.White, .28f), col, lerp(col, Color.Black, .3f)), c, face))
+        drawPath(wedge, com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .28f), col, lerp(col, Color.Black, .3f)), c, face))
         // A lighter bevel along one edge gives each wedge a little shape.
         val edge = Path().apply { moveTo(c.x, c.y); arcTo(Rect(c.x - face, c.y - face, c.x + face, c.y + face), a0, WheelStep * .18f, false); close() }
         drawPath(edge, Color.White.copy(alpha = .12f))
@@ -330,8 +330,8 @@ private fun DrawScope.wheelFaceAt(c: Offset, R: Float, ink: TextMeasurer) {
         }
     }
     // Pegs on the rim, at every wedge edge.
-    for (k in 0 until 24) { val pc = polar(c, -90f + k * WheelStep, face - R * .025f); drawCircle(Color.Black.copy(alpha = .35f), R * .026f, pc + Offset(R * .006f, R * .008f)); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFD8DCE4), Color(0xFF6A707A)), pc - Offset(R * .008f, R * .008f), R * .03f), R * .024f, pc) }
-    drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .18f)), c, face), face, c)
+    for (k in 0 until 24) { val pc = polar(c, -90f + k * WheelStep, face - R * .025f); drawCircle(Color.Black.copy(alpha = .35f), R * .026f, pc + Offset(R * .006f, R * .008f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFD8DCE4), Color(0xFF6A707A)), pc - Offset(R * .008f, R * .008f), R * .03f), R * .024f, pc) }
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = .18f)), c, face), face, c)
     drawCircle(Color.White.copy(alpha = .4f), R - R * .01f, c, style = Stroke(R * .01f))
 }
 
@@ -367,9 +367,9 @@ private fun DrawScope.wheelRimLamps(p: WheelPlan, t: Float, chase: Boolean) {
 private fun DrawScope.wheelHub(p: WheelPlan, ink: TextMeasurer) {
     val c = p.c; val r = p.r * .2f
     drawCircle(Color.Black.copy(alpha = .3f), r * 1.06f, c + Offset(0f, r * .08f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C8), WheelGold, Color(0xFFB07818)), c - Offset(r * .3f, r * .35f), r * 1.3f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C8), WheelGold, Color(0xFFB07818)), c - Offset(r * .3f, r * .35f), r * 1.3f), r, c)
     drawCircle(Color(0xFF7A4A10), r, c, style = Stroke(r * .06f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFE23B5E), Color(0xFF8A0E2C)), c - Offset(r * .2f, r * .2f), r * .8f), r * .72f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE23B5E), Color(0xFF8A0E2C)), c - Offset(r * .2f, r * .2f), r * .8f), r * .72f, c)
     wheelWord("SPIN", c, r * .42f, Color.White, ink, shadow = true)
 }
 
@@ -383,7 +383,7 @@ private fun DrawScope.wheelFlapper(p: WheelPlan, flap: Float) {
             drawPath(body, Color.White.copy(alpha = .5f), style = Stroke(p.dp))
         }
     }
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFD8DCE4), Color(0xFF6A707A)), pin - Offset(w * .2f, w * .2f), w * .8f), w * .55f, pin)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFD8DCE4), Color(0xFF6A707A)), pin - Offset(w * .2f, w * .2f), w * .8f), w * .55f, pin)
 }
 
 private fun DrawScope.wheelPlaque(p: WheelPlan, text: String, ink: TextMeasurer) {
@@ -413,7 +413,7 @@ private fun DrawScope.wheelChests(p: WheelPlan, s: FortuneWheelState, lids: List
         val open = lids[k]; val mine = s.picked == k; val bob = if (FortuneWheel.waiting(s)) sin(t * 5f + k * 1.3f) * p.r * .012f else 0f
         val r = b.translate(0f, bob); val lidH = r.height * .36f
         if (open > .05f && s.chests.isNotEmpty()) {
-            drawCircle(Brush.radialGradient(listOf(WheelGold.copy(alpha = (if (mine) .8f else .35f) * open), Color.Transparent), Offset(r.center.x, r.top + lidH), r.width * .7f), r.width * .7f, Offset(r.center.x, r.top + lidH))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(WheelGold.copy(alpha = (if (mine) .8f else .35f) * open), Color.Transparent), Offset(r.center.x, r.top + lidH), r.width * .7f), r.width * .7f, Offset(r.center.x, r.top + lidH))
         }
         // The box.
         val body = Rect(r.left, r.top + lidH, r.right, r.bottom)

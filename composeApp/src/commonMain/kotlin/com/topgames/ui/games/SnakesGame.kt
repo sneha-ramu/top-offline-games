@@ -155,7 +155,7 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
                 val here = sh?.before ?: now; val stands = ArrayList<Triple<Int, Offset, Float>>()
                 for (s in 0..3) { if (here.seats[s] == 0 || s == sh?.step?.seat) continue; val at = here.at[s]; if (at == 0) { stands += Triple(s, sp.mid(0, s), 1f); continue }; val mates = (0..3).filter { here.seats[it] > 0 && here.at[it] == at && it != sh?.step?.seat }; val (off, k) = raceCrowd(mates.indexOf(s), mates.size, c); stands += Triple(s, sp.mid(at) + off + Offset(0f, c * .08f), k) }
                 with(set) {
-                    for ((s, p, k) in stands.sortedBy { it.second.y }) { if (s == seat && now.winner < 0 && !busy) { val f = p + Offset(0f, c * .16f); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C0), Color(0xFFFFD23F).copy(alpha = .75f), Color.Transparent), f, c * .52f), c * .52f, f) }; pawn(s, p, k) }
+                    for ((s, p, k) in stands.sortedBy { it.second.y }) { if (s == seat && now.winner < 0 && !busy) { val f = p + Offset(0f, c * .16f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF3C0), Color(0xFFFFD23F).copy(alpha = .75f), Color.Transparent), f, c * .52f), c * .52f, f) }; pawn(s, p, k) }
                     if (sh != null) {
                         val st = sh.step; val down = Offset(0f, c * .08f); val k = ride.value
                         when {

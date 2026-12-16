@@ -225,7 +225,7 @@ private fun ChessTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
                 fun square(s: Int, col: Color) = drawRect(col, space.mid(s) - Offset(c / 2, c / 2), Size(c, c))
                 now.moves.lastOrNull()?.let { m -> square(Chess.from(m), Color(0xFFFFD23F).copy(alpha = .40f)); square(Chess.to(m), Color(0xFFFFD23F).copy(alpha = .52f)) }
                 chosen?.let { square(it, Color(0xFF6FD08C).copy(alpha = .55f)) }
-                if ((check || end == ChessEnd.MATE) && showing == null) { val p = space.mid(kingAt); drawCircle(Brush.radialGradient(listOf(Color(0xFFFF2F3F).copy(alpha = .95f), Color(0xFFFF2F3F).copy(alpha = .45f), Color.Transparent), p, c * .72f), c * .72f, p) }
+                if ((check || end == ChessEnd.MATE) && showing == null) { val p = space.mid(kingAt); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF2F3F).copy(alpha = .95f), Color(0xFFFF2F3F).copy(alpha = .45f), Color.Transparent), p, c * .72f), c * .72f, p) }
                 // Where the chosen man may go: dots on empty squares, rings around men it can take.
                 chosen?.let { s -> for (m in legal) if (Chess.from(m) == s) { val p = space.mid(Chess.to(m)); if (squares[Chess.to(m)] == 0) { drawCircle(Color.Black.copy(alpha = .22f), c * .155f, p + Offset(0f, c * .02f)); drawCircle(Color(0xFF3DB26B), c * .145f, p); drawCircle(Color.White.copy(alpha = .35f), c * .05f, p - Offset(c * .04f, c * .05f)) } else { drawCircle(Color(0xFFE5484D), c * .435f, p, style = Stroke(c * .075f)) } } }
                 aim?.let { drawRect(Color.White.copy(alpha = .85f), space.mid(it) - Offset(c * .47f, c * .47f), Size(c * .94f, c * .94f), style = Stroke(c * .055f)) }
@@ -364,14 +364,14 @@ internal val ChessGuide = listOf(
     GuidePage("Catch the king", "Attack the king so that it cannot get away. That is checkmate, and you win.", 3.8f) { t, _ ->
         val c = minOf(size.width / 5.6f, size.height / 4.7f); val o = Offset(size.width / 2 - c * 2.5f, size.height / 2 - c * 2f); drawSmallBoard(o, c, 5, 4); fun m(x: Int, y: Int) = o + Offset((x + .5f) * c, (y + .5f) * c)
         val k = ease(t, .7f, 1.4f); val hit = ease(t, 1.5f, 1.8f); val a = m(0, 3); val b = m(0, 0); val king = m(3, 0); val fall = ease(t, 1.9f, 2.4f)
-        if (hit > 0f) { drawRect(Color(0xFFFF2F3F), m(1, 0) - Offset(c * .5f, c * .06f), Size(c * 2.5f, c * .12f), alpha = .6f * hit); drawCircle(Brush.radialGradient(listOf(Color(0xFFFF2F3F), Color.Transparent), king, c * .7f), c * .7f, king, alpha = hit) }
+        if (hit > 0f) { drawRect(Color(0xFFFF2F3F), m(1, 0) - Offset(c * .5f, c * .06f), Size(c * 2.5f, c * .12f), alpha = .6f * hit); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF2F3F), Color.Transparent), king, c * .7f), c * .7f, king, alpha = hit) }
         with(ChessPictures.of(c, this)) { rotate(-84f * fall, king + Offset(-c * .14f, c * .34f)) { man(14, king) }; for (x in 2..4) man(9, m(x, 1)); man(6, m(3, 3)); man(4, a + (b - a) * k, 1f, 1f, liftAt(k)) }
     },
     GuidePage("Three special moves", "Castle: the king hides behind a rook. A pawn that reaches the far side becomes a queen. Pawns can also take in passing.", 6.4f) { t, _ ->
         val c = minOf(size.width / 5.6f, size.height / 4.7f); val o = Offset(size.width / 2 - c * 2.5f, size.height / 2 - c * 2f); drawSmallBoard(o, c, 5, 4); fun m(x: Int, y: Int) = o + Offset((x + .5f) * c, (y + .5f) * c)
         with(ChessPictures.of(c, this)) {
             if (t < 3.1f) { val k = ease(t, .7f, 1.3f); val r = ease(t, 1.1f, 1.7f); for (x in 2..4) man(1, m(x, 2)); man(4, boardGlide(m(4, 3), m(2, 3), r), 1f, 1f, liftAt(r)); man(6, boardGlide(m(1, 3), m(3, 3), k), 1f, 1f, liftAt(k) * .5f) }
-            else { val k = ease(t, 3.7f, 4.3f); val q = ease(t, 4.4f, 4.8f); val p = boardGlide(m(2, 1), m(2, 0), k); if (q < 1f) man(1, p, 1f, 1f - q, liftAt(k)); if (q > 0f) { drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE08A), Color.Transparent), p, c * .9f), c * .9f, p, alpha = sin(q * PI.toFloat())); man(5, p, .6f + .4f * q, q) }; man(14, m(4, 2)); man(6, m(0, 3)) }
+            else { val k = ease(t, 3.7f, 4.3f); val q = ease(t, 4.4f, 4.8f); val p = boardGlide(m(2, 1), m(2, 0), k); if (q < 1f) man(1, p, 1f, 1f - q, liftAt(k)); if (q > 0f) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE08A), Color.Transparent), p, c * .9f), c * .9f, p, alpha = sin(q * PI.toFloat())); man(5, p, .6f + .4f * q, q) }; man(14, m(4, 2)); man(6, m(0, 3)) }
         }
     },
     GuidePage("Grow with the computer", "Every level it plays a little better. Undo and hints are always there, or play a friend on this phone.", 4f) { t, _ ->

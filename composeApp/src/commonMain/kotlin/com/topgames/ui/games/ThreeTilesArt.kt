@@ -45,7 +45,7 @@ internal fun DrawScope.drawThreeMotif(kind: Int, c: Offset, s: Float) = sheet(c,
         }
         3 -> { // grapes
             line("M50 24C50 16 54 10 60 7", Color(0xFF7A5A34), 5f); solid("M50 22C38 8 20 10 14 22C24 34 40 34 50 22Z", LeafPale, LeafDeep, Color(0xFF226136)); solid("M50 22C58 12 74 12 82 22C74 32 60 32 50 22Z", LeafPale, LeafDeep, Color(0xFF226136))
-            for ((y, xs) in listOf(38f to listOf(23f, 41f, 59f, 77f), 53f to listOf(32f, 50f, 68f), 68f to listOf(41f, 59f), 83f to listOf(50f))) for (x in xs) { drawCircle(Color(0xFF4A1C74), 11.2f, Offset(x, y)); drawCircle(Brush.radialGradient(listOf(Color(0xFFD9A8FF), Color(0xFF9447CF), Color(0xFF5E2393)), Offset(x - 4f, y - 4.5f), 15f), 10f, Offset(x, y)); drawCircle(Color.White.copy(alpha = .75f), 2.3f, Offset(x - 3.6f, y - 4.2f)) }
+            for ((y, xs) in listOf(38f to listOf(23f, 41f, 59f, 77f), 53f to listOf(32f, 50f, 68f), 68f to listOf(41f, 59f), 83f to listOf(50f))) for (x in xs) { drawCircle(Color(0xFF4A1C74), 11.2f, Offset(x, y)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD9A8FF), Color(0xFF9447CF), Color(0xFF5E2393)), Offset(x - 4f, y - 4.5f), 15f), 10f, Offset(x, y)); drawCircle(Color.White.copy(alpha = .75f), 2.3f, Offset(x - 3.6f, y - 4.2f)) }
         }
         4 -> { // slice of watermelon
             solid("M6 32C10 66 30 88 50 88C70 88 90 66 94 32Z", Color(0xFF6CCB62), Color(0xFF1C7A3B), Color(0xFF125A2A)); flat("M13 32C17 61 34 80 50 80C66 80 83 61 87 32Z", Color(0xFFF3FBD6)); solid("M17 32C21 58 36 75 50 75C64 75 79 58 83 32Z", Color(0xFFFF8D86), Color(0xFFE5304A))
@@ -54,11 +54,11 @@ internal fun DrawScope.drawThreeMotif(kind: Int, c: Offset, s: Float) = sheet(c,
         }
         5 -> { // pear
             line("M51 22C51 15 54 10 59 7", Color(0xFF7A5A34), 5f); solid("M54 17C60 5 76 4 85 12C79 24 65 26 54 17Z", LeafPale, LeafDeep, Color(0xFF226136))
-            solid("M50 20C61 20 66 30 67 41C68 51 83 55 83 71C83 86 68 93 50 93C32 93 17 86 17 71C17 55 32 51 33 41C34 30 39 20 50 20Z", Color(0xFFEBF59A), Color(0xFF8FB526), Color(0xFF64841A)); drawCircle(Brush.radialGradient(listOf(Color(0x66FFA04E), Color.Transparent), Offset(66f, 74f), 17f), 17f, Offset(66f, 74f)); shine(38f, 62f, 11f, 24f, .6f, 24f)
+            solid("M50 20C61 20 66 30 67 41C68 51 83 55 83 71C83 86 68 93 50 93C32 93 17 86 17 71C17 55 32 51 33 41C34 30 39 20 50 20Z", Color(0xFFEBF59A), Color(0xFF8FB526), Color(0xFF64841A)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x66FFA04E), Color.Transparent), Offset(66f, 74f), 17f), 17f, Offset(66f, 74f)); shine(38f, 62f, 11f, 24f, .6f, 24f)
             for ((x, y) in listOf(52f to 76f, 60f to 62f, 46f to 84f, 66f to 82f)) drawCircle(Color(0x5564841A), 1.6f, Offset(x, y))
         }
         6 -> { // half an orange
-            val m = Offset(50f, 52f); drawCircle(Color(0xFFB65405), 42f, m); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC25A), Color(0xFFF58A0C)), m, 42f), 40f, m); drawCircle(Color(0xFFFFF3D2), 33.5f, m)
+            val m = Offset(50f, 52f); drawCircle(Color(0xFFB65405), 42f, m); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFC25A), Color(0xFFF58A0C)), m, 42f), 40f, m); drawCircle(Color(0xFFFFF3D2), 33.5f, m)
             for (i in 0 until 9) rotate(i * 40f, m) { solid("M50 49C46 41 41 33 40 27C43 21 57 21 60 27C59 33 54 41 50 49Z", Color(0xFFFFD36B), Color(0xFFFF8A10)); drawOval(Color.White.copy(alpha = .55f), Offset(45f, 25f), Size(3.5f, 8f)) }
             shine(26f, 28f, 8f, 20f, .55f, 46f)
         }
@@ -68,7 +68,7 @@ internal fun DrawScope.drawThreeMotif(kind: Int, c: Offset, s: Float) = sheet(c,
         }
         8 -> { // daisy
             val m = Offset(50f, 50f); for (i in 0 until 12) rotate(i * 30f, m) { solid("M50 42C42 36 40 18 44 10C47 5 53 5 56 10C60 18 58 36 50 42Z", Color.White, Color(0xFFCFE0F4), Color(0xFF8FA9CC), 1.8f) }
-            drawCircle(Color(0xFFC07A08), 16.5f, m + Offset(0f, 1.4f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFEE8C), Color(0xFFFFBF1F), Color(0xFFEB960C)), m - Offset(5f, 6f), 24f), 15.5f, m); for (i in 0 until 14) drawCircle(Color(0x88B86F00), 1.3f, at(i * 137.5f, 3.4f * kotlin.math.sqrt(i.toFloat()), m))
+            drawCircle(Color(0xFFC07A08), 16.5f, m + Offset(0f, 1.4f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFEE8C), Color(0xFFFFBF1F), Color(0xFFEB960C)), m - Offset(5f, 6f), 24f), 15.5f, m); for (i in 0 until 14) drawCircle(Color(0x88B86F00), 1.3f, at(i * 137.5f, 3.4f * kotlin.math.sqrt(i.toFloat()), m))
         }
         9 -> { // lotus
             solid("M10 74C26 66 74 66 90 74C80 90 20 90 10 74Z", Color(0xFF9FDD9A), Color(0xFF2F8C5D), Color(0xFF1D6641))
@@ -77,7 +77,7 @@ internal fun DrawScope.drawThreeMotif(kind: Int, c: Offset, s: Float) = sheet(c,
         }
         10 -> { // sunflower
             val m = Offset(50f, 50f); for (ring in 0..1) for (i in 0 until 14) rotate(i * 360f / 14 + ring * 12.8f, m) { solid("M50 36C43 30 42 ${if (ring == 0) 12 else 18} 50 ${if (ring == 0) 5 else 11}C58 ${if (ring == 0) 12 else 18} 57 30 50 36Z", Color(0xFFFFE55C), if (ring == 0) Color(0xFFF08C0A) else Color(0xFFFFB31A), Color(0xFFB86A00), 1.5f) }
-            drawCircle(Color(0xFF3F1F0C), 20f, m); drawCircle(Brush.radialGradient(listOf(Color(0xFFA8642C), Color(0xFF643112)), m - Offset(5f, 6f), 24f), 18.4f, m); for (i in 1 until 34) drawCircle(if (i % 2 == 0) Color(0xFFE2A25A) else Color(0xFF3F1F0C), 1.3f, at(i * 137.5f, 2.9f * kotlin.math.sqrt(i.toFloat()), m))
+            drawCircle(Color(0xFF3F1F0C), 20f, m); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFA8642C), Color(0xFF643112)), m - Offset(5f, 6f), 24f), 18.4f, m); for (i in 1 until 34) drawCircle(if (i % 2 == 0) Color(0xFFE2A25A) else Color(0xFF3F1F0C), 1.3f, at(i * 137.5f, 2.9f * kotlin.math.sqrt(i.toFloat()), m))
         }
         11 -> { // scallop shell
             solid("M34 84C30 92 40 94 50 90C60 94 70 92 66 84L50 78Z", Color(0xFFFFC7A8), Color(0xFFE0704A), Color(0xFFA64627))
@@ -121,7 +121,7 @@ internal fun DrawScope.drawThreeMotif(kind: Int, c: Offset, s: Float) = sheet(c,
         }
         20 -> { // blueberries
             solid("M52 30C58 12 80 8 92 18C86 34 68 40 52 30Z", LeafPale, LeafDeep, Color(0xFF226136)); solid("M48 30C42 14 24 10 12 20C18 36 34 40 48 30Z", LeafPale, LeafDeep, Color(0xFF226136))
-            for ((x, y) in listOf(50f to 42f, 30f to 66f, 70f to 66f)) { drawCircle(Color(0xFF1D2F73), 21.5f, Offset(x, y)); drawCircle(Brush.radialGradient(listOf(Color(0xFFA9C4FF), Color(0xFF4B6CD2), Color(0xFF2A3F93)), Offset(x - 8f, y - 8f), 30f), 19.8f, Offset(x, y)); val star = (0 until 10).joinToString("", "M", "Z") { i -> val p = at(i * 36f, if (i % 2 == 0) 8.4f else 4.4f, Offset(x + 2f, y + 1f)); (if (i == 0) "" else "L") + "${p.x} ${p.y}" }; flat(star, Color(0xFF1D2F73)); drawCircle(Color(0xFF4F6BC4), 2.6f, Offset(x + 2f, y + 1f)); shine(x - 10f, y - 9f, 6f, 10f, .6f, 40f) }
+            for ((x, y) in listOf(50f to 42f, 30f to 66f, 70f to 66f)) { drawCircle(Color(0xFF1D2F73), 21.5f, Offset(x, y)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFA9C4FF), Color(0xFF4B6CD2), Color(0xFF2A3F93)), Offset(x - 8f, y - 8f), 30f), 19.8f, Offset(x, y)); val star = (0 until 10).joinToString("", "M", "Z") { i -> val p = at(i * 36f, if (i % 2 == 0) 8.4f else 4.4f, Offset(x + 2f, y + 1f)); (if (i == 0) "" else "L") + "${p.x} ${p.y}" }; flat(star, Color(0xFF1D2F73)); drawCircle(Color(0xFF4F6BC4), 2.6f, Offset(x + 2f, y + 1f)); shine(x - 10f, y - 9f, 6f, 10f, .6f, 40f) }
         }
         21 -> { // cactus in a pot
             solid("M16 34C16 28 28 28 28 34L28 44C28 48 32 48 36 48L36 58C24 58 16 54 16 46Z", Color(0xFFA9E88E), Color(0xFF2F9152), Color(0xFF1B6138)); solid("M84 26C84 20 72 20 72 26L72 36C72 40 68 40 64 40L64 50C76 50 84 46 84 38Z", Color(0xFFA9E88E), Color(0xFF2F9152), Color(0xFF1B6138))

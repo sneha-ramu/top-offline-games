@@ -174,7 +174,7 @@ internal class BastionFeel { val last = HashMap<String, Float>(); var cheerAt = 
     fun zap(path: List<Float>, t: Float) { bolts.addLast(BastionBolt(path, t)); if (bolts.size > 10) bolts.removeFirst() }
     fun DrawScope.effects(v: BastionView, t: Float) { val u = v.u
         for (b in booms) { val q = (t - b.at) / .55f; if (q !in 0f..1f) continue; val c = v.at(b.x, b.y); val r = u * .55f * b.k
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4C0).copy(alpha = 1f - q), Color(0xFFFF9A3C).copy(alpha = (1f - q) * .8f), Color.Transparent), c, r * (.6f + q)), r * (.6f + q), c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF4C0).copy(alpha = 1f - q), Color(0xFFFF9A3C).copy(alpha = (1f - q) * .8f), Color.Transparent), c, r * (.6f + q)), r * (.6f + q), c)
             drawCircle(Color.White, r * (.4f + q * 1.1f), c, alpha = (1f - q) * .5f, style = Stroke(u * .04f))
             for (k in 0..5) { val a = k * 1.05f + b.x; drawCircle(Color(0xFFE9E1D8), r * (.25f + q * .2f), c + Offset(cos(a), sin(a) * .6f) * (r * q * .9f) - Offset(0f, u * q * .3f), alpha = (1f - q) * .55f) } }
         for (g in gones) { val q = (t - g.at) / .6f; if (q !in 0f..1f) continue; val c = v.at(g.x, g.y); for (k in 0..6) { val a = k * .9f; drawCircle(Color.White, u * (.10f + q * .08f), c + Offset(cos(a), sin(a) * .7f) * (u * .35f * q) - Offset(0f, u * (.3f + q * .3f)), alpha = (1f - q) * .7f) }
@@ -264,7 +264,7 @@ private fun DrawScope.drawBastionGround(v: BastionView, m: BastionMap, land: Bas
     for (q in 0 until 26) { val p = Offset(r.nextFloat() * size.width, r.nextFloat() * size.height); val mp = v.map(p); val cx = mp.first.toInt(); val cy = mp.second.toInt(); if (m.isRoad(cx, cy) || m.cell(cx, cy) == 'o') continue; val col = listOf(Color.White, Color(0xFFFFE27A), Color(0xFFFF9CC0))[q % 3]
         for (j in 0..4) { val a = j * 1.256f; drawCircle(col, u * .022f, p + Offset(cos(a), sin(a)) * (u * .03f)) }; drawCircle(Color(0xFFFFB13B), u * .018f, p) }
     // Light from the upper left.
-    drawRect(Brush.radialGradient(listOf(Color(0xFFFFF6B0).copy(alpha = .30f), Color.Transparent), Offset(size.width * .15f, size.height * .12f), maxOf(size.width, size.height) * .7f))
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6B0).copy(alpha = .30f), Color.Transparent), Offset(size.width * .15f, size.height * .12f), maxOf(size.width, size.height) * .7f))
 }
 
 // ==================== COVER AND GUIDE ====================

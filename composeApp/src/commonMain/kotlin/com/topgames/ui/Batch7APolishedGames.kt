@@ -239,7 +239,7 @@ fun DominoesDrawGame(state: TopGamesUiState, store: TopGamesStore) {
         ) {
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.radialGradient(listOf(Color(0xFF145C3E), Color(0xFF062417)))
+                    com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF145C3E), Color(0xFF062417)))
                 ).padding(10.dp),
                 contentAlignment = Alignment.Center
             ) {

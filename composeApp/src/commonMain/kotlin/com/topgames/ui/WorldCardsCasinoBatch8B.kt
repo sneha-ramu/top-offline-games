@@ -31,7 +31,7 @@ import kotlin.random.Random
 //  10. Wheel of Dice Sic Bo   (Macau #1 — 3 Ivory 3D Dice, Small/Big/Triple x30)
 // =====================================================================================
 
-private val FELT_GREEN_GRAD = Brush.radialGradient(
+private val FELT_GREEN_GRAD = com.topgames.ui.SafeBrush.radialGradient(
     listOf(Color(0xFF145C3E), Color(0xFF0A3A26), Color(0xFF062417))
 )
 
@@ -694,7 +694,7 @@ fun SicBoDiceEngine(game: VaultGame, store: TopGamesStore) {
             border = BorderStroke(2.2.dp, VaultPalette.Gold)
         ) {
             Column(
-                Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF7F1D1D), Color(0xFF280713)))).padding(16.dp),
+                Modifier.fillMaxSize().background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF7F1D1D), Color(0xFF280713)))).padding(16.dp),
                 verticalArrangement = Arrangement.SpaceEvenly,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

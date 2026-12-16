@@ -235,7 +235,7 @@ private fun BallTray(s: PoolState, who: Int, ink: TextMeasurer) = Canvas(Modifie
 private fun DrawScope.drawFlatBall(c: Offset, r: Float, n: Int) {
     val col = ballColour(n)
     if (n > 8) { drawCircle(PoolColours[0], r, c); drawRect(col, c - Offset(r * .86f, r * .5f), Size(r * 1.72f, r)) } else drawCircle(col, r, c)
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .55f), .35f to Color.Transparent, 1f to Color.Black.copy(alpha = .40f), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .55f), .35f to Color.Transparent, 1f to Color.Black.copy(alpha = .40f), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
 }
 
 // ==================== DRAWING ====================
@@ -253,7 +253,7 @@ private fun bakeTable(lay: PoolLayout, size: Size, density: Float): ImageBitmap 
     // Cloth reaches under the cushions.
     val d = Pool.DEEP * u; val a = lay.o - Offset(d, d); val bed = Size(t.width - 2 * e + 2 * d, t.height - 2 * e + 2 * d)
     drawRect(Color(0xFF2A1208), a - Offset(u * .008f, u * .008f), Size(bed.width + u * .016f, bed.height + u * .016f))
-    drawRect(Brush.radialGradient(0f to Color(0xFF22A06E), .55f to Color(0xFF168058), 1f to Color(0xFF0C553B), center = a + Offset(bed.width / 2, bed.height * .45f), radius = maxOf(bed.width, bed.height) * .62f), a, bed)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF22A06E), .55f to Color(0xFF168058), 1f to Color(0xFF0C553B), center = a + Offset(bed.width / 2, bed.height * .45f), radius = maxOf(bed.width, bed.height) * .62f), a, bed)
     repeat(2600) { val p = a + Offset(rng.nextFloat() * bed.width, rng.nextFloat() * bed.height); drawLine((if (it % 2 == 0) Color.White else Color.Black).copy(alpha = .035f), p, p + Offset(rng.nextFloat() * 3f * density, rng.nextFloat() * 1.2f * density), density * .8f) }
     val l0 = lay.at(0f, Pool.HeadY); val l1 = lay.at(Pool.W, Pool.HeadY); drawLine(Color.White.copy(alpha = .22f), l0, l1, 1.2f * density); drawCircle(Color.White.copy(alpha = .4f), u * .006f, lay.at(Pool.W / 2, Pool.HeadY)); drawCircle(Color.White.copy(alpha = .4f), u * .006f, lay.at(Pool.W / 2, Pool.L * .25f))
     // Cushions: a shadow on the cloth, the rubber, its lit top edge.
@@ -268,7 +268,7 @@ private fun bakeTable(lay: PoolLayout, size: Size, density: Float): ImageBitmap 
     for ((i, p) in Pool.Pockets.withIndex()) {
         val m = lay.at(p.x, p.y); val r = u * (if (i == 2 || i == 3) .058f else .066f)
         drawCircle(Brush.linearGradient(listOf(Color(0xFFF6D894), Color(0xFF9B6A24), Color(0xFFE7BD6A)), m - Offset(r, r), m + Offset(r, r)), r * 1.30f, m); drawCircle(Color(0xFF1E130E), r * 1.14f, m)
-        drawCircle(Brush.radialGradient(0f to Color.Black, .72f to Color(0xFF090605), 1f to Color(0xFF2C1C14), center = m + Offset(r * .1f, r * .14f), radius = r * 1.08f), r * 1.04f, m)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.Black, .72f to Color(0xFF090605), 1f to Color(0xFF2C1C14), center = m + Offset(r * .1f, r * .14f), radius = r * 1.08f), r * 1.04f, m)
     }
     // Pearl marks on the wood.
     fun mark(x: Float, y: Float) { val p = lay.at(x, y); val r = u * .0085f; drawPath(Path().apply { moveTo(p.x, p.y - r * 1.5f); lineTo(p.x + r, p.y); lineTo(p.x, p.y + r * 1.5f); lineTo(p.x - r, p.y); close() }, Color(0xFFF3E6CC)) }
@@ -305,8 +305,8 @@ internal fun DrawScope.drawPoolBall(c: Offset, r: Float, n: Int, d: Disc, label:
         if (label != null && p.z > .3f) { val up = d.turned(0f, 0f, 1f); val v = way(up.x, up.y); val lie = atan2(v.x, -v.y) * 180f / PIf; withTransform({ rotate(deg, o); scale(p.z, 1f, o); rotate(lie - deg, o) }) { drawText(label, Color(0xFF17151C), o - Offset(label.size.width / 2f, label.size.height / 2f)) } }
     } else for (s in listOf(V3(1f, 0f, 0f), V3(-1f, 0f, 0f), V3(0f, 1f, 0f), V3(0f, -1f, 0f), V3(0f, 0f, 1f), V3(0f, 0f, -1f))) { val p = d.turned(s.x, s.y, s.z); if (p.z > .1f) { val o = c + way(p.x, p.y) * (r * .92f); val w = way(p.x, p.y); withTransform({ rotate(atan2(w.y, w.x) * 180f / PIf, o); scale(p.z, 1f, o) }) { drawCircle(Color(0xFFD84A55), r * .10f, o) } } }
     // Light from the upper left, a dark foot and the lamp mirrored on top.
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .38f), .40f to Color.Transparent, .78f to Color.Black.copy(alpha = .16f), 1f to Color.Black.copy(alpha = .50f), center = c - Offset(r * .34f, r * .40f), radius = r * 1.5f), r, c)
-    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = 0f)), c - Offset(r * .36f, r * .44f), r * .30f), c - Offset(r * .66f, r * .70f), Size(r * .60f, r * .50f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .38f), .40f to Color.Transparent, .78f to Color.Black.copy(alpha = .16f), 1f to Color.Black.copy(alpha = .50f), center = c - Offset(r * .34f, r * .40f), radius = r * 1.5f), r, c)
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .95f), Color.White.copy(alpha = 0f)), c - Offset(r * .36f, r * .44f), r * .30f), c - Offset(r * .66f, r * .70f), Size(r * .60f, r * .50f))
     drawArc(Color.White.copy(alpha = .16f), 20f, 70f, false, c - Offset(r * .88f, r * .88f), Size(r * 1.76f, r * 1.76f), style = Stroke(r * .10f))
 }
 
@@ -315,7 +315,7 @@ private fun DrawScope.labelFor(ink: TextMeasurer, n: Int, r: Float) = if (n == 0
 private fun DrawScope.drawPoolBalls(lay: PoolLayout, scene: PoolScene, s: PoolState, blend: Float, show: Float, rolling: Boolean, ink: TextMeasurer) {
     val r = lay.u * Pool.R; val discs = scene.table.discs
     fun spot(d: Disc) = if (rolling) lay.at(d.px + (d.x - d.px) * blend, d.py + (d.y - d.py) * blend) else lay.at(d.x, d.y)
-    for (i in 0..15) { val d = discs[i]; if (!d.live) continue; val c = spot(d); drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .50f), Color.Transparent), c + Offset(r * .42f, r * .55f), r * 1.35f), c + Offset(r * (.42f - 1.35f), r * (.55f - 1.2f)), Size(r * 2.7f, r * 2.4f), alpha = show) }
+    for (i in 0..15) { val d = discs[i]; if (!d.live) continue; val c = spot(d); drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .50f), Color.Transparent), c + Offset(r * .42f, r * .55f), r * 1.35f), c + Offset(r * (.42f - 1.35f), r * (.55f - 1.2f)), Size(r * 2.7f, r * 2.4f), alpha = show) }
     for ((i, t) in scene.sunk) { if (t > .34f) continue; val d = discs[i]; val (hx, hy) = scene.sunkAt.getValue(i); val k = (t / .34f); val c = lay.at(d.x + (hx - d.x) * k.coerceAtMost(1f), d.y + (hy - d.y) * k.coerceAtMost(1f)); val rr = r * (1f - .35f * k); drawPoolBall(c, rr, i, d, null, lay::way); drawCircle(Color.Black.copy(alpha = (k * 1.1f).coerceIn(0f, 1f)), rr * 1.02f, c) }
     for (i in 0..15) { val d = discs[i]; if (!d.live) continue; val c = spot(d); val k = ((show * 1.5f) - i * .03f).coerceIn(0f, 1f); if (k <= 0f) continue; val rr = r * (1f + .5f * (1f - k)); drawPoolBall(c - Offset(0f, (1f - k) * r * 3f), rr, i, d, labelFor(ink, i, rr), lay::way) }
 }
@@ -355,12 +355,12 @@ private fun DrawScope.drawPullBar(lay: PoolLayout, power: Float, ready: Boolean,
         drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFFFE9BE), Color(0xFFDCA961), Color(0xFF94642D)), cx - cw, cx + cw), Offset(cx - cw * .72f, t), Size(cw * 1.44f, (end - t) * .58f), CornerRadius(cw * .5f), alpha = dim)
         drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF8E4A3A), Color(0xFF3A1512)), cx - cw, cx + cw), Offset(cx - cw, t + (end - t) * .56f), Size(cw * 2, (end - t) * .44f), CornerRadius(cw * .5f), alpha = dim); drawRoundRect(Color(0xFF2C7FD0), Offset(cx - cw * .72f, t), Size(cw * 1.44f, cw * .7f), CornerRadius(cw * .3f), alpha = dim) }
     if (ready && power < .01f) for (i in 0..1) { val yy = top + h * (.40f + .05f * i); drawPath(Path().apply { moveTo(cx - w * .22f, yy); lineTo(cx, yy + w * .16f); lineTo(cx + w * .22f, yy) }, Color.White.copy(alpha = .85f - .3f * i), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-    val s = lay.spinAt; val r = lay.spinR; drawCircle(Color(0xFF1C1430).copy(alpha = .86f), r * 1.2f, s); drawCircle(Brush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EDDC), 1f to Color(0xFFB9B09A), center = s - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, s, alpha = dim); drawCircle(Color(0xFFE0343F), r * .20f, s + Offset(side * r * .66f, -follow * r * .66f), alpha = dim)
+    val s = lay.spinAt; val r = lay.spinR; drawCircle(Color(0xFF1C1430).copy(alpha = .86f), r * 1.2f, s); drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .6f to Color(0xFFF3EDDC), 1f to Color(0xFFB9B09A), center = s - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, s, alpha = dim); drawCircle(Color(0xFFE0343F), r * .20f, s + Offset(side * r * .66f, -follow * r * .66f), alpha = dim)
 }
 
 private fun DrawScope.drawSpinBall(lay: PoolLayout, side: Float, follow: Float) {
     val r = min(size.width, size.height) * .30f; val c = lay.corner + Offset(lay.table.width / 2, lay.table.height / 2); drawRoundRect(Color.Black.copy(alpha = .42f), lay.corner, lay.table, CornerRadius(lay.u * .085f)); drawCircle(Color.Black.copy(alpha = .3f), r * 1.04f, c + Offset(r * .05f, r * .1f))
-    drawCircle(Brush.radialGradient(0f to Color.White, .55f to Color(0xFFF6F0E0), 1f to Color(0xFFB4AA94), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White, .55f to Color(0xFFF6F0E0), 1f to Color(0xFFB4AA94), center = c - Offset(r * .35f, r * .4f), radius = r * 1.6f), r, c)
     for (k in listOf(.35f, .70f)) drawCircle(Color(0xFFB0A58E).copy(alpha = .6f), r * k, c, style = Stroke(1.5.dp.toPx())); drawLine(Color(0xFFB0A58E).copy(alpha = .6f), c - Offset(r * .8f, 0f), c + Offset(r * .8f, 0f), 1.2.dp.toPx()); drawLine(Color(0xFFB0A58E).copy(alpha = .6f), c - Offset(0f, r * .8f), c + Offset(0f, r * .8f), 1.2.dp.toPx())
     val p = c + Offset(side, -follow) * (r * .70f); drawCircle(Color.Black.copy(alpha = .25f), r * .13f, p + Offset(r * .01f, r * .03f)); drawSportBall(p, r * .12f, Color(0xFFE0343F))
 }
@@ -368,7 +368,7 @@ private fun DrawScope.drawSpinBall(lay: PoolLayout, side: Float, follow: Float) 
 // ==================== HOW TO PLAY AND COVER ====================
 
 /** A corner of the cloth for the guide. */
-private fun DrawScope.drawCloth() { drawRect(Brush.radialGradient(listOf(Color(0xFF22A06E), Color(0xFF0E6546)), center, size.maxDimension * .7f)); val h = size.height * .07f; drawRect(Brush.verticalGradient(listOf(Color(0xFF8A4D28), Color(0xFF5A2B14)), 0f, h), size = Size(size.width, h)); drawRect(Brush.verticalGradient(listOf(Color(0xFF0B5238), Color(0xFF1C9266)), h, h * 1.8f), Offset(0f, h), Size(size.width, h * .8f)); drawLine(Color(0xFF5FD3A4).copy(alpha = .6f), Offset(0f, h * 1.8f), Offset(size.width, h * 1.8f), 1.5.dp.toPx()) }
+private fun DrawScope.drawCloth() { drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF22A06E), Color(0xFF0E6546)), center, size.maxDimension * .7f)); val h = size.height * .07f; drawRect(Brush.verticalGradient(listOf(Color(0xFF8A4D28), Color(0xFF5A2B14)), 0f, h), size = Size(size.width, h)); drawRect(Brush.verticalGradient(listOf(Color(0xFF0B5238), Color(0xFF1C9266)), h, h * 1.8f), Offset(0f, h), Size(size.width, h * .8f)); drawLine(Color(0xFF5FD3A4).copy(alpha = .6f), Offset(0f, h * 1.8f), Offset(size.width, h * 1.8f), 1.5.dp.toPx()) }
 private fun DrawScope.guideHole(c: Offset, r: Float) { drawCircle(Brush.linearGradient(listOf(Color(0xFFF6D894), Color(0xFF9B6A24)), c - Offset(r, r), c + Offset(r, r)), r * 1.25f, c); drawCircle(Color(0xFF0B0706), r * 1.08f, c) }
 private fun DrawScope.guideBall(c: Offset, r: Float, n: Int, ink: TextMeasurer, roll: Float = 0f, dx: Float = 1f, dy: Float = 0f) { drawCircle(Color.Black.copy(alpha = .28f), r, c + Offset(r * .3f, r * .42f)); 
     // Lies with the number on top and upright, then rolls [roll] pixels towards (dx, dy). The ball's own axes are a quarter turn off the picture's.
@@ -391,7 +391,7 @@ internal val PoolGuide = listOf(
     },
     GuidePage("Spin the white ball", "Drag on the small white ball. High makes it follow, low brings it back, the sides turn it off the cushion.", 3.4f) { t, ink ->
         drawCloth(); val r = size.height * .075f; val low = t < 1.7f; val u = if (low) t else t - 1.7f; val f = if (low) -1f else 1f; val y = size.height * .70f; val hit = size.width * .55f; val x = if (u < .6f) size.width * .25f + (hit - r * 2 - size.width * .25f) * glide(u, .1f, .6f).let { it * it } else hit - r * 2 + f * size.width * .20f * glide(u, .6f, 1.5f); val x2 = hit + size.width * .34f * glide(u, .6f, 1.4f)
-        guideBall(Offset(x2, y), r, 5, ink, x2 - hit); guideBall(Offset(x, y), r, 0, ink, x - size.width * .25f); val c = Offset(size.width * .5f, size.height * .33f); val rr = size.height * .16f; drawCircle(Color.Black.copy(alpha = .25f), rr, c + Offset(rr * .08f, rr * .14f)); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFC9BFA8)), c - Offset(rr * .3f, rr * .4f), rr * 1.6f), rr, c); drawCircle(Color(0xFFE0343F), rr * .17f, c - Offset(0f, f * rr * .62f))
+        guideBall(Offset(x2, y), r, 5, ink, x2 - hit); guideBall(Offset(x, y), r, 0, ink, x - size.width * .25f); val c = Offset(size.width * .5f, size.height * .33f); val rr = size.height * .16f; drawCircle(Color.Black.copy(alpha = .25f), rr, c + Offset(rr * .08f, rr * .14f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFC9BFA8)), c - Offset(rr * .3f, rr * .4f), rr * 1.6f), rr, c); drawCircle(Color(0xFFE0343F), rr * .17f, c - Offset(0f, f * rr * .62f))
     },
     GuidePage("Pot your seven, then the black", "Your first ball decides: plain or striped. Clear all seven, then the black ball wins the frame.", 3.6f) { t, ink ->
         drawCloth(); val r = size.height * .072f; for (i in 0 until 7) { val gone = glide(t, .3f + i * .22f, .5f + i * .22f); if (gone < 1f) guideBall(Offset(size.width * (.17f + i * .11f), size.height * .42f + gone * r), r * (1f - gone), i + 1, ink) }
@@ -401,7 +401,7 @@ internal val PoolGuide = listOf(
 
 internal fun DrawScope.drawPoolCover(ink: TextMeasurer) {
     val h = min(size.width * .86f, size.height * .86f); val c = center; val w = min(size.width * .86f, h * 1.55f); val o = c - Offset(w / 2, h / 2)
-    drawRoundRect(Color.Black.copy(alpha = .28f), o + Offset(0f, h * .04f), Size(w, h), CornerRadius(h * .16f)); drawRoundRect(Brush.linearGradient(listOf(Color(0xFFA9683A), Color(0xFF5A2B14)), o, o + Offset(w, h)), o, Size(w, h), CornerRadius(h * .16f)); drawRoundRect(Brush.radialGradient(listOf(Color(0xFF27AE78), Color(0xFF0E6546)), c, w * .6f), o + Offset(h * .09f, h * .09f), Size(w - h * .18f, h * .82f), CornerRadius(h * .08f))
+    drawRoundRect(Color.Black.copy(alpha = .28f), o + Offset(0f, h * .04f), Size(w, h), CornerRadius(h * .16f)); drawRoundRect(Brush.linearGradient(listOf(Color(0xFFA9683A), Color(0xFF5A2B14)), o, o + Offset(w, h)), o, Size(w, h), CornerRadius(h * .16f)); drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF27AE78), Color(0xFF0E6546)), c, w * .6f), o + Offset(h * .09f, h * .09f), Size(w - h * .18f, h * .82f), CornerRadius(h * .08f))
     guideHole(o + Offset(w - h * .13f, h * .13f), h * .085f); guideHole(o + Offset(h * .13f, h * .87f), h * .085f)
     val r = h * .135f; guideBall(c + Offset(-r * 1.15f, -r * .75f), r, 1, ink, r * .35f); guideBall(c + Offset(r * 1.1f, -r * .95f), r, 11, ink, -r * .3f, .3f, 1f); guideBall(c + Offset(0f, r * 1.0f), r * 1.12f, 8, ink, r * .15f, 1f, .6f); guideBall(c + Offset(r * 2.3f, r * 1.05f), r * .95f, 0, ink, r)
 }

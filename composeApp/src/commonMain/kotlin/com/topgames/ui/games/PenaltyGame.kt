@@ -262,7 +262,7 @@ private fun DrawScope.person(all: ArrayList<Thing>, cam: SportCamera, at: V3, fa
 internal fun DrawScope.drawFootball(c: Offset, r: Float, spin: Float) {
     drawSportBall(c, r, Color(0xFFFAFBFD)); val phi = 1.618f; val l = sqrt(1f + phi * phi)
     for (i in 0 until 12) { val s1 = if (i and 1 == 0) 1f else -1f; val s2 = (if (i and 2 == 0) phi else -phi); val v = when (i / 4) { 0 -> V3(0f, s1, s2); 1 -> V3(s1, s2, 0f); else -> V3(s2, 0f, s1) } * (1f / l); val y = v.y * cos(spin) - v.z * sin(spin); val z = v.y * sin(spin) + v.z * cos(spin); if (z < .18f) continue; val o = c + Offset(v.x, -y) * (r * .90f); val d = hypot(v.x, y).coerceAtLeast(.001f); val ux = v.x / d; val uy = -y / d; val p = Path(); for (j in 0 until 5) { val a = j * 2 * PIf / 5 + i; val e = cos(a) * r * .30f; val f = sin(a) * r * .30f; val g = e * z; val q = Offset(o.x + g * ux - f * uy, o.y + g * uy + f * ux); if (j == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF20242F).copy(alpha = .92f)) }
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .35f), .45f to Color.Transparent, 1f to Color.Black.copy(alpha = .34f), center = c - Offset(r * .35f, r * .42f), radius = r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .35f), .45f to Color.Transparent, 1f to Color.Black.copy(alpha = .34f), center = c - Offset(r * .35f, r * .42f), radius = r * 1.5f), r, c)
 }
 
 // ==================== HOW TO PLAY AND COVER ====================
@@ -296,6 +296,6 @@ internal val PenaltyGuide = listOf(
 
 internal fun DrawScope.drawPenaltyCover(ink: TextMeasurer) {
     val h = min(size.width * .84f, size.height * .84f); val c = center; val cam = SportCamera(); cam.zoom = h / size.height * 2.15f; cam.fit(size); cam.look(V3(0f, 1.2f, .2f), V3(0f, 1.25f, 11f))
-    drawCircle(Brush.radialGradient(0f to Color(0xFF3E66C8), 1f to Color(0xFF12204C), center = c - Offset(0f, h * .2f), radius = h * .7f), h * .5f, c); drawArc(Color(0xFF45A957), 12f, 156f, false, c - Offset(h * .5f, h * .5f), Size(h, h)); drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f)); drawNet(cam, V3(2.2f, 1.7f, 12f), .3f, .65f); drawPosts(cam); drawKeeper(cam, Dive(-2.3f, 1.5f, 0f, .4f), .42f, 0f, GuideRival, ink, 0)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF3E66C8), 1f to Color(0xFF12204C), center = c - Offset(0f, h * .2f), radius = h * .7f), h * .5f, c); drawArc(Color(0xFF45A957), 12f, 156f, false, c - Offset(h * .5f, h * .5f), Size(h, h)); drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f)); drawNet(cam, V3(2.2f, 1.7f, 12f), .3f, .65f); drawPosts(cam); drawKeeper(cam, Dive(-2.3f, 1.5f, 0f, .4f), .42f, 0f, GuideRival, ink, 0)
     val b = c + Offset(h * .17f, h * .24f); for (i in 1..6) drawCircle(Color.White.copy(alpha = .34f - i * .05f), h * (.125f - i * .012f), b + Offset(-h * .045f * i, h * .030f * i)); drawFootball(b, h * .165f, .5f)
 }

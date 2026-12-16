@@ -40,7 +40,7 @@ fun CognitiveGymEngine(game: VaultGame, store: TopGamesStore) {
                 VaultStatBar(listOf("Focus" to "Lv.$level", "Round" to "${round + 1} / 8", "Score" to "$score"))
                 Text("Tap the INK COLOR — ignore what the word says!", fontSize = 12.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 Surface(shape = RoundedCornerShape(26.dp), color = Color(0xFF111827), border = BorderStroke(2.dp, VaultPalette.Gold.copy(alpha = 0.65f)), shadowElevation = 12.dp, modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(palette[inkIdx].second.copy(alpha = 0.16f), Color(0xFF0B0E14)))), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(com.topgames.ui.SafeBrush.radialGradient(listOf(palette[inkIdx].second.copy(alpha = 0.16f), Color(0xFF0B0E14)))), contentAlignment = Alignment.Center) {
                         Text(palette[wordIdx].first, fontSize = 54.sp, fontWeight = FontWeight.Black, color = palette[inkIdx].second)
                     }
                 }
@@ -260,7 +260,7 @@ fun MathBlitzEngine(game: VaultGame, store: TopGamesStore) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.24f), Color(0xFF0D1322), Color(0xFF080B13))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(accent.copy(alpha = 0.24f), Color(0xFF0D1322), Color(0xFF080B13))))
                     .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceEvenly

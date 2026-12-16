@@ -240,9 +240,9 @@ private fun DrawScope.plinkoBackboard(p: PlinkoPlan, dark: Boolean, risk: Int) {
 private fun DrawScope.plinkoPegs(p: PlinkoPlan, hit: Map<Int, Float>, t: Float) {
     for (r in 0 until p.rows) for (j in 0..r + 2) {
         val c = p.peg(r, j); val glow = hit[r * 32 + j]?.let { (1f - (t - it) / .35f).coerceIn(0f, 1f) } ?: 0f
-        if (glow > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1A8).copy(alpha = .8f * glow), Color.Transparent), c, p.pegR * 4.5f), p.pegR * 4.5f, c)
+        if (glow > 0f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF1A8).copy(alpha = .8f * glow), Color.Transparent), c, p.pegR * 4.5f), p.pegR * 4.5f, c)
         drawCircle(Color.Black.copy(alpha = .35f), p.pegR * 1.1f, c + Offset(0f, p.pegR * .35f))
-        drawCircle(Brush.radialGradient(listOf(Color.White, lerp(Color(0xFFC8D0E8), Color(0xFFFFE27A), glow)), c - Offset(p.pegR * .3f, p.pegR * .3f), p.pegR * 1.4f), p.pegR * (1f + .35f * glow), c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, lerp(Color(0xFFC8D0E8), Color(0xFFFFE27A), glow)), c - Offset(p.pegR * .3f, p.pegR * .3f), p.pegR * 1.4f), p.pegR * (1f + .35f * glow), c)
     }
 }
 
@@ -265,7 +265,7 @@ private fun DrawScope.plinkoSlots(p: PlinkoPlan, table: List<Int>, hit: FloatArr
 private fun DrawScope.plinkoBall(c: Offset, r: Float, id: Int) {
     val hue = listOf(Color(0xFFFF4F8B), Color(0xFFFFB02E), Color(0xFF4FD8FF), Color(0xFF8CFF6A))[id % 4]
     drawCircle(Color.Black.copy(alpha = .3f), r, c + Offset(r * .15f, r * .3f))
-    drawCircle(Brush.radialGradient(listOf(Color.White, lerp(hue, Color.White, .3f), hue, lerp(hue, Color.Black, .4f)), c - Offset(r * .35f, r * .4f), r * 1.6f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, lerp(hue, Color.White, .3f), hue, lerp(hue, Color.Black, .4f)), c - Offset(r * .35f, r * .4f), r * 1.6f), r, c)
     drawCircle(Color.White.copy(alpha = .75f), r * .25f, c - Offset(r * .35f, r * .38f))
 }
 

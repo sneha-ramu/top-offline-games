@@ -151,7 +151,7 @@ internal fun DrawScope.drawChanceReel(reels: ChanceReels, i: Int, strip: List<In
             if (r.bottom < window.top || r.top > window.bottom) continue
             val sym = strip[idx.mod(len)]; val row = (idx - pos).roundToInt() + rows / 2
             val on = b < .05f && row in 0 until rows && lit(row)
-            if (on) drawRoundRect(Brush.radialGradient(listOf(glow.copy(alpha = .75f), glow.copy(alpha = .22f), Color.Transparent), r.center, cell * .62f), Offset(window.left + 2f, r.top + 2f), Size(window.width - 4f, cell - 4f), CornerRadius(cell * .14f))
+            if (on) drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(glow.copy(alpha = .75f), glow.copy(alpha = .22f), Color.Transparent), r.center, cell * .62f), Offset(window.left + 2f, r.top + 2f), Size(window.width - 4f, cell - 4f), CornerRadius(cell * .14f))
             val fit = Rect(r.center.x - minOf(window.width, cell) * .5f, r.top, r.center.x + minOf(window.width, cell) * .5f, r.bottom)
             // Moving fast, the picture is drawn several times along its path: a soft blur with no hard edges.
             if (b > .02f) { val spread = cell * .62f * b; for (j in 0..6) chanceImage(sprites.sharp(sym), fit.translate(0f, (j / 6f - .5f) * spread), (b * .26f).coerceAtMost(.26f)) }
@@ -203,10 +203,10 @@ internal fun chanceLampPlaces(box: Rect, radius: Float, count: Int): List<Offset
 
 /** One lamp of radius [r]: lit with a halo, or dark glass. */
 internal fun DrawScope.chanceLamp(c: Offset, r: Float, lit: Float, colour: Color = Color(0xFFFFD86A)) {
-    if (lit > .02f) drawCircle(Brush.radialGradient(listOf(colour.copy(alpha = .55f * lit), colour.copy(alpha = .16f * lit), Color.Transparent), c, r * 3.2f), r * 3.2f, c)
+    if (lit > .02f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(colour.copy(alpha = .55f * lit), colour.copy(alpha = .16f * lit), Color.Transparent), c, r * 3.2f), r * 3.2f, c)
     drawCircle(Color.Black.copy(alpha = .35f), r * 1.18f, c + Offset(0f, r * .12f))
     val body = lerp(lerp(colour, Color(0xFF5A3A20), .62f), lerp(colour, Color.White, .55f), lit)
-    drawCircle(Brush.radialGradient(listOf(lerp(body, Color.White, .5f), body, lerp(body, Color.Black, .25f)), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(body, Color.White, .5f), body, lerp(body, Color.Black, .25f)), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
     drawCircle(Color.White.copy(alpha = .55f + .35f * lit), r * .28f, c - Offset(r * .32f, r * .32f))
 }
 

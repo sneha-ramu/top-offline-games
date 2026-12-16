@@ -205,7 +205,7 @@ private fun CoinTray(s: CarromState, who: Int) = Canvas(Modifier.fillMaxWidth().
 internal fun DrawScope.drawCoin(c: Offset, r: Float, col: Color) {
     drawCircle(Brush.linearGradient(listOf(col.lit(.30f), col, col.lit(-.35f)), c - Offset(r, r), c + Offset(r, r)), r, c)
     drawCircle(Brush.linearGradient(listOf(col.lit(-.14f), col.lit(.14f)), c - Offset(r, r) * .8f, c + Offset(r, r) * .8f), r * .80f, c)
-    drawCircle(col.lit(-.30f), r * .62f, c, style = Stroke(r * .07f)); drawCircle(col.lit(.28f), r * .56f, c, style = Stroke(r * .05f)); drawCircle(col.lit(-.22f), r * .30f, c, style = Stroke(r * .06f)); drawCircle(Brush.radialGradient(listOf(col.lit(.20f), col.lit(-.04f)), c, r * .28f), r * .27f, c)
+    drawCircle(col.lit(-.30f), r * .62f, c, style = Stroke(r * .07f)); drawCircle(col.lit(.28f), r * .56f, c, style = Stroke(r * .05f)); drawCircle(col.lit(-.22f), r * .30f, c, style = Stroke(r * .06f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.lit(.20f), col.lit(-.04f)), c, r * .28f), r * .27f, c)
     drawArc(Color.White.copy(alpha = .55f), 200f, 70f, false, c - Offset(r * .90f, r * .90f), Size(r * 1.8f, r * 1.8f), style = Stroke(r * .09f, cap = StrokeCap.Round))
 }
 
@@ -213,7 +213,7 @@ internal fun DrawScope.drawStriker(c: Offset, r: Float, col: Color, turn: Float 
     val ivory = Color(0xFFFFFAEE)
     drawCircle(Brush.linearGradient(listOf(Color.White, ivory, Color(0xFFC9BD9F)), c - Offset(r, r), c + Offset(r, r)), r, c); drawCircle(col, r * .80f, c, style = Stroke(r * .13f)); drawCircle(Color(0xFFE9B949), r * .64f, c, style = Stroke(r * .05f))
     rotate(turn, c) { for (i in 0 until 6) { val a = i * PIf / 3; val d = Offset(cos(a), sin(a)); val n = Offset(-d.y, d.x); drawPath(Path().apply { moveTo(c.x + d.x * r * .56f, c.y + d.y * r * .56f); lineTo(c.x + d.x * r * .30f + n.x * r * .13f, c.y + d.y * r * .30f + n.y * r * .13f); lineTo(c.x + d.x * r * .12f, c.y + d.y * r * .12f); lineTo(c.x + d.x * r * .30f - n.x * r * .13f, c.y + d.y * r * .30f - n.y * r * .13f); close() }, if (i % 2 == 0) col else Color(0xFFE9B949)) } }
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = .55f), 1f to Color.Transparent, center = c - Offset(r * .38f, r * .45f), radius = r * .6f), r * .6f, c - Offset(r * .25f, r * .30f)); drawArc(Color.White, 200f, 70f, false, c - Offset(r * .93f, r * .93f), Size(r * 1.86f, r * 1.86f), style = Stroke(r * .07f, cap = StrokeCap.Round))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.White.copy(alpha = .55f), 1f to Color.Transparent, center = c - Offset(r * .38f, r * .45f), radius = r * .6f), r * .6f, c - Offset(r * .25f, r * .30f)); drawArc(Color.White, 200f, 70f, false, c - Offset(r * .93f, r * .93f), Size(r * 1.86f, r * 1.86f), style = Stroke(r * .07f, cap = StrokeCap.Round))
 }
 
 /** Frame, birch board, nets, base lines, arrows and the flower in the middle. Painted once. */
@@ -230,7 +230,7 @@ private fun DrawScope.drawBoard(c: Offset, side: Float, o: Offset, u: Float, den
     // The board itself, lower than the frame: grain, varnish, light from the upper left.
     val b = Size(u, u); drawRect(Color(0xFF23100A), o - Offset(u * .006f, u * .006f), Size(u * 1.012f, u * 1.012f)); drawRect(Brush.linearGradient(listOf(Color(0xFFF6DDAE), Color(0xFFEBC88C), Color(0xFFDDB270)), o, o + Offset(u, u)), o, b)
     repeat(150) { val y = rng.nextFloat() * u; val bend = (rng.nextFloat() - .5f) * u * .03f; val a = .03f + .07f * rng.nextFloat(); val p = Path().apply { moveTo(o.x, o.y + y); cubicTo(o.x + u * .3f, (o.y + y + bend).coerceIn(o.y, o.y + u), o.x + u * .6f, (o.y + y - bend).coerceIn(o.y, o.y + u), o.x + u, (o.y + y + bend * .4f).coerceIn(o.y, o.y + u)) }; drawPath(p, (if (it % 3 == 0) Color(0xFFFFF4D6) else Color(0xFFA06A2C)).copy(alpha = a), style = Stroke(density * (.6f + rng.nextFloat()))) }
-    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = .30f), Color.Transparent), at(.30f, .26f), u * .55f), o, b)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .30f), Color.Transparent), at(.30f, .26f), u * .55f), o, b)
     // Base lines with their red ends.
     val half = .0250f; val from = .182f
     for (s in 0 until 4) rotate(s * 90f, at(.5f, .5f)) {
@@ -247,7 +247,7 @@ private fun DrawScope.drawBoard(c: Offset, side: Float, o: Offset, u: Float, den
     // The frame throws a shadow on the board.
     val sh = u * .030f; drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .42f), Color.Transparent), o.y, o.y + sh), o, Size(u, sh)); drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .34f), Color.Transparent), o.x, o.x + sh * .8f), o, Size(sh * .8f, u)); drawLine(Color(0xFFD79A68).copy(alpha = .7f), at(0f, 1f), at(1f, 1f), 1.5f * density); drawLine(Color(0xFFD79A68).copy(alpha = .5f), at(1f, 0f), at(1f, 1f), 1.5f * density)
     for (p in Carrom.Pockets) {
-        val q = at(p.x, p.y); val r = u * p.r; drawCircle(Color(0xFF7A4A22), r * 1.10f, q); drawCircle(Brush.radialGradient(0f to Color(0xFF1B0F0B), .75f to Color(0xFF0C0605), 1f to Color(0xFF3A2016), center = q + Offset(r * .12f, r * .16f), radius = r * 1.05f), r, q)
+        val q = at(p.x, p.y); val r = u * p.r; drawCircle(Color(0xFF7A4A22), r * 1.10f, q); drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF1B0F0B), .75f to Color(0xFF0C0605), 1f to Color(0xFF3A2016), center = q + Offset(r * .12f, r * .16f), radius = r * 1.05f), r, q)
         for (i in -2..2) { val k = r * .9f; val v = i * r * .36f; val l = kotlin.math.sqrt((k * k - v * v).coerceAtLeast(0f)); drawLine(Color(0xFFD9CDB8).copy(alpha = .20f), q + Offset(v, -l), q + Offset(v + r * .06f, l), density * .9f); drawLine(Color(0xFFD9CDB8).copy(alpha = .20f), q + Offset(-l, v), q + Offset(l, v + r * .06f), density * .9f) }
         drawArc(Color.White.copy(alpha = .25f), 20f, 100f, false, q - Offset(r, r), Size(r * 2, r * 2), style = Stroke(1.4f * density))
     }

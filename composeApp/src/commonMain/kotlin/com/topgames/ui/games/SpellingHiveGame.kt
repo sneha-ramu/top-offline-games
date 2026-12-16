@@ -219,9 +219,9 @@ private fun DrawScope.drawHive(ink: PuzzleInk, s: SpellingHiveState, pressed: In
     val cells = hiveCells(size); val (c, r) = cells[0]; val dark = Look.dark
     // The board.
     drawCircle(Color.Black.copy(alpha = .18f), r * 3.05f, c + Offset(0f, r * .1f))
-    drawCircle(Brush.radialGradient(listOf(if (dark) Color(0xFF6E5A48) else Color(0xFFEAD7B8), if (dark) Color(0xFF4A3B2F) else Color(0xFFC9A77C)), c, r * 3.1f), r * 3.0f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(if (dark) Color(0xFF6E5A48) else Color(0xFFEAD7B8), if (dark) Color(0xFF4A3B2F) else Color(0xFFC9A77C)), c, r * 3.1f), r * 3.0f, c)
     for (k in 1..4) drawCircle(Color.Black.copy(alpha = .04f), r * (0.8f * k), c, style = Stroke(r * .03f))
-    if (shine > 0f && shine < 1f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE07A).copy(alpha = .7f * (1f - shine)), Color.Transparent), c, r * 3.6f * (.5f + shine)), r * 3.6f * (.5f + shine), c)
+    if (shine > 0f && shine < 1f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE07A).copy(alpha = .7f * (1f - shine)), Color.Transparent), c, r * 3.6f * (.5f + shine)), r * 3.6f * (.5f + shine), c)
     for ((i, cell) in cells.withIndex()) {
         val (o0, rr) = cell; val ang = spin * PI.toFloat() * .5f
         val o = if (i == 0) o0 else Offset(c.x + (o0.x - c.x) * cos(ang) - (o0.y - c.y) * sin(ang), c.y + (o0.x - c.x) * sin(ang) + (o0.y - c.y) * cos(ang))

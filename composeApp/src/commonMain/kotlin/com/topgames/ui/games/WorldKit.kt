@@ -250,9 +250,9 @@ internal fun DrawScope.poly(brush: Brush, a: Offset, b: Offset, c: Offset, d: Of
 
 /** A soft round ball lit from the upper left. */
 internal fun DrawScope.ball(c: Offset, r: Float, color: Color, alpha: Float = 1f) =
-    drawCircle(Brush.radialGradient(listOf(color.warm(.42f), color, color.dim(.26f)), c - Offset(r * .35f, r * .42f), r * 1.5f), r, c, alpha)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(color.warm(.42f), color, color.dim(.26f)), c - Offset(r * .35f, r * .42f), r * 1.5f), r, c, alpha)
 internal fun DrawScope.egg(c: Offset, rx: Float, ry: Float, color: Color, alpha: Float = 1f) =
-    drawOval(Brush.radialGradient(listOf(color.warm(.42f), color, color.dim(.26f)), c - Offset(rx * .35f, ry * .42f), maxOf(rx, ry) * 1.5f), c - Offset(rx, ry), Size(rx * 2, ry * 2), alpha)
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(color.warm(.42f), color, color.dim(.26f)), c - Offset(rx * .35f, ry * .42f), maxOf(rx, ry) * 1.5f), c - Offset(rx, ry), Size(rx * 2, ry * 2), alpha)
 internal fun DrawScope.shade(c: Offset, rx: Float, ry: Float = rx * .42f, alpha: Float = .24f) = drawOval(Color(0xFF1E0F3C), c - Offset(rx, ry), Size(rx * 2, ry * 2), alpha)
 /** A rounded stick: arms, legs, posts. */
 internal fun DrawScope.stick(a: Offset, b: Offset, w: Float, color: Color) = drawLine(color, a, b, w, StrokeCap.Round)
@@ -376,7 +376,7 @@ internal fun DrawScope.drawTree(at: Offset, s: Float, kind: Int = 0) {
     }
     val g = when (kind) { 3 -> Color(0xFFF7A3C0); 4 -> Color(0xFFE98A3C); 2 -> Color(0xFF55AE4E); else -> Color(0xFF4FA858) }; val c = at - Offset(0f, s * .62f)
     for ((x, y, r) in listOf(Triple(.17f, .10f, .20f), Triple(-.18f, .10f, .20f), Triple(0f, .13f, .22f))) drawCircle(g.dim(.24f), s * r, c + Offset(x, y) * s)
-    for ((x, y, r) in listOf(Triple(-.14f, -.02f, .21f), Triple(.15f, -.03f, .20f), Triple(0f, -.14f, .23f))) drawCircle(Brush.radialGradient(listOf(g.warm(.38f), g, g.dim(.12f)), c + Offset(x - .08f, y - .12f) * s, s * r * 1.6f), s * r, c + Offset(x, y) * s)
+    for ((x, y, r) in listOf(Triple(-.14f, -.02f, .21f), Triple(.15f, -.03f, .20f), Triple(0f, -.14f, .23f))) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(g.warm(.38f), g, g.dim(.12f)), c + Offset(x - .08f, y - .12f) * s, s * r * 1.6f), s * r, c + Offset(x, y) * s)
     drawCircle(Color.White, s * .05f, c + Offset(-.10f, -.23f) * s, .22f); drawCircle(Color.White, s * .03f, c + Offset(-.20f, -.10f) * s, .20f)
     if (kind == 2) for ((x, y) in listOf(-.18f to .02f, .05f to -.10f, .19f to .05f, -.04f to .14f, .10f to -.22f)) { val a = c + Offset(x, y) * s; ball(a, s * .042f, Color(0xFFE23B3B)) }
     if (kind == 3) for ((x, y) in listOf(-.18f to -.08f, .05f to -.22f, .19f to .02f, -.04f to .06f, .12f to -.14f, -.25f to .08f)) drawCircle(Color.White, s * .022f, c + Offset(x, y) * s, .85f)
@@ -499,4 +499,4 @@ internal fun DrawScope.drawDuck(at: Offset, s: Float, left: Boolean = false, col
 
 /** A thin dark veil for worlds at night, with lamps shining through. Draw the world by day, then this, then the glows. */
 internal fun DrawScope.nightVeil() { drawRect(Color(0xFF8380CC), blendMode = BlendMode.Multiply); drawRect(Color(0xFF1A1346).copy(alpha = .12f)) }
-internal fun DrawScope.lampGlow(c: Offset, r: Float, alpha: Float = .55f, color: Color = Color(0xFFFFC766)) = drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * .35f), Color.Transparent), c, r), r, c, blendMode = BlendMode.Screen)
+internal fun DrawScope.lampGlow(c: Offset, r: Float, alpha: Float = .55f, color: Color = Color(0xFFFFC766)) = drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * .35f), Color.Transparent), c, r), r, c, blendMode = BlendMode.Screen)

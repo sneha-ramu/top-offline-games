@@ -205,7 +205,7 @@ private fun DrawScope.drawRange(c: ArcheryScene, ink: TextMeasurer) {
     cam.line(this, V3(tx, 0f, d + 1.1f), V3(tx, 1.7f, d + .2f), .07f, Color(0xFF6A4628))
     val ps = cam.scale(mid); val pc = cam.at(mid)
     drawOval(Color.Black.copy(alpha = .25f), cam.at(V3(tx, 0f, d)) - Offset(ps * .8f, ps * .08f), Size(ps * 1.6f, ps * .16f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFE8C877), Color(0xFFB8924A)), pc, ps * .9f), ps * .78f, pc)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE8C877), Color(0xFFB8924A)), pc, ps * .9f), ps * .78f, pc)
     for (k in 0..14) { val a = k * .45f; drawLine(Color(0xFF9A7A3A).copy(alpha = .5f), pc + Offset(cos(a), sin(a)) * (ps * .3f), pc + Offset(cos(a + .3f), sin(a + .3f)) * (ps * .75f), max(1f, ps * .006f)) }
     for (ring in 10 downTo 1) { val rr = ps * Archery.FACE * ring / 10f; drawCircle(RingColours[10 - ring], rr, pc); drawCircle(if (ring in 3..4) Color.White.copy(alpha = .5f) else Color.Black.copy(alpha = .35f), rr, pc, style = Stroke(max(.6f, ps * .0025f))) }
     drawCircle(Color.Black.copy(alpha = .4f), ps * Archery.FACE / 20f, pc, style = Stroke(max(.5f, ps * .002f))); drawLine(Color.Black.copy(alpha = .45f), pc - Offset(ps * .01f, 0f), pc + Offset(ps * .01f, 0f), max(.5f, ps * .002f)); drawLine(Color.Black.copy(alpha = .45f), pc - Offset(0f, ps * .01f), pc + Offset(0f, ps * .01f), max(.5f, ps * .002f))
@@ -298,7 +298,7 @@ internal val ArcheryGuide = listOf(
 
 internal fun DrawScope.drawArcheryCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF8BCB7A), Color(0xFF2F6B3A)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF8BCB7A), Color(0xFF2F6B3A)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
     val pc = c + Offset(-h * .04f, -h * .02f); val ps = h * .62f
     for (ring in 10 downTo 1) drawCircle(RingColours[10 - ring], ps * Archery.FACE * ring / 10f, pc)
     val tip = pc + Offset(h * .03f, -h * .02f); val tail = tip + Offset(h * .30f, h * .22f); drawLine(Color.Black.copy(alpha = .3f), tip + Offset(h * .01f, h * .02f), tail + Offset(h * .01f, h * .02f), h * .03f); drawLine(Color(0xFF2B2B33), tip, tail, h * .025f, StrokeCap.Round)

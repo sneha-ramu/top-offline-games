@@ -237,7 +237,7 @@ private fun DrawScope.islandBridgesDrawSea(w: Int, h: Int) {
     // The water reaches a little past the outer islands so their rings never sit on the rim.
     val u = size.width / w; val o = -u * .1f; val at = Offset(o, o); val big = Size(size.width - 2 * o, size.height - 2 * o); val r = CornerRadius(u * .56f)
     drawRoundRect(Color.Black.copy(alpha = .14f), at + Offset(0f, u * .12f), big, r)
-    drawRoundRect(Brush.radialGradient(listOf(IslandBridgesSea.shallow, IslandBridgesSea.deep), Offset(size.width * .4f, size.height * .35f), size.maxDimension * .8f), at, big, r)
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(IslandBridgesSea.shallow, IslandBridgesSea.deep), Offset(size.width * .4f, size.height * .35f), size.maxDimension * .8f), at, big, r)
     drawRoundRect(Color.White.copy(alpha = if (Look.dark) .08f else .5f), at, big, r, style = Stroke(u * .08f))
     drawInnerShade(at, big, r.x, u * .2f)
 }
@@ -261,7 +261,7 @@ private fun DrawScope.islandBridgesDrawIsland(ink: PuzzleInk, c: Offset, u: Floa
     val r = u * .40f
     drawCircle(IslandBridgesSea.foam.copy(alpha = (.35f + .15f * sin((tide + seed * .13f) * 6.283f)) * alpha), r * 1.22f, c)
     drawCircle(IslandBridgesSea.sandLow, r, c + Offset(0f, r * .1f), alpha = alpha)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0CF), IslandBridgesSea.sand), c - Offset(r * .3f, r * .35f), r * 1.2f), r * .94f, c, alpha = alpha)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF0CF), IslandBridgesSea.sand), c - Offset(r * .3f, r * .35f), r * 1.2f), r * .94f, c, alpha = alpha)
     if (state == 1) { val p = Path().apply { moveTo(c.x - r * .8f, c.y - r * .2f); quadraticTo(c.x, c.y - r * 1.25f, c.x + r * .8f, c.y - r * .2f); quadraticTo(c.x, c.y - r * .55f, c.x - r * .8f, c.y - r * .2f) }; drawPath(p, IslandBridgesSea.grass, alpha = alpha) }
     if (state == 2) drawCircle(Paper.wrong, r * .94f, c, style = Stroke(r * .14f), alpha = alpha)
     with(ink) { word("$n", c + Offset(0f, r * .08f), r * 1.05f, if (state == 2) Paper.wrong else IslandBridgesSea.ink, FontWeight.Black, alpha) }

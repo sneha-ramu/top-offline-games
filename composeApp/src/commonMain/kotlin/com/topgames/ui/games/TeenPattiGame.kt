@@ -243,7 +243,7 @@ private fun mahalWords(s: TeenState) = buildString {
 
 private fun ease(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 private fun DrawScope.petals(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.BIG, CardBack.PETALS)
-private fun DrawScope.mahalCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFFB8462E), Color(0xFF5C1622)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.height * .45f)) }
+private fun DrawScope.mahalCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB8462E), Color(0xFF5C1622)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.height * .45f)) }
 
 internal val TeenPattiGuide = listOf(
     GuidePage("Blind or seen", "Everyone puts in the boot and gets three cards. Play blind, or tap See cards to look.", 3.4f) { t, ink ->

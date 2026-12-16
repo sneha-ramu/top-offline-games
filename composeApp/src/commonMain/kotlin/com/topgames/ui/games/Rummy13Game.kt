@@ -414,7 +414,7 @@ private fun rummyWords(s: RummyState, name: (Int) -> String) = buildString {
 // ==================== HOW TO PLAY ====================
 
 private fun DrawScope.rummyCards(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.CLASSIC, CardBack.ROYAL)
-private fun DrawScope.rummyCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF4A68BE), Color(0xFF1A2766)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.rummyCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF4A68BE), Color(0xFF1A2766)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun DrawScope.rummyGuideBand(x0: Float, x1: Float, y: Float, h: Float, k: Int, ink: TextMeasurer) { drawRoundRect(RummyBands[k], Offset(x0, y), Size(x1 - x0, h), CornerRadius(h * .3f)); clothWords(Rummy13.KindWords[k], Offset((x0 + x1) / 2, y + h * .8f), h * .22f, Color(0xFF2A1E40), ink) }
 private fun DrawScope.rummyGuideCard(a: CardArt, c: Card, at: Offset, wild: Int, ink: TextMeasurer, turn: Float = 1f, lift: Float = 0f, tilt: Float = 0f) = drawCard(a, c, at, turn, lift, tilt, picture = if (turn > .5f) rummyFace(a, c, wild, ink) else null)
 

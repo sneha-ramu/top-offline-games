@@ -141,7 +141,7 @@ private fun DrawScope.drawWingField(r: WingRun, v: WingView, clock: GameClock, d
         for (f in r.foes) if (f.alive && f.mode > 0) { val c = Offset((f.px + (f.x - f.px) * k) * u, (f.py + (f.y - f.py) * k) * u); if (f.kind == WingKind.BOSS) drawWingBoss(c, u, t, f.hp / f.most.toFloat(), f.hurt > 0f, f.hp < f.most / 2) else drawWingFoe(f.kind, c, u, t + f.slotX, f.hurt > 0f, if (f.mode == 3) (f.x - f.px) * 40f else 0f, f.hp < f.most, v.path) }
         for (s in r.shots) { val c = Offset((s.px + (s.x - s.px) * k) * u, (s.py + (s.y - s.py) * k) * u)
             if (s.mine) { drawRoundRect(Color(0xFF7BE7FF).copy(alpha = .35f), c - Offset(u * .14f, u * .42f), Size(u * .28f, u * .84f), CornerRadius(u * .14f)); drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFA6F0FF)), c.y - u * .3f, c.y + u * .3f), c - Offset(u * .06f, u * .3f), Size(u * .12f, u * .6f), CornerRadius(u * .06f)) }
-            else { val p = .85f + .15f * sin(t * 14f + s.x); drawCircle(Brush.radialGradient(listOf(Color(0xFFFF5FB8).copy(alpha = .5f), Color.Transparent), c, u * .55f), u * .55f, c); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFF8AD0), Color(0xFFD62A8A)), c - Offset(u * .06f, u * .06f), u * .28f), u * .22f * p, c); drawCircle(Color.White, u * .3f * p, c, style = Stroke(u * .035f), alpha = .6f) } }
+            else { val p = .85f + .15f * sin(t * 14f + s.x); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF5FB8).copy(alpha = .5f), Color.Transparent), c, u * .55f), u * .55f, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFF8AD0), Color(0xFFD62A8A)), c - Offset(u * .06f, u * .06f), u * .28f), u * .22f * p, c); drawCircle(Color.White, u * .3f * p, c, style = Stroke(u * .035f), alpha = .6f) } }
         v.dust.each { m -> val c = Offset(m.x * u, m.y * u); when (m.kind) { 1 -> rotate(m.turn, c) { drawRect(m.color, c - Offset(m.r * u, m.r * u * .5f), Size(m.r * 2 * u, m.r * u), alpha = 1f - m.k) }; 2 -> drawCircle(m.color, m.r * u, c, style = Stroke(u * .12f * (1 - m.k)), alpha = 1f - m.k); else -> drawCircle(m.color, m.r * u, c, alpha = 1f - m.k) } }
         if (!r.over) { val c = Offset((r.px + (r.x - r.px) * k) * u, (r.py + (r.y - r.py) * k) * u); val blink = (r.safe > 0f && (t * 12f).toInt() % 2 == 0) || r.dazed > 0f && (t * 8f).toInt() % 2 == 0
             drawWingShip(c, u, r.bank, t, r.shield, r.power, if (blink) .45f else 1f, r.dazed > 0f) }
@@ -155,10 +155,10 @@ private fun DrawScope.drawWingSpace(dark: Boolean, scroll: Float, u: Float, t: F
     val w = size.width; val h = size.height
     drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF070A22), Color(0xFF15124A), Color(0xFF2A1652)) else listOf(Color(0xFF3A3F9E), Color(0xFF6A5BC0), Color(0xFFC890C8))))
     for (i in 0..3) { val c = Offset(w * (.2f + .6f * scatter(i, 61)) + sin(t * .05f + i) * u, ((h * scatter(i, 62) + scroll * u * .25f) % (h * 1.6f)) - h * .3f); val rr = u * (4f + 3f * scatter(i, 63)); val col = listOf(Color(0xFFFF7AC8), Color(0xFF7BD8FF), Color(0xFFB98CFF), Color(0xFFFFB35C))[i]
-        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = if (dark) .22f else .30f), Color.Transparent), c, rr), rr, c) }
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = if (dark) .22f else .30f), Color.Transparent), c, rr), rr, c) }
     // A far planet with a ring.
     val p = Offset(w * .78f, ((h * .22f + scroll * u * .12f) % (h * 1.5f)) - h * .15f); val pr = u * 1.5f
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD9A8), Color(0xFFE88A6A), Color(0xFF6A3A6A)), p - Offset(pr * .4f, pr * .4f), pr * 1.8f), pr, p)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFD9A8), Color(0xFFE88A6A), Color(0xFF6A3A6A)), p - Offset(pr * .4f, pr * .4f), pr * 1.8f), pr, p)
     rotate(-18f, p) { drawOval(Color(0xFFFFE6C4), p - Offset(pr * 1.9f, pr * .38f), Size(pr * 3.8f, pr * .76f), style = Stroke(u * .1f), alpha = .7f) }
     for ((layer, speed) in listOf(0 to .6f, 1 to 1.4f, 2 to 3.2f)) { val n = 26 - layer * 6; for (i in 0 until n) { val sx = scatter(i, 70 + layer) * w; val sy = (scatter(i, 73 + layer) * h + scroll * u * speed) % h; val rr = u * (.025f + .035f * layer + .02f * scatter(i, 76)); val tw = .55f + .45f * sin(t * (2f + scatter(i, 77) * 3f) + i)
         if (layer == 2) drawLine(Color.White, Offset(sx, sy - u * .25f), Offset(sx, sy), rr * 1.4f, alpha = .35f * tw) ; drawCircle(Color.White, rr, Offset(sx, sy), alpha = (.45f + .25f * layer) * tw) } }
@@ -177,9 +177,9 @@ internal fun DrawScope.drawWingShip(c: Offset, u: Float, bank: Float, t: Float, 
     drawPath(hull, Brush.horizontalGradient(listOf(Color.White, Color(0xFFE6EBF6), Color(0xFF9AA6C6)), c.x - r * .42f, c.x + r * .42f), alpha = alpha)
     drawPath(hull, Color(0xFF3A2E5A), style = Stroke(u * .03f), alpha = .45f * alpha)
     drawLine(Color(0xFF4B6BFF), Offset(c.x, c.y + r * .2f), Offset(c.x, c.y + r * .8f), u * .09f, alpha = alpha)
-    drawOval(Brush.radialGradient(listOf(Color.White, Color(0xFF8CEBFF), Color(0xFF2A6AD8)), c + Offset(lean * .3f - r * .08f, -r * .62f), r * .5f), c + Offset(lean * .3f - r * .19f, -r * .78f), Size(r * .38f, r * .62f), alpha = alpha)
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFF8CEBFF), Color(0xFF2A6AD8)), c + Offset(lean * .3f - r * .08f, -r * .62f), r * .5f), c + Offset(lean * .3f - r * .19f, -r * .78f), Size(r * .38f, r * .62f), alpha = alpha)
     drawOval(Color.White, c + Offset(lean * .3f - r * .12f, -r * .7f), Size(r * .1f, r * .22f), alpha = .8f * alpha)
-    if (shield > 0) { val sr = r * 1.55f; val pulse = .5f + .5f * sin(t * 3f); drawCircle(Brush.radialGradient(listOf(Color.Transparent, Color(0xFF7BE7FF).copy(alpha = .10f + .06f * shield), Color(0xFFB8F4FF).copy(alpha = .35f)), c, sr), sr, c, alpha = alpha); drawCircle(Color(0xFFB8F4FF), sr, c, style = Stroke(u * (.03f + .015f * shield)), alpha = (.35f + .2f * pulse) * alpha)
+    if (shield > 0) { val sr = r * 1.55f; val pulse = .5f + .5f * sin(t * 3f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Transparent, Color(0xFF7BE7FF).copy(alpha = .10f + .06f * shield), Color(0xFFB8F4FF).copy(alpha = .35f)), c, sr), sr, c, alpha = alpha); drawCircle(Color(0xFFB8F4FF), sr, c, style = Stroke(u * (.03f + .015f * shield)), alpha = (.35f + .2f * pulse) * alpha)
         for (i in 0 until 3) drawCircle(if (i < shield) Color(0xFF8CEBFF) else Color.White.copy(alpha = .25f), u * .09f, c + Offset((i - 1) * u * .3f, r * 1.75f), alpha = alpha) }
     if (dazed) for (i in 0 until 3) { val a = t * 5f + i * 2.09f; drawCircle(Color(0xFFFFE27A), u * .1f, c + Offset(cos(a) * r * .9f, -r * 1.3f + sin(a) * r * .3f)) }
 }
@@ -191,19 +191,19 @@ private fun DrawScope.drawWingFoe(kind: WingKind, c: Offset, u: Float, t: Float,
     drawOval(Color.Black, Offset(c.x - r * .8f, c.y + r * .9f), Size(r * 1.6f, r * .4f), alpha = .12f)
     when (kind) {
         WingKind.BEE -> { val flap = sin(t * 30f); for (s in listOf(-1f, 1f)) drawOval(Color.White.copy(alpha = .7f), Offset(c.x + s * r * .2f - (if (s < 0) r * .9f else 0f), c.y - r * (.9f + .2f * flap)), Size(r * .9f, r * .6f))
-            drawCircle(Brush.radialGradient(listOf(tone(Color(0xFFFFF0A0)), tone(Color(0xFFFFC82E)), tone(Color(0xFFD48A10))), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(tone(Color(0xFFFFF0A0)), tone(Color(0xFFFFC82E)), tone(Color(0xFFD48A10))), c - Offset(r * .3f, r * .35f), r * 1.4f), r, c)
             for (j in -1..1) drawArc(tone(Color(0xFF3A2A1A)), 20f, 140f, false, Offset(c.x - r * .9f, c.y - r * .1f + j * r * .42f - r * .5f), Size(r * 1.8f, r * 1.1f), style = Stroke(r * .2f), alpha = .8f)
             wingEyes(c - Offset(0f, r * .3f), r * .55f, hurt) }
-        WingKind.SAUCER -> { drawOval(Brush.radialGradient(listOf(Color.White, Color(0xFFB8FFF0).copy(alpha = .6f)), c - Offset(r * .2f, r * .6f), r), Offset(c.x - r * .55f, c.y - r * .95f), Size(r * 1.1f, r * .95f)); wingEyes(c - Offset(0f, r * .45f), r * .4f, hurt)
+        WingKind.SAUCER -> { drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFB8FFF0).copy(alpha = .6f)), c - Offset(r * .2f, r * .6f), r), Offset(c.x - r * .55f, c.y - r * .95f), Size(r * 1.1f, r * .95f)); wingEyes(c - Offset(0f, r * .45f), r * .4f, hurt)
             drawOval(Brush.verticalGradient(listOf(tone(Color(0xFFB4F7C4)), tone(Color(0xFF3FBF6C)), tone(Color(0xFF1E7A4A))), c.y - r * .3f, c.y + r * .45f), Offset(c.x - r * 1.15f, c.y - r * .3f), Size(r * 2.3f, r * .75f))
             for (j in 0..4) drawCircle(if ((t * 4f).toInt() % 5 == j) Color(0xFFFFE27A) else Color.White, r * .09f, Offset(c.x - r * .8f + j * r * .4f, c.y + r * .08f), alpha = .9f) }
         WingKind.CRAB -> { for (s in listOf(-1f, 1f)) { drawLine(tone(Color(0xFF7A4ED8)), c + Offset(s * r * .7f, 0f), c + Offset(s * r * 1.15f, -r * .5f), r * .2f, StrokeCap.Round); drawArc(tone(Color(0xFFB07CFF)), if (s < 0) 120f else -60f, 240f, true, c + Offset(s * r * 1.15f - r * .32f, -r * .95f), Size(r * .64f, r * .64f)) }
-            drawOval(Brush.radialGradient(listOf(tone(Color(0xFFE2CCFF)), tone(Color(0xFFA06CF2)), tone(Color(0xFF5A2E9E))), c - Offset(r * .3f, r * .4f), r * 1.5f), Offset(c.x - r, c.y - r * .75f), Size(r * 2f, r * 1.5f))
+            drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(tone(Color(0xFFE2CCFF)), tone(Color(0xFFA06CF2)), tone(Color(0xFF5A2E9E))), c - Offset(r * .3f, r * .4f), r * 1.5f), Offset(c.x - r, c.y - r * .75f), Size(r * 2f, r * 1.5f))
             drawRoundRect(tone(Color(0xFF4A2A7A)), Offset(c.x - r * .16f, c.y + r * .5f), Size(r * .32f, r * .5f), CornerRadius(r * .1f))
             for (j in -1..1) { val e = c + Offset(j * r * .45f, -r * .2f - (if (j == 0) r * .15f else 0f)); drawCircle(Color.White, r * .2f, e); drawCircle(Color(0xFF2B1A40), r * .1f, e + Offset(0f, r * .04f)) }
             if (cracked) drawLine(Color(0xFF2B1A40), c + Offset(-r * .5f, -r * .6f), c + Offset(-r * .1f, r * .1f), r * .06f, alpha = .6f) }
         WingKind.DART -> { path.rewind(); path.moveTo(c.x, c.y + r * 1.25f); path.cubicTo(c.x + r * 1.1f, c.y + r * .1f, c.x + r * .8f, c.y - r * .9f, c.x, c.y - r * .7f); path.cubicTo(c.x - r * .8f, c.y - r * .9f, c.x - r * 1.1f, c.y + r * .1f, c.x, c.y + r * 1.25f); path.close()
-            drawPath(path, Brush.radialGradient(listOf(tone(Color(0xFFFFD0E4)), tone(Color(0xFFFF6FA8)), tone(Color(0xFFB02A6A))), c - Offset(r * .3f, r * .3f), r * 1.6f)); for (s in listOf(-1f, 1f)) drawLine(tone(Color(0xFFB02A6A)), c + Offset(s * r * .5f, -r * .5f), c + Offset(s * r * 1.0f, -r * 1.05f), r * .16f, StrokeCap.Round)
+            drawPath(path, com.topgames.ui.SafeBrush.radialGradient(listOf(tone(Color(0xFFFFD0E4)), tone(Color(0xFFFF6FA8)), tone(Color(0xFFB02A6A))), c - Offset(r * .3f, r * .3f), r * 1.6f)); for (s in listOf(-1f, 1f)) drawLine(tone(Color(0xFFB02A6A)), c + Offset(s * r * .5f, -r * .5f), c + Offset(s * r * 1.0f, -r * 1.05f), r * .16f, StrokeCap.Round)
             val e = c + Offset(0f, r * .1f); drawCircle(Color.White, r * .32f, e); drawCircle(Color(0xFF2B1A40), r * .17f, e + Offset(0f, r * .08f)); drawCircle(Color.White, r * .06f, e + Offset(-r * .05f, 0f)) }
         else -> {}
     }
@@ -214,10 +214,10 @@ private fun DrawScope.wingEyes(c: Offset, r: Float, hurt: Boolean) { for (s in l
 /** The boss: a big round mother ship with a glass dome, a sleepy-cross face, side pods and lights. */
 private fun DrawScope.drawWingBoss(c: Offset, u: Float, t: Float, hp: Float, hurt: Boolean, angry: Boolean) {
     val r = u * 1.9f; val flash = if (hurt) .5f else 0f; fun tone(col: Color) = lerp(col, Color.White, flash)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF7AC8).copy(alpha = .25f), Color.Transparent), c, r * 1.8f), r * 1.8f, c)
-    for (s in listOf(-1f, 1f)) { val pc = c + Offset(s * r * 1.05f, r * .25f); drawCircle(Brush.radialGradient(listOf(tone(Color(0xFFD8C8FF)), tone(Color(0xFF7A5AD8)), tone(Color(0xFF3A2A7A))), pc - Offset(r * .1f, r * .15f), r * .6f), r * .42f, pc); drawCircle(if (angry) Color(0xFFFF5F8A) else Color(0xFFFFE27A), r * .12f, pc + Offset(0f, r * .12f)) }
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF7AC8).copy(alpha = .25f), Color.Transparent), c, r * 1.8f), r * 1.8f, c)
+    for (s in listOf(-1f, 1f)) { val pc = c + Offset(s * r * 1.05f, r * .25f); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(tone(Color(0xFFD8C8FF)), tone(Color(0xFF7A5AD8)), tone(Color(0xFF3A2A7A))), pc - Offset(r * .1f, r * .15f), r * .6f), r * .42f, pc); drawCircle(if (angry) Color(0xFFFF5F8A) else Color(0xFFFFE27A), r * .12f, pc + Offset(0f, r * .12f)) }
     drawOval(Brush.verticalGradient(listOf(tone(Color(0xFFFFB8E0)), tone(Color(0xFFE0569E)), tone(Color(0xFF7A2A6A))), c.y - r * .5f, c.y + r * .6f), Offset(c.x - r * 1.05f, c.y - r * .45f), Size(r * 2.1f, r * 1.05f))
-    drawOval(Brush.radialGradient(listOf(Color.White, Color(0xFFB8E8FF).copy(alpha = .7f)), c - Offset(r * .2f, r * .7f), r * .8f), Offset(c.x - r * .62f, c.y - r * 1.05f), Size(r * 1.24f, r * .95f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFB8E8FF).copy(alpha = .7f)), c - Offset(r * .2f, r * .7f), r * .8f), Offset(c.x - r * .62f, c.y - r * 1.05f), Size(r * 1.24f, r * .95f))
     for (s in listOf(-1f, 1f)) { val e = c + Offset(s * r * .26f, -r * .55f); drawCircle(Color.White, r * .16f, e); drawCircle(Color(0xFF2B1A40), r * .09f, e + Offset(0f, r * .03f)); if (angry) drawLine(Color(0xFF2B1A40), e + Offset(-s * r * .2f, -r * .24f), e + Offset(s * r * .12f, -r * .15f), r * .06f, StrokeCap.Round) }
     drawArc(Color(0xFF2B1A40), 20f, 140f, false, c + Offset(-r * .16f, -r * .42f), Size(r * .32f, r * .18f), style = Stroke(r * .05f, cap = StrokeCap.Round))
     for (j in 0..6) drawCircle(if (((t * 5f).toInt() + j) % 3 == 0) Color(0xFFFFE27A) else Color.White, r * .06f, Offset(c.x - r * .8f + j * r * .267f, c.y + r * .22f), alpha = .9f)
@@ -226,8 +226,8 @@ private fun DrawScope.drawWingBoss(c: Offset, u: Float, t: Float, hp: Float, hur
 
 private fun DrawScope.drawWingGift(g: WingGift, c: Offset, u: Float, age: Float) {
     val col = WingGiftTints[g.ordinal]; val r = u * .42f * (1f + .06f * sin(age * 6f))
-    drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), c, r * 2.2f), r * 2.2f, c)
-    drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .6f), col, lerp(col, Color.Black, .3f)), c - Offset(r * .3f, r * .35f), r * 1.5f), r, c); drawCircle(Color.White, r, c, style = Stroke(u * .05f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), c, r * 2.2f), r * 2.2f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .6f), col, lerp(col, Color.Black, .3f)), c - Offset(r * .3f, r * .35f), r * 1.5f), r, c); drawCircle(Color.White, r, c, style = Stroke(u * .05f))
     val p = Path(); val k = r * .5f
     when (g) {
         WingGift.POWER -> for (j in 0..1) { p.rewind(); p.moveTo(c.x - k, c.y + k * .1f + j * k * .7f - k * .35f); p.lineTo(c.x, c.y - k * .6f + j * k * .7f - k * .35f); p.lineTo(c.x + k, c.y + k * .1f + j * k * .7f - k * .35f); drawPath(p, Color.White, style = Stroke(u * .08f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
@@ -257,7 +257,7 @@ internal val StarWingGuide = arcadeGuide(
     },
     GuidePage("Dodge the pink shots", "Some critters drop slow, round shots. Slip past them, or let your shield take one.", 3.4f) { t, _ ->
         val u = wingDemo(t); val path = Path(); drawWingFoe(WingKind.CRAB, Offset(size.width / 2, u * 2.2f), u, t, false, 0f, false, path); val sy = size.height - u * 2.4f
-        for (i in 0..2) { val q = ((t + i * 1.1f) % 3.3f) / 3.3f; val c = Offset(size.width / 2 + (i - 1) * u * .6f * q * 3f, u * 2.8f + (sy - u * 2.8f) * q); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFF8AD0), Color(0xFFD62A8A)), c, u * .28f), u * .22f, c) }
+        for (i in 0..2) { val q = ((t + i * 1.1f) % 3.3f) / 3.3f; val c = Offset(size.width / 2 + (i - 1) * u * .6f * q * 3f, u * 2.8f + (sy - u * 2.8f) * q); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFF8AD0), Color(0xFFD62A8A)), c, u * .28f), u * .22f, c) }
         val x = 5f + (if ((t % 3.3f) < 1.7f) 2.4f else -2.4f) * easeIn(t % 1.7f, 0f, .6f); drawWingShip(Offset(x * u, sy), u, 0f, t, 2, 1, 1f, false)
     },
     GuidePage("Catch the gifts", "Orange powers up your guns, blue fills the shield, and a gold star bursts every critter.", 3.6f) { t, _ ->

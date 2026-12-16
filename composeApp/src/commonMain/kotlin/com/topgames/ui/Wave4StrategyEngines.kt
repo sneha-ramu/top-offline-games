@@ -202,7 +202,7 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
                     val step = size.width / gridDim
                     // Thick golden Kaya-wood radial sheen surface
                     drawRect(
-                        Brush.radialGradient(
+                        com.topgames.ui.SafeBrush.radialGradient(
                             colors = listOf(boardBg, boardEdge),
                             center = Offset(size.width * 0.44f, size.height * 0.34f),
                             radius = size.maxDimension * 0.85f
@@ -244,9 +244,9 @@ fun GomokuBoardEngine(game: VaultGame, store: TopGamesStore) {
                             drawCircle(Color.Black.copy(alpha = 0.44f), radius = rad * 1.04f, center = Offset(cx + 2.4f, cy + 3.4f))
                             // Layer 2: Biconvex stone dome gradient
                             val stoneBrush = if (v == 1) {
-                                Brush.radialGradient(listOf(Color(0xFF526074), Color(0xFF1A2230), Color(0xFF06090F)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
+                                com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF526074), Color(0xFF1A2230), Color(0xFF06090F)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
                             } else {
-                                Brush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6F1E5), Color(0xFFC5BDA8)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
+                                com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF6F1E5), Color(0xFFC5BDA8)), center = Offset(cx - rad * 0.30f, cy - rad * 0.30f), radius = rad * 1.38f)
                             }
                             drawCircle(stoneBrush, radius = rad, center = Offset(cx, cy))
                             // Layer 3: 1dp top-edge specular rim & overhead catchlight
@@ -388,7 +388,7 @@ fun HexTerritoryEngine(game: VaultGame, store: TopGamesStore) {
             ) {
                 val w = size.width; val h = size.height
                 drawRect(
-                    Brush.radialGradient(
+                    com.topgames.ui.SafeBrush.radialGradient(
                         listOf(Color(0xFF1A263D), Color(0xFF0B0E14)),
                         center = Offset(w * 0.5f, h * 0.45f),
                         radius = maxOf(w, h) * 0.75f
@@ -427,9 +427,9 @@ fun HexTerritoryEngine(game: VaultGame, store: TopGamesStore) {
                     drawPath(hexPath(cx + 1.5f, cy + 3f, rad), Color.Black.copy(alpha = 0.45f))
                     // 2. Beveled radial hex fill
                     val fillBrush = when (v) {
-                        1 -> Brush.radialGradient(listOf(Color(0xFFFDE68A), accent, Color(0xFF0369A1)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
-                        2 -> Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
-                        else -> Brush.radialGradient(listOf(Color(0xFF28354D), Color(0xFF161F31)), center = Offset(cx - rad * 0.2f, cy - rad * 0.2f), radius = rad * 1.3f)
+                        1 -> com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFDE68A), accent, Color(0xFF0369A1)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
+                        2 -> com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF991B1B)), center = Offset(cx - rad * 0.25f, cy - rad * 0.25f), radius = rad * 1.4f)
+                        else -> com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF28354D), Color(0xFF161F31)), center = Offset(cx - rad * 0.2f, cy - rad * 0.2f), radius = rad * 1.3f)
                     }
                     drawPath(hexPath(cx, cy, rad), fillBrush)
                     // 3. Inner bevel stroke + active specular
@@ -565,7 +565,7 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
                 val w = size.width; val h = size.height
                 // Rich tactical emerald-meadow terrain gradient
                 drawRect(
-                    Brush.radialGradient(
+                    com.topgames.ui.SafeBrush.radialGradient(
                         listOf(Color(0xFF193528), Color(0xFF0C1A14)),
                         center = Offset(w * 0.5f, h * 0.45f),
                         radius = maxOf(w, h) * 0.8f
@@ -614,7 +614,7 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
                         drawCircle(Color.Black.copy(alpha = 0.45f), radius = 24f, center = Offset(pt.x + 2.5f, pt.y + 3.5f))
                         drawCircle(Color(0xFF334155), radius = 23f, center = pt)
                         drawCircle(
-                            Brush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), col, Color(0xFF0F172A)), center = Offset(pt.x - 6f, pt.y - 6f), radius = 24f),
+                            com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = 0.7f), col, Color(0xFF0F172A)), center = Offset(pt.x - 6f, pt.y - 6f), radius = 24f),
                             radius = 19f,
                             center = pt
                         )
@@ -634,7 +634,7 @@ fun TowerDefenseEngine(game: VaultGame, store: TopGamesStore) {
                     val cp = Offset(pt.x * w, pt.y * h)
                     drawCircle(Color.Black.copy(alpha = 0.4f), radius = 13f, center = Offset(cp.x + 2f, cp.y + 3f))
                     drawCircle(
-                        Brush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF7F1D1D)), center = Offset(cp.x - 4f, cp.y - 4f), radius = 14f),
+                        com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFCA5A5), VaultPalette.Coral, Color(0xFF7F1D1D)), center = Offset(cp.x - 4f, cp.y - 4f), radius = 14f),
                         radius = 12.5f,
                         center = cp
                     )
@@ -751,7 +751,7 @@ fun DiceStrategyEngine(game: VaultGame, store: TopGamesStore) {
                         .fillMaxSize()
                         .padding(10.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                        .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
                         .border(1.5.dp, VaultPalette.Gold.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
                         .padding(10.dp),
                     verticalArrangement = Arrangement.SpaceBetween,

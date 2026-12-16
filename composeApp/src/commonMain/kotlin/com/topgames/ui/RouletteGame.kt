@@ -289,7 +289,7 @@ private fun Cloth(s: RouletteState, hit: Int?, putSpot: String?, land: () -> Flo
     ) {
         val pad = 8.dp.toPx(); val o = Offset(pad, pad)
         drawRoundRect(Color(0xFF6B3D22), size = size, cornerRadius = CornerRadius(22.dp.toPx()))
-        drawRoundRect(Brush.radialGradient(if (dark) listOf(Color(0xFF17694A), Color(0xFF0B3D2B)) else listOf(Color(0xFF2BA873), Color(0xFF16805A)), center, size.maxDimension * .7f), o * .5f, Size(size.width - pad, size.height - pad), CornerRadius(18.dp.toPx()))
+        drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(if (dark) listOf(Color(0xFF17694A), Color(0xFF0B3D2B)) else listOf(Color(0xFF2BA873), Color(0xFF16805A)), center, size.maxDimension * .7f), o * .5f, Size(size.width - pad, size.height - pad), CornerRadius(18.dp.toPx()))
         val places = clothPlaces(size.width - pad * 2, size.height - pad * 2, wide)
         val line = Color.White.copy(alpha = .60f); val gap = 1.2.dp.toPx(); val round = CornerRadius(6.dp.toPx())
         for ((spot, r0) in places) {
@@ -317,7 +317,7 @@ private fun Cloth(s: RouletteState, hit: Int?, putSpot: String?, land: () -> Flo
 internal fun DrawScope.drawChip(at: Offset, r: Float, amount: Int, ink: TextMeasurer, words: Boolean = true) {
     val c = when { amount >= 500 -> Color(0xFF7B45B8); amount >= 100 -> Color(0xFF23242E); amount >= 25 -> Color(0xFF1F9D63); else -> Color(0xFFD8364A) }
     drawCircle(Color.Black.copy(alpha = .28f), r * 1.03f, at + Offset(r * .05f, r * .12f))
-    drawCircle(Brush.radialGradient(listOf(lerp(c, Color.White, .22f), c), at - Offset(r * .3f, r * .4f), r * 1.6f), r, at)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(c, Color.White, .22f), c), at - Offset(r * .3f, r * .4f), r * 1.6f), r, at)
     for (i in 0 until 6) drawArc(Color.White, i * 60f - 11f, 22f, false, at - Offset(r * .86f, r * .86f), Size(r * 1.72f, r * 1.72f), style = Stroke(r * .26f))
     drawCircle(lerp(c, Color.Black, .12f), r * .68f, at); drawCircle(Color.White.copy(alpha = .85f), r * .66f, at, style = Stroke(r * .05f))
     if (words) { val t = if (amount >= 10000) "${amount / 1000}k" else "$amount"; val m = ink.measure(t, TextStyle(Color.White, fontSize = (r / density * if (t.length > 3) .52f else if (t.length == 3) .66f else .80f).sp / fontScale, fontWeight = FontWeight.Black)); drawText(m, topLeft = at - Offset(m.size.width / 2f, m.size.height / 2f)) }
@@ -331,10 +331,10 @@ internal fun Wheel(turn: () -> Float, pocket: Int?, run: () -> Float, ink: TextM
     Box(modifier.fillMaxSize()) {
         Spacer(Modifier.fillMaxSize().drawWithCache {
             val r = size.minDimension / 2 * .96f; val c = Offset(size.width / 2, size.height / 2)
-            val wood = Brush.radialGradient(0f to Color(0xFF3A1A0D), .78f to Color(0xFF5A2A14), .90f to Color(0xFF9A5426), 1f to Color(0xFF5E2D15), center = c, radius = r)
+            val wood = com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF3A1A0D), .78f to Color(0xFF5A2A14), .90f to Color(0xFF9A5426), 1f to Color(0xFF5E2D15), center = c, radius = r)
             val rim = Brush.linearGradient(listOf(Color(0xFFFFEBB8), Color(0xFFB9822F), Color(0xFFF7D78C), Color(0xFF8F5E1E)), c - Offset(r, r), c + Offset(r, r))
             onDrawBehind {
-                drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent), c + Offset(0f, r * .05f), r * 1.06f), r * 1.06f, c + Offset(0f, r * .05f))
+                drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent), c + Offset(0f, r * .05f), r * 1.06f), r * 1.06f, c + Offset(0f, r * .05f))
                 drawCircle(wood, r, c); drawCircle(rim, r * .985f, c, style = Stroke(r * .030f))
                 drawCircle(Color(0x55000000), r * .865f, c, style = Stroke(r * .085f)); drawCircle(Color(0xFFE2A565).copy(alpha = .35f), r * .905f, c, style = Stroke(r * .008f))
                 for (i in 0 until 8) rotate(i * 45f + 22f, c) { val y = c.y - r * .80f; val d = r * .030f; val tall = if (i % 2 == 0) 1.6f else 1f; val wide = if (i % 2 == 0) 1f else 1.6f; drawPath(Path().apply { moveTo(c.x, y - d * tall); lineTo(c.x + d * wide, y); lineTo(c.x, y + d * tall); lineTo(c.x - d * wide, y); close() }, rim) }
@@ -344,7 +344,7 @@ internal fun Wheel(turn: () -> Float, pocket: Int?, run: () -> Float, ink: TextM
             val r = size.minDimension / 2 * .96f; val c = Offset(size.width / 2, size.height / 2)
             val labels = Roulette.Wheel.map { ink.measure("$it", TextStyle(Color.White, fontSize = (r * .078f / density).sp / fontScale, fontWeight = FontWeight.Black)) }
             val gold = Brush.linearGradient(listOf(Color(0xFFFFEFC4), Color(0xFFC08A35), Color(0xFFFFE2A0)), c - Offset(r * .3f, r * .3f), c + Offset(r * .3f, r * .3f))
-            val cone = Brush.radialGradient(0f to Color(0xFFB86F38), .55f to Color(0xFF8A4A20), 1f to Color(0xFF4E2410), center = c, radius = r * .44f)
+            val cone = com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFFB86F38), .55f to Color(0xFF8A4A20), 1f to Color(0xFF4E2410), center = c, radius = r * .44f)
             onDrawBehind {
                 fun ring(outer: Float, inner: Float, dim: Float) {
                     val mid = r * (outer + inner) / 2; val thick = r * (outer - inner)
@@ -363,7 +363,7 @@ internal fun Wheel(turn: () -> Float, pocket: Int?, run: () -> Float, ink: TextM
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2 * .96f; val c = center
             // Light from the upper left stays still while the wheel turns under it.
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .85f), Color.Transparent), c - Offset(r * .035f, r * .045f), r * .075f), r * .075f, c - Offset(r * .035f, r * .045f))
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .85f), Color.Transparent), c - Offset(r * .035f, r * .045f), r * .075f), r * .075f, c - Offset(r * .035f, r * .045f))
             drawArc(Color.White.copy(alpha = .20f), 200f, 62f, false, c - Offset(r * .93f, r * .93f), Size(r * 1.86f, r * 1.86f), style = Stroke(r * .035f, cap = StrokeCap.Round))
             drawArc(Color.White.copy(alpha = .10f), 195f, 75f, false, c - Offset(r * .60f, r * .60f), Size(r * 1.2f, r * 1.2f), style = Stroke(r * .22f))
             if (pocket == null) return@Canvas
@@ -375,7 +375,7 @@ internal fun Wheel(turn: () -> Float, pocket: Int?, run: () -> Float, ink: TextM
             if (u < .62f) for (i in 1..5) drawCircle(Color.White.copy(alpha = .16f - i * .025f), r * .030f, at((u - i * .0035f).coerceAtLeast(0f)))
             val p = at(u); val b = r * .036f
             drawCircle(Color.Black.copy(alpha = .40f), b * 1.05f, p + Offset(b * .25f, b * (.45f + h * .5f)))
-            drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFE9E4DA), Color(0xFFB2A999)), p - Offset(b * .35f, b * .4f), b * 1.5f), b, p)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFE9E4DA), Color(0xFFB2A999)), p - Offset(b * .35f, b * .4f), b * 1.5f), b, p)
         }
     }
 }
@@ -425,12 +425,12 @@ private fun lerpOffset(a: Offset, b: Offset, k: Float) = a + (b - a) * k
 /** The whole wheel in one go, for covers and guides. */
 internal fun DrawScope.wheelPicture(c: Offset, r: Float, turn: Float, pocket: Int, u: Float, ink: TextMeasurer) {
     drawCircle(Color.Black.copy(alpha = .25f), r * 1.02f, c + Offset(0f, r * .06f))
-    drawCircle(Brush.radialGradient(0f to Color(0xFF3A1A0D), .78f to Color(0xFF5A2A14), .90f to Color(0xFF9A5426), 1f to Color(0xFF5E2D15), center = c, radius = r), r, c); drawCircle(Brass, r * .98f, c, style = Stroke(r * .035f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF3A1A0D), .78f to Color(0xFF5A2A14), .90f to Color(0xFF9A5426), 1f to Color(0xFF5E2D15), center = c, radius = r), r, c); drawCircle(Brass, r * .98f, c, style = Stroke(r * .035f))
     rotate(turn, c) {
         for ((a, b, dim) in listOf(Triple(.755f, .605f, 0f), Triple(.605f, .455f, .38f))) Roulette.Wheel.forEachIndexed { i, n -> val mid = r * (a + b) / 2; drawArc(lerp(pocketColour(n), Color.Black, dim), i * STEP - 90f - STEP / 2, STEP + .2f, false, c - Offset(mid, mid), Size(mid * 2, mid * 2), style = Stroke(r * (a - b))) }
         for (i in 0 until 37) rotate(i * STEP + STEP / 2, c) { drawLine(Color(0xFFE7C173), Offset(c.x, c.y - r * .755f), Offset(c.x, c.y - r * .455f), r * .009f) }
         if (r > 60.dp.toPx()) Roulette.Wheel.forEachIndexed { i, n -> val m = ink.measure("$n", TextStyle(Color.White, fontSize = (r * .078f / density).sp / fontScale, fontWeight = FontWeight.Black)); rotate(i * STEP, c) { drawText(m, topLeft = Offset(c.x - m.size.width / 2f, c.y - r * .68f - m.size.height / 2f)) } }
-        drawCircle(Brass, r * .757f, c, style = Stroke(r * .014f)); drawCircle(Brush.radialGradient(listOf(Color(0xFFB86F38), Color(0xFF4E2410)), c, r * .45f), r * .45f, c)
+        drawCircle(Brass, r * .757f, c, style = Stroke(r * .014f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB86F38), Color(0xFF4E2410)), c, r * .45f), r * .45f, c)
         for (i in 0 until 4) rotate(i * 90f, c) { drawLine(Brass, c, Offset(c.x, c.y - r * .23f), r * .036f, StrokeCap.Round); drawCircle(Brass, r * .036f, Offset(c.x, c.y - r * .245f)) }; drawCircle(Brass, r * .11f, c)
     }
     val a = (turn + Roulette.Wheel.indexOf(pocket) * STEP - RouletteBall.ahead(u) - 90f) * PI.toFloat() / 180f; val d = r * (.535f + .35f * RouletteBall.height(u))

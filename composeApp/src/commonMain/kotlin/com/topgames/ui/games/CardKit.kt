@@ -314,7 +314,7 @@ internal fun Baize(colour: BaizeColour, modifier: Modifier = Modifier, rim: Dp =
         val felt = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
         val grain = List((size.height / 5.dp.toPx()).toInt().coerceIn(8, 160)) { Triple(rng.nextFloat() * size.height, rng.nextFloat(), rng.nextFloat()) }
         val wood = Brush.linearGradient(listOf(woodA, woodB, lerp(woodA, woodB, .35f), woodB), Offset.Zero, Offset(size.width, size.height))
-        val cloth = Brush.radialGradient(listOf(lit, lerp(lit, deep, .55f), deep), Offset(size.width * .42f, size.height * .30f), size.maxDimension * .78f)
+        val cloth = com.topgames.ui.SafeBrush.radialGradient(listOf(lit, lerp(lit, deep, .55f), deep), Offset(size.width * .42f, size.height * .30f), size.maxDimension * .78f)
         onDrawBehind {
             for (i in 0..4) drawRoundRect(Color.Black.copy(alpha = .07f), Offset(-i * 1.dp.toPx(), i * 1.2.dp.toPx()), Size(size.width + 2 * i * 1.dp.toPx(), size.height + i * .8f.dp.toPx()), CornerRadius(round + i * 1.dp.toPx()))
             drawRoundRect(wood, size = size, cornerRadius = CornerRadius(round))

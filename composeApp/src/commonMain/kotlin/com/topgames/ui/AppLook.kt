@@ -93,13 +93,13 @@ internal fun DrawScope.drawSky(sky: Sky, shift: Float = 0f, orbAt: Offset = Offs
     val orb = Offset(w * orbAt.x, h * orbAt.y + shift * h * .05f)
     when (sky) {
         Sky.NIGHT -> {
-            drawCircle(Brush.radialGradient(listOf(Color(0x55DCE3FF), Color.Transparent), orb, unit * .30f), unit * .30f, orb)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x55DCE3FF), Color.Transparent), orb, unit * .30f), unit * .30f, orb)
             drawCircle(Color(0xFFF4F0DC), unit * .075f, orb)
             drawCircle(sky.top.copy(alpha = .94f), unit * .066f, Offset(orb.x + unit * .032f, orb.y - unit * .016f))
         }
         else -> {
             val glow = if (sky == Sky.DUSK) Color(0x66FFB48C) else Color(0x99FFFFFF)
-            drawCircle(Brush.radialGradient(listOf(glow, Color.Transparent), orb, unit * .42f), unit * .42f, orb)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(glow, Color.Transparent), orb, unit * .42f), unit * .42f, orb)
             if (sky != Sky.DUSK) drawCircle(Color(0xFFFFF3C4), unit * .085f, orb)
         }
     }

@@ -201,7 +201,7 @@ private fun DrawScope.drawPetPlay(v: PetView, s: PetState, t: Float, night: Bool
 
 internal fun DrawScope.drawPetCover(@Suppress("UNUSED_PARAMETER") ink: TextMeasurer) {
     val z = minOf(size.width, size.height) * .86f; val c = Offset(size.width / 2, size.height / 2)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE0F0), Color(0xFFFFB8D8)), c, z * .5f), z * .46f, c); for (k in 0..5) { val a = k * 1.05f; petHeart(c + Offset(cos(a) * z * .38f, sin(a) * z * .34f), z * .035f, .8f) }
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE0F0), Color(0xFFFFB8D8)), c, z * .5f), z * .46f, c); for (k in 0..5) { val a = k * 1.05f; petHeart(c + Offset(cos(a) * z * .38f, sin(a) * z * .34f), z * .035f, .8f) }
     drawPet(c + Offset(0f, z * .38f), z * .72f, .3f, PetLook(mood = 95f, hat = 3, giggle = true)); drawPetFood(c + Offset(z * .3f, z * .25f), z * .16f, 0)
 }
 

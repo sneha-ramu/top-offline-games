@@ -232,7 +232,7 @@ private fun DrawScope.spider(c: Offset, r: Float, ceiling: Float) {
     drawLine(Color.White.copy(alpha = .85f), Offset(c.x, ceiling), c, r * .09f)
     val leg = Stroke(r * .17f, cap = StrokeCap.Round); val skin = Color(0xFF3A2747)
     for (side in listOf(-1f, 1f)) for (i in 0..3) { val y = (i - 1.5f) * r * .42f; drawPath(Path().apply { moveTo(c.x + side * r * .7f, c.y + y * .7f); quadraticTo(c.x + side * r * 1.45f, c.y + y - r * .75f, c.x + side * r * 1.85f, c.y + y * 1.35f + r * .25f) }, skin, style = leg) }
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF8D63A8), Color(0xFF4C2F61)), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF8D63A8), Color(0xFF4C2F61)), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
     for (side in listOf(-1f, 1f)) { val e = c + Offset(side * r * .36f, r * .02f); drawCircle(Color.White, r * .29f, e); drawCircle(Color(0xFF1E1226), r * .15f, e + Offset(0f, r * .06f)); drawCircle(Color.White, r * .05f, e + Offset(r * .05f, 0f)) }
     drawArc(Color.White, 25f, 130f, false, c + Offset(-r * .26f, r * .24f), Size(r * .52f, r * .36f), style = Stroke(r * .08f, cap = StrokeCap.Round))
 }

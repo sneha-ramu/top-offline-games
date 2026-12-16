@@ -511,13 +511,13 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     .fillMaxSize()
                     .padding(7.dp)
                     .clip(RoundedCornerShape(17.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFF155E40), Color(0xFF0B3826), Color(0xFF061E14))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF155E40), Color(0xFF0B3826), Color(0xFF061E14))))
                     .border(1.4.dp, VaultPalette.Gold.copy(alpha = 0.45f), RoundedCornerShape(17.dp))
             ) {
                 Canvas(Modifier.fillMaxSize()) {
                     val w = size.width; val h = size.height
                     drawCircle(
-                        brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), Offset(w * 0.5f, h * 0.42f), w * 0.58f),
+                        brush = com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), Offset(w * 0.5f, h * 0.42f), w * 0.58f),
                         radius = w * 0.58f,
                         center = Offset(w * 0.5f, h * 0.42f)
                     )
@@ -865,7 +865,7 @@ fun BlackjackCasinoEngine(game: VaultGame, store: TopGamesStore) {
                     val r = 11.dp.toPx() * (1f - lt * 0.25f)
                     drawCircle(Color.Black.copy(alpha = 0.35f * alpha), radius = r * 1.05f, center = Offset(cx + 2f, cy + 3f))
                     drawCircle(
-                        brush = Brush.radialGradient(
+                        brush = com.topgames.ui.SafeBrush.radialGradient(
                             listOf(Color(0xFFFEF08A), VaultPalette.Gold, Color(0xFFB45309)),
                             center = Offset(cx - r * 0.3f, cy - r * 0.3f),
                             radius = r * 1.4f
@@ -955,7 +955,7 @@ fun SolitaireVariantsEngine(game: VaultGame, store: TopGamesStore) {
                     .fillMaxSize()
                     .padding(7.dp)
                     .clip(RoundedCornerShape(17.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF14583C), Color(0xFF0A3323), Color(0xFF061E14))))
                     .border(1.2.dp, VaultPalette.Gold.copy(alpha = 0.35f), RoundedCornerShape(17.dp))
             ) {
                 Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1086,7 +1086,7 @@ fun TileMatch3DEngine(game: VaultGame, store: TopGamesStore) {
                     .fillMaxSize()
                     .padding(7.dp)
                     .clip(RoundedCornerShape(17.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFF144B37), Color(0xFF0A2B1F), Color(0xFF061912))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF144B37), Color(0xFF0A2B1F), Color(0xFF061912))))
                     .padding(12.dp),
                 contentAlignment = Alignment.Center
             ) {

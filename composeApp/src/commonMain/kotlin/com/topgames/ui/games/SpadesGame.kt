@@ -306,7 +306,7 @@ private fun spadesWords(s: SpadesState, name: (Int) -> String) = buildString {
 
 // ==================== HOW TO PLAY ====================
 
-private fun DrawScope.spadesCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF3B4250), Color(0xFF15181E)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.spadesCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF3B4250), Color(0xFF15181E)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun DrawScope.spadesCards(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.BIG, CardBack.NIGHT)
 
 internal val SpadesGuide = listOf(

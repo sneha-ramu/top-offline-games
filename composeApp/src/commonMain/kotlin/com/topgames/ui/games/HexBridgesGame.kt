@@ -87,7 +87,7 @@ private fun DrawScope.drawHexBridgesBoard(sp: HexBridgesSpace) {
     drawPath(hexBridgesPath((0..3).map { sp.corner(.68f, it) }), Color(0xFF3A2414))
     for (cell in 0 until sp.n * sp.n) {
         val m = sp.mid(cell); val hx = hexBridgesPath(sp.corners(cell, .93f))
-        drawPath(hx, Brush.radialGradient(listOf(Color(0xFFF4EBDA), Color(0xFFE2D3B8), Color(0xFFC9B48F)), m - Offset(sp.r * .3f, sp.r * .35f), sp.r * 1.25f))
+        drawPath(hx, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF4EBDA), Color(0xFFE2D3B8), Color(0xFFC9B48F)), m - Offset(sp.r * .3f, sp.r * .35f), sp.r * 1.25f))
         drawPath(hx, Color(0xFF8C7350).copy(alpha = .55f), style = Stroke(sp.r * .045f))
         drawPath(hexBridgesPath(sp.corners(cell, .78f)), Color.White.copy(alpha = .14f), style = Stroke(sp.r * .03f))
     }
@@ -96,7 +96,7 @@ private fun DrawScope.drawHexBridgesBoard(sp: HexBridgesSpace) {
 private fun DrawScope.drawHexBridgesStone(at: Offset, r: Float, side: Int, alpha: Float = 1f) {
     val col = HexBridgesInk[side]
     drawCircle(Color.Black.copy(alpha = .3f * alpha), r * 1.0f, at + Offset(r * .1f, r * .16f))
-    drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .45f), col, lerp(col, Color.Black, .45f)), at - Offset(r * .35f, r * .4f), r * 1.5f), r, at, alpha = alpha)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .45f), col, lerp(col, Color.Black, .45f)), at - Offset(r * .35f, r * .4f), r * 1.5f), r, at, alpha = alpha)
     drawCircle(lerp(col, Color.Black, .5f).copy(alpha = .6f * alpha), r, at, style = Stroke(r * .07f))
     drawOval(Color.White.copy(alpha = .55f * alpha), at - Offset(r * .55f, r * .62f), androidx.compose.ui.geometry.Size(r * .62f, r * .36f))
 }

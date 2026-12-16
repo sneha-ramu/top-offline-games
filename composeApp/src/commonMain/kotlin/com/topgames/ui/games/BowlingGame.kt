@@ -296,12 +296,12 @@ private fun DrawScope.drawBowlingBall(cam: SportCamera, p: V3, roll: Float, held
     if (!cam.sees(p, .2f)) return
     val c = cam.at(p); val r = cam.scale(p) * Bowling.BALL; val g = cam.at(p.copy(y = 0f))
     drawOval(Color.Black.copy(alpha = if (held) .18f else .38f), g - Offset(r * 1.1f, r * .25f), Size(r * 2.2f, r * .5f))
-    drawCircle(Brush.radialGradient(0f to Color(0xFFB98CFF), .5f to Color(0xFF5B2BC4), 1f to Color(0xFF1C0B4A), center = c - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFFB98CFF), .5f to Color(0xFF5B2BC4), 1f to Color(0xFF1C0B4A), center = c - Offset(r * .35f, r * .4f), radius = r * 1.5f), r, c)
     // A swirl in the cover, and the three holes turning as it rolls towards the pins.
     for (k in 0..2) { val a = roll * .7f + k * 2.1f; drawArc(Color(0xFF27E1F0).copy(alpha = .22f), a * 57f, 70f, false, c - Offset(r * .7f, r * .7f), Size(r * 1.4f, r * 1.4f), style = Stroke(r * .12f)) }
     val sp = -roll; val y = sin(sp); val z = cos(sp)
     if (z > -.1f) for ((dx, dy) in listOf(-.18f to 0f, .18f to 0f, 0f to .32f)) { val o = c + Offset(dx * r, -(y * .45f + dy * z) * r); drawCircle(Color(0xFF0A0418).copy(alpha = z.coerceIn(0f, 1f)), r * .10f * (.5f + .5f * z), o) }
-    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .8f), Color.Transparent), c - Offset(r * .38f, r * .45f), r * .35f), c - Offset(r * .72f, r * .74f), Size(r * .7f, r * .55f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .8f), Color.Transparent), c - Offset(r * .38f, r * .45f), r * .35f), c - Offset(r * .72f, r * .74f), Size(r * .7f, r * .55f))
 }
 
 // ==================== HOW TO PLAY AND COVER ====================
@@ -348,7 +348,7 @@ internal val BowlingGuide = listOf(
 
 internal fun DrawScope.drawBowlingCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF5B2BC4), Color(0xFF14104A)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF5B2BC4), Color(0xFF14104A)), c - Offset(0f, h * .2f), h * .7f), h * .5f, c)
     val sc = BowlScene(); sc.cam.zoom = h / size.height * 2.2f; sc.cam.fit(size); sc.cam.look(V3(-.15f, .55f, Bowling.LEN - 1.7f), V3(0f, .22f, Bowling.LEN + .35f))
     val pins = Bowling.Spots.map { V3(it.first, 0f, it.second) }.sortedByDescending { sc.cam.far(it) }
     for ((i, p) in pins.withIndex()) drawPin(sc.cam, p, if (i % 4 == 1) .35f else 0f, if (i % 2 == 0) .4f else 2.6f)

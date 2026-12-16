@@ -218,7 +218,7 @@ private fun DrawScope.betWords(at: Offset, text: String, ink: TextMeasurer) { va
 
 /** The dealer's puck: white with a gold star. */
 private fun DrawScope.button(c: Offset, r: Float) {
-    drawCircle(Color.Black.copy(alpha = .3f), r, c + Offset(0f, r * .18f)); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFE6E0D4)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c); drawCircle(Win, r * .82f, c, style = Stroke(r * .1f))
+    drawCircle(Color.Black.copy(alpha = .3f), r, c + Offset(0f, r * .18f)); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFE6E0D4)), c - Offset(r * .3f, r * .3f), r * 1.4f), r, c); drawCircle(Win, r * .82f, c, style = Stroke(r * .1f))
     val star = Path(); for (k in 0 until 10) { val a = (-90f + k * 36f) * PI.toFloat() / 180f; val d = if (k % 2 == 0) r * .55f else r * .24f; val q = c + Offset(cos(a) * d, sin(a) * d); if (k == 0) star.moveTo(q.x, q.y) else star.lineTo(q.x, q.y) }; star.close(); drawPath(star, Color(0xFFD9A02A))
 }
 
@@ -266,7 +266,7 @@ private fun clubWords(s: HoldemState) = buildString {
 
 private fun ease(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 private fun DrawScope.garnet(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.BIG, CardBack.GARNET)
-private fun DrawScope.cloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF2E9A68), Color(0xFF0E5434)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.height * .45f)); drawRoundRect(Color(0xFF2B1F22), size = size, cornerRadius = CornerRadius(size.height * .45f), style = Stroke(size.minDimension * .04f)) }
+private fun DrawScope.cloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2E9A68), Color(0xFF0E5434)), center, size.maxDimension * .7f), size = size, cornerRadius = CornerRadius(size.height * .45f)); drawRoundRect(Color(0xFF2B1F22), size = size, cornerRadius = CornerRadius(size.height * .45f), style = Stroke(size.minDimension * .04f)) }
 
 internal val HoldemGuide = listOf(
     GuidePage("Two cards are yours", "You and the computer players each get two cards. Only you can see yours.", 3.2f) { t, ink ->

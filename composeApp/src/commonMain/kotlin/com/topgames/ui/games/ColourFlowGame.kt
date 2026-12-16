@@ -190,7 +190,7 @@ private fun DrawScope.seabed(n: Int) {
 /** A glossy float with a small sign cut into it. */
 private fun DrawScope.float(c: Int, at: Offset, r: Float, signs: Boolean) {
     val col = Glass[c]; val deep = lerp(col, Color(0xFF1A1038), .42f); drawCircle(Color(0xFF020B1C).copy(alpha = .30f), r * 1.02f, at + Offset(r * .05f, r * .16f)); drawCircle(deep, r, at)
-    drawCircle(Brush.radialGradient(listOf(lerp(col, Color.White, .42f), col, lerp(col, deep, .45f)), at + Offset(-r * .30f, -r * .36f), r * 1.45f), r * .94f, at)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(col, Color.White, .42f), col, lerp(col, deep, .45f)), at + Offset(-r * .30f, -r * .36f), r * 1.45f), r * .94f, at)
     if (signs) sign(c, at + Offset(0f, r * .04f), r * .46f, if (c == 9 || c == 2 || c == 10) Color(0xFF3B2A55).copy(alpha = .62f) else Color.White.copy(alpha = .88f))
     drawOval(Color.White.copy(alpha = .62f), at + Offset(-r * .52f, -r * .78f), Size(r * .62f, r * .30f)); drawArc(Color.White.copy(alpha = .28f), 30f, 80f, false, at - Offset(r * .78f, r * .78f), Size(r * 1.56f, r * 1.56f), style = Stroke(r * .09f, cap = StrokeCap.Round))
 }

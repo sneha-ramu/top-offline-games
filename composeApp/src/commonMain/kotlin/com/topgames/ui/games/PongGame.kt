@@ -205,9 +205,9 @@ private fun PongServeNote(serving: Boolean, games: Int) = Canvas(Modifier.fillMa
 private fun DrawScope.drawPongHall(v: PongView, c: PongScene, blend: Float, ink: TextMeasurer, two: Boolean) {
     val dark = Look.dark; val s = v.s; val r = c.rally
     // Sports floor and the low barriers round the playing area.
-    drawRect(Brush.radialGradient(if (dark) listOf(Color(0xFF3A1F2A), Color(0xFF140C12)) else listOf(Color(0xFFC0504A), Color(0xFF8E2F2D)), v.c, max(size.width, size.height) * .7f))
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(if (dark) listOf(Color(0xFF3A1F2A), Color(0xFF140C12)) else listOf(Color(0xFFC0504A), Color(0xFF8E2F2D)), v.c, max(size.width, size.height) * .7f))
     for (i in 0 until 40) { val k = i / 40f; val o = if (v.wide) Offset(size.width * k, 0f) else Offset(0f, size.height * k); drawLine(Color.Black.copy(alpha = .05f), o, o + if (v.wide) Offset(0f, size.height) else Offset(size.width, 0f), 1.5f * density) }
-    drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = if (dark) .10f else .14f), Color.Transparent), v.c, s * 2.6f))
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = if (dark) .10f else .14f), Color.Transparent), v.c, s * 2.6f))
     // Table: shadow, legs, edge and top.
     val hl = Pong.LEN / 2; val hw = Pong.WIDE / 2; val tz = 0f
     fun quad(a: Offset, b: Offset, cc: Offset, d: Offset) = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(cc.x, cc.y); lineTo(d.x, d.y); close() }
@@ -219,7 +219,7 @@ private fun DrawScope.drawPongHall(v: PongView, c: PongScene, blend: Float, ink:
     drawPath(quad(v.at(-hw, -hl), v.at(hw, -hl), v.at(hw, hl), v.at(-hw, hl)), w, style = Stroke(line * 1.2f))
     drawLine(w.copy(alpha = .8f), v.at(0f, -hl), v.at(0f, hl), line * .5f)
     // Soft reflection of the lights on the table.
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .12f), Color.Transparent), v.at(-.2f, -.5f), s * .8f), s * .8f, v.at(-.2f, -.5f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .12f), Color.Transparent), v.at(-.2f, -.5f), s * .8f), s * .8f, v.at(-.2f, -.5f))
     for (rg in c.rings) { val k = (c.clock - rg.third) / .5f; drawCircle(Color.White.copy(alpha = .5f * (1f - k)), s * (.03f + .12f * k), v.at(rg.first, rg.second), style = Stroke(s * .008f)) }
     // Ball's shadow, then the far paddle, the net, the near paddle and the ball, in an order that keeps depth right.
     val bx = r.px + (r.x - r.px) * blend; val by = r.py + (r.y - r.py) * blend; val bz = r.pz + (r.z - r.pz) * blend
@@ -234,7 +234,7 @@ private fun DrawScope.drawPongHall(v: PongView, c: PongScene, blend: Float, ink:
     // The ball: a streak behind it, then the ball, a little larger the higher it is.
     val tr = c.trail.toList(); for (i in 1 until tr.size) { val a = tr[i - 1]; val b = tr[i]; drawLine(Color(0xFFFFE6C2).copy(alpha = .35f * i / tr.size), v.at(a.x, a.y, a.z), v.at(b.x, b.y, b.z), s * Pong.BALL * 1.4f * i / tr.size, StrokeCap.Round) }
     val bo = v.at(bx, by, bz); val br = s * Pong.BALL * (1.25f + bz * .5f) + 1.2f * density
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFFB45C), Color(0xFFE98A1F)), bo - Offset(br * .35f, br * .35f), br * 1.5f), br, bo)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFFB45C), Color(0xFFE98A1F)), bo - Offset(br * .35f, br * .35f), br * 1.5f), br, bo)
     drawPongPaddle(v, r.paddles[0], 0, c)
     c.motes.each { m -> drawCircle(m.color.copy(alpha = 1f - m.k), m.r * s, v.at(m.x, m.y, .1f)) }
     // Serve hint and rally count.
@@ -255,7 +255,7 @@ private fun DrawScope.drawPongPaddle(v: PongView, p: PongPaddle, who: Int, c: Po
     val handle = v.at(p.x, p.y + dir * (Pong.PADDLE * .85f + .07f), lift)
     drawLine(Color(0xFF8A5A2E), o, handle, r * .38f, StrokeCap.Round); drawLine(Color(0xFFC9935A), o, handle, r * .2f, StrokeCap.Round)
     drawCircle(Color(0xFF1B1B20), r * 1.07f, o)
-    drawCircle(Brush.radialGradient(listOf(col.lit(.25f), col, col.lit(-.25f)), o - Offset(r * .3f, r * .3f), r * 1.4f), r, o)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.lit(.25f), col, col.lit(-.25f)), o - Offset(r * .3f, r * .3f), r * 1.4f), r, o)
     drawCircle(Color.White.copy(alpha = .10f + .2f * p.swing), r * .9f, o, style = Stroke(r * .06f))
     val ring = if (who == 0) PongBlue else PongOrange; drawCircle(ring.copy(alpha = .9f), r * 1.18f, o, style = Stroke(r * .09f))
 }
@@ -287,7 +287,7 @@ internal val PongGuide = listOf(
 
 internal fun DrawScope.drawPongCover() {
     val h = min(size.width, size.height) * .9f; val c = center
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFC0504A), Color(0xFF7E2626)), c, h * .6f), h * .5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFC0504A), Color(0xFF7E2626)), c, h * .6f), h * .5f, c)
     rotate(-22f, c) {
         drawRect(Color.Black.copy(alpha = .25f), c - Offset(h * .27f, h * .4f) + Offset(h * .03f, h * .05f), Size(h * .54f, h * .8f))
         drawRect(Brush.linearGradient(listOf(Color(0xFF2B6FD0), Color(0xFF1C4FA3)), c - Offset(h * .27f, h * .4f), c + Offset(h * .27f, h * .4f)), c - Offset(h * .27f, h * .4f), Size(h * .54f, h * .8f))
@@ -295,8 +295,8 @@ internal fun DrawScope.drawPongCover() {
         drawLine(Color(0xFF15181F), c - Offset(h * .32f, 0f), c + Offset(h * .32f, 0f), h * .03f); drawLine(Color.White, c - Offset(h * .32f, h * .012f), c + Offset(h * .32f, -h * .012f), h * .008f)
     }
     val p = c + Offset(h * .17f, h * .2f); drawLine(Color(0xFF8A5A2E), p, p + Offset(h * .12f, h * .12f), h * .06f, StrokeCap.Round)
-    drawCircle(Color(0xFF1B1B20), h * .135f, p); drawCircle(Brush.radialGradient(listOf(PongRedRubber.lit(.25f), PongRedRubber), p - Offset(h * .04f, h * .04f), h * .16f), h * .125f, p)
+    drawCircle(Color(0xFF1B1B20), h * .135f, p); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(PongRedRubber.lit(.25f), PongRedRubber), p - Offset(h * .04f, h * .04f), h * .16f), h * .125f, p)
     val b = c + Offset(-h * .12f, -h * .16f); for (i in 1..4) drawCircle(Color(0xFFFFE6C2).copy(alpha = .35f - i * .07f), h * (.045f - i * .005f), b + Offset(h * .05f * i, h * .06f * i))
-    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFFB45C), Color(0xFFE98A1F)), b - Offset(h * .015f, h * .015f), h * .06f), h * .045f, b)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFFB45C), Color(0xFFE98A1F)), b - Offset(h * .015f, h * .015f), h * .06f), h * .045f, b)
     drawCircle(Color.White.copy(alpha = .85f), h * .5f, c, style = Stroke(h * .022f))
 }

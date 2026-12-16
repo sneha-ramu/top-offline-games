@@ -90,7 +90,7 @@ internal fun ParlourFelt(cloth: ParlourCloth, modifier: Modifier = Modifier, sha
         val w = rim.toPx(); val round = 22.dp.toPx(); val (lit, deep) = if (dark) cloth.night else cloth.day; val (ra, rb) = if (dark) cloth.rimNight else cloth.rimDay
         val outer = Rect(Offset.Zero, size); val inner = Rect(w, w, size.width - w, size.height - w)
         val outerPath = feltPath(shape, outer, round); val innerRound = (round - w * .55f).coerceAtLeast(4f); val innerPath = feltPath(shape, inner, innerRound)
-        val clothBrush = Brush.radialGradient(listOf(lerp(lit, Color.White, .07f), lerp(lit, deep, .5f), deep), Offset(size.width * .40f, size.height * .28f), size.maxDimension * .82f)
+        val clothBrush = com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(lit, Color.White, .07f), lerp(lit, deep, .5f), deep), Offset(size.width * .40f, size.height * .28f), size.maxDimension * .82f)
         val leather = cloth == ParlourCloth.WALNUT
         val fibres = ShaderBrush(ImageShader(parlourFibres(cloth.ordinal + 11, leather), TileMode.Repeated, TileMode.Repeated))
         val fine = 1.dp.toPx(); val rng = Random(cloth.ordinal * 13 + 5); val grain = List(90) { Triple(rng.nextFloat(), rng.nextFloat(), rng.nextFloat()) }
@@ -138,7 +138,7 @@ internal fun ParlourFelt(cloth: ParlourCloth, modifier: Modifier = Modifier, sha
  * The name card sits under the face, with [line] (such as a bid or a number of cards) beneath the name.
  */
 internal fun DrawScope.parlourSeat(face: Int, c: Offset, r: Float, name: String, line: String?, ink: TextMeasurer, mood: Float = 0f, think: Float = 0f, active: Float = 0f, shut: Boolean = false, accent: Color = Color(0xFFFFD45E), dealer: Boolean = false) {
-    if (active > .01f) { drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .55f * active), Color.Transparent), c, r * 1.9f), r * 1.9f, c); drawCircle(accent.copy(alpha = active), r * 1.16f, c, style = Stroke(r * .11f)) }
+    if (active > .01f) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(accent.copy(alpha = .55f * active), Color.Transparent), c, r * 1.9f), r * 1.9f, c); drawCircle(accent.copy(alpha = active), r * 1.16f, c, style = Stroke(r * .11f)) }
     drawRival(face, c, r, mood, think, shut)
     val dp = 1.dp.toPx(); val style = TextStyle(Look.Ink, fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)
     val top = ink.measure(name, style); val low = line?.let { ink.measure(it, style.copy(color = Look.Plum, fontWeight = FontWeight.Bold)) }

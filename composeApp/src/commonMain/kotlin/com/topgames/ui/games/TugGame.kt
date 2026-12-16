@@ -203,7 +203,7 @@ private fun DrawScope.drawTugField(lay: TugLayout, c: TugScene, ink: TextMeasure
         val hz = cam.horizon.coerceIn(0f, f.height)
         // Sky with a soft sun, or a dusk with strings of lights.
         drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF14183A), Color(0xFF3D2A5C), Color(0xFFC86A55)) else listOf(Color(0xFF6CB8F0), Color(0xFFB8E0F7), Color(0xFFFFF1D0)), 0f, hz), Offset.Zero, Size(f.width, hz + 2f))
-        if (!dark) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF7D6), Color(0x00FFF7D6)), Offset(f.width * .8f, hz * .3f), f.width * .25f), f.width * .25f, Offset(f.width * .8f, hz * .3f))
+        if (!dark) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF7D6), Color(0x00FFF7D6)), Offset(f.width * .8f, hz * .3f), f.width * .25f), f.width * .25f, Offset(f.width * .8f, hz * .3f))
         // Far hills and a row of trees.
         val hill = Path().apply { moveTo(0f, hz); for (i in 0..24) { val x = f.width * i / 24f; lineTo(x, hz - f.height * (.05f + .03f * sin(i * .7f) + .02f * sin(i * 1.9f))) }; lineTo(f.width, hz); close() }
         drawPath(hill, if (dark) Color(0xFF2A2F4A) else Color(0xFF8DBF7A))
@@ -217,10 +217,10 @@ private fun DrawScope.drawTugField(lay: TugLayout, c: TugScene, ink: TextMeasure
         for (i in 0 until 18) { val k0 = i / 18f; val k1 = (i + .8f) / 18f; fun along(k: Float) = V3(-7f + 14f * k, 4f - 1.1f * sin(k * TugPi), 6f)
             val a = cam.at(along(k0)); val b = cam.at(along(k1)); val tip = cam.at(along((k0 + k1) / 2).let { it.copy(y = it.y - .45f) })
             val col = listOf(TugRed, Color(0xFFFFD23F), TugBlue, Color(0xFF3FBF7F))[i % 4]; drawPath(Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(tip.x, tip.y); close() }, col)
-            if (dark) drawCircle(Brush.radialGradient(listOf(Color(0xCCFFE7A8), Color.Transparent), a, cam.scale(along(k0)) * .35f), cam.scale(along(k0)) * .35f, a) }
+            if (dark) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xCCFFE7A8), Color.Transparent), a, cam.scale(along(k0)) * .35f), cam.scale(along(k0)) * .35f, a) }
         // The mud pit, glossy and bubbling.
         cam.ground(TugMud.map { it.copy(x = it.x * 1.12f, z = it.z * 1.1f) }, tugPath)?.let { drawPath(it, Color(0xFF6B4A2C)) }
-        cam.ground(TugMud, tugPath)?.let { drawPath(it, Brush.radialGradient(listOf(Color(0xFF5A3A20), Color(0xFF3E2714)), cam.at(V3(0f, 0f, 0f)), cam.scale(V3(0f, 0f, 0f)) * 1.4f)) }
+        cam.ground(TugMud, tugPath)?.let { drawPath(it, com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF5A3A20), Color(0xFF3E2714)), cam.at(V3(0f, 0f, 0f)), cam.scale(V3(0f, 0f, 0f)) * 1.4f)) }
         for (i in 0 until 6) { val a = i * 1.3f + c.clock * .2f; val pos = V3(cos(a) * .6f * scatter(i, 2), 0f, sin(a) * .8f * scatter(i, 5)); val o = cam.at(pos); val s = cam.scale(pos)
             drawOval(Color.White.copy(alpha = .10f), o - Offset(s * .25f, s * .04f), Size(s * .5f, s * .08f)); val b = (c.clock * .7f + i * .37f) % 1f; if (b < .4f) drawCircle(Color(0xFF7A5634), s * .05f * (b / .4f), o + Offset(s * .3f, 0f), style = Stroke(s * .012f)) }
         // The lines each team must pull the ribbon over.

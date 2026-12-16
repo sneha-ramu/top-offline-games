@@ -85,7 +85,7 @@ private fun DrawScope.drawDomino(c: Offset, s: Float, vertical: Boolean, a: Int,
     val m = o + Offset(w / 2, h / 2)
     if (vertical) { drawLine(Color(0xFF5A4A36).copy(alpha = .55f), Offset(o.x + s * .14f, m.y), Offset(o.x + w - s * .14f, m.y), s * .035f); drawLine(Color.White.copy(alpha = .8f), Offset(o.x + s * .14f, m.y + s * .03f), Offset(o.x + w - s * .14f, m.y + s * .03f), s * .02f) }
     else { drawLine(Color(0xFF5A4A36).copy(alpha = .55f), Offset(m.x, o.y + s * .14f), Offset(m.x, o.y + h - s * .14f), s * .035f); drawLine(Color.White.copy(alpha = .8f), Offset(m.x + s * .03f, o.y + s * .14f), Offset(m.x + s * .03f, o.y + h - s * .14f), s * .02f) }
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF0B8), Color(0xFFC08A2E)), m - Offset(s * .02f, s * .02f), s * .07f), s * .06f, m)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF0B8), Color(0xFFC08A2E)), m - Offset(s * .02f, s * .02f), s * .07f), s * .06f, m)
     for ((half, n) in listOf(0 to a, 1 to b)) {
         val ho = if (vertical) o + Offset(0f, half * s) else o + Offset(half * s, 0f)
         for ((px, py) in DominoesPips[n]) { val (x, y) = if (vertical) px to py else py to px; val q = ho + Offset(x * s, y * s)
@@ -374,7 +374,7 @@ private fun DrawScope.drawDominoesTable(sp: DominoesSpace) {
     drawRoundRect(Color(0xFF2B1609), all.topLeft, all.size, r)
     drawWoodFrame(all, sp.e * 1.15f, Woods.Walnut, sp.e * 2.2f, brass = false)
     val f = sp.felt; drawRect(DominoesFelt, f.topLeft, f.size)
-    drawRect(Brush.radialGradient(listOf(Color(0xFF2E8A66), DominoesFelt, Color(0xFF0F3F2C)), f.center, max(f.width, f.height) * .75f), f.topLeft, f.size)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2E8A66), DominoesFelt, Color(0xFF0F3F2C)), f.center, max(f.width, f.height) * .75f), f.topLeft, f.size)
     val rng = Random(5); repeat((f.width * f.height / 90f).toInt().coerceAtMost(26000)) { val o = Offset(f.left + rng.nextFloat() * f.width, f.top + rng.nextFloat() * f.height); drawCircle(if (rng.nextBoolean()) Color.White.copy(alpha = .035f) else Color.Black.copy(alpha = .05f), .9f + rng.nextFloat(), o) }
     drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent), f.top, f.top + sp.e * 1.5f), f.topLeft, Size(f.width, sp.e * 1.5f))
     // A faint stitched line where the hand rests.
@@ -391,7 +391,7 @@ internal val DominoesCover: DrawScope.(TextMeasurer) -> Unit = {
 }
 
 private fun dominoesSwell(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-private fun DrawScope.dominoesFeltPage() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFF2E8A66), DominoesFelt, Color(0xFF0F3F2C)), center, size.maxDimension * .7f), Offset(size.width * .04f, size.height * .06f), Size(size.width * .92f, size.height * .88f), CornerRadius(size.minDimension * .08f)) }
+private fun DrawScope.dominoesFeltPage() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2E8A66), DominoesFelt, Color(0xFF0F3F2C)), center, size.maxDimension * .7f), Offset(size.width * .04f, size.height * .06f), Size(size.width * .92f, size.height * .88f), CornerRadius(size.minDimension * .08f)) }
 
 internal val DominoesGuide = listOf(
     GuidePage("Match the numbers", "Play a tile whose number matches an open end of the line. A double lies across.", 3.6f) { t, _ ->

@@ -273,7 +273,7 @@ private fun Cabinet(p: MachinePlan, wild: Boolean, ink: TextMeasurer) {
             // The glass, set into a chrome edge.
             val s = p.screen; val r = CornerRadius(14.dp.toPx())
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFE9EEF5), Color(0xFF8A94A6), Color(0xFFDDE3EC))), s.topLeft - Offset(3 * fine, 3 * fine), Size(s.width + 6 * fine, s.height + 6 * fine), CornerRadius(r.x + 3 * fine))
-            drawRoundRect(Brush.radialGradient(listOf(lerp(Glass, Color.White, .08f), Glass, GlassDeep), Offset(s.left + s.width * .35f, s.top + s.height * .25f), s.maxDimension * .9f), s.topLeft, s.size, r)
+            drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(Glass, Color.White, .08f), Glass, GlassDeep), Offset(s.left + s.width * .35f, s.top + s.height * .25f), s.maxDimension * .9f), s.topLeft, s.size, r)
             for (i in 0..5) drawRoundRect(Color.Black.copy(alpha = .10f - i * .015f), s.topLeft + Offset(i * fine, i * fine), Size(s.width - 2 * i * fine, s.height - 2 * i * fine), r, style = Stroke(fine * 1.4f))
             drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(s.left, s.top + s.height * .30f); lineTo(s.left + s.width * .42f, s.top); lineTo(s.left + s.width * .60f, s.top); lineTo(s.left, s.top + s.height * .52f); close() }, Color.White.copy(alpha = .035f))
         }

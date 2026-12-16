@@ -293,7 +293,7 @@ private fun heartsWords(s: HeartsState, name: (Int) -> String) = buildString {
 
 // ==================== HOW TO PLAY ====================
 
-private fun DrawScope.heartsCloth() { drawRoundRect(Brush.radialGradient(listOf(Color(0xFFD9879A), Color(0xFF8E3A58)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
+private fun DrawScope.heartsCloth() { drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFD9879A), Color(0xFF8E3A58)), Offset(size.width * .4f, size.height * .3f), size.maxDimension * .8f), size = size, cornerRadius = CornerRadius(size.height * .08f)) }
 private fun DrawScope.heartsCards(w: Float, ink: TextMeasurer) = artFor(w, ink, CardPrint.BIG, CardBack.PETALS)
 
 internal val HeartsGuide = listOf(

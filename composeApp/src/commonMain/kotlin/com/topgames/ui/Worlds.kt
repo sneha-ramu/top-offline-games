@@ -151,7 +151,7 @@ private fun land(s: Scene, size: Size): List<Part> {
     val sky = Brush.verticalGradient(listOf(c.top, c.middle, c.low), 0f, h * .9f)
     parts += { drawRect(sky) }
     fun orb(x: Float, y: Float, r: Float, moon: Boolean = s.dark) {
-        val at = Offset(w * x, h * y); val glow = Brush.radialGradient(listOf(c.orb.copy(alpha = if (s.dark) .28f else .75f), Color.Transparent), at, u * r * 4.5f)
+        val at = Offset(w * x, h * y); val glow = com.topgames.ui.SafeBrush.radialGradient(listOf(c.orb.copy(alpha = if (s.dark) .28f else .75f), Color.Transparent), at, u * r * 4.5f)
         parts += { drawCircle(glow, u * r * 4.5f, at); drawCircle(c.orb, u * r, at); if (moon) drawCircle(c.top.copy(alpha = .16f), u * r * .22f, at + Offset(-u * r * .3f, u * r * .2f)) }
     }
     fun ground(top: Float, dip: Float, bumps: Float, color: Color, phase: Float = s.orbX * 6f) {
@@ -186,7 +186,7 @@ private fun land(s: Scene, size: Size): List<Part> {
             row(.97f, 6) { at, k -> pine(at, k * .27f, c.front) }; ground(.95f, .010f, 1.6f, c.front, 4f)
         }
         World.SPACE -> {
-            for ((i, p) in listOf(Offset(w * .2f, h * .25f), Offset(w * .85f, h * .6f)).withIndex()) { val b = Brush.radialGradient(listOf((if (i == 0) c.far else c.near).copy(alpha = .45f), Color.Transparent), p, u * .75f); parts += { drawCircle(b, u * .75f, p) } }
+            for ((i, p) in listOf(Offset(w * .2f, h * .25f), Offset(w * .85f, h * .6f)).withIndex()) { val b = com.topgames.ui.SafeBrush.radialGradient(listOf((if (i == 0) c.far else c.near).copy(alpha = .45f), Color.Transparent), p, u * .75f); parts += { drawCircle(b, u * .75f, p) } }
             parts += { for ((x, y, k) in s.spots) drawCircle(c.bits.copy(alpha = .35f + .5f * k), u * (.0016f + .0026f * k), Offset(w * x, h * y)) }
             planet(parts, Offset(w * (if (s.flip) .86f else .14f), h * .90f), u * .30f, c.front, c.far, ring = false)
             planet(parts, Offset(w * s.orbX, h * .11f), u * .075f, c.orb, c.near, ring = true)
@@ -238,11 +238,11 @@ private fun land(s: Scene, size: Size): List<Part> {
                 while (y < h * .88f) { var x = if (odd) step / 2 else 0f; while (x < w + step) { crest(Offset(x, y), step * .34f, c.far); x += step }; y += step * .62f; odd = !odd }
                 drawRect(c.front, Offset(0f, h * .88f), Size(w, h * .12f)); drawRect(c.near, Offset(0f, h * .88f), Size(w, h * .010f)); drawRect(c.bits.copy(alpha = .5f), Offset(0f, h * .896f), Size(w, h * .002f))
             }
-            for (x in listOf(.2f, .8f)) { val at = Offset(w * x, h * .02f); val b = Brush.radialGradient(listOf(c.orb.copy(alpha = if (s.dark) .30f else .55f), Color.Transparent), at, u * .72f); parts += { drawCircle(b, u * .72f, at) } }
+            for (x in listOf(.2f, .8f)) { val at = Offset(w * x, h * .02f); val b = com.topgames.ui.SafeBrush.radialGradient(listOf(c.orb.copy(alpha = if (s.dark) .30f else .55f), Color.Transparent), at, u * .72f); parts += { drawCircle(b, u * .72f, at) } }
         }
         World.ARCADE -> {
             stars(40, .6f); val at = Offset(w / 2, h * .60f); val r = u * .34f
-            val b = Brush.verticalGradient(listOf(c.orb, c.bits), at.y - r, at.y + r); val glow = Brush.radialGradient(listOf(c.bits.copy(alpha = .35f), Color.Transparent), at, r * 2f)
+            val b = Brush.verticalGradient(listOf(c.orb, c.bits), at.y - r, at.y + r); val glow = com.topgames.ui.SafeBrush.radialGradient(listOf(c.bits.copy(alpha = .35f), Color.Transparent), at, r * 2f)
             parts += { drawCircle(glow, r * 2f, at); drawCircle(b, r, at); for (i in 0 until 6) drawRect(lerp(c.middle, c.low, .8f), Offset(at.x - r, at.y - r * .15f + i * r * .17f), Size(r * 2, r * (.02f + .012f * i))) }
             val floor = Brush.verticalGradient(listOf(c.far, c.front), h * .66f, h); parts += { drawRect(floor, Offset(0f, h * .66f), Size(w, h * .34f)); for (i in -14..14) drawLine(c.bits.copy(alpha = .45f), Offset(w / 2 + i * u * .05f, h * .66f), Offset(w / 2 + i * u * .30f, h), u * .0025f) }
         }
@@ -353,7 +353,7 @@ private fun DrawScope.fish(at: Offset, r: Float, left: Boolean, color: Color, wa
 private fun DrawScope.gull(at: Offset, r: Float, flap: Float, color: Color) = drawPath(Path().apply { moveTo(at.x - r, at.y - r * .3f * flap); quadraticTo(at.x - r * .4f, at.y - r * .5f, at.x, at.y); quadraticTo(at.x + r * .4f, at.y - r * .5f, at.x + r, at.y - r * .3f * flap) }, color.copy(alpha = .7f), style = Stroke(r * .14f, cap = StrokeCap.Round))
 
 private fun DrawScope.balloon(at: Offset, r: Float, color: Color, lit: Boolean) {
-    if (lit) drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .35f), Color.Transparent), at, r * 2f), r * 2f, at)
+    if (lit) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(color.copy(alpha = .35f), Color.Transparent), at, r * 2f), r * 2f, at)
     val body = Path().apply { moveTo(at.x - r * .24f, at.y + r * 1.25f); cubicTo(at.x - r * 1.4f, at.y + r * .2f, at.x - r * 1.05f, at.y - r * 1.05f, at.x, at.y - r * 1.05f); cubicTo(at.x + r * 1.05f, at.y - r * 1.05f, at.x + r * 1.4f, at.y + r * .2f, at.x + r * .24f, at.y + r * 1.25f); close() }
     drawPath(body, color)
     drawPath(Path().apply { moveTo(at.x - r * .10f, at.y + r * 1.25f); cubicTo(at.x - r * .60f, at.y + r * .2f, at.x - r * .45f, at.y - r, at.x, at.y - r * 1.05f); cubicTo(at.x + r * .45f, at.y - r, at.x + r * .60f, at.y + r * .2f, at.x + r * .10f, at.y + r * 1.25f); close() }, Color.White.copy(alpha = .38f))
@@ -362,7 +362,7 @@ private fun DrawScope.balloon(at: Offset, r: Float, color: Color, lit: Boolean) 
 }
 
 private fun DrawScope.lantern(at: Offset, r: Float, color: Color, glow: Float) {
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .40f * glow), Color.Transparent), at, r * 3f), r * 3f, at)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(color.copy(alpha = .40f * glow), Color.Transparent), at, r * 3f), r * 3f, at)
     drawPath(Path().apply { moveTo(at.x - r * .62f, at.y + r); lineTo(at.x - r * .85f, at.y - r * .7f); quadraticTo(at.x, at.y - r * 1.5f, at.x + r * .85f, at.y - r * .7f); lineTo(at.x + r * .62f, at.y + r); close() }, Brush.verticalGradient(listOf(color, lerp(color, Color.White, .55f)), at.y - r, at.y + r))
 }
 
@@ -378,7 +378,7 @@ private fun DrawScope.crest(at: Offset, r: Float, color: Color) {
 }
 
 private fun planet(parts: MutableList<Part>, at: Offset, r: Float, a: Color, b: Color, ring: Boolean) {
-    val body = Brush.radialGradient(listOf(lerp(a, Color.White, .30f), a, lerp(a, b, .7f)), at + Offset(-r * .35f, -r * .4f), r * 1.6f)
+    val body = com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(a, Color.White, .30f), a, lerp(a, b, .7f)), at + Offset(-r * .35f, -r * .4f), r * 1.6f)
     parts += {
         if (ring) rotate(-18f, at) { drawArc(b.copy(alpha = .9f), 180f, 180f, false, Offset(at.x - r * 1.75f, at.y - r * .45f), Size(r * 3.5f, r * .9f), style = Stroke(r * .16f)) }
         drawCircle(body, r, at); for ((x, y, k) in listOf(Triple(-.3f, .2f, .16f), Triple(.25f, -.35f, .11f), Triple(.35f, .3f, .2f))) drawCircle(b.copy(alpha = .28f), r * k, at + Offset(r * x, r * y))

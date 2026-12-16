@@ -206,7 +206,7 @@ private fun DrawScope.numberPathDrawLacquer(n: Int) {
     drawRoundRect(Color.Black.copy(alpha = .16f), Offset(-t, -t + t * .6f), Size(size.width + 2 * t, size.height + 2 * t), CornerRadius(r.x + t))
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFFF2D38A), NumberPathLacquer.rim, Color(0xFF8E6224), Color(0xFFDDB264)), Offset(-t, -t), Offset(size.width + t, size.height + t)), Offset(-t, -t), Size(size.width + 2 * t, size.height + 2 * t), CornerRadius(r.x + t))
     drawRoundRect(Brush.linearGradient(listOf(NumberPathLacquer.bed, NumberPathLacquer.bedLow), Offset.Zero, Offset(size.width * .4f, size.height)), Offset.Zero, size, r)
-    drawRoundRect(Brush.radialGradient(listOf(Color.White.copy(alpha = if (Look.dark) .05f else .35f), Color.Transparent), Offset(size.width * .3f, size.height * .2f), size.width * .8f), Offset.Zero, size, r)
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = if (Look.dark) .05f else .35f), Color.Transparent), Offset(size.width * .3f, size.height * .2f), size.width * .8f), Offset.Zero, size, r)
     for (k in 1 until n) { drawLine(NumberPathLacquer.line, Offset(k * u, u * .12f), Offset(k * u, size.height - u * .12f), 1.2f); drawLine(NumberPathLacquer.line, Offset(u * .12f, k * u), Offset(size.width - u * .12f, k * u), 1.2f) }
     for (i in 0 until n * n) drawCircle(NumberPathLacquer.line, u * .035f, Offset((i % n + .5f) * u, (i / n + .5f) * u))
     drawInnerShade(Offset.Zero, size, r.x, u * .14f)
@@ -224,7 +224,7 @@ private fun DrawScope.numberPathDrawTrail(cells: List<Offset>, u: Float, total: 
     for (k in 1 until cells.size) drawLine(numberPathPathColour(k / total.toFloat()).copy(alpha = .22f * alpha), cells[k - 1], cells[k], w * 1.9f, StrokeCap.Round)
     for (k in 1 until cells.size) drawLine(numberPathPathColour(k / total.toFloat()).copy(alpha = alpha), cells[k - 1], cells[k], w, StrokeCap.Round)
     for (k in 1 until cells.size) drawLine(Color.White.copy(alpha = .28f * alpha), cells[k - 1] - Offset(0f, w * .16f), cells[k] - Offset(0f, w * .16f), w * .22f, StrokeCap.Round)
-    if (run > 0f && run < 1f) { val f = run * (cells.size - 1); val k = f.toInt().coerceAtMost(cells.size - 2); val p = cells[k] + (cells[k + 1] - cells[k]) * (f - k); drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFFFE6A8).copy(alpha = .6f), Color.Transparent), p, u * .8f), u * .8f, p) }
+    if (run > 0f && run < 1f) { val f = run * (cells.size - 1); val k = f.toInt().coerceAtMost(cells.size - 2); val p = cells[k] + (cells[k + 1] - cells[k]) * (f - k); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFFE6A8).copy(alpha = .6f), Color.Transparent), p, u * .8f), u * .8f, p) }
 }
 private fun DrawScope.numberPathDrawMark(ink: PuzzleInk, c: Offset, u: Float, m: Int, on: Boolean, alpha: Float = 1f) {
     val r = u * .30f

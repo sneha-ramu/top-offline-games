@@ -54,7 +54,7 @@ internal fun DrawScope.drawCradleBall(c: Offset, r: Float, m: CradleMaterial, da
     val circle = Path().apply { addOval(Rect(c, r)) }
     when (m) {
         CradleMaterial.STEEL -> {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFDFEFF), Color(0xFFB8C1CE), Color(0xFF5A6370), Color(0xFF2E343D)), c - Offset(r * .35f, r * .45f), r * 1.7f), r, c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFDFEFF), Color(0xFFB8C1CE), Color(0xFF5A6370), Color(0xFF2E343D)), c - Offset(r * .35f, r * .45f), r * 1.7f), r, c)
             clipPath(circle) {
                 // The desk and the room bent across the lower half, with a crisp horizon.
                 val hz = c.y + r * .12f
@@ -65,14 +65,14 @@ internal fun DrawScope.drawCradleBall(c: Offset, r: Float, m: CradleMaterial, da
             drawCircle(Color.Black.copy(alpha = .35f), r * .97f, c, style = Stroke(r * .06f))
         }
         CradleMaterial.GLASS -> {
-            drawCircle(Brush.radialGradient(listOf(Color(0x33DFF8FF), Color(0x5598DDF0), Color(0xAA3A8FB0)), c - Offset(r * .2f, r * .25f), r * 1.2f), r, c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x33DFF8FF), Color(0x5598DDF0), Color(0xAA3A8FB0)), c - Offset(r * .2f, r * .25f), r * 1.2f), r, c)
             // Light gathered by the glass on its far, lower side.
-            drawArc(Brush.radialGradient(listOf(Color.White, Color(0x00FFFFFF)), c + Offset(r * .3f, r * .45f), r * .8f), 20f, 120f, true, c - Offset(r * .78f, r * .78f), Size(r * 1.56f, r * 1.56f), alpha = .55f)
+            drawArc(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0x00FFFFFF)), c + Offset(r * .3f, r * .45f), r * .8f), 20f, 120f, true, c - Offset(r * .78f, r * .78f), Size(r * 1.56f, r * 1.56f), alpha = .55f)
             drawCircle(Color(0xFFBFF3FF), r * .96f, c, style = Stroke(r * .07f), alpha = .8f)
             drawCircle(Color(0xFF1F6F8F), r, c, style = Stroke(r * .03f), alpha = .6f)
         }
         CradleMaterial.WOOD -> {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFF2C590), Color(0xFFC07E45), Color(0xFF7A4520), Color(0xFF4A2810)), c - Offset(r * .35f, r * .45f), r * 1.75f), r, c)
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFF2C590), Color(0xFFC07E45), Color(0xFF7A4520), Color(0xFF4A2810)), c - Offset(r * .35f, r * .45f), r * 1.75f), r, c)
             clipPath(circle) { for (k in -3..3) drawArc(Color(0xFF5A3010).copy(alpha = .28f), 200f, 140f, false, Offset(c.x - r * (1.6f + k * .25f), c.y - r * .2f + k * r * .32f), Size(r * (3.2f + k * .5f), r * 1.2f), style = Stroke(r * .05f)) }
         }
     }
@@ -85,7 +85,7 @@ internal fun DrawScope.drawCradleBall(c: Offset, r: Float, m: CradleMaterial, da
 private fun DrawScope.drawCradle(rig: CradleRig, lay: CradleLay, dark: Boolean, glint: FloatArray, hint: Int, pulse: Float) {
     val u = lay.u; val r = rig.radius * u; val half = lay.half; val bt = lay.baseTop
     // Contact shadow of the whole cradle on the world.
-    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent), lay.p(0f, bt + .95f), half * u * 1.2f), lay.p(-half - .8f, bt + .55f), Size((half + .8f) * 2 * u, .9f * u))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .35f), Color.Transparent), lay.p(0f, bt + .95f), half * u * 1.2f), lay.p(-half - .8f, bt + .55f), Size((half + .8f) * 2 * u, .9f * u))
     // The base: a top face seen a little from above and a front face.
     val top = Rect(lay.p(-half - .5f, bt - .38f), lay.p(half + .5f, bt + .12f))
     val wood = if (dark) listOf(Color(0xFF5E3A28), Color(0xFF3E2416), Color(0xFF26150C)) else listOf(Color(0xFF9A6440), Color(0xFF6E4126), Color(0xFF4A2A16))
@@ -95,7 +95,7 @@ private fun DrawScope.drawCradle(rig: CradleRig, lay: CradleLay, dark: Boolean, 
     drawLine(Color.White.copy(alpha = .4f), Offset(top.left + .25f * u, top.top + .05f * u), Offset(top.right - .25f * u, top.top + .05f * u), .03f * u, StrokeCap.Round)
     // Each ball's shadow on the base: sharper and darker when it hangs low, soft when it swings up.
     for (i in 0 until rig.count) { val x = rig.x(i); val lift = (rig.length - rig.y(i)) / rig.length; val c = lay.p(x - .1f, bt - .14f)
-        drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = .45f * (1f - lift * 2.2f).coerceIn(.15f, 1f)), Color.Transparent), c, r * (1.1f + lift * 2f)), c - Offset(r * (1.1f + lift * 2f), r * .32f), Size(r * (2.2f + lift * 4f), r * .64f))
+        drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.Black.copy(alpha = .45f * (1f - lift * 2.2f).coerceIn(.15f, 1f)), Color.Transparent), c, r * (1.1f + lift * 2f)), c - Offset(r * (1.1f + lift * 2f), r * .32f), Size(r * (2.2f + lift * 4f), r * .64f))
         if (rig.material == CradleMaterial.GLASS) drawCircle(Color.White.copy(alpha = .35f * (1f - lift * 2f).coerceIn(0f, 1f)), r * .28f, c + Offset(r * .2f, 0f)) }
     // The frame: back bar a little higher than the front one, so the strings make a V.
     val chrome = Brush.horizontalGradient(listOf(Color(0xFF6E7684), Color(0xFFF3F6FA), Color(0xFF9AA3B0), Color(0xFF59616E)))
@@ -120,7 +120,7 @@ private fun DrawScope.drawCradle(rig: CradleRig, lay: CradleLay, dark: Boolean, 
     for (s in listOf(-1f, 1f)) drawCircle(Color(0xFFE9EDF2), legW * .75f, lay.p(s * half, 0f))
     // A tiny bright glint where two balls just met.
     for (i in 0 until rig.count - 1) if (glint[i] > 0f) { val c = (lay.p(rig.x(i), rig.y(i)) + lay.p(rig.x(i + 1), rig.y(i + 1))) / 2f; val a = glint[i]
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = a), Color.Transparent), c, r * .9f), r * .9f, c)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = a), Color.Transparent), c, r * .9f), r * .9f, c)
         drawLine(Color.White, c - Offset(0f, r * .55f * a), c + Offset(0f, r * .55f * a), r * .05f, alpha = a); drawLine(Color.White, c - Offset(r * .35f * a, 0f), c + Offset(r * .35f * a, 0f), r * .05f, alpha = a) }
 }
 

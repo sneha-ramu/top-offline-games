@@ -225,7 +225,7 @@ internal fun DrawScope.drawTurned(foot: Offset, unit: Float, shape: TurnedShape,
 }
 
 /** The soft dark patch where something stands. */
-internal fun DrawScope.drawContact(at: Offset, rx: Float, ry: Float, alpha: Float = .42f) = scale(1f, ry / rx, at) { drawCircle(Brush.radialGradient(listOf(Color(0xFF140A06).copy(alpha = alpha), Color(0xFF140A06).copy(alpha = alpha * .62f), Color.Transparent), at, rx), rx, at) }
+internal fun DrawScope.drawContact(at: Offset, rx: Float, ry: Float, alpha: Float = .42f) = scale(1f, ry / rx, at) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF140A06).copy(alpha = alpha), Color(0xFF140A06).copy(alpha = alpha * .62f), Color.Transparent), at, rx), rx, at) }
 
 /** A little pawn for race games. */
 internal val RacePawn = TurnedShape { start(.30f, 0f); bead(.335f, .09f, .27f); curve(.24f, .12f, .20f, .20f); curve(.115f, .36f, .105f, .50f); line(.15f, .515f); bead(.185f, .565f, .12f); line(.105f, .575f); ball(.185f, .73f) }
@@ -247,7 +247,7 @@ internal fun DrawScope.drawDisc(c: Offset, r: Float, color: Color, crown: Boolea
     }
     ring(.965f, .06f, true); ring(.80f, .05f, false); ring(.73f, .045f, true); if (!crown) { ring(.52f, .05f, false); ring(.455f, .04f, true) }
     drawCircle(Brush.linearGradient(listOf(lerp(color, deep, .26f), color, lerp(color, Color.White, .16f)), c - Offset(r * .5f, r * .5f), c + Offset(r * .5f, r * .5f)), r * (if (crown) .70f else .43f), c)
-    drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = .42f * gloss), Color.Transparent), c - Offset(r * .40f, r * .52f), r * .5f), c - Offset(r * .86f, r * .90f), Size(r * .95f, r * .70f))
+    drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .42f * gloss), Color.Transparent), c - Offset(r * .40f, r * .52f), r * .5f), c - Offset(r * .86f, r * .90f), Size(r * .95f, r * .70f))
     if (crown) drawCrown(c + Offset(0f, -r * .02f), r * .58f)
 }
 
@@ -270,7 +270,7 @@ internal fun DrawScope.drawCrown(c: Offset, r: Float) {
     val join = Stroke(r * .16f, join = StrokeJoin.Round); val gold = Brush.linearGradient(listOf(Color(0xFFFFF1B8), Color(0xFFF2B93B), Color(0xFFC07F1B)), c - Offset(r, r), c + Offset(r, r))
     drawPath(shape(Offset(r * .06f, r * .12f), 1f), Color.Black.copy(alpha = .40f)); drawPath(shape(Offset(r * .06f, r * .12f), 1f), Color.Black.copy(alpha = .40f), style = join)
     drawPath(shape(Offset.Zero, 1f), Color(0xFF8A5512), style = join); drawPath(shape(Offset.Zero, 1f), gold); drawPath(shape(Offset.Zero, 1f), gold, style = Stroke(r * .08f, join = StrokeJoin.Round))
-    for ((x, y) in listOf(-1f to -.42f, 0f to -.80f, 1f to -.42f)) { val p = c + Offset(x * r, y * r); drawCircle(Color(0xFF8A5512), r * .165f, p); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFFBE0), Color(0xFFF2B93B)), p - Offset(r * .04f, r * .05f), r * .14f), r * .13f, p) }
+    for ((x, y) in listOf(-1f to -.42f, 0f to -.80f, 1f to -.42f)) { val p = c + Offset(x * r, y * r); drawCircle(Color(0xFF8A5512), r * .165f, p); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFBE0), Color(0xFFF2B93B)), p - Offset(r * .04f, r * .05f), r * .14f), r * .13f, p) }
     drawLine(Color(0xFF8A5512).copy(alpha = .75f), c + Offset(-r * .74f, r * .40f), c + Offset(r * .74f, r * .40f), r * .07f, StrokeCap.Round)
     drawCircle(Color(0xFFE23B57), r * .10f, c + Offset(0f, r * .16f)); drawCircle(Color.White.copy(alpha = .8f), r * .035f, c + Offset(-r * .03f, r * .12f))
 }
@@ -390,7 +390,7 @@ internal fun DrawScope.drawFace(who: Int, c: Offset, r: Float, mood: Mood = Mood
         Mood.SAD -> drawArc(col, 205f, 130f, false, m + Offset(-w * r, r * .02f), Size(w * r * 2, w * r * 1.5f), style = Stroke(r * .055f, cap = StrokeCap.Round))
         Mood.CALM -> drawArc(col, 20f, 140f, false, m - Offset(w * r, w * r * .95f), Size(w * r * 2, w * r * 1.6f), style = Stroke(r * .06f, cap = StrokeCap.Round))
     } }
-    fun cheeks(y: Float, x: Float, col: Color = Color(0xFFFF7F7F)) { for (d in listOf(-1f, 1f)) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .50f), col.copy(alpha = 0f)), p(d * x, y), r * .20f), r * .20f, p(d * x, y)) }
+    fun cheeks(y: Float, x: Float, col: Color = Color(0xFFFF7F7F)) { for (d in listOf(-1f, 1f)) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(col.copy(alpha = .50f), col.copy(alpha = 0f)), p(d * x, y), r * .20f), r * .20f, p(d * x, y)) }
     fun blob(x: Float, y: Float, rx: Float, ry: Float, col: Color) = drawOval(soft(col), p(x - rx, y - ry), Size(rx * 2 * r, ry * 2 * r))
     clipPath(round) {
         if (who < 10) {
@@ -449,7 +449,7 @@ internal fun SeatCard(
         Row(Modifier.padding(start = 8.dp, end = if (face < 44.dp) 9.dp else 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (face < 44.dp) 8.dp else 10.dp)) {
             Box(Modifier.size(face), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
-                    if (glow > .01f) drawCircle(Brush.radialGradient(listOf(Look.Honey.copy(alpha = .85f * glow), Look.Honey.copy(alpha = 0f)), center, size.width * .66f), size.width * .66f)
+                    if (glow > .01f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Look.Honey.copy(alpha = .85f * glow), Look.Honey.copy(alpha = 0f)), center, size.width * .66f), size.width * .66f)
                     drawFace(who, center, size.width * .47f, if (thinking) Mood.THINK else mood, blink)
                 }
                 if (swatch != null) Canvas(Modifier.align(Alignment.BottomEnd).size(face * .42f).offset(3.dp, 2.dp)) { swatch() }

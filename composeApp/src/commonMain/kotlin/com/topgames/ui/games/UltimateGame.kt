@@ -167,7 +167,7 @@ private fun UltimateTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                     drawRoundRect(UltimateGlow.copy(alpha = .10f * a), r.topLeft, r.size, CornerRadius(u * .25f))
                     drawRoundRect(UltimateGlow.copy(alpha = .35f * a), r.topLeft - Offset(u * .03f, u * .03f), Size(r.width + u * .06f, r.height + u * .06f), CornerRadius(u * .28f), style = Stroke(u * .16f))
                     drawRoundRect(UltimateGlow.copy(alpha = a), r.topLeft, r.size, CornerRadius(u * .25f), style = Stroke(u * .07f)) }
-                last?.let { m -> val c = sp.mid(m); drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .20f), Color.Transparent), c, u * .55f), u * .55f, c) }
+                last?.let { m -> val c = sp.mid(m); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .20f), Color.Transparent), c, u * .55f), u * .55f, c) }
                 for (m in 0 until 81) { val who = board.cells[m]; if (who == 0) continue; val k = m / 9; val dim = if (board.small[k] != 0 && !(k == claimed && claim.value < 1f)) .24f else 1f
                     ultimateMark(who, sp.mid(m), u * .30f, u * .10f, m * 13, if (m == last) run.value else 1f, dim) }
                 // Small boards that are finished: a big mark, or a quiet slate for a full one.

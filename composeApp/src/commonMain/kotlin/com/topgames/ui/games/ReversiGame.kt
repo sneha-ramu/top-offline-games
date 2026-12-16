@@ -56,8 +56,8 @@ private class StoneSet(val r: Float, density: Density) {
         val m = center; val deep = lerp(c, Color(0xFF15101E), if (c.red > .5f) .34f else .72f); val lit = lerp(c, Color.White, if (c.red > .5f) .9f else .34f)
         drawCircle(Brush.linearGradient(listOf(lit, c, deep), m - Offset(r * .72f, r * .72f), m + Offset(r * .78f, r * .78f)), r, m)
         drawCircle(Brush.linearGradient(listOf(lerp(c, deep, .34f), c, lerp(c, lit, .6f)), m - Offset(r * .6f, r * .6f), m + Offset(r * .6f, r * .6f)), r * .86f, m)
-        drawCircle(Brush.radialGradient(listOf(lerp(c, lit, .35f), c.copy(alpha = 0f)), m - Offset(r * .22f, r * .26f), r * .72f), r * .72f, m - Offset(r * .10f, r * .12f))
-        rotate(-38f, m) { drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = if (c.red > .5f) .85f else .50f), Color.Transparent), m - Offset(0f, r * .56f), r * .42f), m - Offset(r * .44f, r * .76f), Size(r * .88f, r * .38f)) }
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(lerp(c, lit, .35f), c.copy(alpha = 0f)), m - Offset(r * .22f, r * .26f), r * .72f), r * .72f, m - Offset(r * .10f, r * .12f))
+        rotate(-38f, m) { drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = if (c.red > .5f) .85f else .50f), Color.Transparent), m - Offset(0f, r * .56f), r * .42f), m - Offset(r * .44f, r * .76f), Size(r * .88f, r * .38f)) }
         drawCircle(Color.White.copy(alpha = if (c.red > .5f) .5f else .16f), r * .975f, m, style = Stroke(r * .03f))
     }
     /** [turn] 0 shows [color] (0 black, 1 white), 1 the other side; in between the stone rolls over towards [way] degrees. */

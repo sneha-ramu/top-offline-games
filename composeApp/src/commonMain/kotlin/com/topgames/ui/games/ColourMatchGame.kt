@@ -240,7 +240,7 @@ private fun ColourMatchTable(game: VaultGame, state: TopGamesUiState, store: Top
 private fun Player(p: Int, here: MatchPlan, s: ColourState, mood: Float, d: Density, active: Boolean) = with(d) {
     val k by animateFloatAsState(if (active) 1f else 0f, tween(220)); val m by animateFloatAsState(mood, tween(200)); val r = here.r; val c = here.faces[p]
     Canvas(Modifier.offset((c.x - r * 1.5f).toDp(), (c.y - r * 1.5f).toDp()).size((r * 3f).toDp())) {
-        if (k > .01f) { drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .75f * k), Color.Transparent), center, r * 1.5f), r * 1.5f); drawCircle(Color(0xFFFFD45E).copy(alpha = k), r * 1.14f, style = Stroke(r * .12f)) }
+        if (k > .01f) { drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .75f * k), Color.Transparent), center, r * 1.5f), r * 1.5f); drawCircle(Color(0xFFFFD45E).copy(alpha = k), r * 1.14f, style = Stroke(r * .12f)) }
         matchPlayer(p, center, r * (.94f + .06f * k), m)
     }
 }

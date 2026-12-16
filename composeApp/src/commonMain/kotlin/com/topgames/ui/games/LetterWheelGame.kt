@@ -256,7 +256,7 @@ private fun DrawScope.drawWheelScene(sc: WheelScene, at: Offset, sz: Size) {
         drawRoundRect(Brush.verticalGradient(listOf(night(sc.skyTop), night(sc.skyLow))), Offset.Zero, sz, r)
         val w = sz.width; val h = sz.height
         if (dark) { val rnd = Random(5); repeat(30) { drawCircle(Color.White.copy(alpha = .5f + rnd.nextFloat() * .4f), w * .004f, Offset(rnd.nextFloat() * w, rnd.nextFloat() * h * .5f)) } }
-        drawCircle(Brush.radialGradient(listOf((if (dark) Color(0xFFF4EBC8) else sc.sun).copy(alpha = .9f), Color.Transparent), Offset(w * .72f, h * .3f), w * .2f), w * .2f, Offset(w * .72f, h * .3f))
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf((if (dark) Color(0xFFF4EBC8) else sc.sun).copy(alpha = .9f), Color.Transparent), Offset(w * .72f, h * .3f), w * .2f), w * .2f, Offset(w * .72f, h * .3f))
         drawCircle(if (dark) Color(0xFFF4EBC8) else sc.sun, w * .065f, Offset(w * .72f, h * .3f))
         fun hills(base: Float, amp: Float, col: Color, ph: Float) { val p = Path(); p.moveTo(0f, h); p.lineTo(0f, h * base); var x = 0f; while (x <= w) { p.lineTo(x, h * base - amp * h * (.5f + .5f * sin(x / w * 6.3f * 1.3f + ph)) ); x += w / 40 }; p.lineTo(w, h); p.close(); drawPath(p, col) }
         hills(.58f, .12f, night(sc.far), 1f); hills(.70f, .09f, night(sc.mid), 2.6f)
@@ -281,7 +281,7 @@ private fun DrawScope.drawWheel(ink: PuzzleInk, letters: String, path: List<Int>
     val n = letters.length; val c = Offset(size.width / 2, size.height * .6f); val rad = minOf(size.width, size.height * .86f) * .34f
     val dark = Look.dark
     drawCircle(Color.Black.copy(alpha = .18f), rad * 1.38f, c + Offset(0f, rad * .06f))
-    drawCircle(Brush.radialGradient(listOf(if (dark) Color(0xFF7A5A40) else Color(0xFFE9C79A), if (dark) Color(0xFF4E3626) else Color(0xFFB98552)), c, rad * 1.4f), rad * 1.36f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(if (dark) Color(0xFF7A5A40) else Color(0xFFE9C79A), if (dark) Color(0xFF4E3626) else Color(0xFFB98552)), c, rad * 1.4f), rad * 1.36f, c)
     drawCircle(Color.White.copy(alpha = .25f), rad * 1.30f, c, style = Stroke(rad * .025f))
     // The trail.
     if (path.isNotEmpty()) {

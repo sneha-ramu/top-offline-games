@@ -137,7 +137,7 @@ private fun DrawScope.drawVolleyField(r: VolleyRun, v: VolleyView, clock: GameCl
     val top = if (dark) Color(0xFF1C1F3E) else Color(0xFFF3F1FF); val foot = if (dark) Color(0xFF2B2152) else Color(0xFFDCE2FA)
     drawRect(Brush.verticalGradient(listOf(top, foot)))
     for (row in 0 until VolleyRules.ROWS) for (c in 0 until VolleyRules.COLS) { val p = at(c + .5f, row + .5f); drawCircle(if (dark) Color.White else Color(0xFF5A5A9A), u * .035f, p, alpha = if (dark) .12f else .16f) }
-    for (i in 0 until 3) drawCircle(Brush.radialGradient(listOf((if (dark) Color(0xFF6A4AE8) else Color(0xFFB8A8FF)).copy(alpha = .2f), Color.Transparent), at(VolleyRules.COLS * scatter(i, 3), VolleyRules.H * scatter(i, 4)), u * 4f), u * 4f, at(VolleyRules.COLS * scatter(i, 3), VolleyRules.H * scatter(i, 4)))
+    for (i in 0 until 3) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf((if (dark) Color(0xFF6A4AE8) else Color(0xFFB8A8FF)).copy(alpha = .2f), Color.Transparent), at(VolleyRules.COLS * scatter(i, 3), VolleyRules.H * scatter(i, 4)), u * 4f), u * 4f, at(VolleyRules.COLS * scatter(i, 3), VolleyRules.H * scatter(i, 4)))
     // Danger line just above the floor.
     val danger = (0 until VolleyRules.COLS).any { r.at(it, VolleyRules.ROWS - 2) > 0 }
     val fl = oy + VolleyRules.ROWS * u
@@ -148,7 +148,7 @@ private fun DrawScope.drawVolleyField(r: VolleyRun, v: VolleyView, clock: GameCl
     val slide = -v.step * v.step * u
     for (row in 0 until VolleyRules.ROWS) for (c in 0 until VolleyRules.COLS) { val value = r.at(c, row); if (value == 0) continue; val i = row * VolleyRules.COLS + c
         val p = at(c.toFloat(), row.toFloat()) + Offset(sh, slide)
-        if (value < 0) { val m = p + Offset(u / 2, u / 2); val pulse = .5f + .5f * sin(t * 4f + c); drawCircle(Brush.radialGradient(listOf(Color(0xFF8CF5C8).copy(alpha = .35f), Color.Transparent), m, u * .55f), u * .55f, m); drawCircle(Color(0xFF3DDC97), u * (.27f + .03f * pulse), m, style = Stroke(u * .07f)); drawCircle(Color.White, u * .09f, m); drawCircle(Color(0xFF3DDC97), u * .05f, m) ; continue }
+        if (value < 0) { val m = p + Offset(u / 2, u / 2); val pulse = .5f + .5f * sin(t * 4f + c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF8CF5C8).copy(alpha = .35f), Color.Transparent), m, u * .55f), u * .55f, m); drawCircle(Color(0xFF3DDC97), u * (.27f + .03f * pulse), m, style = Stroke(u * .07f)); drawCircle(Color.White, u * .09f, m); drawCircle(Color(0xFF3DDC97), u * .05f, m) ; continue }
         val g = VolleyRules.GAP * u / 2; val base = volleyBlock(value, r.turn, dark); val f = v.flash[i]; val col = lerp(base, Color.White, f * .5f); val pop = 1f + f * .05f
         val s = (u - 2 * g) * pop; val q = p + Offset(u / 2 - s / 2, u / 2 - s / 2); val cr = CornerRadius(u * .16f)
         drawRoundRect(Color.Black, q + Offset(0f, u * .06f), Size(s, s), cr, alpha = if (dark) .35f else .12f)
@@ -162,13 +162,13 @@ private fun DrawScope.drawVolleyField(r: VolleyRun, v: VolleyView, clock: GameCl
     for (b in r.balls) { val x = b.px + (b.x - b.px) * k; val y = b.py + (b.y - b.py) * k; val c = at(x, y); if (!b.home) { val back = Offset(b.vx, b.vy) * (-.018f * u); drawLine(Color.White, c, c + back, u * VolleyRules.R * 1.4f, StrokeCap.Round, alpha = .22f) }
         drawVolleyBall(c, u * VolleyRules.R, dark) }
     // The launcher waits on the floor with its number of balls.
-    if (!r.flying && !r.done && !r.over) { val c = at(r.launchX, VolleyRules.H - VolleyRules.R); drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), c, u * .6f), u * .6f, c); drawVolleyBall(c, u * VolleyRules.R * 1.15f, dark)
+    if (!r.flying && !r.done && !r.over) { val c = at(r.launchX, VolleyRules.H - VolleyRules.R); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), c, u * .6f), u * .6f, c); drawVolleyBall(c, u * VolleyRules.R * 1.15f, dark)
         boardWords(ink, "${r.count}", c + Offset(0f, -u * .45f), (u / density) * .26f, if (dark) Color.White else Color(0xFF4A3A5A)) }
     v.dust.each { m -> val c = at(m.x, m.y); if (m.kind == 1) rotate(m.turn, c) { drawRect(m.color, c - Offset(m.r * u, m.r * u), Size(m.r * 2 * u, m.r * 2 * u), alpha = 1f - m.k) } else drawCircle(m.color, m.r * u, c, alpha = 1f - m.k) }
 }
 
 private fun DrawScope.drawVolleyBall(c: Offset, r: Float, dark: Boolean) {
-    drawCircle(Brush.radialGradient(listOf(Color.White, if (dark) Color(0xFFDDE6FF) else Color(0xFFE8ECF4), if (dark) Color(0xFF9AA6D8) else Color(0xFFB0B8CC)), c - Offset(r * .35f, r * .4f), r * 1.4f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, if (dark) Color(0xFFDDE6FF) else Color(0xFFE8ECF4), if (dark) Color(0xFF9AA6D8) else Color(0xFFB0B8CC)), c - Offset(r * .35f, r * .4f), r * 1.4f), r, c)
     drawCircle(Color.Black, r, c, style = Stroke(r * .14f), alpha = if (dark) 0f else .12f)
 }
 

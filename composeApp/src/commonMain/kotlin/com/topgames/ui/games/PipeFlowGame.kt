@@ -277,7 +277,7 @@ private fun DrawScope.pipeFlowPipe(c: Offset, u: Float, m: Int, water: Float, fr
             drawLine(PipeFlowTone.water[0].copy(alpha = .8f * alpha), a, b, ww * .2f, StrokeCap.Round)
         }
     }
-    drawCircle(Brush.radialGradient(listOf(PipeFlowTone.brass[0], PipeFlowTone.brass[1], PipeFlowTone.brass[2]), c - Offset(w * .2f, w * .2f), w * .8f), w * .62f, c, alpha = alpha)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(PipeFlowTone.brass[0], PipeFlowTone.brass[1], PipeFlowTone.brass[2]), c - Offset(w * .2f, w * .2f), w * .8f), w * .62f, c, alpha = alpha)
     drawCircle(if (water > .45f) PipeFlowTone.water[1] else PipeFlowTone.copper[2], w * .3f, c, alpha = alpha)
 }
 
@@ -299,7 +299,7 @@ private fun DrawScope.pipeFlowFlower(c: Offset, u: Float, k: Float, alpha: Float
 /** The brass tap the water comes from, with its wheel. */
 private fun DrawScope.pipeFlowTap(c: Offset, u: Float) {
     drawCircle(Color.Black.copy(alpha = .25f), u * .27f, c + Offset(u * .03f, u * .05f))
-    drawCircle(Brush.radialGradient(listOf(PipeFlowTone.brass[0], PipeFlowTone.brass[1], PipeFlowTone.brass[2]), c - Offset(u * .08f, u * .08f), u * .3f), u * .26f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(PipeFlowTone.brass[0], PipeFlowTone.brass[1], PipeFlowTone.brass[2]), c - Offset(u * .08f, u * .08f), u * .3f), u * .26f, c)
     for (k in 0 until 4) { val a = k * PI.toFloat() / 2 + PI.toFloat() / 4; drawLine(PipeFlowTone.brass[2], c, c + Offset(kotlin.math.cos(a), kotlin.math.sin(a)) * (u * .2f), u * .05f, StrokeCap.Round) }
     drawCircle(PipeFlowTone.water[1], u * .1f, c); drawCircle(Color.White.copy(alpha = .7f), u * .035f, c - Offset(u * .03f, u * .03f))
 }

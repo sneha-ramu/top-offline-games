@@ -207,16 +207,16 @@ private object SunMoonSky {
 
 /** A gold sun with soft rays. [turn] spins the rays. */
 internal fun DrawScope.sunMoonDrawSun(c: Offset, r: Float, alpha: Float, turn: Float) {
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE082).copy(alpha = .55f * alpha), Color.Transparent), c, r * 1.5f), r * 1.5f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE082).copy(alpha = .55f * alpha), Color.Transparent), c, r * 1.5f), r * 1.5f, c)
     rotate(turn * 360f + 22.5f, c) { for (k in 0 until 8) { val a = k * PI.toFloat() / 4; val d = Offset(cos(a), sin(a)); drawLine(Color(0xFFF6A821).copy(alpha = alpha), c + d * r * .72f, c + d * r * 1.02f, r * .16f, StrokeCap.Round) } }
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3B0), Color(0xFFFFCB3D), Color(0xFFF29A12)), c - Offset(r * .18f, r * .2f), r * .8f), r * .6f, c, alpha = alpha)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF3B0), Color(0xFFFFCB3D), Color(0xFFF29A12)), c - Offset(r * .18f, r * .2f), r * .8f), r * .6f, c, alpha = alpha)
     drawCircle(Color.White.copy(alpha = .55f * alpha), r * .14f, c - Offset(r * .22f, r * .24f))
 }
 /** A silver crescent moon. */
 internal fun DrawScope.sunMoonDrawMoon(c: Offset, r: Float, alpha: Float) {
     val rr = r * .72f
     val crescent = Path().apply { op(Path().apply { addOval(Rect(c, rr)) }, Path().apply { addOval(Rect(c + Offset(rr * .52f, -rr * .36f), rr * .86f)) }, PathOperation.Difference) }
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFB9CCFF).copy(alpha = .45f * alpha), Color.Transparent), c, r * 1.4f), r * 1.4f, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFB9CCFF).copy(alpha = .45f * alpha), Color.Transparent), c, r * 1.4f), r * 1.4f, c)
     drawPath(crescent, Brush.linearGradient(listOf(Color(0xFFF4F7FF), Color(0xFFB5C3E8), Color(0xFF7E8FC4)), c - Offset(rr, rr), c + Offset(rr * .4f, rr)), alpha = alpha)
     drawCircle(Color(0xFF8C9BCB).copy(alpha = .5f * alpha), rr * .12f, c + Offset(-rr * .42f, rr * .18f)); drawCircle(Color(0xFF8C9BCB).copy(alpha = .4f * alpha), rr * .08f, c + Offset(-rr * .18f, rr * .52f))
 }

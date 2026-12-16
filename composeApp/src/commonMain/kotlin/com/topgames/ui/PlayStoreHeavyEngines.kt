@@ -570,7 +570,7 @@ fun ShadowBladeSurvivalEngine(game: VaultGame, store: TopGamesStore) {
             border = BorderStroke(2.2.dp, VaultPalette.Gold.copy(alpha = 0.8f))
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawRect(Brush.radialGradient(listOf(Color(0xFF2B102E), Color(0xFF0B0612))))
+                drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF2B102E), Color(0xFF0B0612))))
                 bolts.forEach { b ->
                     drawCircle(Color(0xFF38BDF8), 6f, Offset(b.x * size.width, b.y * size.height))
                 }

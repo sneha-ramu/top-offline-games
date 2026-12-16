@@ -47,7 +47,7 @@ import kotlin.random.Random
 //   4. Royal Video Poker          (5-Card Draw Jacks or Better + Hold Badges + Paytable)
 // =====================================================================================
 
-private val CASINO_VELVET = Brush.radialGradient(
+private val CASINO_VELVET = com.topgames.ui.SafeBrush.radialGradient(
     listOf(Color(0xFF4A1024), Color(0xFF280713), Color(0xFF140309))
 )
 
@@ -492,7 +492,7 @@ fun RoyalVideoPokerEngine(game: VaultGame, store: TopGamesStore) {
             border = BorderStroke(2.2.dp, VaultPalette.Gold)
         ) {
             Column(
-                Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF145C3E), Color(0xFF062417)))).padding(12.dp),
+                Modifier.fillMaxSize().background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF145C3E), Color(0xFF062417)))).padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

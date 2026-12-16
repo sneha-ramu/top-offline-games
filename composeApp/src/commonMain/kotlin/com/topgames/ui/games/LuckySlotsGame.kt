@@ -244,7 +244,7 @@ private fun DrawScope.luckyCabinet(p: LuckyPlan, dark: Boolean, t: Float, chase:
     // The marquee: dark glass, the name in gold, lamps all round.
     val m = p.marquee
     chanceGlass(m, 16 * p.dp, if (dark) Color(0xFF12082E) else Color(0xFF1E0C48), Color(0xFF4A2A8E), p.dp)
-    drawRoundRect(Brush.radialGradient(listOf(Color(0xFFFF4FA0).copy(alpha = .35f), Color.Transparent), m.center, m.width * .5f), m.topLeft, m.size, CornerRadius(16 * p.dp))
+    drawRoundRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF4FA0).copy(alpha = .35f), Color.Transparent), m.center, m.width * .5f), m.topLeft, m.size, CornerRadius(16 * p.dp))
     val cap = minOf(m.height * .52f, m.width * .13f)
     chanceSign("Lucky 777", m.center + Offset(0f, cap * .05f), cap, ink, Brush.verticalGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFD45E), Color(0xFFE58A0F)), m.center.y - cap * .5f, m.center.y + cap * .5f), Color(0xFFFF9A3D).copy(alpha = .8f))
     val lamp = (m.height * .07f).coerceIn(2.6f * p.dp, 4.6f * p.dp)
@@ -292,9 +292,9 @@ private fun DrawScope.luckyLever(p: LuckyPlan, a: Float) {
     val (k, r) = p.knobAt(a); val base = p.pivot
     drawLine(Color.Black.copy(alpha = .25f), base + Offset(3 * p.dp, 3 * p.dp), k + Offset(3 * p.dp, 3 * p.dp), 7 * p.dp, StrokeCap.Round)
     drawLine(Brush.horizontalGradient(listOf(Color(0xFF6E7782), Color.White, Color(0xFFB8C0C9), Color(0xFF5A626C)), base.x - 4 * p.dp, base.x + 4 * p.dp), base, k, 7 * p.dp, StrokeCap.Round)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFEEF2F6), Color(0xFF59616C)), base - Offset(3 * p.dp, 3 * p.dp), 12 * p.dp), 10 * p.dp, base)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFEEF2F6), Color(0xFF59616C)), base - Offset(3 * p.dp, 3 * p.dp), 12 * p.dp), 10 * p.dp, base)
     drawCircle(Color.Black.copy(alpha = .3f), r * 1.05f, k + Offset(r * .12f, r * .2f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A8A), LuckyRed, Color(0xFF7A0A18)), k - Offset(r * .35f, r * .4f), r * 1.5f), r, k)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8A8A), LuckyRed, Color(0xFF7A0A18)), k - Offset(r * .35f, r * .4f), r * 1.5f), r, k)
     drawCircle(Color.White.copy(alpha = .7f), r * .26f, k - Offset(r * .35f, r * .35f))
 }
 
@@ -329,7 +329,7 @@ internal fun DrawScope.luckyCherries(c: Offset, s: Float) {
     for ((x, y) in listOf(-.2f to .16f, .2f to .2f)) {
         val b = c + Offset(x * s, y * s); val r = s * .19f
         drawCircle(Color.Black.copy(alpha = .18f), r, b + Offset(r * .1f, r * .16f))
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFF7A86), Color(0xFFE21C38), Color(0xFF7A0618)), b - Offset(r * .35f, r * .4f), r * 1.5f), r, b)
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF7A86), Color(0xFFE21C38), Color(0xFF7A0618)), b - Offset(r * .35f, r * .4f), r * 1.5f), r, b)
         drawOval(Color.White.copy(alpha = .75f), b - Offset(r * .55f, r * .55f), Size(r * .38f, r * .26f))
     }
 }
@@ -342,7 +342,7 @@ private fun DrawScope.luckyBell(c: Offset, s: Float) {
         cubicTo(c.x - w * .82f, c.y - s * .05f, c.x - w * .75f, top, c.x, top); close()
     }
     drawPath(bell, Color.Black.copy(alpha = .18f).let { it }, style = Stroke(s * .02f))
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A0), Color(0xFFC07C10)), c + Offset(0f, foot - c.y + s * .07f), s * .1f), s * .075f, Offset(c.x, foot + s * .075f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFE9A0), Color(0xFFC07C10)), c + Offset(0f, foot - c.y + s * .07f), s * .1f), s * .075f, Offset(c.x, foot + s * .075f))
     drawPath(bell, Brush.linearGradient(listOf(Color(0xFFFFF1B0), Color(0xFFF7C437), Color(0xFFD68E12), Color(0xFF8A5206)), Offset(c.x - w, top), Offset(c.x + w, foot)))
     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFE07A), Color(0xFFB0700A)), foot - s * .02f, foot + s * .05f), Offset(c.x - w * 1.12f, foot - s * .02f), Size(w * 2.24f, s * .06f), CornerRadius(s * .03f))
     drawCircle(Color(0xFFB0700A), s * .045f, Offset(c.x, top - s * .02f), style = Stroke(s * .025f))
@@ -418,7 +418,7 @@ private fun DrawScope.luckyMini(box: Rect, syms: List<Int>, spin: Float, lit: Bo
     val lamps = chanceLampPlaces(sign.inflate(u * .02f), u * .04f, 18); lamps.forEachIndexed { k, c -> chanceLamp(c, u * .009f, if (lit) (if (k % 2 == 0) 1f else .3f) else .5f) }
     // The lever on the right.
     val piv = Offset(box.right + u * .05f, win.center.y + u * .05f); val th = lever * 2f; val k = Offset(piv.x, piv.y - u * .3f * cos(th)); val kr = u * .04f * (1f + .28f * sin(th))
-    drawLine(Color(0xFFC9D0D8), piv, k, u * .016f, StrokeCap.Round); drawCircle(Brush.radialGradient(listOf(Color(0xFFFF8A8A), LuckyRed, Color(0xFF7A0A18)), k - Offset(kr * .3f, kr * .3f), kr * 1.5f), kr, k)
+    drawLine(Color(0xFFC9D0D8), piv, k, u * .016f, StrokeCap.Round); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF8A8A), LuckyRed, Color(0xFF7A0A18)), k - Offset(kr * .3f, kr * .3f), kr * 1.5f), kr, k)
 }
 
 /** A symbol seen through a spinning blur: drawn see-through. */

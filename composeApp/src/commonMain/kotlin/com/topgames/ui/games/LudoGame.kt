@@ -165,7 +165,7 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 }
                 with(set) {
                     for (z in stands.sortedBy { it.at.y }) {
-                        if (z.glow) { val q = pulse(); val f = z.at + Offset(0f, c * .20f * z.k); drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C0), Color(0xFFFFD23F).copy(alpha = .8f), Color.Transparent), f, c * (.74f + .12f * q)), c * (.74f + .12f * q), f) }
+                        if (z.glow) { val q = pulse(); val f = z.at + Offset(0f, c * .20f * z.k); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF3C0), Color(0xFFFFD23F).copy(alpha = .8f), Color.Transparent), f, c * (.74f + .12f * q)), c * (.74f + .12f * q), f) }
                         pawn(z.seat, z.at, z.k, if (z.glow) .16f * pulse() else 0f)
                     }
                     if (sh != null) {
@@ -202,7 +202,7 @@ private fun DrawScope.drawLudoBoard(sp: LudoSpace) {
         drawRoundRect(Color.White.copy(alpha = .38f), o + Offset(c * .09f, c * .09f), Size(z.width - c * .18f, z.height - c * .18f), CornerRadius(c * .82f), style = Stroke(c * .05f))
         // A quiet pattern of the seat's sign in the yard's corners, and a cream dish for the pawns.
         for ((dx, dy) in listOf(.72f to .72f, 5.28f to .72f, .72f to 5.28f, 5.28f to 5.28f)) drawRaceSign(s, sp.at(x + dx, y + dy), c * .26f, Color.White, .80f)
-        val m = sp.at(x + 3f, y + 3f); val r = c * 2.18f; drawCircle(Color.Black.copy(alpha = .20f), r, m + Offset(0f, c * .05f)); drawCircle(Brush.linearGradient(listOf(Color(0xFFF1DDB8), Color(0xFFFFF8E8)), m - Offset(r, r), m + Offset(r, r)), r, m); drawCircle(Brush.radialGradient(0f to Color.Transparent, .86f to Color.Transparent, 1f to Color(0xFF6B3F22).copy(alpha = .30f), center = m, radius = r), r, m)
+        val m = sp.at(x + 3f, y + 3f); val r = c * 2.18f; drawCircle(Color.Black.copy(alpha = .20f), r, m + Offset(0f, c * .05f)); drawCircle(Brush.linearGradient(listOf(Color(0xFFF1DDB8), Color(0xFFFFF8E8)), m - Offset(r, r), m + Offset(r, r)), r, m); drawCircle(com.topgames.ui.SafeBrush.radialGradient(0f to Color.Transparent, .86f to Color.Transparent, 1f to Color(0xFF6B3F22).copy(alpha = .30f), center = m, radius = r), r, m)
         for (p in 0..3) { val b = sp.bed(s, p); drawCircle(lerp(col, Color(0xFF2A1040), .30f), c * .62f, b + Offset(0f, -c * .03f)); drawCircle(Brush.linearGradient(listOf(lerp(col, Color(0xFF2A1040), .18f), lerp(col, Color.White, .22f)), b - Offset(c * .5f, c * .5f), b + Offset(c * .5f, c * .5f)), c * .57f, b) }
     }
     val cream = Color(0xFFFFF4DC)
@@ -254,7 +254,7 @@ internal val LudoGuide = listOf(
     },
     GuidePage("First home wins", "Go once round and up your own lane. The last throw must fit. Two pawns home win the quick game, four the classic one.", 3.8f) { t, _ ->
         ludoView(Offset(7.5f, 9.2f), 8.6f) { sp, set, o -> val n = 4; val k = (0 until n).sumOf { ease(t, .5f + it * .26f, .74f + it * .26f).toDouble() }.toFloat(); val path = (52..56).map { sp.place(0, 1, it) }; val (p, h) = hopAt(path, k); val done = ease(t, 1.6f, 2.0f)
-            if (done > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF3C0), Color.Transparent), o + path.last(), sp.cell * 2f), sp.cell * 2f * done, o + path.last(), alpha = 1f - ease(t, 2f, 3f) * .6f)
+            if (done > 0f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF3C0), Color.Transparent), o + path.last(), sp.cell * 2f), sp.cell * 2f * done, o + path.last(), alpha = 1f - ease(t, 2f, 3f) * .6f)
             with(set) { pawn(0, o + sp.home(0, 2), .78f); pawn(0, o + p, 1.06f - .28f * ease(t, 1.3f, 1.6f), h * .62f); pawn(3, o + sp.mid(Ludo.cell(3, 40))) } }
     }
 )

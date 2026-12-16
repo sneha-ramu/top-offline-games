@@ -218,7 +218,7 @@ fun ColorMatch4PCardsEngine(game: VaultGame, store: TopGamesStore) {
                     .fillMaxSize()
                     .padding(7.dp)
                     .clip(RoundedCornerShape(19.dp))
-                    .background(Brush.radialGradient(listOf(Color(0xFF63172F), Color(0xFF360B18), Color(0xFF1A050B))))
+                    .background(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFF63172F), Color(0xFF360B18), Color(0xFF1A050B))))
                     .border(2.2.dp, cardColors[activeColor].copy(alpha = 0.88f), RoundedCornerShape(19.dp))
             ) {
                 Column(
@@ -641,7 +641,7 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
                         val nr = fruitRadii[nextTier] * gw
                         val nc = fruitColors[nextTier]
                         drawCircle(
-                            brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.65f), nc), center = Offset(ax - nr * 0.3f, gh * 0.11f - nr * 0.3f), radius = nr * 1.4f),
+                            brush = com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = 0.65f), nc), center = Offset(ax - nr * 0.3f, gh * 0.11f - nr * 0.3f), radius = nr * 1.4f),
                             radius = nr, center = Offset(ax, gh * 0.11f)
                         )
                     }
@@ -652,7 +652,7 @@ fun GravityFruitMergeEngine(game: VaultGame, store: TopGamesStore) {
                         val col = fruitColors[f.tier]
                         drawCircle(Color.Black.copy(alpha = 0.34f), radius = r, center = Offset(cx + 2f, cy + 4f))
                         drawCircle(
-                            brush = Brush.radialGradient(
+                            brush = com.topgames.ui.SafeBrush.radialGradient(
                                 listOf(Color.White.copy(alpha = 0.65f), col, col.copy(alpha = 0.72f)),
                                 center = Offset(cx - r * 0.32f, cy - r * 0.32f),
                                 radius = r * 1.38f
@@ -782,7 +782,7 @@ fun CubeJumpDashEngine(game: VaultGame, store: TopGamesStore) {
                 // Synthwave twilight sky gradient + glowing retro sun
                 drawRect(Brush.verticalGradient(listOf(Color(0xFF0E0929), Color(0xFF1B1245), Color(0xFF0A0D1E))), size = Size(w, groundY))
                 drawCircle(
-                    Brush.radialGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.45f), Color.Transparent), Offset(w * 0.72f, groundY * 0.45f), w * 0.34f),
+                    com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFEC4899).copy(alpha = 0.45f), Color.Transparent), Offset(w * 0.72f, groundY * 0.45f), w * 0.34f),
                     radius = w * 0.34f, center = Offset(w * 0.72f, groundY * 0.45f)
                 )
                 // Parallax cyber skyline silhouette with lit neon windows
