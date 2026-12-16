@@ -223,6 +223,8 @@ object GameFeelDnaRegistry {
                 ambientBed = AmbientBedId.CAFE_MURMUR,
                 musicStemId = game.musicProfile.name.lowercase()
             )
+            // Table Tennis and Badminton have no flagship look of their own here; they fall through to their family below.
+            GameId.TABLE_TENNIS_RALLY, GameId.BADMINTON_SMASH -> Unit
             null -> Unit
         }
 

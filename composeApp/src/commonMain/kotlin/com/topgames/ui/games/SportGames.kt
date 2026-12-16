@@ -13,5 +13,13 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "mini_golf_9" to Rebuilt(MiniGolfGuide, { _ -> drawMiniGolfCover() }) { g, s, st -> MiniGolfGame(g, s, st) },
     "alley_strike_bowling" to Rebuilt(BowlingGuide, { _ -> drawBowlingCover() }) { g, s, st -> BowlingGame(g, s, st) },
     "archery_wind_master" to Rebuilt(ArcheryGuide, { _ -> drawArcheryCover() }) { g, s, st -> ArcheryGame(g, s, st) },
-    "american_football_fg" to Rebuilt(FieldGoalGuide, { _ -> drawFieldGoalCover() }) { g, s, st -> FieldGoalGame(g, s, st) }
+    "american_football_fg" to Rebuilt(FieldGoalGuide, { _ -> drawFieldGoalCover() }) { g, s, st -> FieldGoalGame(g, s, st) },
+    "baseball_homerun_derby" to Rebuilt(DerbyGuide, { _ -> drawDerbyCover() }) { g, s, st -> DerbyGame(g, s, st) },
+    "tank_battle_2p" to Rebuilt(TankGuide, { _ -> drawTankCover() }) { g, s, st -> TankGame(g, s, st) },
+    "tank_ricochet_2p" to Rebuilt(TankGuide, { _ -> drawTankCover() }) { g, s, st -> TankGame(g, s, st) },
+    "sumo_ring_2p" to Rebuilt(SumoGuide, { _ -> drawSumoCover() }) { g, s, st -> SumoGame(g, s, st) },
+    "sumo_ring_clash_2p" to Rebuilt(SumoGuide, { _ -> drawSumoCover() }) { g, s, st -> SumoGame(g, s, st) },
+    "party_tug_of_war" to Rebuilt(TugGuide, { _ -> drawTugCover() }) { g, s, st -> TugGame(g, s, st) },
+    "table_tennis_rally" to Rebuilt(PongGuide, { _ -> drawPongCover() }) { g, s, st -> PongGame(g, s, st) },
+    "badminton_smash" to Rebuilt(BadmintonGuide, { _ -> drawBadmintonCover() }) { g, s, st -> BadmintonGame(g, s, st) }
 )

@@ -179,7 +179,7 @@ object EngineActionSimulator {
             "SWIPE_MERGE_OR_FIT"
         }
         GameId.AIR_HOCKEY_2P, GameId.BRICK_BREAKER, GameId.CLASSIC_SNAKE,
-        GameId.TANK_BATTLE_2P, GameId.SUMO_RING_2P, GameId.FLAPPY_GLIDE -> {
+        GameId.TANK_BATTLE_2P, GameId.SUMO_RING_2P, GameId.FLAPPY_GLIDE, GameId.TABLE_TENNIS_RALLY, GameId.BADMINTON_SMASH -> {
             store.impulseArenaPaddleOrShot(normalizedX = 0.25f + (stepIndex % 5) * 0.12f)
             "ARENA_PADDLE_OR_SHOT"
         }

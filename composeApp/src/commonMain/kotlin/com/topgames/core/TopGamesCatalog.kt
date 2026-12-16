@@ -482,13 +482,23 @@ enum class GameId(
         "pebble_ripple_zen", 70, "Pond Ripple & Breath",
         "Tap tranquil water for glowing ripples paired with 4-7-8 calm breathing",
         GameCategory.ANTISTRESS_ZEN, 0xFF0EA5E9, "BREATH", supportsDailySeed = false
+    ),
+    TABLE_TENNIS_RALLY(
+        "table_tennis_rally", 71, "Table Tennis",
+        "One-screen ping pong: swipe through the ball for pace and spin, rallies to 11 vs Computer or 2P",
+        GameCategory.PARTY_PHYSICS, 0xFF2B6FD0, "2P / BOT", supportsThinkingBot = true
+    ),
+    BADMINTON_SMASH(
+        "badminton_smash", 72, "Badminton",
+        "Clears, drops and jump smashes with a real feathered shuttle, rallies to 21 vs Computer or 2P",
+        GameCategory.PARTY_PHYSICS, 0xFF16A34A, "2P / BOT", supportsThinkingBot = true
     );
 
     val isTwoPlayer: Boolean
         get() = this in setOf(
             CHESS_BOT, CHECKERS_BOT, REVERSI_BOT, FOUR_IN_ROW_BOT, DOTS_AND_BOXES,
             ULTIMATE_TTT, LUDO_RACE, SNAKES_LADDERS, IMPOSTOR_PARTY,
-            AIR_HOCKEY_2P, PRO_DARTS, TANK_BATTLE_2P, SUMO_RING_2P
+            AIR_HOCKEY_2P, PRO_DARTS, TANK_BATTLE_2P, SUMO_RING_2P, TABLE_TENNIS_RALLY, BADMINTON_SMASH
         )
 
     val isQuick2Min: Boolean
@@ -809,6 +819,14 @@ enum class GameId(
         PEBBLE_RIPPLE_ZEN -> listOf(
             "Tap or drag across the tranquil pond to launch glowing concentric water ripples.",
             "Follow the optional 4-7-8 breathing orb (Inhale 4s • Hold 7s • Exhale 8s) to unwind."
+        )
+        TABLE_TENNIS_RALLY -> listOf(
+            "Your paddle follows your finger. Swipe forward through the ball to hit harder.",
+            "Swipe up to serve. Play the Computer or a friend at the other end, first to 11."
+        )
+        BADMINTON_SMASH -> listOf(
+            "Your player runs to the shuttle by itself. Swipe up to clear, sideways to drop, down to smash.",
+            "Play the Computer or a friend on the same screen, to 21 or a short game to 11."
         )
     }
 

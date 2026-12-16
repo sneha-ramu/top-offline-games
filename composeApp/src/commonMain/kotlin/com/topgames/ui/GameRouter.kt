@@ -197,5 +197,7 @@ fun RenderGameById(game: GameId, state: TopGamesUiState, store: TopGamesStore) {
         GameId.WOODEN_DOMINOES_ZEN -> WoodenDominoesZenGame(state, store)
         GameId.GLOW_MANDALA_ZEN -> GlowMandalaZenGame(state, store)
         GameId.PEBBLE_RIPPLE_ZEN -> PebbleRippleZenGame(state, store)
+        // Rebuilt games only: RenderVaultGame shows them before it gets here.
+        GameId.TABLE_TENNIS_RALLY, GameId.BADMINTON_SMASH -> {}
     }
 }
