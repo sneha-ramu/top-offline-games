@@ -41,14 +41,14 @@ import kotlin.math.sin
 private val Tones = listOf(Color(0xFFE8506A), Color(0xFFEE8A1D), Color(0xFF35A35B), Color(0xFF149FB0), Color(0xFF4A72E0), Color(0xFF9A52D6))
 private val Cushions = listOf(Color(0xFFFFCDD8), Color(0xFFFFE0B0), Color(0xFFCDEBC9), Color(0xFFBFE6EE), Color(0xFFCBD8FA), Color(0xFFE5CFF7))
 private val Animals = listOf("cat", "frog", "chick", "pig", "panda", "rabbit")
-private enum class Mood { CALM, HAPPY, OOPS }
+private enum class MiniMood { CALM, HAPPY, OOPS }
 
 internal object MiniLook : SudokuLook(Sudoku.Six, 31, Sudoku.Grades.take(4), hasPictures = true) {
     override val sparks = Tones
     override val above = .115f
     override fun name(v: Int, pictures: Boolean) = if (pictures) "the ${Animals[v - 1]}" else "$v"
     override fun DrawScope.keyFace(ink: PuzzleInk, v: Int, at: Offset, px: Float, alpha: Float, pictures: Boolean) {
-        if (pictures) animal(v, at, px * .52f, Mood.CALM, alpha) else with(ink) { word("$v", at, px, tone(v), FontWeight.Black, alpha) }
+        if (pictures) animal(v, at, px * .52f, MiniMood.CALM, alpha) else with(ink) { word("$v", at, px, tone(v), FontWeight.Black, alpha) }
     }
 
     @Composable
@@ -106,12 +106,12 @@ private fun DrawScope.drawTiles(v: SudokuView, ink: PuzzleInk, ring: Offset, on:
             if (same && i != v.picked) drawRoundRect(if (Look.dark) Color.White else Color(0xFF6A3B7A), o + Offset(u * .055f, u * .055f), Size(u * .89f, u * .89f), CornerRadius(u * .27f), style = Stroke(u * .05f), alpha = .8f)
             if (value != 0) {
                 val grow = v.pop(i) * (1f + lift * .12f)
-                if (v.pictures) animal(value, c, u * .345f * grow, if (bad) Mood.OOPS else if (lift > 0f || i in v.happy) Mood.HAPPY else Mood.CALM, k) else { if (fixed) word("$value", c + Offset(0f, u * .025f), u * .56f * grow, Color.Black.copy(alpha = .22f), FontWeight.Black, k); word("$value", c, u * .56f * grow, if (fixed) Color.White else if (bad) Paper.wrong else tone(value), FontWeight.Black, k) }
+                if (v.pictures) animal(value, c, u * .345f * grow, if (bad) MiniMood.OOPS else if (lift > 0f || i in v.happy) MiniMood.HAPPY else MiniMood.CALM, k) else { if (fixed) word("$value", c + Offset(0f, u * .025f), u * .56f * grow, Color.Black.copy(alpha = .22f), FontWeight.Black, k); word("$value", c, u * .56f * grow, if (fixed) Color.White else if (bad) Paper.wrong else tone(value), FontWeight.Black, k) }
                 if (bad) { val q = u * .10f; val x = o + Offset(u * .80f, u * .20f); drawCircle(Paper.wrong, u * .13f, x); drawLine(Color.White, x - Offset(q / 2, q / 2), x + Offset(q / 2, q / 2), u * .035f, StrokeCap.Round); drawLine(Color.White, x + Offset(q / 2, -q / 2), x + Offset(-q / 2, q / 2), u * .035f, StrokeCap.Round) }
             } else if (notes != 0) for (d in 1..6) if (notes and (1 shl (d - 1)) != 0) {
                 val p = o + Offset(((d - 1) % 3 - 1) * u * .24f + u / 2, ((d - 1) / 3 - .5f) * u * .30f + u * .48f); val gone = h?.strike?.get(i)?.let { it and (1 shl (d - 1)) != 0 } == true
-                if (gone) drawCircle(Paper.wrongFill, u * .13f, p); if (v.pictures) animal(d, p, u * .105f, Mood.CALM, k) else word("$d", p, u * .235f, tone(d), FontWeight.Black, k)
-            } else if (h != null && h.put != 0 && i in h.at) { if (v.pictures) animal(h.put, c, u * .34f, Mood.CALM, v.glow() * .6f) else word("${h.put}", c, u * .56f, tone(h.put), FontWeight.Black, v.glow() * .6f) }
+                if (gone) drawCircle(Paper.wrongFill, u * .13f, p); if (v.pictures) animal(d, p, u * .105f, MiniMood.CALM, k) else word("$d", p, u * .235f, tone(d), FontWeight.Black, k)
+            } else if (h != null && h.put != 0 && i in h.at) { if (v.pictures) animal(h.put, c, u * .34f, MiniMood.CALM, v.glow() * .6f) else word("${h.put}", c, u * .56f, tone(h.put), FontWeight.Black, v.glow() * .6f) }
         }
     }
     if (on > .01f && h == null) { val o = ring * u; drawRoundRect(Color(0xFFFFB22E), o + Offset(u * .045f, u * .045f), Size(u * .91f, u * .91f), CornerRadius(u * .28f), style = Stroke(u * .085f), alpha = on); drawRoundRect(Color.White, o + Offset(u * .045f, u * .045f), Size(u * .91f, u * .91f), CornerRadius(u * .28f), style = Stroke(u * .025f), alpha = on) }
@@ -120,17 +120,17 @@ private fun DrawScope.drawTiles(v: SudokuView, ink: PuzzleInk, ring: Offset, on:
 // ==================== THE ANIMALS ====================
 
 /** 1 cat, 2 frog, 3 chick, 4 pig, 5 panda, 6 rabbit: told apart by their outline as well as by colour. [r] is about half the head's width. */
-private fun DrawScope.animal(kind: Int, c: Offset, r: Float, mood: Mood, alpha: Float = 1f) {
+private fun DrawScope.animal(kind: Int, c: Offset, r: Float, mood: MiniMood, alpha: Float = 1f) {
     val dark = Color(0xFF3B2438)
     fun ball(x: Float, y: Float, s: Float, col: Color) = drawCircle(col, r * s, c + Offset(x * r, y * r), alpha = alpha)
     fun oval(x: Float, y: Float, w: Float, h: Float, col: Color, turn: Float = 0f) = rotate(turn, c + Offset(x * r, y * r)) { drawOval(col, c + Offset((x - w) * r, (y - h) * r), Size(2 * w * r, 2 * h * r), alpha = alpha) }
     fun head(w: Float, h: Float, y: Float, light: Color, low: Color) { oval(0f, y + .06f, w, h, lerp(low, Color.Black, .12f)); drawOval(Brush.radialGradient(listOf(light, low), c + Offset(-.3f * r, (y - .45f) * r), r * 1.9f), c + Offset(-w * r, (y - h) * r), Size(2 * w * r, 2 * h * r), alpha = alpha) }
     fun eyes(dx: Float, y: Float, s: Float = .13f, ink: Color = dark) = when (mood) {
-        Mood.CALM -> for (q in listOf(-1f, 1f)) { oval(q * dx, y, s * .86f, s, ink); ball(q * dx - s * .25f, y - s * .35f, s * .34f, Color.White) }
-        Mood.HAPPY -> for (q in listOf(-1f, 1f)) drawArc(ink, 200f, 140f, false, c + Offset((q * dx - s * 1.15f) * r, (y - s * .7f) * r), Size(s * 2.3f * r, s * 2f * r), style = Stroke(r * .085f, cap = StrokeCap.Round), alpha = alpha)
-        Mood.OOPS -> for (q in listOf(-1f, 1f)) { ball(q * dx, y, s * 1.35f, Color.White); ball(q * dx, y, s * .75f, ink) }
+        MiniMood.CALM -> for (q in listOf(-1f, 1f)) { oval(q * dx, y, s * .86f, s, ink); ball(q * dx - s * .25f, y - s * .35f, s * .34f, Color.White) }
+        MiniMood.HAPPY -> for (q in listOf(-1f, 1f)) drawArc(ink, 200f, 140f, false, c + Offset((q * dx - s * 1.15f) * r, (y - s * .7f) * r), Size(s * 2.3f * r, s * 2f * r), style = Stroke(r * .085f, cap = StrokeCap.Round), alpha = alpha)
+        MiniMood.OOPS -> for (q in listOf(-1f, 1f)) { ball(q * dx, y, s * 1.35f, Color.White); ball(q * dx, y, s * .75f, ink) }
     }
-    fun mouth(y: Float, w: Float = .16f) = if (mood == Mood.OOPS) oval(0f, y + .06f, .08f, .10f, dark) else drawArc(dark, 20f, 140f, false, c + Offset(-w * r, (y - w) * r), Size(2 * w * r, 2 * w * r), style = Stroke(r * .07f, cap = StrokeCap.Round), alpha = alpha)
+    fun mouth(y: Float, w: Float = .16f) = if (mood == MiniMood.OOPS) oval(0f, y + .06f, .08f, .10f, dark) else drawArc(dark, 20f, 140f, false, c + Offset(-w * r, (y - w) * r), Size(2 * w * r, 2 * w * r), style = Stroke(r * .07f, cap = StrokeCap.Round), alpha = alpha)
     fun blush(dx: Float, y: Float) { oval(-dx, y, .15f, .10f, Color(0xFFFF8FA6).copy(alpha = .65f)); oval(dx, y, .15f, .10f, Color(0xFFFF8FA6).copy(alpha = .65f)) }
     when (kind) {
         1 -> {
@@ -143,13 +143,13 @@ private fun DrawScope.animal(kind: Int, c: Offset, r: Float, mood: Mood, alpha: 
         2 -> {
             for (q in listOf(-1f, 1f)) { ball(q * .52f, -.50f, .40f, Color(0xFF4FAF4A)); ball(q * .52f, -.53f, .36f, Color(0xFF83D36A)) }
             head(1.04f, .76f, .16f, Color(0xFFA5E584), Color(0xFF5FBF55)); oval(0f, .48f, .70f, .36f, Color(0xFFDDF6BE).copy(alpha = .9f))
-            for (q in listOf(-1f, 1f)) if (mood != Mood.HAPPY) { ball(q * .52f, -.50f, .25f, Color.White); ball(q * .52f, -.48f, if (mood == Mood.OOPS) .10f else .15f, dark); ball(q * .52f - .05f, -.54f, .05f, Color.White) } else drawArc(dark, 200f, 140f, false, c + Offset((q * .52f - .18f) * r, -.60f * r), Size(.36f * r, .30f * r), style = Stroke(r * .085f, cap = StrokeCap.Round), alpha = alpha)
-            if (mood == Mood.OOPS) oval(0f, .42f, .12f, .14f, dark) else drawArc(dark, 15f, 150f, false, c + Offset(-.46f * r, -.06f * r), Size(.92f * r, .62f * r), style = Stroke(r * .075f, cap = StrokeCap.Round), alpha = alpha); blush(.76f, .20f)
+            for (q in listOf(-1f, 1f)) if (mood != MiniMood.HAPPY) { ball(q * .52f, -.50f, .25f, Color.White); ball(q * .52f, -.48f, if (mood == MiniMood.OOPS) .10f else .15f, dark); ball(q * .52f - .05f, -.54f, .05f, Color.White) } else drawArc(dark, 200f, 140f, false, c + Offset((q * .52f - .18f) * r, -.60f * r), Size(.36f * r, .30f * r), style = Stroke(r * .085f, cap = StrokeCap.Round), alpha = alpha)
+            if (mood == MiniMood.OOPS) oval(0f, .42f, .12f, .14f, dark) else drawArc(dark, 15f, 150f, false, c + Offset(-.46f * r, -.06f * r), Size(.92f * r, .62f * r), style = Stroke(r * .075f, cap = StrokeCap.Round), alpha = alpha); blush(.76f, .20f)
         }
         3 -> {
             for ((x, t) in listOf(-.14f to -24f, .02f to 4f, .18f to 30f)) oval(x, -.92f, .085f, .22f, Color(0xFFF2A91E), t)
             head(.96f, .90f, .06f, Color(0xFFFFEE96), Color(0xFFFFCB3A)); for (q in listOf(-1f, 1f)) oval(q * .94f, .30f, .15f, .30f, Color(0xFFF5B526), q * -24f)
-            eyes(.38f, -.06f, .14f); val b = Path().apply { moveTo(c.x - .23f * r, c.y + .18f * r); quadraticTo(c.x, c.y - .02f * r, c.x + .23f * r, c.y + .18f * r); quadraticTo(c.x, c.y + (if (mood == Mood.CALM) .46f else .60f) * r, c.x - .23f * r, c.y + .18f * r); close() }
+            eyes(.38f, -.06f, .14f); val b = Path().apply { moveTo(c.x - .23f * r, c.y + .18f * r); quadraticTo(c.x, c.y - .02f * r, c.x + .23f * r, c.y + .18f * r); quadraticTo(c.x, c.y + (if (mood == MiniMood.CALM) .46f else .60f) * r, c.x - .23f * r, c.y + .18f * r); close() }
             drawPath(b, Color(0xFFF27C2B), alpha = alpha); drawLine(Color(0xFFB9501A), c + Offset(-.20f * r, .19f * r), c + Offset(.20f * r, .19f * r), r * .045f, StrokeCap.Round, alpha = alpha); blush(.62f, .22f)
         }
         4 -> {
@@ -159,7 +159,7 @@ private fun DrawScope.animal(kind: Int, c: Offset, r: Float, mood: Mood, alpha: 
         5 -> {
             for (q in listOf(-1f, 1f)) ball(q * .68f, -.62f, .33f, Color(0xFF3A3444)); head(1f, .88f, .08f, Color.White, Color(0xFFE6E2EC))
             for (q in listOf(-1f, 1f)) oval(q * .42f, .02f, .24f, .30f, Color(0xFF3A3444), q * 24f)
-            when (mood) { Mood.HAPPY -> for (q in listOf(-1f, 1f)) drawArc(Color.White, 200f, 140f, false, c + Offset((q * .40f - .14f) * r, -.08f * r), Size(.28f * r, .26f * r), style = Stroke(r * .075f, cap = StrokeCap.Round), alpha = alpha); else -> for (q in listOf(-1f, 1f)) { ball(q * .40f, .02f, if (mood == Mood.OOPS) .16f else .12f, Color.White); ball(q * .40f, .03f, .075f, dark) } }
+            when (mood) { MiniMood.HAPPY -> for (q in listOf(-1f, 1f)) drawArc(Color.White, 200f, 140f, false, c + Offset((q * .40f - .14f) * r, -.08f * r), Size(.28f * r, .26f * r), style = Stroke(r * .075f, cap = StrokeCap.Round), alpha = alpha); else -> for (q in listOf(-1f, 1f)) { ball(q * .40f, .02f, if (mood == MiniMood.OOPS) .16f else .12f, Color.White); ball(q * .40f, .03f, .075f, dark) } }
             oval(0f, .32f, .13f, .09f, Color(0xFF3A3444)); mouth(.46f, .13f); blush(.70f, .38f)
         }
         else -> {
@@ -183,7 +183,7 @@ internal val SudokuMiniCover: DrawScope.(TextMeasurer) -> Unit = { m ->
         fun mid(i: Int) = Offset((i % 2 + .5f) * u, (i / 2 + .5f) * u)
         tile(Offset(u * .06f, u * .06f), u * .88f, Tones[4]); with(ink) { word("5", mid(0), u * .50f, Color.White, FontWeight.Black) }
         val pale = if (Look.dark) Color(0xFF3B2C5C) else Color(0xFFFFFDF8)
-        tile(Offset(u * 1.06f, u * .06f), u * .88f, pale); animal(1, mid(1), u * .28f, Mood.HAPPY); tile(Offset(u * .06f, u * 1.06f), u * .88f, pale); animal(2, mid(2), u * .28f, Mood.CALM); tile(Offset(u * 1.06f, u * 1.06f), u * .88f, Tones[0]); with(ink) { word("1", mid(3), u * .50f, Color.White, FontWeight.Black) }
+        tile(Offset(u * 1.06f, u * .06f), u * .88f, pale); animal(1, mid(1), u * .28f, MiniMood.HAPPY); tile(Offset(u * .06f, u * 1.06f), u * .88f, pale); animal(2, mid(2), u * .28f, MiniMood.CALM); tile(Offset(u * 1.06f, u * 1.06f), u * .88f, Tones[0]); with(ink) { word("1", mid(3), u * .50f, Color.White, FontWeight.Black) }
     }
 }
 
@@ -214,6 +214,6 @@ internal val SudokuMiniGuide = listOf(
     },
     GuidePage("Play with animals", "Open the options at the top and switch on Pictures. The rules stay the same.", 4f) { t, _ ->
         val r = minOf(size.width * .115f, size.height * .15f)
-        for (v in 1..6) { val c = Offset(size.width * (.22f + .28f * ((v - 1) % 3)), size.height * (if (v <= 3) .31f else .75f)); val hop = sin(smooth(t, .3f + v * .4f, .8f + v * .4f) * PI.toFloat()); drawOval(Color.Black.copy(alpha = .13f), c + Offset(-r * (.9f - hop * .2f), r * .92f), Size(r * (1.8f - hop * .4f), r * .28f)); animal(v, c - Offset(0f, hop * r * .5f), r, if (hop > .05f) Mood.HAPPY else Mood.CALM) }
+        for (v in 1..6) { val c = Offset(size.width * (.22f + .28f * ((v - 1) % 3)), size.height * (if (v <= 3) .31f else .75f)); val hop = sin(smooth(t, .3f + v * .4f, .8f + v * .4f) * PI.toFloat()); drawOval(Color.Black.copy(alpha = .13f), c + Offset(-r * (.9f - hop * .2f), r * .92f), Size(r * (1.8f - hop * .4f), r * .28f)); animal(v, c - Offset(0f, hop * r * .5f), r, if (hop > .05f) MiniMood.HAPPY else MiniMood.CALM) }
     }
 )
