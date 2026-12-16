@@ -21,5 +21,5 @@ internal class Rebuilt(
 )
 
 internal val Rebuilts: Map<String, Rebuilt> by lazy {
-    MatchGames + LogicGames + BoardGames + WordGames + CardGames + CasinoGames + ArcadeGames + ActionGames + SportGames + CalmGames
+    MatchGames + LogicGames + BoardGames + WordGames + CardGames + CasinoGames + ArcadeGames + ActionGames + SportGames + CalmGames + BrainGames
 }

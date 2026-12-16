@@ -59,7 +59,7 @@ mini_golf_9=Mini Golf|Nine little holes with walls to bounce off
 metro_lane_surfer=Metro Runner|Switch lanes, jump, and grab the coins
 garden_lane_defense=Garden Guard|Plant a garden that fights back
 shadow_blade_survival=Blade Survivor|Keep moving while your blades do the work
-tricky_brain_riddles=Tricky Riddles|Questions with a twist in them
+tricky_brain_riddles=Brain Riddles|Questions with a twist in them
 pocket_hotel_tycoon=Pocket Hotel|Serve guests and build your hotel
 pocket_pet_buddy=Pocket Pet|Feed, wash and play with your puppy
 neon_cube_jump=Cube Jump|Tap to jump the spikes
@@ -144,12 +144,12 @@ calcudoku_math_grid=Math Cages|Little sums in cages, each number once
 island_bridges_hashi=Island Bridges|Join every island with bridges
 word_swipe_grid=Word Swipe|Swipe across letters to make words
 anagram_tile_sprint=Anagrams|Unmix the letters
-world_atlas_trivia=World Quiz|Places, science, history and films
+world_atlas_trivia=Atlas Trivia|Places, science, history and films
 mahjong_3d_triple=Mahjong Triple|Find three of the same tile
 bubble_cannon_pop=Bubble Cannon|Aim, bounce, and pop three of a colour
 ballz_volley_bounce=Ball Volley|Send a stream of balls at the blocks
 alley_strike_bowling=Bowling|Flick the ball and curve it in
-stroop_brain_flash=Colour or Word?|Say the colour, not the word. Sixty seconds
+stroop_brain_flash=Colour Clash|Say the colour, not the word. Sixty seconds
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

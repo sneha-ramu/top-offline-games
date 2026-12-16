@@ -88,6 +88,9 @@ object PlayStoreExpansion1000 {
     const val ID_KIDS_PIZZA_CHEF = "kids_pizza_chef"
     const val ID_KIDS_SPOT_DIFFERENCE = "kids_spot_difference"
     const val ID_DOMINO_CASCADE = "domino_cascade"
+    const val ID_MEMORY_MATRIX = "memory_matrix"
+    const val ID_ECHO_LIGHTS = "echo_lights"
+    const val ID_NUMBER_GRID_SPRINT = "number_grid_sprint"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1014,6 +1017,39 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Draw a line to stand dominoes up, round the blocks to the bells.",
                     "Tap Go and watch them fall and ring every bell."
+                )
+            ),
+            VaultGame(
+                id = ID_MEMORY_MATRIX, number = n++, title = "Memory Grid",
+                subtitle = "Remember the glowing tiles",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF8B5CF6, badge = "BRAIN",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "MEMORY_MATRIX", isQuick2Min = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Watch which tiles glow.",
+                    "Tap the same tiles from memory; a clean round adds a tile."
+                )
+            ),
+            VaultGame(
+                id = ID_ECHO_LIGHTS, number = n++, title = "Echo Lights",
+                subtitle = "Repeat the singing stones",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF8B5CF6, badge = "BRAIN",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "ECHO_LIGHTS", isQuick2Min = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Watch and listen as the stones light up in a row.",
+                    "Tap them back in the same order; the row grows each time."
+                )
+            ),
+            VaultGame(
+                id = ID_NUMBER_GRID_SPRINT, number = n++, title = "Number Hunt",
+                subtitle = "Find the numbers in order. Make 24",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF8B5CF6, badge = "BRAIN",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "NUMBER_GRID_SPRINT", isQuick2Min = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Tap the numbers in order as fast as you can.",
+                    "Every third level, join four cards with + − × ÷ to make 24."
                 )
             ),
             VaultGame(

@@ -373,7 +373,10 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_KIDS_DINO_DIG,
         PlayStoreExpansion1000.ID_KIDS_PIZZA_CHEF,
         PlayStoreExpansion1000.ID_KIDS_SPOT_DIFFERENCE,
-        PlayStoreExpansion1000.ID_DOMINO_CASCADE
+        PlayStoreExpansion1000.ID_DOMINO_CASCADE,
+        PlayStoreExpansion1000.ID_MEMORY_MATRIX,
+        PlayStoreExpansion1000.ID_ECHO_LIGHTS,
+        PlayStoreExpansion1000.ID_NUMBER_GRID_SPRINT
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
