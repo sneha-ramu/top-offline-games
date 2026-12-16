@@ -50,6 +50,7 @@ class GameScreen(
     }
     fun press(x: Float, y: Float) = scene.sendPointerEvent(PointerEventType.Press, at(x, y))
     fun release(x: Float, y: Float) = scene.sendPointerEvent(PointerEventType.Release, at(x, y))
+    fun move(x: Float, y: Float) = scene.sendPointerEvent(PointerEventType.Move, at(x, y))
 
     fun shot(what: String) {
         val dir = System.getenv("SHOTS") ?: return
