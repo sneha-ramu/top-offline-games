@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.QuestionMark
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,11 +28,12 @@ import androidx.compose.ui.unit.sp
 import com.topgames.core.BotSkillLevel
 import com.topgames.core.VaultGame
 
-/** The same bar above every game: back, name, this game's music and sound, and help. */
+/** The same bar above every game: back, name, a new game, this game's music and sound, and help. */
 @Composable
 internal fun GameHeader(
     game: VaultGame, place: String, bot: BotSkillLevel, musicOn: Boolean, soundOn: Boolean, wide: Boolean,
-    onBack: () -> Unit, onBot: () -> Unit, onMusic: () -> Unit, onSound: () -> Unit, onHelp: () -> Unit
+    onBack: () -> Unit, onBot: () -> Unit, onMusic: () -> Unit, onSound: () -> Unit, onHelp: () -> Unit,
+    onNewGame: (() -> Unit)? = null
 ) {
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = if (wide) 20.dp else 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Surface(Modifier.widthIn(max = 1100.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 5.dp) {
@@ -47,6 +49,7 @@ internal fun GameHeader(
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = "Change how well the computer plays", onClick = onBot)
                     ) else Text(place, fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, maxLines = 1)
                 }
+                if (onNewGame != null) LookIcon(Icons.Rounded.RestartAlt, "Start a new game", size = 40.dp, plain = true, onClick = onNewGame)
                 LookIcon(if (musicOn) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff, if (musicOn) "Turn music off for this game" else "Turn music on for this game", on = musicOn, size = 40.dp, plain = true, onClick = onMusic)
                 LookIcon(if (soundOn) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff, if (soundOn) "Turn sounds off for this game" else "Turn sounds on for this game", on = soundOn, size = 40.dp, plain = true, onClick = onSound)
                 LookIcon(Icons.Rounded.QuestionMark, "How to play", size = 40.dp, plain = true, onClick = onHelp)

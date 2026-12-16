@@ -13,5 +13,11 @@ internal val CalmGames: Map<String, Rebuilt> = mapOf(
     "kids_abc_123_trace" to Rebuilt(TraceGuide, TraceCover) { g, s, st -> TraceGame(g, s, st) },
     "kids_animal_piano" to Rebuilt(AnimalPianoGuide, AnimalPianoCover) { g, s, st -> AnimalPianoGame(g, s, st) },
     "kids_shape_sorter" to Rebuilt(SorterGuide, SorterCover) { g, s, st -> SorterGame(g, s, st) },
-    "kids_memory_zoo" to Rebuilt(ZooGuide, ZooCover) { g, s, st -> ZooGame(g, s, st) }
+    "kids_memory_zoo" to Rebuilt(ZooGuide, ZooCover) { g, s, st -> ZooGame(g, s, st) },
+    "kids_balloon_pop" to Rebuilt(BalloonGuide, BalloonCover) { g, s, st -> BalloonGame(g, s, st) },
+    "kids_dino_dig" to Rebuilt(DinoGuide, DinoCover) { g, s, st -> DinoGame(g, s, st) },
+    "kids_pizza_chef" to Rebuilt(PizzaGuide, PizzaCover) { g, s, st -> PizzaGame(g, s, st) },
+    "kids_spot_difference" to Rebuilt(SpotterGuide, SpotterCover) { g, s, st -> SpotterGame(g, s, st) },
+    "silicone_pop_it_3d" to Rebuilt(SquishGuide, SquishCover) { g, s, st -> SquishGame(g, s, st) },
+    "domino_cascade" to Rebuilt(CascadeGuide, CascadeCover) { g, s, st -> CascadeGame(g, s, st) }
 )

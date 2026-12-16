@@ -83,6 +83,11 @@ object PlayStoreExpansion1000 {
     const val ID_OMAHA_POKER = "omaha_poker"
     const val ID_PAI_GOW_POKER = "pai_gow_poker"
     const val ID_BOOK_OF_SANDS = "book_of_sands_slots"
+    const val ID_KIDS_BALLOON_POP = "kids_balloon_pop"
+    const val ID_KIDS_DINO_DIG = "kids_dino_dig"
+    const val ID_KIDS_PIZZA_CHEF = "kids_pizza_chef"
+    const val ID_KIDS_SPOT_DIFFERENCE = "kids_spot_difference"
+    const val ID_DOMINO_CASCADE = "domino_cascade"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -954,6 +959,61 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Spin five reels on ten lines; the book counts as any symbol.",
                     "Three books give free spins with a symbol that spreads over its reels."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_BALLOON_POP, number = n++, title = "Balloon Pop",
+                subtitle = "Pop the balloons that match the sign",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "KIDS_BALLOON_POP", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Look at the sign: a colour, a shape, a number or a letter.",
+                    "Pop the balloons that match it."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_DINO_DIG, number = n++, title = "Dino Dig",
+                subtitle = "Dig up bones and build a dinosaur",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "KIDS_DINO_DIG", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Brush the sand and chip the rock to find the bones.",
+                    "Drag each bone onto the skeleton to bring the dinosaur to life."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_PIZZA_CHEF, number = n++, title = "Pizza Chef",
+                subtitle = "Make pizzas for hungry animals",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "KIDS_PIZZA_CHEF", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Roll the dough, add sauce, cheese and the toppings in the order.",
+                    "Bake it, slice it and serve it to the animal."
+                )
+            ),
+            VaultGame(
+                id = ID_KIDS_SPOT_DIFFERENCE, number = n++, title = "Spot the Difference",
+                subtitle = "Find what changed between two pictures",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "KIDS_SPOT_DIFFERENCE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Look at the two pictures.",
+                    "Tap each thing that is different to circle it."
+                )
+            ),
+            VaultGame(
+                id = ID_DOMINO_CASCADE, number = n++, title = "Domino Chain",
+                subtitle = "Build domino runs and ring the bells",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF59E0B, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "DOMINO_CASCADE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw a line to stand dominoes up, round the blocks to the bells.",
+                    "Tap Go and watch them fall and ring every bell."
                 )
             ),
             VaultGame(

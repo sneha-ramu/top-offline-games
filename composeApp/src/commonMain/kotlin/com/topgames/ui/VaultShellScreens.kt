@@ -85,6 +85,7 @@ private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
     val scene = remember(game.id, state.config.worldId, Look.dark) { Scene.forGame(game.id, state.config.worldId, Look.dark) }
     // The picture guide opens by itself once per game, and always from the "?" button.
     var guide by remember(game.id) { mutableStateOf(game.id !in state.config.seenGuides) }
+    var askNew by remember(game.id) { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 820.dp
@@ -95,7 +96,8 @@ private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
                     place = if (!state.dailyModeActive && game.id in state.config.endlessGames) "Endless" else "Level ${state.activeOutcome?.takeIf { it.kind == OutcomeKind.WIN }?.levelCleared ?: stats.currentLevel}",
                     musicOn = store.isMusicOn(game.id), soundOn = store.isSoundOn(game.id), wide = wide,
                     onBack = store::openHome, onBot = { store.setBotSkill(BotSkillLevel.entries[(bot.ordinal + 1) % BotSkillLevel.entries.size]) },
-                    onMusic = { store.toggleGameMusic(game) }, onSound = { store.toggleGameSound(game) }, onHelp = { guide = true }
+                    onMusic = { store.toggleGameMusic(game) }, onSound = { store.toggleGameSound(game) }, onHelp = { guide = true },
+                    onNewGame = { askNew = true }
                 )
                 Box(Modifier.fillMaxWidth().weight(1f).navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
                     val content: @Composable () -> Unit = {
@@ -124,6 +126,19 @@ private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
                 onStar = { i -> store.playEffect(FoleyEffect.SUGAR_POP, i * 2 + 1) }
             )
         }
+        if (askNew) NewGameAsk(onKeep = { askNew = false }) { askNew = false; store.startNewGame(game) }
         if (guide) GameGuide(game, firstTime = game.id !in state.config.seenGuides) { guide = false; store.markGuideSeen(game.id) }
     }
+}
+
+/** Asked before the "New game" button throws away the game in progress. */
+@Composable
+private fun NewGameAsk(onKeep: () -> Unit, onNew: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep, containerColor = Look.Cream, titleContentColor = Look.Ink, textContentColor = Look.Ink,
+        title = { Text("Start a new game?", fontSize = 22.sp, fontWeight = FontWeight.Black) },
+        text = { Text("The game you are playing now will end. Your levels, best scores and settings stay.", fontSize = 16.sp, lineHeight = 22.sp) },
+        confirmButton = { LookButton("New game", height = 46.dp, onClick = onNew) },
+        dismissButton = { TextButton(onKeep) { Text("Keep playing", fontSize = 15.sp, fontWeight = FontWeight.Bold) } }
+    )
 }

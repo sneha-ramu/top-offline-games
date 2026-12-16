@@ -335,6 +335,26 @@ class TopGamesStore(
         syncActiveGameMusic(game)
     }
 
+    /**
+     * The "New game" button: ends every game of this kind still in progress (its levels, endless,
+     * two-player and today's daily saves) and starts afresh. Its settings, levels, scores and
+     * keepsakes stay.
+     */
+    fun startNewGame(game: VaultGame = _state.value.activeVaultGame) {
+        val keep = setOf("options", "kept", "room")
+        val mine = storage.listSlots().filter { it == game.id || (it.startsWith("${game.id}__") && it.removePrefix("${game.id}__") !in keep) }.toSet()
+        mine.forEach { storage.clearSlot(it) }
+        _state.value = _state.value.copy(
+            currentScreen = VaultScreen.GAME,
+            activeVaultGame = game,
+            activeOutcome = null,
+            tensionLevel = 0f,
+            savedGameIds = _state.value.savedGameIds - mine,
+            gameSessionKey = _state.value.gameSessionKey + 1L
+        )
+        syncActiveGameMusic(game)
+    }
+
     fun challengeFriendSeed(game: VaultGame = _state.value.activeVaultGame): String {
         val outcome = _state.value.activeOutcome
         val clearedLevel = outcome?.levelCleared ?: statsFor(game).currentLevel
