@@ -93,3 +93,67 @@ fun wordFits(word: String, have: IntArray): Boolean { val c = IntArray(26); for 
 
 /** The plain name of a place in a word: "first", "second" ... */
 fun wordPlace(i: Int): String = listOf("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth").getOrElse(i) { "${i + 1}th" }
+
+// ==================== GRIDS OF LETTERS ====================
+// For games where words are traced through neighbouring letters (Word Rescue, Word Swipe). A grid has `cols` columns;
+// cell = row * cols + col. Neighbours are the eight cells around, so diagonals count too.
+
+/** Every word of a list and every start of one, for searching a grid of letters quickly. */
+class WordPrefixes(words: Iterable<String>) {
+    private val whole = HashSet<String>(); private val starts = HashSet<String>()
+    init { for (w in words) { whole += w; for (k in 1..w.length) starts += w.substring(0, k) } }
+    fun isWord(w: String) = w in whole
+    fun canGrow(p: String) = p in starts
+}
+
+fun wordGridTouching(a: Int, b: Int, cols: Int): Boolean = a != b && kotlin.math.abs(a % cols - b % cols) <= 1 && kotlin.math.abs(a / cols - b / cols) <= 1
+
+/** The cells around [cell] that lie inside a grid of [cols] by [rows]. */
+fun wordGridAround(cell: Int, cols: Int, rows: Int): List<Int> {
+    val c = cell % cols; val r = cell / cols; val out = ArrayList<Int>(8)
+    for (dr in -1..1) for (dc in -1..1) { if (dr == 0 && dc == 0) continue; val nr = r + dr; val nc = c + dc; if (nr in 0 until rows && nc in 0 until cols) out += nr * cols + nc }
+    return out
+}
+
+/**
+ * Every word of [words] that can be traced through the grid, each with one path. [at] gives a cell's letter, or null
+ * for an empty cell or one that is not a letter. Words of [minLength] to [maxLength] letters.
+ */
+fun wordGridWords(cols: Int, rows: Int, at: (Int) -> Char?, words: WordPrefixes, minLength: Int = 3, maxLength: Int = 9): Map<String, List<Int>> {
+    val out = HashMap<String, List<Int>>(); val used = BooleanArray(cols * rows); val path = IntArray(maxLength); val sb = StringBuilder()
+    fun go(cell: Int, depth: Int) {
+        val ch = at(cell) ?: return; sb.append(ch); used[cell] = true; path[depth] = cell
+        val w = sb.toString()
+        if (words.canGrow(w)) {
+            if (depth + 1 >= minLength && words.isWord(w) && w !in out) out[w] = path.copyOf(depth + 1).toList()
+            if (depth + 1 < maxLength) for (n in wordGridAround(cell, cols, rows)) if (!used[n]) go(n, depth + 1)
+        }
+        used[cell] = false; sb.setLength(sb.length - 1)
+    }
+    for (c in 0 until cols * rows) go(c, 0)
+    return out
+}
+
+/** One path that spells [word] in the grid, or null when it is not there. */
+fun wordGridTrace(word: String, cols: Int, rows: Int, at: (Int) -> Char?): List<Int>? {
+    if (word.isEmpty()) return null
+    val used = BooleanArray(cols * rows); val path = ArrayList<Int>()
+    fun go(cell: Int, k: Int): Boolean {
+        if (at(cell) != word[k]) return false
+        used[cell] = true; path += cell
+        if (k == word.lastIndex) return true
+        for (n in wordGridAround(cell, cols, rows)) if (!used[n] && go(n, k + 1)) return true
+        used[cell] = false; path.removeAt(path.lastIndex); return false
+    }
+    for (c in 0 until cols * rows) if (go(c, 0)) return path
+    return null
+}
+
+/** Everyday words a casual player knows (common.txt), [from] to [to] letters, read once. */
+object WordCommon {
+    private var cache: Pair<String, List<String>>? = null
+    fun all(): List<String> { val t = WordBank.text("common"); cache?.let { if (it.first === t) return it.second }; return WordBank.lines("common").filter { w -> w.all { it in 'a'..'z' } }.also { cache = t to it } }
+    private var prefixCache: Pair<List<String>, WordPrefixes>? = null
+    /** Prefixes of every everyday word, for grid searches. */
+    fun prefixes(): WordPrefixes { val a = all(); prefixCache?.let { if (it.first === a) return it.second }; return WordPrefixes(a).also { prefixCache = a to it } }
+}

@@ -61,6 +61,7 @@ object PlayStoreExpansion1000 {
     const val ID_STACK_SMASH = "stack_smash"
     const val ID_HOLE_GOBBLE = "hole_gobble"
     const val ID_JETPACK_DASH = "jetpack_dash"
+    const val ID_WORD_LADDER = "word_ladder_bridge"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -690,6 +691,17 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Hold to fly up, let go to fall.",
                     "Dodge zappers and missiles, grab coins and finish missions."
+                )
+            ),
+            VaultGame(
+                id = ID_WORD_LADDER, number = n++, title = "Word Ladder",
+                subtitle = "Change one letter at a time",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFF0F766E, badge = "LADDER",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.WORD_WHEEL,
+                engineFamily = EngineFamily.ANAGRAM_SCRAMBLE, variantTag = "WORD_LADDER", isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Change one letter at a time to climb from the first word to the last.",
+                    "Every rung must be a real word; reach the top in as few steps as you can."
                 )
             ),
             VaultGame(
