@@ -98,7 +98,7 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
                 SnakesStep.Kind.WON -> { store.playClip("pawn_home.wav"); if (sp != null) repeat(4) { sparks.burst(sp.mid(step.to), RaceColors[it], sp.cell * .7f, 14, 1.5f) } }
                 else -> {}
             }
-            delay(60); show = null; if (step.kind != SnakesStep.Kind.WON && step.kind != SnakesStep.Kind.CHOICE && step.state.turn == step.seat) news = "Go again" else if (step.kind == SnakesStep.Kind.NONE) news = null
+            delay(60); show = null; if (step.kind != SnakesStep.Kind.WON && step.kind != SnakesStep.Kind.CHOICE && step.state.turn == step.seat) news = "Go again" else if (step.kind == SnakesStep.Kind.NONE) news = if (step.hops.size > 1) null else if (step.from == 0) "Need a six to start" else "Need exactly ${Snakes.board(step.state.board).last - step.from}"
             busy = false
         }
     }
@@ -215,7 +215,7 @@ private fun DrawScope.snakesPage(draw: DrawScope.(c: Float, m: (Int, Int) -> Off
     for ((x, y, k) in listOf(Triple(0, 0, 0), Triple(4, 3, 1), Triple(2, 1, 2))) th.small(this, m(x, y) + Offset(c * .18f, c * .18f), c * .17f, k); draw(c, m)
 }
 internal val SnakesGuide = listOf(
-    GuidePage("Throw and hop", "Tap the die. Your pawn hops that many squares. A six throws again.", 3.6f) { t, _ -> snakesPage { c, m ->
+    GuidePage("Throw and hop", "Tap the die. A six brings your pawn onto the board, and a six throws again.", 3.6f) { t, _ -> snakesPage { c, m ->
         val k = (0..2).sumOf { ease(t, 1.3f + it * .25f, 1.53f + it * .25f).toDouble() }.toFloat(); val (p, h) = hopAt(listOf(m(0, 3), m(1, 3), m(2, 3), m(3, 3)), k); with(RacePictures.of(c * .8f, this)) { pawn(1, m(4, 2)); pawn(0, p, 1f, h * .5f) }
         val r = ease(t, .4f, 1.1f); drawDie(m(2, 1) + Offset(0f, c * .1f), c * 1.15f, if (r < 1f && t > .4f) DieLook(restingDie(1 + (t * 14).toInt() % 6, t * 9f).turn, (1 - r) * kotlin.math.abs(sin(t * 9f)) * .9f, Offset((1 - r) * 1.0f, (1 - r) * .5f)) else restingDie(3, .3f)); drawFinger(m(2, 1) + Offset(c * .1f, c * .5f), c * .95f, 1f - ease(t, .5f, .8f), t < .5f)
     } },

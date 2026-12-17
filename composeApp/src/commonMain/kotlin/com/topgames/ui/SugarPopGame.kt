@@ -536,7 +536,7 @@ private fun SugarGoalCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     when (goal) {
-                        SugarGoal.SCORE -> "Level $level  ·  Reach $target"
+                        SugarGoal.SCORE -> "Level $level  ·  Score ${grouped(target)} points"
                         SugarGoal.COLLECT -> "Level $level  ·  Collect"
                         SugarGoal.JELLY -> "Level $level  ·  Clear the frost"
                     }, color = Look.InkSoft, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1

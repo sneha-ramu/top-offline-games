@@ -133,7 +133,7 @@ private fun NeonPinballBoard(game: VaultGame, state: TopGamesUiState, store: Top
 
     GameTable(ratio = { Pin.W / Pin.H },
         top = { m, wide -> if (endless) GoalCard(m, if (wide) run.table.name else "${run.table.name}  ·  Best ${grouped(max(best, score))}", grouped(score), if (best > 0) min(1f, score / best.toFloat()) else null, "$left", if (left == 1) "ball" else "balls", low = left <= 1)
-            else GoalCard(m, if (wide) "Level $level" else "Level $level  ·  Reach ${grouped(run.goal)}", grouped(score), min(1f, score / run.goal.toFloat()), if (extra > 0) "+$extra" else "$ballNo", if (extra > 0) "extra" else "ball", low = extra > 0) },
+            else GoalCard(m, if (wide) "Level $level" else "Level $level  ·  Score ${grouped(run.goal)} points", grouped(score), min(1f, score / run.goal.toFloat()), if (extra > 0) "+$extra" else "$ballNo", if (extra > 0) "extra" else "ball", low = extra > 0) },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); load(Pin.new(level, endless, Random.nextInt(1, 1_000_000))) } },
             { ToolTile(it, Icons.Rounded.Speed, "Slower", active = own.slow, ready = !finished) { store.playTap(); keep(own.copy(slow = !own.slow)) } },

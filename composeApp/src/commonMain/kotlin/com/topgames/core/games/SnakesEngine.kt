@@ -92,10 +92,15 @@ object Snakes {
 
     fun throwDie(s: SnakesState): Pair<Int, SnakesState> { val r = FairDice.roll(s.seed); return r.face to s.copy(die = r.face, seed = r.next) }
 
-    /** Walks the number in [SnakesState.die]. Too many at the end walks back again, so there is always a move. */
+    /**
+     * Walks the number in [SnakesState.die], by the rules played at home in India: a pawn needs a six to come onto
+     * the board (it lands on square 1 and throws again), and the last square needs the exact number; a throw that
+     * would go past it leaves the pawn where it is.
+     */
     fun walk(s: SnakesState): SnakesStep {
-        val b = board(s.board); val seat = s.turn; val hops = ArrayList<Int>(); var p = s.at[seat]; hops += p; var d = 1
-        repeat(s.die) { if (p == b.last) d = -1; p += d; hops += p }
+        val b = board(s.board); val seat = s.turn; val hops = ArrayList<Int>(); var p = s.at[seat]; hops += p
+        if ((p == 0 && s.die != 6) || (p > 0 && p + s.die > b.last)) return SnakesStep(after(s), seat, hops, p, p, SnakesStep.Kind.NONE)
+        if (p == 0) { p = 1; hops += p } else repeat(s.die) { p += 1; hops += p }
         fun put(q: Int) = s.copy(at = s.at.mapIndexed { i, v -> if (i == seat) q else v })
         if (p == b.last) return SnakesStep(put(p).copy(winner = seat, wins = s.wins.mapIndexed { i, w -> if (i == seat) w + 1 else w }), seat, hops, p, p, SnakesStep.Kind.WON)
         b.ladders[p]?.let { return SnakesStep(after(put(it)), seat, hops, p, it, SnakesStep.Kind.LADDER) }

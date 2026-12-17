@@ -132,7 +132,7 @@ private fun JetpackDashBoard(game: VaultGame, state: TopGamesUiState, store: Top
 
     ArcadeTable(tall = .62f..1.0f, wide = 1.2f..1.9f,
         top = { m, wide -> if (endless) GoalCard(m, if (wide) "Distance" else "Distance  ·  Best ${max(best, metres)} m", "$metres m", if (best > 0) min(1f, metres / best.toFloat()) else null, "$coins", "coins")
-            else GoalCard(m, "Level $level  ·  Reach $goal m", "$metres m", min(1f, metres / goal.toFloat()), "$coins", "coins") },
+            else GoalCard(m, "Level $level  ·  Fly $goal m", "$metres m", min(1f, metres / goal.toFloat()), "$coins", "coins") },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); bank(); run = JetRun(JetRules.new(level, endless, Random.nextInt(1, 1_000_000))); banked = 0; metres = 0; coins = 0; view.motes.clear(); clock.pause() } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }

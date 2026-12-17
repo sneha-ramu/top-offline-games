@@ -228,7 +228,7 @@ private fun SnookerTable(game: VaultGame, store: TopGamesStore, now: SnookerStat
                     val lay = SnookerLayout(Size(size.width.toFloat(), size.height.toFloat()), density); val p = down.position; val w = scene.table.discs[0]; val white = lay.at(w.x, w.y)
                     val inD = lay.back(p).let { Snooker.inD(it.x, it.y) || hypot(it.x - Snooker.W / 2, it.y - Snooker.BAULK) < Snooker.DR * 1.15f && it.y > Snooker.BAULK - .05f }
                     val mode = when { (p - lay.spinAt).getDistance() < lay.spinR * 1.35f -> 1; p.x > lay.barX - lay.bar * .62f && p.y > lay.pullTop - lay.bar * .2f -> 2; latest.inHand && ((p - white).getDistance() < maxOf(lay.u * Snooker.R * 4f, 26.dp.toPx()) || inD) -> 3; else -> 0 }
-                    var last = p; val start = angle; var turned = 0f; var moved = false; val s0 = side; val f0 = follow
+                    val aimTrail = ArrayDeque<Pair<Long, Float>>(); var last = p; val start = angle; var turned = 0f; var moved = false; val s0 = side; val f0 = follow
                     if (mode == 1) spinning = true; if (mode == 0 || mode == 2) looking = true
                     if (mode == 3) { moving = true; store.playClip("wood_piece_lift.wav", gain = .45f); val b = lay.back(p); val s = Snooker.place(latest, b.x, b.y); if (s !== latest) { set(s); w.put(s.xs[0], s.ys[0]); clock.frame++ } }
                     while (true) {
@@ -237,8 +237,9 @@ private fun SnookerTable(game: VaultGame, store: TopGamesStore, now: SnookerStat
                             1 -> { val r = min(size.width, size.height) * .30f; var a = s0 + (q.x - p.x) / r; var b = f0 - (q.y - p.y) / r; val l = hypot(a, b); if (l > 1f) { a /= l; b /= l }; side = a; follow = b }
                             2 -> power = ((q.y - p.y) / (lay.pullLong * .62f)).coerceIn(0f, 1f)
                             3 -> { val b = lay.back(q); val s = Snooker.place(latest, b.x, b.y); if (s !== latest) { set(s); w.put(s.xs[0], s.ys[0]); note = ""; clock.frame++ } }
-                            else -> if (moved) { val a = atan2(last.y - white.y, last.x - white.x); val b = atan2(q.y - white.y, q.x - white.x); var d = b - a; if (d > PIf) d -= 2 * PIf; if (d < -PIf) d += 2 * PIf; if ((q - white).getDistance() > lay.u * Snooker.R * 2) turned += d * (if ((q - white).getDistance() > lay.u * .5f) .55f else 1f); angle = start + turned }
+                            else -> if (moved && ch.pressed) { val a = atan2(last.y - white.y, last.x - white.x); val b = atan2(q.y - white.y, q.x - white.x); var d = b - a; if (d > PIf) d -= 2 * PIf; if (d < -PIf) d += 2 * PIf; if ((q - white).getDistance() > lay.u * Snooker.R * 2) turned += d * (if ((q - white).getDistance() > lay.u * .5f) .55f else 1f); angle = start + turned }
                         }
+                        if (mode == 0) { if (ch.pressed) { aimTrail.addLast(ch.uptimeMillis to angle); if (aimTrail.size > 16) aimTrail.removeFirst() } else if (moved) aimTrail.lastOrNull { it.first <= ch.uptimeMillis - 150 }?.let { angle = it.second } }
                         last = q; if (!ch.pressed) break
                     }
                     if (mode == 0 && !moved) { val b = lay.back(p); val near = (1..21).filter { latest.up(it) }.minByOrNull { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) }?.takeIf { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) < Snooker.R * 2.6f }; val tx = near?.let { latest.xs[it] } ?: b.x; val ty = near?.let { latest.ys[it] } ?: b.y; angle = atan2(ty - w.y, tx - w.x); store.playTap() }

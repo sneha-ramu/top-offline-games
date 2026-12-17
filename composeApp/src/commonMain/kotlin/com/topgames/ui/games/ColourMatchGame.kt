@@ -142,7 +142,7 @@ private fun ColourMatchTable(game: VaultGame, state: TopGamesUiState, store: Top
         motion.next = Flight(.06f) { order[it] ?: 0f }; store.playCardSlide(); if (fresh.size > 1) scope.launch { repeat(fresh.size) { delay(100); store.playCardSlide() } }
         for (e in next.events) when (e.what) {
             What.SKIP -> { say(e.other, "Skipped"); feel(e.other, -1f) }; What.TWO -> { say(e.other, "+2 cards"); feel(e.other, -1f); feel(e.who, 1f) }; What.FOUR -> { say(e.other, "+4 cards"); feel(e.other, -1f); feel(e.who, 1f) }; What.TURN -> say(e.who, "Turn round")
-            What.FORGOT -> { say(e.who, "Forgot to call: +2"); feel(e.who, -1f) }; What.CALL -> { say(e.who, "Last card!"); feel(e.who, 1f); store.playClip("marimba_win_note.wav", 8, .35f) }; What.DRAW -> if (e.who != 0 && next.phase != ColourPhase.DREW) feel(e.who, -1f); else -> {}
+            What.FORGOT -> { say(e.who, "${MatchNames[e.who.coerceIn(0, 3)]}: +2 cards"); feel(e.who, -1f) }; What.CALL -> { say(e.who, "Last card!"); feel(e.who, 1f); store.playClip("marimba_win_note.wav", 8, .35f) }; What.DRAW -> if (e.who != 0 && next.phase != ColourPhase.DREW) feel(e.who, -1f); else -> {}
         }
         val top = next.heap.last(); if (next.events.any { it.what == What.PLAY } && next.phase != ColourPhase.CHOOSE) plan?.let { p ->
             if (ColourMatch.sign(top) != ColourSign.NUMBER) scope.launch { delay(240); sparks.burst(p.heap, MatchColours[next.colour], p.cw * .5f, 14, 1f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }

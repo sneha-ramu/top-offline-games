@@ -147,7 +147,7 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
         ratio = { wide -> if (wide) (N + .5f + 3.2f) / (N + .5f) else (N + .5f) / (N + .5f + 3f) },
         top = { m, _ ->
             if (endless) GoalCard(m, "Endless  ·  Gift in ${grouped(BlockClear.GIFT_EVERY - now.score % BlockClear.GIFT_EVERY)}", grouped(now.score), now.score % BlockClear.GIFT_EVERY / BlockClear.GIFT_EVERY.toFloat(), grouped(maxOf(store.statsFor(game).bestScore, now.score)), "best")
-            else if (now.target > 0) GoalCard(m, "Level $level  ·  Reach ${grouped(now.target)}", grouped(now.score), now.score / now.target.toFloat(), if (now.combo > 1) "×${now.combo}" else "${now.helps}", if (now.combo > 1) "combo" else "helps used")
+            else if (now.target > 0) GoalCard(m, "Level $level  ·  Score ${grouped(now.target)} points", grouped(now.score), now.score / now.target.toFloat(), if (now.combo > 1) "×${now.combo}" else "${now.helps}", if (now.combo > 1) "combo" else "helps used")
             else GoalCard(m, "Level $level  ·  Collect", badge = if (now.combo > 1) "×${now.combo}" else grouped(now.score), badgeLabel = if (now.combo > 1) "combo" else "points") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     now.goal.forEach { (k, left) -> Row(Modifier.semantics { contentDescription = "$left ${GemNames[k - 1]} to collect" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
