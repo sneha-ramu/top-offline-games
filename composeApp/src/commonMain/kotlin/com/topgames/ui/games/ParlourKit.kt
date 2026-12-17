@@ -158,7 +158,7 @@ internal fun DrawScope.parlourBubble(text: String, at: Offset, from: Offset, k: 
     if (k <= .01f) return
     val dp = 1.dp.toPx(); val m = ink.measure(text, TextStyle(Color(0xFF2B1D24), fontSize = (14.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black))
     val w = m.size.width + 18 * dp; val h = m.size.height + 9 * dp
-    val c = Offset(at.x.coerceIn(w / 2 + 4 * dp, size.width - w / 2 - 4 * dp), at.y.coerceIn(h / 2 + 4 * dp, size.height - h / 2 - 4 * dp))
+    val c = Offset(at.x.fitIn(w / 2 + 4 * dp, size.width - w / 2 - 4 * dp), at.y.fitIn(h / 2 + 4 * dp, size.height - h / 2 - 4 * dp))
     withTransform({ scale(.5f + .5f * k, .5f + .5f * k, c) }) {
         val tip = c + (from - c).let { d -> val l = d.getDistance().coerceAtLeast(1f); d / l * minOf(l, h * .95f) }
         val side = (tip - c).let { Offset(-it.y, it.x) }.let { it / it.getDistance().coerceAtLeast(1f) } * (h * .22f)
@@ -269,3 +269,7 @@ internal fun ParlourScores(head: List<String>, rows: List<List<String>>, mark: I
 /** Ease 0..1 between [a] and [b] seconds, for the guides' moving pictures. */
 internal fun parlourEase(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 internal fun parlourHump(k: Float) = sin(k * kotlin.math.PI.toFloat())
+
+
+/** coerceIn that never throws: when the bubble is wider than the table, it sits in the middle. */
+private fun Float.fitIn(lo: Float, hi: Float): Float = if (lo <= hi) coerceIn(lo, hi) else (lo + hi) / 2f

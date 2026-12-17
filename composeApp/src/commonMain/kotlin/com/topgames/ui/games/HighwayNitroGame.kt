@@ -243,6 +243,7 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
     val hour = Nitro.hour(s.level, s.endless, py); val night = max(nitroDark(hour), if (dark) .15f else 0f); val gold = nitroGold(hour); val weather = Nitro.weather(s.level, s.endless, s.seed, py)
     val biome = ((py / 1500f).toInt() + (s.seed % 3)) % 3
     val shake = if (v.shake > 0f) Offset(sin(t * 71f), cos(t * 57f)) * (v.shake * v.shake * u * .55f) else Offset.Zero
+    val lights = ArrayList<FloatArray>()
     clipRect(0f, 0f, size.width, road) { translate(shake.x, shake.y) { rotate(if (v.shake > 0f) sin(t * 43f) * v.shake * 1.4f else 0f, Offset(mid, road * .7f)) {
         // Verges: meadow, seaside or town.
         val grass = when (biome) { 0 -> Color(0xFF6CC35A); 1 -> Color(0xFFF1D9A0); else -> Color(0xFFB8BCC8) }
@@ -329,7 +330,7 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
         var playerDrawn = false
         for (c in s.cars.sortedByDescending { it.y }) { val p = old[c.id]; val x = if (p != null) p.x + (c.x - p.x) * k else c.x; val y = if (p != null) p.y + (c.y - p.y) * k else c.y; val (w, l) = Nitro.SIZE[c.kind]
             if (!playerDrawn && y < py) { drawPlayer(); playerDrawn = true }
-            val o = at(x, y); val uu = u * sc(y); if (o.y < -l * uu || o.y > road + l * uu) continue
+            val o = at(x, y); val uu = u * sc(y); if (o.y < -l * uu || o.y > road + l * uu) continue; if (abs(c.spin) < .01f) lights += floatArrayOf(o.x, o.y, uu, w, l)
             val blink = if (c.blink > 0f || abs(c.toX - c.x) > .05f) (if (c.toX > c.x) 1 else -1) else 0
             rotate(c.spin * 18f, o) { drawNitroCar(o, w, l, c.kind, NitroTints[c.tint], uu, night, braking = c.speed < 10f, blink = blink, t = t) }
             if (night > .2f) drawNitroBeams(o, l, uu, night) }
@@ -363,9 +364,9 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
     // Light: golden hour, night, rain and fog over the whole road.
     if (gold > 0f) drawRect(Color(0xFFFF9A4A), size = Size(size.width, road), alpha = .14f * gold, blendMode = BlendMode.Multiply)
     if (night > 0f) drawRect(Color(0xFF0A1040), size = Size(size.width, road), alpha = .55f * night)
-    if (night > .2f) { for (c in s.cars) { val o = at(c.x, c.y); if (o.y < -u || o.y > road + u) continue; val uu = u * sc(c.y); val (w, l) = Nitro.SIZE[c.kind]; for (sxo in listOf(-1f, 1f)) { val hx = o.x + sxo * (w / 2 - .32f) * uu
+    if (night > .2f) translate(shake.x, shake.y) { for (lt in lights) { val o = Offset(lt[0], lt[1]); val uu = lt[2]; val w = lt[3]; val l = lt[4]; for (sxo in listOf(-1f, 1f)) { val hx = o.x + sxo * (w / 2 - .32f) * uu
             drawCircle(Color(0xFFFFF6D0), uu * .2f, Offset(hx, o.y - l / 2 * uu + uu * .18f), alpha = night); drawCircle(Color(0xFFFF3A3A), uu * .2f, Offset(hx, o.y + l / 2 * uu + uu * .2f), alpha = night) } }
-        for (sxo in listOf(-.58f, .58f)) drawCircle(Color(0xFFFFF6D0), u * .22f, Offset(sx(px, py) + sxo * u, sy(py) - Nitro.CAR_L / 2 * u + u * .18f), alpha = night) }
+        if (s.crash <= 0f) for (sxo in listOf(-.58f, .58f)) drawCircle(Color(0xFFFFF6D0), u * .22f, Offset(sx(px, py) + sxo * u, sy(py) - Nitro.CAR_L / 2 * u + u * .18f), alpha = night) }
     if (weather == 1) { drawRect(Color(0xFF2A3A5A), size = Size(size.width, road), alpha = .18f); for (i in 0 until 70) { val x = size.width * scatter(i, 61); val y = ((scatter(i, 62) + t * (1.6f + scatter(i, 63))) % 1f) * road; drawLine(Color.White, Offset(x, y), Offset(x - u * .25f, y + u * 1.2f), u * .05f, alpha = .35f) } }
     if (weather == 2) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = .85f), Color.White.copy(alpha = .35f), Color.White.copy(alpha = 0f)), 0f, road * .7f), size = Size(size.width, road))
     if (v.flash > 0f) drawRect(Color.White, size = Size(size.width, road), alpha = v.flash * .35f)

@@ -178,7 +178,7 @@ private fun DrawScope.drawMunchBoard(walls: BooleanArray, th: MunchTheme, dark: 
     drawPath(path, lerp(tube, Color.Black, if (dark) .15f else .22f), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawPath(path, tube, style = Stroke(w * .72f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     // Candy stripes round the tubes.
-    drawPath(path, Color.White, alpha = if (dark) .14f else .3f, style = Stroke(w * .72f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(u * .16f, u * .26f))))
+    if (!dark) drawPath(path, Color.White, alpha = .16f, style = Stroke(w * .5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(u * .1f, u * .32f))))
     translate(-u * .04f, -u * .06f) { drawPath(path, Color.White, alpha = if (dark) .75f else .55f, style = Stroke(w * .2f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
     // A soft vignette pulls the eye to the middle.
     drawRect(SafeBrush.radialGradient(listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = if (dark) .3f else .07f)), Offset(size.width / 2, size.height / 2), max(size.width, size.height) * .72f))

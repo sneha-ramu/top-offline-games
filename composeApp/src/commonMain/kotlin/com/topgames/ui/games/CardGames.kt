@@ -25,5 +25,11 @@ internal val CardGames: Map<String, Rebuilt> = mapOf(
     "golf_solitaire" to Rebuilt(GolfSolitaireGuide, { ink -> golfSolitaireCover(ink) }) { g, s, st -> GolfSolitaireGame(g, s, st) },
     "canfield_solitaire" to Rebuilt(CanfieldGuide, { ink -> canfieldCover(ink) }) { g, s, st -> CanfieldGame(g, s, st) },
     "forty_thieves" to Rebuilt(FortyThievesGuide, { ink -> fortyThievesCover(ink) }) { g, s, st -> FortyThievesGame(g, s, st) },
-    "clock_solitaire" to Rebuilt(ClockPatienceGuide, { ink -> clockPatienceCover(ink) }) { g, s, st -> ClockPatienceGame(g, s, st) }
+    "clock_solitaire" to Rebuilt(ClockPatienceGuide, { ink -> clockPatienceCover(ink) }) { g, s, st -> ClockPatienceGame(g, s, st) },
+    "call_break" to Rebuilt(CallBreakGuide, { ink -> callBreakCover(ink) }) { g, s, st -> CallBreakGame(g, s, st) },
+    "cribbage_board" to Rebuilt(CribbageGuide, { ink -> cribbageCover(ink) }) { g, s, st -> CribbageGame(g, s, st) },
+    "euchre_trump" to Rebuilt(EuchreGuide, { ink -> euchreCover(ink) }) { g, s, st -> EuchreGame(g, s, st) },
+    "president_scum" to Rebuilt(PresidentGuide, { ink -> presidentCover(ink) }) { g, s, st -> PresidentGame(g, s, st) },
+    "old_maid_match" to Rebuilt(OldMaidGuide, { ink -> oldMaidCover(ink) }) { g, s, st -> OldMaidGame(g, s, st) },
+    "go_fish_ocean" to Rebuilt(GoFishGuide, { ink -> goFishCover(ink) }) { g, s, st -> GoFishGame(g, s, st) }
 )

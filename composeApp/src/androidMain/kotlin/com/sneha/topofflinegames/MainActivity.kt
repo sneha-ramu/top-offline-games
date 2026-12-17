@@ -46,6 +46,14 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {
+                // Since Android 12 Back on Home only sends the app to the background and keeps this activity alive,
+                // so the callback must be switched back on at once; left off, the next Back in a game closed the app.
+                fun leaveApp() {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+
                 override fun handleOnBackPressed() {
                     val st = store.state.value
                     when (st.currentScreen) {
@@ -56,14 +64,10 @@ class MainActivity : ComponentActivity() {
                             if (st.activeTab != VaultTab.HOME) {
                                 store.selectTab(VaultTab.HOME)
                             } else {
-                                isEnabled = false
-                                onBackPressedDispatcher.onBackPressed()
+                                leaveApp()
                             }
                         }
-                        else -> {
-                            isEnabled = false
-                            onBackPressedDispatcher.onBackPressed()
-                        }
+                        else -> leaveApp()
                     }
                 }
             }

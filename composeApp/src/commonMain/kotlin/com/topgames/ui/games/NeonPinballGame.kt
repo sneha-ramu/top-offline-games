@@ -246,9 +246,9 @@ private fun pinRampPath(t: PinTable, u: Float): Path {
 /** The ramp: a raised lane of tinted plastic between chrome rails, its entry plate, and lights that chase up it. */
 private fun DrawScope.drawPinRamp(t: PinTable, th: PinTheme, u: Float, dark: Boolean, time: Float, lit: Float) {
     val p = pinRampPath(t, u); val cap = StrokeCap.Round; val join = StrokeJoin.Round
-    drawPath(p, Color(0xFF8A93A8), style = Stroke(u * .72f, cap = cap, join = join))
+    drawPath(p, if (dark) Color(0xFF8A93A8) else Color(0xFF6A7088), style = Stroke(u * .74f, cap = cap, join = join))
     drawPath(p, Color(0xFFE8EDF8), style = Stroke(u * .64f, cap = cap, join = join))
-    val bed = lerp(if (dark) th.nightTop else th.dayTop, th.accent, if (dark) .35f else .3f)
+    val bed = lerp(if (dark) th.nightTop else th.dayTop, th.accent, if (dark) .35f else .5f)
     drawPath(p, bed, alpha = .93f, style = Stroke(u * .52f, cap = cap, join = join))
     drawPath(p, Color.White, alpha = if (dark) .12f else .3f, style = Stroke(u * .16f, cap = cap, join = join))
     if (lit > 0f) drawPath(p, th.accent, alpha = .45f * lit, style = Stroke(u * .52f, cap = cap, join = join))
@@ -258,7 +258,7 @@ private fun DrawScope.drawPinRamp(t: PinTable, th: PinTheme, u: Float, dark: Boo
         val near = 1f - min(1f, (((head - k) % 1f + 1f) % 1f) * 5f); val on = max(.18f, max(near, lit))
         val c = Offset(x * u, y * u); val f = Offset(cos(a), sin(a)) * (u * .11f); val nn = Offset(-f.y, f.x)
         val cp = Path(); cp.moveTo((c + f).x, (c + f).y); cp.lineTo((c - f + nn).x, (c - f + nn).y); cp.lineTo((c - f * .3f).x, (c - f * .3f).y); cp.lineTo((c - f - nn).x, (c - f - nn).y); cp.close()
-        drawPath(cp, lerp(th.cap, Color.White, .3f), alpha = on) }
+        drawPath(cp, if (dark) lerp(th.cap, Color.White, .3f) else Color.White, alpha = on) }
     // The entry plate.
     val m = Offset(t.ramp[0].first * u, t.ramp[0].second * u)
     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFF4F6FC), Color(0xFF7A8296)), m.y + u * .1f, m.y + u * .42f), m + Offset(-u * .42f, u * .1f), Size(u * .84f, u * .32f), CornerRadius(u * .1f))

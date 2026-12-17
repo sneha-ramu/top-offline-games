@@ -103,6 +103,12 @@ object PlayStoreExpansion1000 {
     const val ID_PINBALL_NEON = "pinball_neon"
     const val ID_HIGHWAY_NITRO = "highway_nitro"
     const val ID_DRIFT_RACER = "drift_racer"
+    const val ID_CALL_BREAK = "call_break"
+    const val ID_CRIBBAGE = "cribbage_board"
+    const val ID_EUCHRE = "euchre_trump"
+    const val ID_PRESIDENT = "president_scum"
+    const val ID_OLD_MAID = "old_maid_match"
+    const val ID_GO_FISH = "go_fish_ocean"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1183,6 +1189,72 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Hold to drift round the bends and bank drift points.",
                     "Finish the laps ahead of the other cars."
+                )
+            ),
+            VaultGame(
+                id = ID_CALL_BREAK, number = n++, title = "Call Break",
+                subtitle = "Call your tricks; spades always trump",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "CALL_BREAK", isQuick2Min = true,
+                howToPlay = listOf(
+                    "Call how many tricks you will take, then follow suit; spades trump.",
+                    "Make your call to score it; fall short and lose it."
+                )
+            ),
+            VaultGame(
+                id = ID_CRIBBAGE, number = n++, title = "Cribbage",
+                subtitle = "Fifteen two, peg round the board to 121",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "CRIBBAGE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Lay cards towards 31 and peg points for fifteens, pairs and runs.",
+                    "Count your hand and the crib; first to 121 wins."
+                )
+            ),
+            VaultGame(
+                id = ID_EUCHRE, number = n++, title = "Euchre",
+                subtitle = "Order up trumps, mind the bowers, reach ten",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "EUCHRE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Order up or name trumps; the two jacks of that colour are the top cards.",
+                    "Take three of five tricks to score; first to ten wins."
+                )
+            ),
+            VaultGame(
+                id = ID_PRESIDENT, number = n++, title = "President",
+                subtitle = "Shed your cards first and rule the table",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "PRESIDENT", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Beat the last play with the same number of higher cards, or pass.",
+                    "Go out first to become President; the last swaps cards next round."
+                )
+            ),
+            VaultGame(
+                id = ID_OLD_MAID, number = n++, title = "Old Maid",
+                subtitle = "Match the pairs, dodge the lonely queen",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "OLD_MAID", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw a card from your neighbour; pairs go down.",
+                    "Whoever is left holding the lonely queen loses."
+                )
+            ),
+            VaultGame(
+                id = ID_GO_FISH, number = n++, title = "Go Fish",
+                subtitle = "Ask, fish and collect books of four",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFF0F766E, badge = "CARDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "GO_FISH", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Ask a player for a rank you hold; if they have none, go fish.",
+                    "Collect four of a kind to make a book; most books wins."
                 )
             ),
             VaultGame(

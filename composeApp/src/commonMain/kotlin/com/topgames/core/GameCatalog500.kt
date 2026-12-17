@@ -396,7 +396,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_STAR_DEFENDERS,
         PlayStoreExpansion1000.ID_PINBALL_NEON,
         PlayStoreExpansion1000.ID_HIGHWAY_NITRO,
-        PlayStoreExpansion1000.ID_DRIFT_RACER
+        PlayStoreExpansion1000.ID_DRIFT_RACER,
+        PlayStoreExpansion1000.ID_CALL_BREAK,
+        PlayStoreExpansion1000.ID_CRIBBAGE,
+        PlayStoreExpansion1000.ID_EUCHRE,
+        PlayStoreExpansion1000.ID_PRESIDENT,
+        PlayStoreExpansion1000.ID_OLD_MAID,
+        PlayStoreExpansion1000.ID_GO_FISH
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

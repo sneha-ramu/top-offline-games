@@ -300,9 +300,11 @@ private fun DrawScope.drawDriftScene(r: DriftRun, v: DriftView, clock: GameClock
         // Floodlight towers: a mast and a bank of lamps that shine at night.
         for (q in art.lamps) { if (!near(q.x, q.y, 8f)) continue
             if (dark) drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF0C0).copy(alpha = .26f), Color.Transparent), q, 11f), 11f, q)
-            drawCircle(Color.Black, .7f, q + Offset(.9f, 1.3f), alpha = .3f); drawCircle(Color(0xFF6A6E7A), .55f, q)
-            drawRoundRect(Color(0xFF3A3D48), q - Offset(1.1f, .45f), Size(2.2f, .9f), CornerRadius(.2f))
-            for (j in 0..2) drawCircle(if (dark) Color(0xFFFFF6D0) else Color(0xFFDDE4EE), .26f, q + Offset((j - 1) * .7f, 0f)) }
+            // The tall mast throws a long shadow; the lamp bank sits on top, facing the track.
+            drawLine(Color.Black, q, q + Offset(4.5f, 6f), .45f, StrokeCap.Round, alpha = .16f); drawRoundRect(Color.Black, q + Offset(3.4f, 5.6f), Size(2.6f, 1.1f), CornerRadius(.3f), alpha = .14f)
+            drawCircle(Color(0xFF8A8E9A), .5f, q); drawLine(Color(0xFF6A6E7A), q, q + Offset(.5f, .7f), .4f, StrokeCap.Round)
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF5A5E6A), Color(0xFF2A2C36)), q.y - .6f, q.y + .6f), q - Offset(1.4f, .6f), Size(2.8f, 1.2f), CornerRadius(.25f))
+            for (j in 0..3) { val lp = q + Offset((j - 1.5f) * .62f, 0f); drawCircle(if (dark) Color(0xFFFFF6D0) else Color(0xFFF4F7FC), .24f, lp); drawCircle(Color.White, .09f, lp - Offset(.06f, .06f)) } }
         // Cars.
         val olds = b.others
         for ((i, o) in s.others.withIndex()) { val p = olds.getOrNull(i); val x = if (p != null && same) p.x + (o.x - p.x) * k else o.x; val y = if (p != null && same) p.y + (o.y - p.y) * k else o.y
