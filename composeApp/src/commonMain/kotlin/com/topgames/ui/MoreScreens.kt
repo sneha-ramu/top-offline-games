@@ -4,6 +4,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -202,6 +203,16 @@ internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
         }
         Section("Children") {
             SwitchLine(Icons.Rounded.ChildCare, "Kids mode", "Only gentle games. Leaving it takes a sum for grown-ups.", cfg.kidsSafeModeEnabled) { store.setKidsSafeMode(!cfg.kidsSafeModeEnabled) }
+            var ask by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { ask = true }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Shield, null, tint = Look.Accent, modifier = Modifier.size(24.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text("Parent controls", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Choose which games a child can play in kids mode.", fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
+                }
+                Icon(Icons.Rounded.ChevronRight, null, tint = Look.InkSoft, modifier = Modifier.size(24.dp))
+            }
+            if (ask) GrownUpGate({ ask = false }, "Open") { ask = false; store.openParentControls() }
         }
         Section("Play chips") {
             Text("You have ${grouped(cfg.casinoChips)}. They are only for fun: they can't be bought or cashed in.", fontSize = 15.sp, lineHeight = 21.sp, color = Look.InkSoft)

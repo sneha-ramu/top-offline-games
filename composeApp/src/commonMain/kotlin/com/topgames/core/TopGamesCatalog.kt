@@ -867,6 +867,8 @@ data class TopGamesConfig(
     val movingWorlds: Boolean = true,
     val proLifetimeUnlocked: Boolean = true,
     val kidsSafeModeEnabled: Boolean = false,
+    /** Kids-safe games a parent turned off: they never show in kids mode. */
+    val kidsOffGameIds: List<String> = emptyList(),
     val dailyStreak: Int = 1,
     val lastPlayedEpochDay: Long = 0L,
     val totalScorePoints: Int = 0,

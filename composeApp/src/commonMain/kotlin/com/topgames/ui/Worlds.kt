@@ -135,6 +135,12 @@ internal fun Modifier.worldPicture(scene: Scene): Modifier = drawWithCache {
     onDrawBehind { clipRect { for (p in parts) p(); drift(scene, 6f) } }
 }
 
+/** The still picture drawn once, straight onto any canvas: for covers kept as pictures. */
+internal fun DrawScope.drawWorldPicture(scene: Scene) {
+    val parts = land(scene, size)
+    clipRect { for (p in parts) p(); drift(scene, 6f) }
+}
+
 private typealias Part = DrawScope.() -> Unit
 
 private fun wave(w: Float, h: Float, top: Float, dip: Float, bumps: Float, phase: Float): Path = Path().apply {

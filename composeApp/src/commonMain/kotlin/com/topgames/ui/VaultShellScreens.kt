@@ -59,6 +59,7 @@ fun TopOfflineGamesApp(
                         VaultScreen.SETTINGS -> SettingsScreen(state, store)
                         VaultScreen.PAYWALL -> OwnItScreen(state, store)
                         VaultScreen.TROPHY_VAULT -> TrophyScreen(state, store)
+                        VaultScreen.PARENT -> ParentScreen(state, store)
                     }
                 }
                 // Keeps its words while it fades away.

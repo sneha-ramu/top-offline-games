@@ -37,7 +37,7 @@ expect fun speakGamePraise(phrase: String)
 expect fun stopGamePraise()
 
 enum class VaultScreen {
-    SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL, TROPHY_VAULT
+    SPLASH, ONBOARDING, HOME, GAME, SETTINGS, PAYWALL, TROPHY_VAULT, PARENT
 }
 
 enum class OutcomeKind {
@@ -598,15 +598,28 @@ class TopGamesStore(
         persist(_state.value.config.copy(hapticsEnabled = next))
     }
 
-    fun setKidsSafeMode(enabled: Boolean) {
+    fun setKidsSafeMode(enabled: Boolean, goHome: Boolean = true) {
         stopGameMusicCleanly()
         persist(_state.value.config.copy(kidsSafeModeEnabled = enabled))
-        _state.value = _state.value.copy(
+        if (goHome) _state.value = _state.value.copy(
             currentScreen = VaultScreen.HOME,
             activeTab = VaultTab.HOME,
             activeOutcome = null
         )
         showToast(if (enabled) "Kids mode is on" else "All games are back")
+    }
+
+    /** The page where a grown-up picks which games a child may play. Open it only after the grown-up sum. */
+    fun openParentControls() {
+        stopGameMusicCleanly()
+        _state.value = _state.value.copy(currentScreen = VaultScreen.PARENT, activeOutcome = null)
+    }
+
+    /** Lets a child play these games in kids mode, or turns them off there. */
+    fun setKidsGamesAllowed(ids: Collection<String>, allowed: Boolean) {
+        val cfg = _state.value.config
+        val off = if (allowed) cfg.kidsOffGameIds - ids.toSet() else (cfg.kidsOffGameIds + ids).distinct()
+        persist(cfg.copy(kidsOffGameIds = off))
     }
 
     // Pre-synthesized zero-latency acoustic foley cache
