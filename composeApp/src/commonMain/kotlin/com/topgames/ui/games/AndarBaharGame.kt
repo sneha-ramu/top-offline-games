@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -137,7 +139,7 @@ private fun AndarBaharTable(game: VaultGame, state: TopGamesUiState, store: TopG
                 shown = i + 1; store.playCardSlide()
                 val last = i == next.cards.lastIndex
                 // Lively: the first cards come at a steady pace, then quicker and quicker, as a dealer finds the rhythm.
-                val gap = if (hurry) 45L else ((if (quick) 150 else 300) - i * (if (quick) 9 else 16)).coerceAtLeast(if (quick) 70 else 120).toLong()
+                val gap = if (hurry) 90L else ((if (quick) 150 else 300) - i * (if (quick) 9 else 16)).coerceAtLeast(if (quick) 70 else 120).toLong()
                 tablePause(if (last) 380 else gap)
             }
             store.playCardSnap(); view = next; busy = false
@@ -189,14 +191,18 @@ private fun AndarBaharTable(game: VaultGame, state: TopGamesUiState, store: TopG
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val area = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()); val density = LocalDensity.current; val here = remember(area, density) { AndarPlan(area, density) }
             val art = rememberCardArt(here.cw, CardPrint.CLASSIC, CardBack.PETALS); val seen = remember(motion) { arrayOfNulls<Any>(4) }
+            // Read while composing, not inside SideEffect: a state read only in an effect does not bring the table back here, so each
+            // card of the deal would wait in the pack until the round ended and then all appear at once.
+            val dealtSoFar = shown; val middleUp = middle; val table = now
             SideEffect {
                 plan = here
-                if (seen[0] !== now || seen[1] !== here || seen[2] != shown || seen[3] != middle) {
-                    motion.settle(andarPlaces(here, now, shown, middle), here.cw.toFloat(), jump = seen[1] !== here); seen[0] = now; seen[1] = here; seen[2] = shown; seen[3] = middle
+                if (seen[0] !== table || seen[1] !== here || seen[2] != dealtSoFar || seen[3] != middleUp) {
+                    motion.settle(andarPlaces(here, table, dealtSoFar, middleUp), here.cw.toFloat(), jump = seen[1] !== here); seen[0] = table; seen[1] = here; seen[2] = dealtSoFar; seen[3] = middleUp
+                    AndarBaharProbe.seen(here.rows, here.joker, here.cw, here.ch, dealtSoFar, middleUp)
                 }
             }
             CroupierFelt(CroupierCloths.Peacock, Modifier.fillMaxSize(), FeltShape.BOX, 12.dp) { r -> andarPrint(here, r) }
-            Box(Modifier.fillMaxSize().semantics { contentDescription = andarWords(view, now, busy) }.pointerInput(here) {
+            Box(Modifier.fillMaxSize().onGloballyPositioned { AndarBaharProbe.origin = it.positionInRoot() }.semantics { contentDescription = andarWords(view, now, busy) }.pointerInput(here) {
                 awaitEachGesture { val down = awaitFirstDown(); if (busy) { hurry = true; return@awaitEachGesture }; val s = here.spots.indexOfFirst { it.inflate(3 * here.dp).contains(down.position) }; if (s >= 0) { down.consume(); place(s) } }
             }) {
                 val settled = view === now && now.dealt && !busy
@@ -226,6 +232,21 @@ private fun AndarBaharTable(game: VaultGame, state: TopGamesUiState, store: TopG
             SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
         }
     }
+}
+
+/** What the table last laid out, read by the tests to check that every dealt card is shown as it comes. */
+internal object AndarBaharProbe {
+    var rows: List<Rect> = emptyList(); private set
+    var joker = Offset.Zero; private set
+    var cw = 0; private set
+    var ch = 0f; private set
+    /** Cards laid out in the rows so far, and whether the middle card is turned up. */
+    var shown = 0; private set
+    var middle = false; private set
+    /** Where the table sits on the screen; [rows] and [joker] are measured from here. */
+    var origin = Offset.Zero
+    fun reset() { rows = emptyList(); joker = Offset.Zero; shown = 0; middle = false }
+    fun seen(rows: List<Rect>, joker: Offset, cw: Int, ch: Float, shown: Int, middle: Boolean) { this.rows = rows; this.joker = joker; this.cw = cw; this.ch = ch; this.shown = shown; this.middle = middle }
 }
 
 /** Every card of the pack: the middle card, the two rows, and the rest face down in the pack. */

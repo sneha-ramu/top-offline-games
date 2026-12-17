@@ -3,6 +3,9 @@ package com.topgames
 import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import com.topgames.ui.games.AndarBaharProbe
 import kotlin.test.*
 
 class AndarBaharTest {
@@ -45,6 +48,47 @@ class AndarBaharTest {
         for (seed in 1L..4000L) { var s = a.new(1, false, seed).copy(road = List(road) { ((it * 7 + seed) % 2).toInt() }, counts = List(road) { (it * 5 + 3) % 30 + 1 })
             s = a.deal(a.place(a.place(a.chip(s, 50), winner), 5)); if (s.winner == winner && s.cards.size in least..most) return s }
         error("none")
+    }
+
+    /** The deal as it happens: the middle card turns up first, then every card is seen face up in its row as it comes, not only at the end. */
+    @Test fun dealSeen() {
+        val ready = (1L..4000L).asSequence().map { a.place(a.place(a.chip(a.new(1, false, it), 100), a.BAHAR), 4) }.first { a.deal(it).cards.size in 14..30 }
+        val cards = a.deal(ready).cards
+        for (dark in listOf(false, true)) GameScreen("ab", game, dark, save = json(ready)).use { s ->
+            AndarBaharProbe.reset(); s.wait(200); s.tap(.8f, .865f)
+            var waited = 0; while (!AndarBaharProbe.middle && waited < 4000) { s.wait(16); waited += 16 }
+            assertTrue(AndarBaharProbe.middle, "the middle card is turned up before the deal"); s.wait(500)
+            val middleFace = faces(s, Rect(AndarBaharProbe.joker, Size(AndarBaharProbe.cw.toFloat(), AndarBaharProbe.ch))); s.shot("middle")
+            println("# dark=$dark middle card at ${AndarBaharProbe.joker} ${AndarBaharProbe.cw}x${AndarBaharProbe.ch}: ${middleFace.toInt()} face pixels, waited $waited ms")
+            assertTrue(middleFace > .3f * AndarBaharProbe.cw * AndarBaharProbe.ch, "middle card face up")
+            for (k in listOf(3, 6, 10)) {
+                waited = 0; while (AndarBaharProbe.shown < k && waited < 8000) { s.wait(16); waited += 16 }
+                assertTrue(AndarBaharProbe.shown in k..k + 1, "deal reached card $k, at ${AndarBaharProbe.shown}")
+                // Cards dealt two or more gaps ago have landed: each row must show their faces.
+                val landed = cards.take(AndarBaharProbe.shown - 2).indices.groupBy { a.side(it) }.mapValues { it.value.size }
+                val cw = AndarBaharProbe.cw.toFloat(); val ch = AndarBaharProbe.ch
+                for (side in 0..1) { val m = landed[side] ?: 0; if (m == 0) continue
+                    val seen = faces(s, AndarBaharProbe.rows[side]); val need = .3f * ch * (cw + (m - 1) * .25f * cw)
+                    println("# deal card $k, ${a.Names[side]}: $m landed, ${seen.toInt()} face pixels, need ${need.toInt()}")
+                    assertTrue(seen > need, "${a.Names[side]} row shows its $m cards face up after $k cards (${seen.toInt()} < ${need.toInt()})") }
+                s.shot("deal$k")
+            }
+            s.wait(9000); s.shot("dealt")
+        }
+    }
+
+    /** Pixels in [r] that look like the cream face of a card (card backs are dark, the cloth is teal). */
+    private fun faces(s: GameScreen, area: Rect): Float {
+        val r = area.translate(AndarBaharProbe.origin)
+        val scene = GameScreen::class.java.getDeclaredField("scene").also { it.isAccessible = true }.get(s) as androidx.compose.ui.ImageComposeScene
+        val clock = GameScreen::class.java.getDeclaredField("now").also { it.isAccessible = true }; val t = clock.getLong(s) + 16_000_000L; clock.setLong(s, t)
+        val image = scene.render(t); val bmp = org.jetbrains.skia.Bitmap.makeFromImage(image)
+        var n = 0
+        for (y in r.top.toInt().coerceAtLeast(0) until r.bottom.toInt().coerceAtMost(bmp.height) step 2) for (x in r.left.toInt().coerceAtLeast(0) until r.right.toInt().coerceAtMost(bmp.width) step 2) {
+            val c = bmp.getColor(x, y); val rr = (c shr 16) and 255; val gg = (c shr 8) and 255; val bb = c and 255
+            if (rr > 215 && gg > 205 && bb > 185 && maxOf(rr, gg, bb) - minOf(rr, gg, bb) < 60) n++
+        }
+        bmp.close(); image.close(); return n * 4f
     }
 
     @Test fun pictures() {
