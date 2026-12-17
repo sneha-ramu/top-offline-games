@@ -402,7 +402,18 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_EUCHRE,
         PlayStoreExpansion1000.ID_PRESIDENT,
         PlayStoreExpansion1000.ID_OLD_MAID,
-        PlayStoreExpansion1000.ID_GO_FISH
+        PlayStoreExpansion1000.ID_GO_FISH,
+        PlayStoreExpansion1000.ID_WAR_FLIP,
+        PlayStoreExpansion1000.ID_SNAP_REFLEX,
+        PlayStoreExpansion1000.ID_PHASE_TEN,
+        PlayStoreExpansion1000.ID_MAHJONG_LITE,
+        PlayStoreExpansion1000.ID_HOUSIE,
+        PlayStoreExpansion1000.ID_DICE_HILO,
+        PlayStoreExpansion1000.ID_SHOGI,
+        PlayStoreExpansion1000.ID_XIANGQI,
+        PlayStoreExpansion1000.ID_PACHISI,
+        PlayStoreExpansion1000.ID_FOX_HOUNDS,
+        PlayStoreExpansion1000.ID_SECRET_RANKS
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

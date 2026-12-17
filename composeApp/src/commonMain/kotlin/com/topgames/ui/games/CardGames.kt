@@ -31,5 +31,11 @@ internal val CardGames: Map<String, Rebuilt> = mapOf(
     "euchre_trump" to Rebuilt(EuchreGuide, { ink -> euchreCover(ink) }) { g, s, st -> EuchreGame(g, s, st) },
     "president_scum" to Rebuilt(PresidentGuide, { ink -> presidentCover(ink) }) { g, s, st -> PresidentGame(g, s, st) },
     "old_maid_match" to Rebuilt(OldMaidGuide, { ink -> oldMaidCover(ink) }) { g, s, st -> OldMaidGame(g, s, st) },
-    "go_fish_ocean" to Rebuilt(GoFishGuide, { ink -> goFishCover(ink) }) { g, s, st -> GoFishGame(g, s, st) }
+    "go_fish_ocean" to Rebuilt(GoFishGuide, { ink -> goFishCover(ink) }) { g, s, st -> GoFishGame(g, s, st) },
+    "war_speed_flip" to Rebuilt(WarSpeedGuide, { ink -> warSpeedCover(ink) }) { g, s, st -> WarSpeedGame(g, s, st) },
+    "snap_reflex" to Rebuilt(SnapReflexGuide, { ink -> snapReflexCover(ink) }) { g, s, st -> SnapReflexGame(g, s, st) },
+    "phase_ten_rummy" to Rebuilt(PhaseTenGuide, { ink -> phaseTenCover(ink) }) { g, s, st -> PhaseTenGame(g, s, st) },
+    "mahjong_riichi_lite" to Rebuilt(MahjongLiteGuide, { ink -> mahjongLiteCover(ink) }) { g, s, st -> MahjongLiteGame(g, s, st) },
+    "housie_tambola" to Rebuilt(HousieGuide, { ink -> housieCover(ink) }) { g, s, st -> HousieGame(g, s, st) },
+    "dice_hilo_wheel" to Rebuilt(DiceHiLoGuide, { ink -> diceHiLoCover(ink) }) { g, s, st -> DiceHiLoGame(g, s, st) }
 )

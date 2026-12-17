@@ -296,7 +296,10 @@ private fun DrawScope.drift(s: Scene, t: Float) {
         World.PARLOUR -> each(14) { x, y, k, i -> drawCircle(c.orb.copy(alpha = (.20f + .20f * sin(t * .6f + i))), u * (.002f + .003f * k), Offset(w * ((x + sin(t * .09f + i) * .05f + 1f) % 1f), h * ((y + 1f - t * .006f * (.5f + k)).mod(1f)))) }
         World.ARCADE -> {
             if (s.dark) twinkle(12); for (i in 0..7) { val f = ((i + t * .35f) % 8f) / 8f; val y = h * (.66f + .34f * f * f); drawLine(c.bits.copy(alpha = .20f + .45f * f), Offset(0f, y), Offset(w, y), u * (.0012f + .003f * f)) }
-            each(7) { x, y, k, i -> val at = Offset(w * ((x + t * .006f) % 1f), h * (.06f + .5f * ((y + 1f - t * .010f * (.4f + k)).mod(1f)))); rotate(t * 14 * (if (i % 2 == 0) 1 else -1) + i * 50, at) { val r = u * (.014f + .012f * k); val col = c.bits.turned(i * 55f).copy(alpha = .5f); when (i % 3) { 0 -> drawCircle(col, r, at, style = Stroke(u * .004f)); 1 -> drawRect(col, at - Offset(r, r), Size(r * 2, r * 2), style = Stroke(u * .004f)); else -> drawPath(Path().apply { moveTo(at.x, at.y - r); lineTo(at.x + r, at.y + r); lineTo(at.x - r, at.y + r); close() }, col, style = Stroke(u * .004f)) } } }
+            each(7) { x, y, k, i -> val at = Offset(w * (.08f + .84f * ((x + t * .006f) % 1f)), h * (.06f + .5f * ((y + 1f - t * .010f * (.4f + k)).mod(1f))))
+                // The outlines fade before they rise behind the bars at the top, so none pokes out past a bar's end.
+                val clear = ((at.y / h - .2f) / .1f).coerceIn(0f, 1f); if (clear <= 0f) return@each
+                rotate(t * 14 * (if (i % 2 == 0) 1 else -1) + i * 50, at) { val r = u * (.014f + .012f * k); val col = c.bits.turned(i * 55f).copy(alpha = .5f * clear); when (i % 3) { 0 -> drawCircle(col, r, at, style = Stroke(u * .004f)); 1 -> drawRect(col, at - Offset(r, r), Size(r * 2, r * 2), style = Stroke(u * .004f)); else -> drawPath(Path().apply { moveTo(at.x, at.y - r); lineTo(at.x + r, at.y + r); lineTo(at.x - r, at.y + r); close() }, col, style = Stroke(u * .004f)) } } }
         }
     }
 }

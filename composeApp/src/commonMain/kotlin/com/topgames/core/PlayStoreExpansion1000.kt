@@ -109,6 +109,17 @@ object PlayStoreExpansion1000 {
     const val ID_PRESIDENT = "president_scum"
     const val ID_OLD_MAID = "old_maid_match"
     const val ID_GO_FISH = "go_fish_ocean"
+    const val ID_WAR_FLIP = "war_speed_flip"
+    const val ID_SNAP_REFLEX = "snap_reflex"
+    const val ID_PHASE_TEN = "phase_ten_rummy"
+    const val ID_MAHJONG_LITE = "mahjong_riichi_lite"
+    const val ID_HOUSIE = "housie_tambola"
+    const val ID_DICE_HILO = "dice_hilo_wheel"
+    const val ID_SHOGI = "shogi_board"
+    const val ID_XIANGQI = "xiangqi_board"
+    const val ID_PACHISI = "pachisi_cross"
+    const val ID_FOX_HOUNDS = "fox_hounds"
+    const val ID_SECRET_RANKS = "secret_ranks"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1255,6 +1266,127 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Ask a player for a rank you hold; if they have none, go fish.",
                     "Collect four of a kind to make a book; most books wins."
+                )
+            ),
+            VaultGame(
+                id = ID_WAR_FLIP, number = n++, title = "War",
+                subtitle = "Flip, clash and win every card",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "WAR_FLIP", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Flip your top card; the higher card takes both.",
+                    "On a tie it is war: three down, one up, winner takes all."
+                )
+            ),
+            VaultGame(
+                id = ID_SNAP_REFLEX, number = n++, title = "Snap",
+                subtitle = "Slap the pair before anyone else",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "SNAP_REFLEX", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Take turns turning cards onto the pile.",
+                    "When two match, slap first to win the pile; a wrong slap costs a card."
+                )
+            ),
+            VaultGame(
+                id = ID_PHASE_TEN, number = n++, title = "Phase Ten",
+                subtitle = "Ten phases, wild cards and skips",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "PHASE_TEN", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw and discard to make the sets and runs of your phase.",
+                    "Finish all ten phases first; wilds help and skips stop a rival."
+                )
+            ),
+            VaultGame(
+                id = ID_MAHJONG_LITE, number = n++, title = "Mahjong Lite",
+                subtitle = "Four sets and a pair, riichi and calls",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "MAHJONG_LITE", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw and discard tiles to make four sets and a pair.",
+                    "Call pong or chow on a discard, or declare riichi when one tile away."
+                )
+            ),
+            VaultGame(
+                id = ID_HOUSIE, number = n++, title = "Housie",
+                subtitle = "Tambola: ninety balls, tickets and a full house",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "HOUSIE", isQuick2Min = true,
+                howToPlay = listOf(
+                    "Numbers are called from the cage; dab them on your ticket.",
+                    "Claim a line, the corners or a full house before anyone else."
+                )
+            ),
+            VaultGame(
+                id = ID_DICE_HILO, number = n++, title = "Dice Hi-Lo",
+                subtitle = "Higher or lower on two dice",
+                category = GameCategory.CARDS_ARCADE, accentHex = 0xFFB45309, badge = "TABLE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.SOLITAIRE_FAN,
+                engineFamily = EngineFamily.SOLITAIRE_VARIANTS, variantTag = "DICE_HILO", isQuick2Min = true,
+                howToPlay = listOf(
+                    "Guess whether the next roll of two dice is higher or lower.",
+                    "Each right guess grows the multiplier; cash out before you miss."
+                )
+            ),
+            VaultGame(
+                id = ID_SHOGI, number = n++, title = "Shogi",
+                subtitle = "Japanese chess with drops and promotion",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "BOARD",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "SHOGI", isKidsSafe = true,
+                howToPlay = listOf(
+                    "Move your pieces to trap the rival king; captured pieces join your hand.",
+                    "Drop a captured piece back on the board as your own; pieces promote in the far zone."
+                )
+            ),
+            VaultGame(
+                id = ID_XIANGQI, number = n++, title = "Xiangqi",
+                subtitle = "Chinese chess across the river",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "BOARD",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "XIANGQI", isKidsSafe = true,
+                howToPlay = listOf(
+                    "Trap the rival general inside its palace.",
+                    "Cannons jump to capture; elephants stay on their side of the river."
+                )
+            ),
+            VaultGame(
+                id = ID_PACHISI, number = n++, title = "Pachisi",
+                subtitle = "Throw the cowries round the royal cross",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "BOARD",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "PACHISI", isKidsSafe = true,
+                howToPlay = listOf(
+                    "Throw the shells and move a piece that many squares round the cross.",
+                    "One throw a turn; only the top throw throws again. Bring all pieces home."
+                )
+            ),
+            VaultGame(
+                id = ID_FOX_HOUNDS, number = n++, title = "Fox & Hounds",
+                subtitle = "One clever fox, four patient hounds",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "BOARD",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "FOX_HOUNDS", isKidsSafe = true,
+                howToPlay = listOf(
+                    "The hounds move forward only; the fox moves any diagonal way.",
+                    "Hounds win by trapping the fox; the fox wins by slipping past."
+                )
+            ),
+            VaultGame(
+                id = ID_SECRET_RANKS, number = n++, title = "Secret Ranks",
+                subtitle = "Hidden armies, one banner to take",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "BOARD",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.DICE_STRATEGY, variantTag = "SECRET_RANKS", isKidsSafe = true,
+                howToPlay = listOf(
+                    "Arrange your hidden army, then move one piece a turn.",
+                    "Attack to reveal ranks; the higher rank wins. Capture the banner."
                 )
             ),
             VaultGame(
