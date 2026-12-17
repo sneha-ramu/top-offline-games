@@ -271,9 +271,8 @@ internal fun DrawScope.star(c: Offset, r: Float, color: Color, inner: Float = .5
 
 /** Words inside a drawing. [s] is their height in pixels, so the player's text size cannot break the picture. */
 internal fun DrawScope.worldText(ink: TextMeasurer, text: String, c: Offset, s: Float, color: Color = Color.White, rim: Color? = Color(0xFF3A1B4A), alpha: Float = 1f) {
-    val size = (s / density / fontScale).sp
-    if (rim != null) { val m = ink.measure(text, TextStyle(rim, fontSize = size, fontWeight = FontWeight.Black, drawStyle = Stroke(s * .24f, join = StrokeJoin.Round))); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f), alpha = alpha) }
-    val m = ink.measure(text, TextStyle(color, fontSize = size, fontWeight = FontWeight.Black)); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f), alpha = alpha)
+    val m = ink.measure(text, TextStyle(color, fontSize = (s / density / fontScale).sp, fontWeight = FontWeight.Black)); val at = c - Offset(m.size.width / 2f, m.size.height / 2f)
+    if (rim != null) drawReadable(m, at, alpha = alpha, rim = rim, thick = 1.1f) else drawText(m, topLeft = at, alpha = alpha)
 }
 
 /** A white bubble with a tail, to hold a little picture over something in the world. */

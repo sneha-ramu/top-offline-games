@@ -243,9 +243,7 @@ internal fun DrawScope.chanceSign(text: String, c: Offset, cap: Float, ink: Text
     val m = ink.measure(text, style.copy(color = glow, shadow = Shadow(glow, Offset.Zero, cap * .5f)))
     val at = c - Offset(m.size.width / 2f, m.size.height / 2f)
     drawText(m, topLeft = at)
-    val o = ink.measure(text, style.copy(color = outline))
-    for ((dx, dy) in listOf(-1f to 0f, 1f to 0f, 0f to -1f, 0f to 1f, 0f to 1.8f)) drawText(o, topLeft = at + Offset(dx, dy) * (cap * .06f))
-    drawText(ink.measure(text, style), topLeft = at, brush = fill)
+    drawReadable(ink.measure(text, style), at, brush = fill, rim = outline)
 }
 
 // ==================== THE BET ====================

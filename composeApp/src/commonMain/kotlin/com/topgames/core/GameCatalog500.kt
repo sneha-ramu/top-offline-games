@@ -227,8 +227,16 @@ object GameCatalog500 {
 
     /** Zero-duplicate Kids Safe collection with distinct icons and categories. */
     val uniqueKidsSafeGames: List<VaultGame> by lazy {
-        uniqueGames.filter { it.isKidsSafe && it.engineFamily != EngineFamily.BLACKJACK_CASINO }
+        uniqueGames.filter { it.isKidsSafe && it.engineFamily != EngineFamily.BLACKJACK_CASINO && !it.isBetting }
     }
+
+    /** Games built on staking chips or prizes (casino tables, slots, lotteries): never shown in kids mode. Plain card games stay. */
+    private val bettingWords = Regex(
+        "poker|blackjack|casino|slot|roulette|baccarat|craps|keno|sic_?bo|limbo|gem_mines|bingo|housie|tambola|holdem|hold'em|omaha|pai_?gow|" +
+            "caribbean|teen_?patti|andar|dragon_tiger|scratch|plinko|lottery|hilo|hi-lo|hi_lo|777|jackpot|wager|reels|book_of|crash_rocket",
+        RegexOption.IGNORE_CASE
+    )
+    val VaultGame.isBetting: Boolean get() = bettingWords.containsMatchIn(id) || bettingWords.containsMatchIn(title)
 
     /**
      * Authoritative list of games upgraded & visually QA-verified to Play Store Studio standard

@@ -328,7 +328,7 @@ private fun DrawScope.tilesDraw(at: Offset, w: Float, id: Int, ink: TextMeasurer
     tilesMarkOf(Tiles.colour(id), a + Offset(w / 2, h * .78f), w * .09f, c)
 }
 private fun DrawScope.tilesCentred(text: String, c: Offset, cap: Float, colour: Color, ink: TextMeasurer) {
-    val m = ink.measure(text, TextStyle(colour, fontSize = (cap / .72f / density).sp / fontScale, fontWeight = FontWeight.Black)); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f))
+    val m = ink.measure(text, TextStyle(colour, fontSize = (cap / .72f / density).sp / fontScale, fontWeight = FontWeight.Black)); drawWords(m, c - Offset(m.size.width / 2f, m.size.height / 2f))
 }
 /** Circle, square, triangle, diamond: one mark per colour. */
 private fun DrawScope.tilesMarkOf(colour: Int, c: Offset, r: Float, col: Color) = when (colour) {

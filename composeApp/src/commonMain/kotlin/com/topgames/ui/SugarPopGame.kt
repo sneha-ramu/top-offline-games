@@ -484,7 +484,7 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
             }
             // Floating points
             Box(Modifier.size(cellDp * COLS, cellDp * ROWS)) {
-                for (p in scorePops) Text(
+                for (p in scorePops) com.topgames.ui.games.ReadableText(
                     p.text, color = Color.White, fontWeight = FontWeight.Black, fontSize = if (p.big) 30.sp else 21.sp,
                     modifier = Modifier.offset(cellDp * p.x - 28.dp, cellDp * p.y - 14.dp).graphicsLayer {
                         frame

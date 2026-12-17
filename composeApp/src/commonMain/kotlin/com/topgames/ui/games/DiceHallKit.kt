@@ -113,7 +113,7 @@ internal fun ChanceFelt(cloth: ChanceCloth, modifier: Modifier = Modifier, rim: 
 /** Words printed into the cloth, centred on [c]; [cap] is the size in pixels. */
 internal fun DrawScope.chanceWords(text: String, c: Offset, cap: Float, color: Color, ink: TextMeasurer, weight: FontWeight = FontWeight.Black, serif: Boolean = false, italic: Boolean = false, spacing: Float = 0f, alpha: Float = 1f) {
     val m = ink.measure(text, TextStyle(color, fontSize = (cap / density).sp / fontScale, fontWeight = weight, fontFamily = if (serif) FontFamily.Serif else FontFamily.Default, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal, letterSpacing = (spacing / density).sp / fontScale))
-    drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f), alpha = alpha)
+    drawWords(m, c - Offset(m.size.width / 2f, m.size.height / 2f), alpha = alpha)
 }
 
 /** How wide [text] would be at [cap] pixels. */

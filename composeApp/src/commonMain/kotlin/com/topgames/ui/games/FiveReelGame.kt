@@ -317,7 +317,7 @@ private fun DrawScope.fiveBanner(p: FivePlan, text: String, mood: Float, ink: Te
 private fun DrawScope.fiveFit(text: String, c: Offset, cap: Float, maxW: Float, color: Color, ink: TextMeasurer, weight: FontWeight = FontWeight.Black) {
     val m = ink.measure(text, TextStyle(color, fontSize = (cap / density).sp / fontScale, fontWeight = weight))
     val k = minOf(1f, maxW / m.size.width.coerceAtLeast(1))
-    withTransform({ scale(k, k, c) }) { drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f)) }
+    withTransform({ scale(k, k, c) }) { drawWords(m, c - Offset(m.size.width / 2f, m.size.height / 2f)) }
 }
 
 /** The pay sheet, over the reels: what each symbol pays at the bet now, the wild, and the stars. */

@@ -345,7 +345,7 @@ private fun DrawScope.rummyJoker(ink: TextMeasurer) {
 
 private fun DrawScope.rummySlots(p: RummyPlan, art: CardArt, s: RummyState, yours: Boolean, picked: Boolean, ink: TextMeasurer) {
     drawSlot(p.stock, art); drawSlot(p.pile, art)
-    if (yours && s.phase == RummyPhase.DISCARD || s.finish != null) drawSlot(p.finish, art) { c -> if (s.finish == null) { val m = ink.measure("Finish", TextStyle(Color.White.copy(alpha = if (picked) .9f else .6f), fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f)) } }
+    if (yours && s.phase == RummyPhase.DISCARD || s.finish != null) drawSlot(p.finish, art) { c -> if (s.finish == null) { val m = ink.measure("Finish", TextStyle(Color.White.copy(alpha = if (picked) .9f else .6f), fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)); drawWords(m, c - Offset(m.size.width / 2f, m.size.height / 2f)) } }
     if (s.wild != null) { val m = ink.measure("Wild", TextStyle(Color.White, fontSize = (13.dp.toPx() / density).sp / fontScale, fontWeight = FontWeight.Black)); val c = Offset(p.wildAt.x + p.cw * .5f - p.ch * .42f, p.stock.y + p.ch + 12 * p.dp); drawRoundRect(Color.Black.copy(alpha = .35f), c - Offset(m.size.width / 2f + 8 * p.dp, m.size.height / 2f), Size(m.size.width + 16 * p.dp, m.size.height.toFloat()), CornerRadius(9 * p.dp)); drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f)) }
 }
 

@@ -282,7 +282,7 @@ private fun FleetBattleTable(game: VaultGame, state: TopGamesUiState, store: Top
 
 private fun DrawScope.fleetBattleWords(ink: TextMeasurer, text: String, at: Offset, h: Float, col: Color = Color(0xFFDDEBFA)) {
     if (text.isEmpty()) return
-    val t = ink.measure(text, TextStyle(col, fontSize = (h * .62f).toSp(), fontWeight = FontWeight.Black)); drawText(t, topLeft = Offset(at.x - t.size.width / 2f, at.y - t.size.height / 2f))
+    val t = ink.measure(text, TextStyle(col, fontSize = (h * .62f).toSp(), fontWeight = FontWeight.Black)); drawWords(t, Offset(at.x - t.size.width / 2f, at.y - t.size.height / 2f))
 }
 /** Two rows of little ships, the sunk ones dark and crossed out. */
 private fun DrawScope.fleetBattleTally(ink: TextMeasurer, r: Rect, enemy: FleetBattleSea, own: FleetBattleSea, friends: Boolean, me: Int) {

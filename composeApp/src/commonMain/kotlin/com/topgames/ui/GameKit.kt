@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.TopGamesStore
+import com.topgames.ui.games.ReadableInk
+import com.topgames.ui.games.drawReadable
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -89,9 +92,10 @@ internal class Sparks {
         for (f in flyers) { val t = ((f.age - f.wait) / f.long).coerceIn(0f, 1f); val k = t * t * (3 - 2 * t); val way = f.to - f.from; val side = Offset(-way.y, way.x) * (sin(k * PI.toFloat()) * f.bend); f.draw(this, f.from + way * k + side, k) }
         for (w in words) {
             val k = if (w.age < .13f) .5f + w.age / .13f * .65f else 1.15f - ((w.age - .13f) * .9f).coerceAtMost(.15f); val a = ((1.05f - w.age) / .35f).coerceIn(0f, 1f)
-            val m = ink.measure(w.text, TextStyle(w.color, fontSize = if (w.big) 30.sp else 21.sp, fontWeight = FontWeight.Black, shadow = Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 2.dp.toPx()), 6.dp.toPx())))
+            val m = ink.measure(w.text, TextStyle(w.color, fontSize = if (w.big) 30.sp else 21.sp, fontWeight = FontWeight.Black))
             val x = w.at.x.coerceIn(m.size.width * .55f, (size.width - m.size.width * .55f).coerceAtLeast(m.size.width * .55f)); val p = Offset(x, w.at.y - w.age * 40.dp.toPx())
-            scale(k, k, p) { drawText(m, topLeft = p - Offset(m.size.width / 2f, m.size.height / 2f), alpha = a) }
+            // Floating points sit right on the picture: a dark rim keeps them readable on every board and world.
+            scale(k, k, p) { drawReadable(m, p - Offset(m.size.width / 2f, m.size.height / 2f), alpha = a, rim = if (w.color.luminance() > .52f) ReadableInk else Color.White) }
         }
     }
 }

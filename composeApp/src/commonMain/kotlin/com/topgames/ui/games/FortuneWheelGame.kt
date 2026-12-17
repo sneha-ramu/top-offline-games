@@ -338,6 +338,7 @@ private fun DrawScope.wheelFaceAt(c: Offset, R: Float, ink: TextMeasurer) {
 private fun DrawScope.wheelWord(text: String, c: Offset, cap: Float, color: Color, ink: TextMeasurer, shadow: Boolean = false) {
     val style = TextStyle(color, fontSize = (cap / density).sp / fontScale, fontWeight = FontWeight.Black)
     val m = ink.measure(text, style); val at = c - Offset(m.size.width / 2f, m.size.height / 2f)
+    if (color.isPale()) { drawReadable(m, at); return } // light words on the wheel get the dark rim
     if (shadow) drawText(ink.measure(text, style.copy(color = Color.Black.copy(alpha = .45f))), topLeft = at + Offset(0f, cap * .07f))
     drawText(m, topLeft = at)
 }

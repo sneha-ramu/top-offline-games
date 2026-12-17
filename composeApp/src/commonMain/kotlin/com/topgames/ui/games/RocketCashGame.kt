@@ -278,7 +278,7 @@ private fun DrawScope.rocketPill(p: RocketPlan, s: RocketCashState, m: Int, up: 
     val cap = (b.height * .42f).coerceAtMost(44 * p.dp)
     val bm = ink.measure(big, TextStyle(bigCol, fontSize = (cap / density).sp / fontScale, fontWeight = FontWeight.Black))
     val k = minOf(1f, b.width * .9f / bm.size.width); val bc = Offset(b.center.x, b.top + b.height * .4f)
-    withTransform({ scale(k, k, bc) }) { drawText(bm, topLeft = bc - Offset(bm.size.width / 2f, bm.size.height / 2f)) }
+    withTransform({ scale(k, k, bc) }) { drawReadable(bm, bc - Offset(bm.size.width / 2f, bm.size.height / 2f)) }
     val small = when {
         s.rounds == 0 && !up -> "Launch, then cash out in time"
         up && s.cashed == 0 -> "Cash out now for ${grouped(s.staked * m / 100)}"
@@ -288,7 +288,7 @@ private fun DrawScope.rocketPill(p: RocketPlan, s: RocketCashState, m: Int, up: 
     }
     val sm = ink.measure(small, TextStyle(Color.White.copy(alpha = .85f), fontSize = (14 * p.dp / density).sp / fontScale, fontWeight = FontWeight.Bold))
     val k2 = minOf(1f, b.width * .92f / sm.size.width); val sc = Offset(b.center.x, b.top + b.height * .8f)
-    withTransform({ scale(k2, k2, sc) }) { drawText(sm, topLeft = sc - Offset(sm.size.width / 2f, sm.size.height / 2f)) }
+    withTransform({ scale(k2, k2, sc) }) { drawWords(sm, sc - Offset(sm.size.width / 2f, sm.size.height / 2f)) }
 }
 
 /** Where the last rockets flew away, newest on the right. */

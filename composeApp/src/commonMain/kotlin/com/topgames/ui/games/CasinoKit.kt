@@ -195,13 +195,13 @@ internal fun TablePill(at: Offset, text: String, d: Density, colour: Color? = nu
 /** Words printed into the cloth, centred on [c], [cap] high. */
 internal fun DrawScope.clothWords(text: String, c: Offset, cap: Float, color: Color, ink: TextMeasurer, weight: FontWeight = FontWeight.Black, spacing: Float = 0f) {
     val m = ink.measure(text, TextStyle(color, fontSize = (cap / density).sp / fontScale, fontWeight = weight, letterSpacing = (spacing / density).sp / fontScale))
-    drawText(m, topLeft = c - Offset(m.size.width / 2f, m.size.height / 2f))
+    drawWords(m, c - Offset(m.size.width / 2f, m.size.height / 2f))
 }
 
 /** Words starting at [at] (or ending there when [right]), centred in height. */
 internal fun DrawScope.sideWords(text: String, at: Offset, cap: Float, color: Color, ink: TextMeasurer, right: Boolean = false, weight: FontWeight = FontWeight.Bold) {
     val m = ink.measure(text, TextStyle(color, fontSize = (cap / density).sp / fontScale, fontWeight = weight))
-    drawText(m, topLeft = Offset(if (right) at.x - m.size.width else at.x, at.y - m.size.height / 2f))
+    drawWords(m, Offset(if (right) at.x - m.size.width else at.x, at.y - m.size.height / 2f))
 }
 
 // ==================== THE OTHER PLAYERS ====================

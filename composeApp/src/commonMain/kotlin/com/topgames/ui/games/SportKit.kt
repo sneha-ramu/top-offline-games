@@ -651,9 +651,7 @@ internal fun DrawScope.drawShout(ink: TextMeasurer, text: String, t: Float, at: 
     val m = ink.measure(text, style); val fit = min(1f, this.size.width * .9f / m.size.width)
     withTransform({ scale(k * fit, k * fit, at); rotate(-4f * (1f - glide(t, 0f, .25f)), at) }) {
         val o = at - Offset(m.size.width / 2f, m.size.height / 2f)
-        drawText(m, Color(0xFF1A0F38).copy(alpha = .55f * a), o + Offset(0f, size * .07f))
-        drawText(m, Color(0xFF23114A), o, alpha = a, drawStyle = Stroke(size * .16f, join = StrokeJoin.Round))
-        drawText(m, Brush.verticalGradient(listOf(Color.White, col), o.y + m.size.height * .25f, o.y + m.size.height * .8f), o, alpha = a)
+        drawReadable(m, o, alpha = a, brush = Brush.verticalGradient(listOf(Color.White, col), o.y + m.size.height * .25f, o.y + m.size.height * .8f), thick = 1.05f)
     }
 }
 

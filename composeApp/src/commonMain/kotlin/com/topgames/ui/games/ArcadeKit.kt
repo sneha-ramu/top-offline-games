@@ -215,7 +215,7 @@ internal fun DrawScope.boardWords(ink: TextMeasurer, words: String, at: Offset, 
     if (outline != null) { val o = ink.measure(words, TextStyle(color = outline, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = dp * density * .2f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
         drawText(o, topLeft = at - Offset(o.size.width * align, o.size.height / 2f), alpha = alpha) }
     val m = ink.measure(words, TextStyle(color = color, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, shadow = if (shadow) Shadow(Color.Black.copy(alpha = .45f), Offset(0f, 1.5f * density), 4f * density) else null), maxLines = 1, softWrap = false)
-    drawText(m, topLeft = at - Offset(m.size.width * align, m.size.height / 2f), alpha = alpha)
+    drawWords(m, at - Offset(m.size.width * align, m.size.height / 2f), alpha = alpha)
 }
 
 internal fun easeIn(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }

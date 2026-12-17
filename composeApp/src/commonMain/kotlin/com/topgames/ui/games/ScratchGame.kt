@@ -264,7 +264,7 @@ private fun DrawScope.scratchCardFace(p: ScratchPlan, design: Int, ink: TextMeas
     // The play area's bed.
     drawRoundRect(Color.Black.copy(alpha = .28f), p.play.topLeft - Offset(5 * p.dp, 5 * p.dp), Size(p.play.width + 10 * p.dp, p.play.height + 10 * p.dp), CornerRadius(14 * p.dp))
     val f = p.footer; val fm = ink.measure("Match three to win", TextStyle(Color.White, fontSize = ((f.height * .32f).coerceIn(13 * p.dp, 18 * p.dp) / density).sp / fontScale, fontWeight = FontWeight.Black))
-    drawText(fm, topLeft = Offset(f.center.x - fm.size.width / 2f, (f.top + f.bottom - 8 * p.dp) / 2f - fm.size.height / 2f + 2 * p.dp))
+    drawReadable(fm, Offset(f.center.x - fm.size.width / 2f, (f.top + f.bottom - 8 * p.dp) / 2f - fm.size.height / 2f + 2 * p.dp))
 }
 
 private fun DrawScope.scratchPattern(c: Rect, design: Int, dp: Float) {
