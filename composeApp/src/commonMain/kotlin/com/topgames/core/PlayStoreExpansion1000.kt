@@ -130,6 +130,11 @@ object PlayStoreExpansion1000 {
     const val ID_CASTLE_SIEGE = "cannon_siege_2p"
     const val ID_LIGHT_RACERS = "light_cycles_2p"
     const val ID_SPIN_TOPS = "spinner_clash_2p"
+    const val ID_BOXING = "boxing_knockout"
+    const val ID_BEACH_VOLLEY = "volleyball_beach"
+    const val ID_SKI_SLALOM = "ski_slalom"
+    const val ID_FISHING = "fishing_cast"
+    const val ID_SKATE_PARK = "skateboard_tricks"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1507,6 +1512,61 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Pull back and let go to launch your top into the bowl.",
                     "Flick to nudge it; knock the other top out or outspin it."
+                )
+            ),
+            VaultGame(
+                id = ID_BOXING, number = n++, title = "Boxing",
+                subtitle = "Jab, hook and slip to a knock-out",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "BOXING", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap to jab, swipe to hook, hold to block or slip.",
+                    "Knock your rival down or win on points over three rounds."
+                )
+            ),
+            VaultGame(
+                id = ID_BEACH_VOLLEY, number = n++, title = "Beach Volley",
+                subtitle = "Pass, set and spike on the sand",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "BEACH_VOLLEY", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap in time to pass, set and spike the ball.",
+                    "First to 15, by two clear points."
+                )
+            ),
+            VaultGame(
+                id = ID_SKI_SLALOM, number = n++, title = "Ski Slalom",
+                subtitle = "Carve through the gates against the clock",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "SKI_SLALOM", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tilt or drag to carve left and right.",
+                    "Pass every gate and beat the target time."
+                )
+            ),
+            VaultGame(
+                id = ID_FISHING, number = n++, title = "Fishing",
+                subtitle = "Cast, strike and reel in",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "FISHING", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag back and release to cast; strike when the float dips.",
+                    "Reel in without snapping the line; fill your log book."
+                )
+            ),
+            VaultGame(
+                id = ID_SKATE_PARK, number = n++, title = "Skate Park",
+                subtitle = "Pump, flip and grind for big combos",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "SKATE_PARK", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap to pump and ollie; swipe in the air for tricks.",
+                    "Land clean and chain tricks for big combos."
                 )
             ),
             VaultGame(

@@ -423,7 +423,12 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_COLOUR_GRAB,
         PlayStoreExpansion1000.ID_CASTLE_SIEGE,
         PlayStoreExpansion1000.ID_LIGHT_RACERS,
-        PlayStoreExpansion1000.ID_SPIN_TOPS
+        PlayStoreExpansion1000.ID_SPIN_TOPS,
+        PlayStoreExpansion1000.ID_BOXING,
+        PlayStoreExpansion1000.ID_BEACH_VOLLEY,
+        PlayStoreExpansion1000.ID_SKI_SLALOM,
+        PlayStoreExpansion1000.ID_FISHING,
+        PlayStoreExpansion1000.ID_SKATE_PARK
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

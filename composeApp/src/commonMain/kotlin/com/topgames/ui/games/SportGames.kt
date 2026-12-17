@@ -31,5 +31,10 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "colour_territory_4p" to Rebuilt(ColourGrabGuide, { _ -> drawColourGrabCover() }) { g, s, st -> ColourGrabGame(g, s, st) },
     "cannon_siege_2p" to Rebuilt(CastleSiegeGuide, { _ -> drawCastleSiegeCover() }) { g, s, st -> CastleSiegeGame(g, s, st) },
     "light_cycles_2p" to Rebuilt(LightRacersGuide, { _ -> drawLightRacersCover() }) { g, s, st -> LightRacersGame(g, s, st) },
-    "spinner_clash_2p" to Rebuilt(SpinTopsGuide, { _ -> drawSpinTopsCover() }) { g, s, st -> SpinTopsGame(g, s, st) }
+    "spinner_clash_2p" to Rebuilt(SpinTopsGuide, { _ -> drawSpinTopsCover() }) { g, s, st -> SpinTopsGame(g, s, st) },
+    "boxing_knockout" to Rebuilt(BoxingGuide, { _ -> drawBoxingCover() }) { g, s, st -> BoxingGame(g, s, st) },
+    "volleyball_beach" to Rebuilt(BeachVolleyGuide, { _ -> drawBeachVolleyCover() }) { g, s, st -> BeachVolleyGame(g, s, st) },
+    "ski_slalom" to Rebuilt(SkiSlalomGuide, { _ -> drawSkiSlalomCover() }) { g, s, st -> SkiSlalomGame(g, s, st) },
+    "fishing_cast" to Rebuilt(FishingGuide, { _ -> drawFishingCover() }) { g, s, st -> FishingGame(g, s, st) },
+    "skateboard_tricks" to Rebuilt(SkateParkGuide, { _ -> drawSkateParkCover() }) { g, s, st -> SkateParkGame(g, s, st) }
 )
