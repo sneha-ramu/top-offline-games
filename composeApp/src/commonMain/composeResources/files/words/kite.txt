@@ -1,0 +1,47 @@
+# Kite Guess topics, written by hand for this game. A topic starts with "## Name | what the word is", then its words.
+# Everyday words a child of seven knows, 3 to 10 letters.
+## Animals | an animal
+cat dog cow pig hen fox owl bat bee ant ape yak emu rat
+bear deer frog goat lion duck seal wolf crab mole toad hare lamb swan
+horse sheep tiger zebra camel koala llama otter panda rhino shark whale snake mouse eagle hippo moose sloth robin goose
+monkey rabbit donkey turtle beaver badger parrot jaguar gerbil ferret walrus pigeon lizard spider
+giraffe hamster leopard octopus dolphin penguin gorilla peacock tortoise kangaroo elephant hedgehog flamingo squirrel butterfly crocodile
+## Food | a food
+egg jam pie bun ham
+cake soup rice milk corn bean bread pizza pasta toast honey salad sugar cream
+cheese butter cookie muffin noodle carrot potato tomato waffle cereal pancake sandwich biscuit omelette pudding popcorn crumble custard chocolate spaghetti
+## Fruit | a fruit
+fig kiwi lime pear plum date apple grape lemon mango melon peach berry cherry banana orange papaya apricot coconut nectarine pineapple raspberry blueberry strawberry
+## At home | something in a home
+bed cup mug rug pan lamp sofa door bath sink desk fork bowl clock chair table spoon plate towel stairs window mirror pillow carpet kettle teapot cooker blanket cushion curtain fridge toaster bookcase wardrobe doorbell
+## Nature | something in nature
+sky sun sea log mud
+tree leaf rock hill lake moss pond cave sand wave star moon
+river cloud grass stone beach flower forest meadow valley island acorn mountain rainbow waterfall volcano desert
+## Weather | some weather
+fog ice hail rain snow wind mist storm frost cloud sunny breeze shower thunder drizzle rainbow lightning snowflake sunshine
+## Jobs | a job
+cook chef vet pilot nurse baker judge farmer doctor dentist singer driver artist tailor plumber teacher builder painter postman sailor gardener butcher barber cleaner waiter dancer
+## Sport | a sport
+golf polo judo race tennis hockey rugby rowing cycling skiing archery boxing cricket netball football baseball running sailing bowling surfing skating swimming
+## Music | something in music
+drum harp horn bell flute piano banjo cello organ violin guitar trumpet melody rhythm concert whistle triangle trombone song choir
+## Clothes | something to wear
+hat cap tie sock coat scarf shirt dress skirt boots shoes jumper gloves jacket shorts apron slippers trousers pyjamas sweater raincoat sandals mittens bonnet
+## Transport | a way to travel
+bus car van cab jet ship boat bike tram train lorry plane truck canoe yacht taxi rocket tractor scooter bicycle airship minibus ferry glider helicopter sledge
+## Body | a part of the body
+arm leg ear eye toe hip lip
+hand foot nose knee neck hair chin face head heart elbow thumb ankle tooth shoulder finger cheek wrist tongue
+## School | something at school
+pen ink map book desk bell chalk paper ruler class glue pencil eraser crayon lesson library notebook satchel homework playground
+## Toys | a toy or a game
+ball kite doll dice game cards puzzle teddy robot marble rattle jigsaw puppet balloon bubbles skittles dominoes yoyo
+## Space | something in space
+sun moon star comet orbit planet rocket galaxy meteor alien astronaut telescope crater eclipse gravity universe
+## By the sea | something by the sea
+sea fish crab reef wave shell coral seaweed starfish jellyfish anchor harbour lighthouse island treasure sandcastle pebble bucket
+## Garden | something in a garden
+pot hoe bud rose seed weed soil worm snail spade daisy tulip hedge shed fence bench rake hose lawn trowel blossom compost sunflower
+## Colours | a colour
+red tan blue pink gold grey green brown black white amber cream lemon purple orange yellow silver violet scarlet

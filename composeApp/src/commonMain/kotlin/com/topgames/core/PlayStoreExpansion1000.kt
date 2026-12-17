@@ -155,6 +155,12 @@ object PlayStoreExpansion1000 {
     const val ID_STICKER_SCENES = "kids_sticker_scenes"
     const val ID_TRAIN_BUILDER = "kids_train_track"
     const val ID_BUG_HUNT = "kids_bug_hunt"
+    const val ID_KITE_GUESS = "kite_letter_guess"
+    const val ID_WORD_STACK = "word_stack_fall"
+    const val ID_SECRET_CODE = "cipher_quotes"
+    const val ID_WORD_CHAIN = "word_chain_link"
+    const val ID_RHYME_TIME = "rhyme_time_pairs"
+    const val ID_LETTER_TILES = "letter_tiles_duel"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1827,6 +1833,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap leaves and stones to look underneath.",
                     "Find the bugs in the bug book; the magnifier helps."
+                )
+            ),
+            VaultGame(
+                id = ID_KITE_GUESS, number = n++, title = "Kite Guess",
+                subtitle = "Guess the word before the kite flies away",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFF38BDF8, badge = "WORD",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.ANAGRAM_TILES,
+                engineFamily = EngineFamily.ANAGRAM_SCRAMBLE, variantTag = "KITE_GUESS",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap letters to guess the hidden word.",
+                    "Each wrong letter lets out kite string; solve it before the kite flies away."
+                )
+            ),
+            VaultGame(
+                id = ID_WORD_STACK, number = n++, title = "Word Stack",
+                subtitle = "Spell words from falling letter blocks",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFFF59E0B, badge = "WORD",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.WORD_WHEEL,
+                engineFamily = EngineFamily.BOGGLE_SWIPE, variantTag = "WORD_STACK",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Trace touching letter blocks to spell words and clear them.",
+                    "Don't let the well fill up."
+                )
+            ),
+            VaultGame(
+                id = ID_SECRET_CODE, number = n++, title = "Secret Code",
+                subtitle = "Crack the symbol code to read the saying",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFF6366F1, badge = "CODE",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.ANAGRAM_TILES,
+                engineFamily = EngineFamily.ANAGRAM_SCRAMBLE, variantTag = "SECRET_CODE",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Each symbol stands for one letter.",
+                    "Tap a symbol and pick its letter until the saying reads."
+                )
+            ),
+            VaultGame(
+                id = ID_WORD_CHAIN, number = n++, title = "Word Chain",
+                subtitle = "Each word starts with the last letter",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFFEC4899, badge = "WORD",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.WORD_WHEEL,
+                engineFamily = EngineFamily.ANAGRAM_SCRAMBLE, variantTag = "WORD_CHAIN",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Type a word that starts with the last letter of the one before.",
+                    "Beat the clock, the computer or a friend."
+                )
+            ),
+            VaultGame(
+                id = ID_RHYME_TIME, number = n++, title = "Rhyme Time",
+                subtitle = "Tap the pictures that rhyme",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF22C55E, badge = "WORD",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "RHYME_TIME",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Tap two pictures whose words rhyme.",
+                    "Clear the board before the pencil clock runs out."
+                )
+            ),
+            VaultGame(
+                id = ID_LETTER_TILES, number = n++, title = "Letter Tiles",
+                subtitle = "A crossword tile game for two",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFFA16207, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.ANAGRAM_TILES,
+                engineFamily = EngineFamily.ANAGRAM_SCRAMBLE, variantTag = "LETTER_TILES",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Place tiles to make words across or down.",
+                    "Use bonus squares to score big; play the computer or a friend."
                 )
             ),
             VaultGame(

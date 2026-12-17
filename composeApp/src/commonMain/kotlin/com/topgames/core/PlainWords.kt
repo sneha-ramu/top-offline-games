@@ -171,6 +171,12 @@ kids_car_wash=Car Wash|Soap, scrub, rinse and shine
 kids_sticker_scenes=Sticker Scenes|Stick stickers anywhere
 kids_train_track=Train Builder|Lay track, ride the train
 kids_bug_hunt=Bug Hunt|Find friendly bugs in the garden
+kite_letter_guess=Kite Guess|Guess the word before the kite flies away
+word_stack_fall=Word Stack|Spell words from falling letter blocks
+cipher_quotes=Secret Code|Crack the symbol code to read the saying
+word_chain_link=Word Chain|Each word starts with the last letter
+rhyme_time_pairs=Rhyme Time|Tap the pictures that rhyme
+letter_tiles_duel=Letter Tiles|A crossword tile game for two
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

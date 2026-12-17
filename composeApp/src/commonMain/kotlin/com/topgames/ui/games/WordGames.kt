@@ -14,4 +14,10 @@ internal val WordGames: Map<String, Rebuilt> = mapOf(
     "word_swipe_grid" to Rebuilt(SwipeGridGuide, SwipeGridCover) { g, s, st -> SwipeGridGame(g, s, st) },
     "anagram_tile_sprint" to Rebuilt(AnagramTilesGuide, AnagramTilesCover) { g, s, st -> AnagramTilesGame(g, s, st) },
     "word_ladder_bridge" to Rebuilt(WordLadderGuide, WordLadderCover) { g, s, st -> WordLadderGame(g, s, st) },
+    "kite_letter_guess" to Rebuilt(KiteGuessGuide, KiteGuessCover) { g, s, st -> KiteGuessGame(g, s, st) },
+    "word_stack_fall" to Rebuilt(WordStackGuide, WordStackCover) { g, s, st -> WordStackGame(g, s, st) },
+    "cipher_quotes" to Rebuilt(SecretCodeGuide, SecretCodeCover) { g, s, st -> SecretCodeGame(g, s, st) },
+    "word_chain_link" to Rebuilt(WordChainGuide, WordChainCover) { g, s, st -> WordChainGame(g, s, st) },
+    "rhyme_time_pairs" to Rebuilt(RhymeTimeGuide, RhymeTimeCover) { g, s, st -> RhymeTimeGame(g, s, st) },
+    "letter_tiles_duel" to Rebuilt(LetterTilesGuide, LetterTilesCover) { g, s, st -> LetterTilesGame(g, s, st) },
 )
