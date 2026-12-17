@@ -23,4 +23,10 @@ internal val CalmGames: Map<String, Rebuilt> = mapOf(
     "kids_dollhouse_play" to Rebuilt(DollHouseGuide, DollHouseCover) { g, s, st -> DollHouseGame(g, s, st) },
     "pond_ripple_zen" to Rebuilt(KoiPondGuide, KoiPondCover) { g, s, st -> KoiPondGame(g, s, st) },
     "beat_maker_pads" to Rebuilt(BeatPadsGuide, BeatPadsCover) { g, s, st -> BeatPadsGame(g, s, st) },
+    "kids_count_feed" to Rebuilt(CountFeedGuide, CountFeedCover) { g, s, st -> CountFeedGame(g, s, st) },
+    "kids_bear_dressup" to Rebuilt(DressUpGuide, DressUpCover) { g, s, st -> DressUpGame(g, s, st) },
+    "kids_car_wash" to Rebuilt(CarWashGuide, CarWashCover) { g, s, st -> CarWashGame(g, s, st) },
+    "kids_sticker_scenes" to Rebuilt(StickerBookGuide, StickerBookCover) { g, s, st -> StickerBookGame(g, s, st) },
+    "kids_train_track" to Rebuilt(TrainTrackGuide, TrainTrackCover) { g, s, st -> TrainTrackGame(g, s, st) },
+    "kids_bug_hunt" to Rebuilt(BugHuntGuide, BugHuntCover) { g, s, st -> BugHuntGame(g, s, st) },
 )

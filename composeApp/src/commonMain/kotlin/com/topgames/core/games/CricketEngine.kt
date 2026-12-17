@@ -163,7 +163,7 @@ object Cricket {
      * The bat comes down [swipe] seconds after the ball left the hand, aimed at [dir] (0 straight back over the bowler, right is positive, in radians).
      * Too early drags the ball to the left, too late lets it run off to the right.
      */
-    fun strike(s: CricketState, d: Delivery, swipe: Float, dir: Float, lofted: Boolean, k: Float = bowlerSkill(s)): Strike {
+    fun strike(s: CricketState, d: Delivery, swipe: Float, dir: Float, lofted: Boolean, k: Float = bowlerSkill(s), force: Float = 1f): Strike {
         val r = rng(s, 37); val meet = d.timeAt(MEET); val hit = swipe + SWING; val off = hit - meet; val (best, good, any) = windows(k); val a = abs(off)
         val from = d.at(hit)
         if (a > any || from.z < -.1f) return Strike(if (off < 0) Timing.MISS_EARLY else Timing.MISS_LATE, 0f, from, null, hit)
@@ -175,7 +175,9 @@ object Cricket {
         if (lofted && d.bz < 2.1f) clean *= .80f
         val spray = (1f - clean) * 42f * (if (off < 0) -1f else 1f) + (r.nextFloat() - .5f) * (6f + 16f * (1f - clean))
         val to = (deg + spray) * PI.toFloat() / 180f; val behind = abs(deg) > 125f
-        val power = (if (lofted) 16f + 13.2f * clean else 10f + 14.5f * clean) * (if (behind) .80f else 1f) * (.96f + .08f * r.nextFloat())
+        // [force] is how hard the bat is swung (a quick, firm swipe is 1). Timed well and swung hard, the ball goes a long way.
+        val push = .60f + .40f * force.coerceIn(0f, 1f)
+        val power = (if (lofted) 17f + 17.5f * clean * clean else 11f + 19f * clean) * push * (if (behind) .80f else 1f) * (.96f + .08f * r.nextFloat())
         val up = if (lofted) (if (clean > .8f) 33f + 7f * r.nextFloat() else 36f + 34f * (1f - clean) + 8f * r.nextFloat())
         else if (clean > .62f) 1f + 6f * r.nextFloat() else if (r.nextFloat() < .34f) 14f + 24f * r.nextFloat() else 2f + 6f * r.nextFloat()
         val e = up * PI.toFloat() / 180f
@@ -188,9 +190,10 @@ object Cricket {
     // ==================== IN THE FIELD ====================
 
     private fun spot(deg: Float, far: Float): V3 { val a = deg * PI.toFloat() / 180f; return V3(sin(a) * far, 0f, cos(a) * far) }
-    private val Slip = 158f to 9f; private val Point = 88f to 25f; private val Cover = 52f to 27f; private val MidOff = 20f to 29f; private val MidOn = -20f to 29f
-    private val MidWicket = -56f to 26f; private val SquareLeg = -94f to 24f; private val FineLeg = -146f to 46f; private val Third = 146f to 46f
-    private val LongOff = 16f to 68f; private val LongOn = -16f to 68f; private val DeepMid = -52f to 62f; private val DeepCover = 55f to 61f; private val DeepSquare = -92f to 56f
+    private class Place(val name: String, val deg: Float, val far: Float)
+    private val Slip = Place("Slip", 158f, 9f); private val Point = Place("Point", 88f, 25f); private val Cover = Place("Cover", 52f, 27f); private val MidOff = Place("Mid off", 20f, 29f); private val MidOn = Place("Mid on", -20f, 29f)
+    private val MidWicket = Place("Midwicket", -56f, 26f); private val SquareLeg = Place("Square leg", -94f, 24f); private val FineLeg = Place("Fine leg", -146f, 46f); private val Third = Place("Third man", 146f, 46f)
+    private val LongOff = Place("Long off", 16f, 68f); private val LongOn = Place("Long on", -16f, 68f); private val DeepMid = Place("Deep midwicket", -52f, 62f); private val DeepCover = Place("Deep cover", 55f, 61f); private val DeepSquare = Place("Deep square", -92f, 56f)
     private val Fields = listOf(
         listOf(Slip, Point, Cover, MidOff, MidOn, MidWicket, SquareLeg, FineLeg, Third),
         listOf(Point, Cover, MidOff, MidOn, MidWicket, SquareLeg, FineLeg, Third, DeepMid),
@@ -199,11 +202,16 @@ object Cricket {
         listOf(Point, Cover, MidWicket, LongOff, LongOn, DeepMid, DeepCover, DeepSquare, Third)
     )
     /** Where the fielders stand for this over: 0 is the bowler after his throw, 1 the keeper, then nine others. */
-    fun fielders(s: CricketState): List<V3> {
+    private fun field(s: CricketState): Pair<List<Place>, Random> {
         val over = s.balls / 6; val r = Random(s.seed * 31 + over * 977); val k = if (s.bowling || s.two) .5f else bowlerSkill(s)
-        val set = Fields[(k * 3.4f + r.nextFloat() * 1.5f).toInt().coerceIn(0, 4)]
-        return listOf(V3(.7f, 0f, 15.4f), V3(.35f, 0f, -8.5f)) + set.map { (deg, far) -> spot(deg + (r.nextFloat() - .5f) * 14f, far * (.95f + .08f * r.nextFloat())) }
+        return Fields[(k * 3.4f + r.nextFloat() * 1.5f).toInt().coerceIn(0, 4)] to r
     }
+    fun fielders(s: CricketState): List<V3> {
+        val (set, r) = field(s)
+        return listOf(V3(.7f, 0f, 15.4f), V3(.35f, 0f, -8.5f)) + set.map { spot(it.deg + (r.nextFloat() - .5f) * 14f, it.far * (.95f + .08f * r.nextFloat())) }
+    }
+    /** The names of the places in [fielders], in the same order. */
+    fun fieldNames(s: CricketState): List<String> = listOf("Bowler", "Keeper") + field(s).first.map { it.name }
 
     private fun fly(from: V3, speed: V3): List<V3> {
         val out = ArrayList<V3>(); var b = Flying(from, speed); out += from; var n = 0; var rolling = false
@@ -214,7 +222,8 @@ object Cricket {
                 else { b = b.fly(dt, drag = .0052f); if (b.at.y < BALL) { if (b.speed.y > -1.2f) { rolling = true; b = Flying(b.at.copy(y = BALL), b.speed.copy(y = 0f)) } else b = b.bounce(BALL, .46f, .78f) } }
             }
             out += b.at
-            if (hypot(b.at.x, b.at.z - MIDDLE) > ROPE + 14f || b.speed.length < .1f) break
+            // Past the rope it lands among the people (or stops at the boards) instead of hanging in the air.
+            val r = hypot(b.at.x, b.at.z - MIDDLE); if (r > ROPE + 8f && b.at.y < 2.2f || r > ROPE + 46f || b.speed.length < .1f) break
         }
         return out
     }
@@ -249,7 +258,7 @@ object Cricket {
 
     // ==================== THE COMPUTER BATS ====================
 
-    class Choice(val swipe: Float, val dir: Float, val lofted: Boolean)
+    class Choice(val swipe: Float, val dir: Float, val lofted: Boolean, val force: Float = .72f)
 
     /** What the other side's batter does with your ball. Full, well placed and unexpected balls are hard; the same ball again is easy. */
     fun answer(s: CricketState, d: Delivery): Choice {
@@ -265,7 +274,7 @@ object Cricket {
         // He looks for a gap: a few ideas, the best one is played.
         val men = fielders(s); var best = 0f; var top = -9f
         repeat(2 + (4 * k).toInt()) { val a = ((if (x > .15f) 35f else -25f) + (r.nextFloat() - .5f) * 170f) * PI.toFloat() / 180f; val gap = men.drop(2).minOf { m -> abs(turn(atan2(m.x, m.z) - a)) }; val v = gap + r.nextFloat() * .15f; if (v > top) { top = v; best = a } }
-        return Choice(d.timeAt(MEET) - SWING + bell * miss, best, lofted)
+        return Choice(d.timeAt(MEET) - SWING + bell * miss, best, lofted, if (lofted) .78f else .70f)
     }
     private fun turn(a: Float): Float { var x = a; while (x > PI) x -= 2 * PI.toFloat(); while (x < -PI) x += 2 * PI.toFloat(); return x }
     fun remember(s: CricketState, d: Delivery) = s.copy(lastSpot = d.bz, lastLine = d.bx, lastPace = d.pace)

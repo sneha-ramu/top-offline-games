@@ -3,6 +3,7 @@ package com.topgames
 import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
+import com.topgames.ui.decodeSavedGame
 import com.topgames.ui.games.DuoSave
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -46,6 +47,42 @@ class CarromTest {
             println("@ board $i: $shots shots, winner ${s.winner}, points ${Carrom.points(s)}"); assertTrue(s.winner >= 0, "board $i never ended"); if (s.winner == 0) won++
         }
         println("@ strong against weak: $won of $n"); assertTrue(won >= n * 2 / 3)
+    }
+
+    /** The owner saw the computer never take its turn. Play on the real screen and make sure it always does, by itself. */
+    @Test fun computerPlaysItsTurnsOnScreen() {
+        val g = GameCatalog500.byId("carrom_flick")!!
+        fun json(s: CarromState, two: Boolean = false) = GameSaveJson.encodeToString(DuoSave.serializer(CarromState.serializer()), DuoSave(if (two) null else s, if (two) s else null, two))
+        fun now(v: SportScreen): CarromState { val d = decodeSavedGame(v.store.loadGameJson(v.store.saveSlotFor(g.id)), DuoSave.serializer(CarromState.serializer()))!!; return (if (d.two) d.duo else d.solo)!! }
+        // A board after a few shots where it is the computer's go and its striker must slide a long way first.
+        var s = Carrom.new(3, 77, false, false, first = 0); var n = 0
+        while (n++ < 60 && (s.shots < 3 || s.turn != 1 || s.winner >= 0)) s = Carrom.play(s, Carrom.think(s, .5f)).state
+        assertEquals(1, s.turn); val want = Carrom.think(s).place; s = s.copy(place = Carrom.placeNear(s, if (want < .5f) .78f else .22f))
+        assertTrue(kotlin.math.abs(Carrom.think(s).place - s.place) > .2f, "the striker has to slide")
+        run { var worst = 0L; var m = Carrom.new(9, 5, false, false); repeat(12) { val t0 = System.nanoTime(); val shot = Carrom.think(m, .9f); worst = maxOf(worst, System.nanoTime() - t0); m = Carrom.play(m, shot).state; if (m.winner >= 0) m = Carrom.new(9, 6, false, false) }; println("@ the computer thinks at most ${worst / 1_000_000} ms") }
+        SportScreen("carrom", g, false, level = 3, save = json(s)).use { v ->
+            var turns = 0; var mine = 0; var slid = false
+            while (turns < 4 && mine < 12) {
+                val a = now(v); if (a.winner >= 0) break
+                if (a.turn == 1) {
+                    // Nobody touches the screen: the computer must slide, aim and shoot within a few seconds.
+                    var t = 0; while (now(v).shots == a.shots && t++ < 600) v.wait(32)
+                    val b = now(v); assertTrue(b.shots > a.shots, "the computer did not take its turn (shot ${a.shots})"); if (a.shots == s.shots) slid = true
+                    turns++; if (turns == 1) v.shot("computer")
+                    var r = 0; while (now(v).let { it.turn == 1 && it.shots == b.shots && it.winner < 0 } && r++ < 40) v.wait(32)
+                    v.wait(2500)
+                } else {
+                    // The player's go: a soft pull, so the turn usually passes back.
+                    mine++; v.drag(.5f, .55f, .5f, .62f, 200); var t = 0; while (now(v).shots == a.shots && t++ < 300) v.wait(32); v.wait(5000)
+                }
+            }
+            println("@ the computer took $turns turns by itself, the player $mine; slid $slid"); assertTrue(turns >= 3, "the computer took only $turns turns"); assertTrue(slid, "the computer never slid its striker")
+        }
+        // Two players: nobody plays for the second player.
+        SportScreen("carrom2", g, false, level = 3, save = json(s.copy(two = true, endless = true), true)).use { v ->
+            v.wait(4000); assertEquals(s.shots, now(v).shots, "someone played for player 2")
+            v.drag(.5f, .50f, .5f, .40f, 220); var t = 0; while (now(v).shots == s.shots && t++ < 300) v.wait(32); assertEquals(s.shots + 1, now(v).shots, "player 2 could not shoot")
+        }
     }
 
     @Test fun playOnScreen() {

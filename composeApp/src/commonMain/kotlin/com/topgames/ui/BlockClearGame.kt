@@ -1,6 +1,7 @@
 package com.topgames.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -106,6 +108,11 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
     val grey = remember(session) { Animatable(0f) }
     var cheer by remember(session) { mutableStateOf<String?>(null) }
     var cheering by remember(session) { mutableStateOf<Job?>(null) }
+    // A held block waits where it is until the finger moves or stays down a moment; a quick tap turns it instead.
+    var rising by remember(session) { mutableStateOf(false) }
+    val press = remember(session) { Animatable(0f) }; var touched by remember(session) { mutableStateOf(-1) }
+    val spins = remember(session) { List(3) { Animatable(0f) } }
+    val wiggles = remember(session) { List(3) { Animatable(1f) } }
     LaunchedEffect(session) { if (deal.value < 1f) deal.animateTo(1f, tween(620)) }
 
     fun shout(text: String) { cheering?.cancel(); cheering = scope.launch { cheer = text; delay(1000); cheer = null } }
@@ -142,12 +149,28 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
         checkEnd()
     }
 
+    /** A quarter turn clockwise, free and as often as you like. A block that looks the same turned just gives a little shake. */
+    fun turn(slot: Int) {
+        val piece = now.tray[slot] ?: return; val next = BlockClear.turn(piece)
+        if (next == piece) {
+            store.playClip("domino_click_1.wav", -3, .3f)
+            scope.launch { wiggles[slot].snapTo(0f); wiggles[slot].animateTo(1f, tween(380, easing = LinearEasing)) }
+            return
+        }
+        now = BlockClear.turn(now, slot)
+        // Undo brings back the board as it was, with this block still turned the new way.
+        back?.let { b -> if (b.tray.getOrNull(slot) == piece) back = BlockClear.turn(b, slot) }
+        store.playClip("domino_click_2.wav", 0, .5f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        // The new shape is drawn turned back by the angle still to go, so quick taps run on smoothly.
+        scope.launch { spins[slot].snapTo(spins[slot].value - 90f); spins[slot].animateTo(0f, tween(300, easing = BlockTurnEasing)) }
+    }
+
     val locked by rememberUpdatedState(finished); val current by rememberUpdatedState(now)
     GameTable(
         ratio = { wide -> if (wide) (N + .5f + 3.2f) / (N + .5f) else (N + .5f) / (N + .5f + 3f) },
         top = { m, _ ->
             if (endless) GoalCard(m, "Endless  ·  Gift in ${grouped(BlockClear.GIFT_EVERY - now.score % BlockClear.GIFT_EVERY)}", grouped(now.score), now.score % BlockClear.GIFT_EVERY / BlockClear.GIFT_EVERY.toFloat(), grouped(maxOf(store.statsFor(game).bestScore, now.score)), "best")
-            else if (now.target > 0) GoalCard(m, "Level $level  ·  Score ${grouped(now.target)} points", grouped(now.score), now.score / now.target.toFloat(), if (now.combo > 1) "×${now.combo}" else "${now.helps}", if (now.combo > 1) "combo" else "helps used")
+            else if (now.target > 0) GoalCard(m, "Level $level  ·  Score ${grouped(now.target)} points", grouped(now.score), now.score / now.target.toFloat(), if (now.combo > 1) "×${now.combo}" else "${now.helps}", if (now.combo > 1) "combo" else "helps")
             else GoalCard(m, "Level $level  ·  Collect", badge = if (now.combo > 1) "×${now.combo}" else grouped(now.score), badgeLabel = if (now.combo > 1) "combo" else "points") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     now.goal.forEach { (k, left) -> Row(Modifier.semantics { contentDescription = "$left ${GemNames[k - 1]} to collect" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -165,19 +188,23 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
         }
     ) { wide ->
         Canvas(
-            Modifier.fillMaxSize().semantics { contentDescription = "Board, ${now.board.count { it != 0 }} of 64 cells filled. Score ${now.score}" }
+            Modifier.fillMaxSize().semantics { contentDescription = "Board, ${now.board.count { it != 0 }} of 64 cells filled. Score ${now.score}. Tap a block to turn it" }
                 .pointerInput(session, wide) {
                     awaitEachGesture {
                         val down = awaitFirstDown(); if (locked) return@awaitEachGesture
                         val lay = BlockLayout(Size(size.width.toFloat(), size.height.toFloat()), wide)
                         val slot = (0..2).minBy { (lay.slot(it) - down.position).getDistance() }
                         val piece = current.tray[slot]; if (piece == null || (lay.slot(slot) - down.position).getDistance() > lay.u * 1.75f) return@awaitEachGesture
-                        down.consume(); held = slot; finger = down.position; aim = null; store.playTap()
-                        scope.launch { lift.snapTo(0f); lift.animateTo(1f, spring(dampingRatio = .72f, stiffness = 700f)) }
-                        val mid = centreOf(piece.shape)
+                        down.consume(); held = slot; finger = down.position; aim = null; rising = false; touched = slot; store.playTap()
+                        scope.launch { press.snapTo(0f); press.animateTo(1f, spring(dampingRatio = .55f, stiffness = 900f)) }
+                        fun pickUp() { if (rising) return; rising = true; scope.launch { lift.snapTo(0f); lift.animateTo(1f, spring(dampingRatio = .72f, stiffness = 700f)) }; scope.launch { press.animateTo(0f, tween(160)) } }
+                        val wait = scope.launch { delay(230); pickUp() }
+                        val mid = centreOf(piece.shape); var moved = false; var upAt = down.uptimeMillis
                         while (true) {
                             val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            finger = ch.position; ch.consume()
+                            finger = ch.position; ch.consume(); upAt = ch.uptimeMillis
+                            if (!moved && (finger - down.position).getDistance() > viewConfiguration.touchSlop) { moved = true; wait.cancel(); pickUp() }
+                            if (!rising) { if (ch.changedToUp() || !ch.pressed) break else continue }
                             // The block floats above the finger so it is never hidden by it.
                             val corner = finger - Offset(mid.x, mid.y * 2 + 1.1f) * lay.u - lay.board
                             val c = corner.x / lay.u; val r = corner.y / lay.u
@@ -185,8 +212,13 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
                             if (near != aim) { aim = near; glow = near?.let { BlockClear.wouldClear(current.board, piece, it / N, it % N) } ?: emptySet(); if (near != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                             if (ch.changedToUp() || !ch.pressed) break
                         }
-                        val to = aim; held = null; aim = null; glow = emptySet()
-                        if (to != null) drop(slot, to, lay) else { homing = slot to finger; scope.launch { home.snapTo(0f); home.animateTo(1f, spring(dampingRatio = .78f, stiffness = 480f)); homing = null } }
+                        wait.cancel(); scope.launch { press.animateTo(0f, spring(dampingRatio = .6f, stiffness = 700f)) }
+                        val to = aim; val wasUp = rising; held = null; aim = null; glow = emptySet(); rising = false
+                        if (to != null) drop(slot, to, lay)
+                        else {
+                            if (wasUp) { homing = slot to finger; scope.launch { home.snapTo(0f); home.animateTo(1f, spring(dampingRatio = .78f, stiffness = 480f)); homing = null } }
+                            if (!moved && upAt - down.uptimeMillis < 320) turn(slot)
+                        }
                     }
                 }
         ) {
@@ -219,19 +251,26 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
             } }
             now.tray.forEachIndexed { i, p ->
                 if (p == null) return@forEachIndexed
-                val rest = lay.slot(i); val mid = centreOf(p.shape); val fit = BlockClear.fitsAnywhere(now.board, p.shape)
+                val rest = lay.slot(i); val mid = centreOf(p.shape); val fit = BlockClear.fitsAnyTurn(now.board, p.shape)
                 val come = (deal.value * 1.6f - i * .3f).coerceIn(0f, 1f).let { it * (2 - it) }
-                val (from, t) = when { held == i -> finger to lift.value; homing?.first == i -> homing!!.second to 1f - home.value; else -> rest to 0f }
-                val k = lay.small * come + (.97f - lay.small * come) * t
+                val (from, t) = when { held == i -> finger to (if (rising) lift.value else 0f); homing?.first == i -> homing!!.second to 1f - home.value; else -> rest to 0f }
+                val pressed = if (touched == i) 1f + .08f * press.value else 1f
+                val k = (lay.small * come + (.97f - lay.small * come) * t) * pressed
                 val up = from - Offset(0f, (mid.y + 1.1f) * u); val c = rest + (up - rest) * t + Offset(0f, (1f - come) * u * .8f)
-                if (t > .05f) for ((y, x) in BlockClear.Shapes[p.shape]) drawRoundRect(Color.Black.copy(alpha = .22f * t), c + (Offset(x.toFloat(), y.toFloat()) - mid) * (u * k) + Offset(0f, u * .28f * t), Size(u * k, u * k), CornerRadius(u * .2f))
-                drawPiece(p, c, u * k, if (fit || finished) 1f else .42f)
+                val w = wiggles[i].value; val angle = spins[i].value + if (w < 1f) 11f * sin(w * 3f * PI.toFloat()) * (1f - w) else 0f
+                rotate(angle, c) {
+                    if (t > .05f) for ((y, x) in BlockClear.Shapes[p.shape]) drawRoundRect(Color.Black.copy(alpha = .22f * t), c + (Offset(x.toFloat(), y.toFloat()) - mid) * (u * k) + Offset(0f, u * .28f * t), Size(u * k, u * k), CornerRadius(u * .2f))
+                    drawPiece(p, c, u * k, if (fit || finished) 1f else .42f)
+                }
             }
         }
         SparkLayer(sparks, Modifier.fillMaxSize())
         Cheer(cheer)
     }
 }
+
+/** A quick turn that runs a touch past square and settles back. */
+private val BlockTurnEasing = CubicBezierEasing(.34f, 1.45f, .64f, 1f)
 
 /** One short climbing run of soft pops: more lines, more notes; a running combo starts higher. */
 private fun TopGamesStore.playCandyPops(lines: Int, combo: Int) { playEffect(FoleyEffect.SUGAR_POP, (combo - 1).coerceIn(0, 7)); if (lines >= 2) playEffect(FoleyEffect.SUGAR_BURST); if (lines >= 3) playEffect(FoleyEffect.SUGAR_SPECIAL) }
@@ -280,6 +319,19 @@ internal val BlockClearGuide = listOf(
         drawPiece(BlockPiece(3, 3), Offset(size.width * .22f, size.height * .80f), u * .55f); drawPiece(BlockPiece(13, 7), Offset(size.width * .78f, size.height * .80f), u * .55f)
         val c = rest + (to - rest) * k; if (!down) drawPiece(p, c, u * (.55f + .45f * ease(t, .4f, .8f)))
         drawFinger(c + Offset(u * .2f, u * 1.1f), u * 1.1f, 1f - ease(t, 2f, 2.5f), pressed = t in .4f..1.75f)
+    },
+    GuidePage("Tap a piece to turn it", "A quick tap gives a block a quarter turn. Turn it as often as you like, then drag it on.", 3.8f) { t, _ ->
+        // Lying down it fits nowhere; stood up it drops into the gap and finishes the bottom row.
+        val gap = (0..2).flatMap { r -> (0..5).filter { c -> c != 4 && !(r == 0 && c == 5) && !(r == 1 && c == 0) }.map { c -> r to c } }
+        val filled = gap.associateWith { (r, c) -> 1 + (r * 3 + c * 2) % 7 }
+        val down = t > 2.25f; val gone = ease(t, 2.45f, 2.95f)
+        val (o, u) = guideBoard(if (down) filled + listOf(0 to 4, 1 to 4, 2 to 4).associateWith { 5 } else filled, gone, 2)
+        val rest = Offset(size.width * .5f, size.height * .80f); val to = o + Offset(u * 4.5f, u * 1.5f)
+        drawPiece(BlockPiece(9, 2), Offset(size.width * .2f, size.height * .80f), u * .55f); drawPiece(BlockPiece(38, 6), Offset(size.width * .8f, size.height * .80f), u * .55f)
+        val spin = ease(t, .55f, .95f); val k = ease(t, 1.25f, 2.15f); val c = rest + (to - rest) * k
+        if (!down) rotate(-90f * (1f - spin), c) { drawPiece(BlockPiece(4, 5, mapOf(1 to 2)), c, u * (.55f + .45f * k)) }
+        val tip = c + Offset(u * .2f, u * .6f) + Offset(u * 1.6f, u * 1.4f) * (1f - ease(t, 0f, .4f))
+        drawFinger(tip, u * 1.1f, 1f - ease(t, 2.3f, 2.7f), pressed = t in .4f..0.55f || t in 1.15f..2.2f)
     },
     GuidePage("Fill a line to clear it", "A full row or a full column disappears and makes room. Two lines at once score much more.", 3.2f) { t, _ ->
         val lie = ease(t, .4f, 1.2f); val gone = ease(t, 1.5f, 2.0f); val row = (0..3).associate { (1 to it) to (if (it < 2) 4 else 2) }

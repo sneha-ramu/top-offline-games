@@ -442,7 +442,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_KOI_POND,
         PlayStoreExpansion1000.ID_BEAT_PADS,
         PlayStoreExpansion1000.ID_FLAG_ATLAS,
-        PlayStoreExpansion1000.ID_PICTURE_RIDDLES
+        PlayStoreExpansion1000.ID_PICTURE_RIDDLES,
+        PlayStoreExpansion1000.ID_COUNT_FEED,
+        PlayStoreExpansion1000.ID_BEAR_DRESSUP,
+        PlayStoreExpansion1000.ID_CAR_WASH,
+        PlayStoreExpansion1000.ID_STICKER_SCENES,
+        PlayStoreExpansion1000.ID_TRAIN_BUILDER,
+        PlayStoreExpansion1000.ID_BUG_HUNT
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

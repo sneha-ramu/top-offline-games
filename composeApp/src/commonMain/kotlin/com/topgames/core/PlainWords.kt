@@ -165,6 +165,12 @@ pond_ripple_zen=Koi Pond|Ripples, koi and lanterns on a quiet pond
 beat_maker_pads=Beat Pads|Sixteen pads, a looping beat and grooves to learn
 flag_atlas_quiz=Flag Atlas|Name the flags of the world and light up your map
 emoji_riddle_quiz=Picture Riddles|Read the pictures, spell the word
+kids_count_feed=Count & Feed|Count treats for hungry friends
+kids_bear_dressup=Dress the Bear|Dress up for sun, rain and snow
+kids_car_wash=Car Wash|Soap, scrub, rinse and shine
+kids_sticker_scenes=Sticker Scenes|Stick stickers anywhere
+kids_train_track=Train Builder|Lay track, ride the train
+kids_bug_hunt=Bug Hunt|Find friendly bugs in the garden
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

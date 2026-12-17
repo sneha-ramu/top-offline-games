@@ -43,6 +43,33 @@ object BlockClear {
         "###/.#.", ".#./###", "#./##/#.", ".#/##/.#", "#./.#", ".#/#."
     ).map { s -> s.split("/").flatMapIndexed { r, row -> row.mapIndexedNotNull { c, ch -> if (ch == '#') r to c else null } } }
 
+    /**
+     * Each shape given a quarter turn clockwise: the shape it becomes, and for each of its cells the cell it lands on there
+     * (so a gem stays in its block). The list of shapes holds every turn of every shape.
+     */
+    private val quarter: List<Pair<Int, List<Int>>> = Shapes.map { cells ->
+        val tall = cells.maxOf { it.first } + 1
+        val moved = cells.map { (r, c) -> c to tall - 1 - r }
+        val to = Shapes.indexOfFirst { it.toSet() == moved.toSet() }
+        check(to >= 0) { "a turned shape is missing" }
+        to to moved.map { Shapes[to].indexOf(it) }
+    }
+
+    /** The shape after a quarter turn clockwise. */
+    fun turned(shape: Int) = quarter[shape].first
+
+    /** Every way the shape can lie, starting with itself. */
+    fun turnsOf(shape: Int): List<Int> = generateSequence(shape) { turned(it) }.take(4).distinct().toList()
+
+    /** The block turned a quarter clockwise, its gems still in the same blocks. */
+    fun turn(p: BlockPiece): BlockPiece { val (to, cell) = quarter[p.shape]; return p.copy(shape = to, gems = p.gems.mapKeys { (i, _) -> cell[i] }) }
+
+    /** Turning is free and as often as you like: it is not a help and costs no stars. */
+    fun turn(s: BlockClearState, slot: Int): BlockClearState = s.tray.getOrNull(slot)?.let { p -> s.copy(tray = s.tray.toMutableList().also { it[slot] = turn(p) }) } ?: s
+
+    /** Does the block fit somewhere, turned any way? */
+    fun fitsAnyTurn(board: List<Int>, shape: Int) = turnsOf(shape).any { fitsAnywhere(board, it) }
+
     /** How often a shape turns up. Friendly sizes more, the single and the big square less. */
     private val weight = Shapes.map { when (it.size) { 1 -> 2; 2 -> 6; 3 -> 9; 4 -> 9; 5 -> 6; 6 -> 6; else -> 4 } }
     private val heavy = weight.sum()
@@ -122,6 +149,7 @@ object BlockClear {
 
     fun swap(s: BlockClearState) = if (s.swaps <= 0) s else deal(s.copy(swaps = s.swaps - 1, helps = s.helps + 1))
     fun won(s: BlockClearState) = !s.endless && (if (s.target > 0) s.score >= s.target else s.goal.values.all { it == 0 })
-    fun stuck(s: BlockClearState) = s.tray.filterNotNull().none { fitsAnywhere(s.board, it.shape) }
+    /** Stuck only when no block fits anywhere, however it is turned. */
+    fun stuck(s: BlockClearState) = s.tray.filterNotNull().none { fitsAnyTurn(s.board, it.shape) }
     fun stars(s: BlockClearState) = (3 - s.helps).coerceIn(1, 3)
 }

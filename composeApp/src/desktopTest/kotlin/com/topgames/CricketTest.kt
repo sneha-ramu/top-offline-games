@@ -14,13 +14,13 @@ class CricketTest {
         val d = Cricket.nextBall(s); val men = Cricket.fielders(s); val off = (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5f) * 2f * steady
         var dir = 0f; var top = -1f; for (a in -100..100 step 10) { val w = a * PI.toFloat() / 180f; val gap = men.drop(2).minOf { abs(kotlin.math.atan2(it.x, it.z) - w) }; if (gap > top) { top = gap; dir = w } }
         val rate = if (s.endless) 1.4f else s.needed / s.ballsLeft.toFloat()
-        val hit = Cricket.strike(s, d, d.timeAt(Cricket.MEET) - Cricket.SWING + off, dir, rate > 1.3f && r.nextFloat() < .6f)
+        val hit = Cricket.strike(s, d, d.timeAt(Cricket.MEET) - Cricket.SWING + off, dir, rate > 1.3f && r.nextFloat() < .6f, force = .6f + .4f * r.nextFloat())
         if (hit.speed == null) return Cricket.add(s, if (Cricket.bowled(d)) Cricket.OUT else 0)
         val p = Cricket.play(s, hit); return Cricket.add(s, if (p.ending == Ending.CAUGHT) Cricket.OUT else if (p.chance > .6f) (if (p.extraWorks) p.runs + 1 else Cricket.OUT) else p.runs)
     }
     private fun bowl(s: CricketState, r: Random, good: Boolean): CricketState {
         val style = if (good) r.nextInt(4) else 0; val bz = if (good) (if (r.nextInt(3) > 0) 1.5f else 6f) else 4f + r.nextFloat() * 4
-        val d = Cricket.ownBall(s, style, if (good) .05f else .2f, bz, if (r.nextBoolean()) 1f else -1f, if (good) .85f else .5f); val c = Cricket.answer(s, d); val hit = Cricket.strike(s, d, c.swipe, c.dir, c.lofted, .3f)
+        val d = Cricket.ownBall(s, style, if (good) .05f else .2f, bz, if (r.nextBoolean()) 1f else -1f, if (good) .85f else .5f); val c = Cricket.answer(s, d); val hit = Cricket.strike(s, d, c.swipe, c.dir, c.lofted, .3f, c.force)
         val t = Cricket.remember(s, d); if (hit.speed == null) return Cricket.add(t, if (Cricket.bowled(d)) Cricket.OUT else 0)
         val p = Cricket.play(s, hit); return Cricket.add(t, if (p.ending == Ending.CAUGHT) Cricket.OUT else p.runs)
     }

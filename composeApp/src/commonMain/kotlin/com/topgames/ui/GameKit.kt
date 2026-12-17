@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.TopGamesStore
@@ -167,10 +170,39 @@ internal fun GoalCard(
             middle?.invoke()
             if (progress != null) GoalBar(progress)
         }
-        if (badge != null || badgeIcon != null) Column(Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(if (low) Color(0xFFD8315B) else Look.Plum), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            if (badgeIcon != null) Icon(badgeIcon, null, Modifier.size(28.dp), tint = Color.White)
-            else Text(badge!!, color = Color.White, fontSize = if (badge.length > 4) 17.sp else if (badge.length > 3) 21.sp else 27.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
-            if (badgeLabel.isNotEmpty()) Text(badgeLabel, color = Color.White.copy(alpha = .88f), fontSize = 12.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        if (badge != null || badgeIcon != null) GoalBadge(badge, badgeLabel, badgeIcon, low)
+    }
+}
+
+/**
+ * The purple box on the goal card. Its number and word always stay inside it, at any text size the phone is set to:
+ * each shrinks just enough to fit (down to a readable smallest size) and only past that is it clipped at the box's edge.
+ */
+@Composable
+private fun GoalBadge(badge: String?, label: String, icon: ImageVector?, low: Boolean) {
+    val ink = rememberTextMeasurer(); val density = LocalDensity.current; val base = LocalTextStyle.current
+    BoxWithConstraints(Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(if (low) Color(0xFFD8315B) else Look.Plum).padding(horizontal = 4.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        val wide = constraints.maxWidth; val tall = constraints.maxHeight
+        val big = badge?.let { if (it.length > 4) 17f else if (it.length > 3) 21f else 27f } ?: 0f
+        val iconTall = with(density) { 28.dp.roundToPx() }
+        val (fv, fl) = remember(badge, label, icon != null, wide, tall, density, base) {
+            fun top(f: Float) = ink.measure(badge ?: "", base.merge(TextStyle(fontSize = (big * f).sp, lineHeight = (30 * f).sp, fontWeight = FontWeight.Black)), softWrap = false, maxLines = 1, density = density).size
+            fun under(f: Float) = if (label.isEmpty()) IntSize.Zero else ink.measure(label, base.merge(TextStyle(fontSize = (12 * f).sp, lineHeight = (13 * f).sp, fontWeight = FontWeight.Bold)), softWrap = false, maxLines = 1, density = density).size
+            // Never smaller than about 12 dp for the number and 9 dp for the word, whatever the text size setting.
+            val vMin = if (icon != null || badge.isNullOrEmpty()) 1f else (12f / (big * density.fontScale)).coerceAtMost(1f)
+            val lMin = (9f / (12f * density.fontScale)).coerceAtMost(1f)
+            var fv = 1f; var fl = 1f
+            if (icon == null) while (fv > vMin && top(fv).width > wide) fv = maxOf(vMin, fv - .04f)
+            while (fl > lMin && under(fl).width > wide) fl = maxOf(lMin, fl - .04f)
+            while ((if (icon != null) iconTall else top(fv).height) + under(fl).height > tall && (fv > vMin || fl > lMin)) { fv = maxOf(vMin, fv * .94f); fl = maxOf(lMin, fl * .94f) }
+            // The word never outgrows its number: at most its usual size, or three quarters of the number when that is bigger.
+            if (icon == null && !badge.isNullOrEmpty()) fl = maxOf(lMin, minOf(fl, maxOf(12f, .75f * big * fv * density.fontScale) / (12f * density.fontScale)))
+            fv to fl
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            if (icon != null) Icon(icon, null, Modifier.size(28.dp), tint = Color.White)
+            else Text(badge!!, Modifier.wrapContentWidth(unbounded = true), color = Color.White, fontSize = (big * fv).sp, lineHeight = (30 * fv).sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            if (label.isNotEmpty()) Text(label, Modifier.wrapContentWidth(unbounded = true), color = Color.White.copy(alpha = .88f), fontSize = (12 * fl).sp, lineHeight = (13 * fl).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }

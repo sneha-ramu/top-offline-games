@@ -118,14 +118,16 @@ private fun CarromTable(game: VaultGame, store: TopGamesStore, now: CarromState,
             if (fresh.winner >= 0) {
                 val win = fresh.winner == 0 || two; if (win) { for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 500f), listOf(LightWood, QueenRed, One)[i % 3], 70f, 12); store.playEffect(FoleyEffect.SUGAR_WIN) }
                 cheer = if (two) "Player ${fresh.winner + 1} wins!" else if (fresh.winner == 0) "You win!" else "The computer wins"; delay(if (endless || two) 1700 else 650); onEnd(fresh)
-                if (endless || two) { cheer = null; delay(60); shown = latest; scene.reset(latest); show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(450)) } else return@launch
+                if (endless || two) { cheer = null; delay(60); var wait = 0; while (latest.winner >= 0 && wait++ < 60) delay(16); shown = latest; scene.reset(latest); show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(450)) } else return@launch
             }
             launch { drop.animateTo(1f, tween(220)) }; busy = false
         }
     }
-    LaunchedEffect(Unit) { if (now.winner >= 0) { busy = true; delay(400); onEnd(now); if (endless || two) { shown = latest; scene.reset(latest); busy = false } } }
+    // Opened on a board that was already over (left during the cheer): finish it, and in Endless or for two wait for the next board before going on.
+    LaunchedEffect(Unit) { if (now.winner >= 0) { busy = true; delay(400); onEnd(now); if (endless || two) { var wait = 0; while (latest.winner >= 0 && wait++ < 60) delay(16); shown = latest; scene.reset(latest); busy = false } } }
 
-    LaunchedEffect(shown, busy, finished) {
+    // Keyed on the turn, not on [shown]: sliding the striker changes [shown], which must not restart the computer's go.
+    LaunchedEffect(shown.turn, shown.shots, shown.winner, busy, finished) {
         if (two || busy || finished || shown.turn != 1 || shown.winner >= 0) return@LaunchedEffect
         val s = latest; val shot = withContext(Dispatchers.Default) { Carrom.think(s) }; delay(380)
         val from = s.place; val go = Animatable(0f); if (abs(shot.place - from) > .01f) go.animateTo(1f, tween(260 + (500 * abs(shot.place - from)).toInt(), easing = FastOutSlowInEasing)) { shown = shown.copy(place = from + (shot.place - from) * value) }
@@ -143,7 +145,8 @@ private fun CarromTable(game: VaultGame, store: TopGamesStore, now: CarromState,
                 }
             }
             scene.since += dt; clock.pace = if (scene.since > 2.2f && scene.table.discs.maxOf { if (it.live) it.speed else 0f } < .35f) 1.8f else 1.05f
-            if (scene.table.still && scene.sunk.values.all { it > .35f }) rolling = false
+            // The rules already know where everything ends; never let a piece that will not settle hold up the next turn.
+            if (scene.table.still && scene.sunk.values.all { it > .35f } || scene.since > 16f) rolling = false
         }
         for (i in scene.sunk.keys.toList()) scene.sunk[i] = scene.sunk.getValue(i) + dt; if (!rolling) scene.sunk.keys.removeAll { scene.sunk.getValue(it) > .5f }
     }

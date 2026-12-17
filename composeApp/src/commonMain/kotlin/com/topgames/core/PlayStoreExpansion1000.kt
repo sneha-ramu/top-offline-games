@@ -149,6 +149,12 @@ object PlayStoreExpansion1000 {
     const val ID_BEAT_PADS = "beat_maker_pads"
     const val ID_FLAG_ATLAS = "flag_atlas_quiz"
     const val ID_PICTURE_RIDDLES = "emoji_riddle_quiz"
+    const val ID_COUNT_FEED = "kids_count_feed"
+    const val ID_BEAR_DRESSUP = "kids_bear_dressup"
+    const val ID_CAR_WASH = "kids_car_wash"
+    const val ID_STICKER_SCENES = "kids_sticker_scenes"
+    const val ID_TRAIN_BUILDER = "kids_train_track"
+    const val ID_BUG_HUNT = "kids_bug_hunt"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1749,6 +1755,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Look at the pictures and guess the word they make.",
                     "Tap letters to spell it; hints only when you ask."
+                )
+            ),
+            VaultGame(
+                id = ID_COUNT_FEED, number = n++, title = "Count & Feed",
+                subtitle = "Count treats for hungry friends",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF97316, badge = "KIDS",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.MATH_EQUATION,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "COUNT_FEED",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag treats into the bowl until it matches the number.",
+                    "Count carefully; later friends ask for sums."
+                )
+            ),
+            VaultGame(
+                id = ID_BEAR_DRESSUP, number = n++, title = "Dress the Bear",
+                subtitle = "Dress up for sun, rain and snow",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFFEC4899, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "BEAR_DRESSUP",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag clothes onto the bear.",
+                    "Tap the window to change the weather and take a photo."
+                )
+            ),
+            VaultGame(
+                id = ID_CAR_WASH, number = n++, title = "Car Wash",
+                subtitle = "Soap, scrub, rinse and shine",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFF0EA5E9, badge = "KIDS",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "CAR_WASH",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Pick a tool and rub the muddy vehicle.",
+                    "Soap, scrub, rinse, dry and polish, then add stickers."
+                )
+            ),
+            VaultGame(
+                id = ID_STICKER_SCENES, number = n++, title = "Sticker Scenes",
+                subtitle = "Stick stickers anywhere",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFF8B5CF6, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "STICKER_SCENES",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag stickers onto the page.",
+                    "Tap a sticker to hear it; drag it back to the tray to remove it."
+                )
+            ),
+            VaultGame(
+                id = ID_TRAIN_BUILDER, number = n++, title = "Train Builder",
+                subtitle = "Lay track, ride the train",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFEF4444, badge = "KIDS",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.NODE_BRIDGES,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "TRAIN_BUILDER",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Draw track with your finger to join the stations.",
+                    "When all are joined, the train sets off and friends hop on."
+                )
+            ),
+            VaultGame(
+                id = ID_BUG_HUNT, number = n++, title = "Bug Hunt",
+                subtitle = "Find friendly bugs in the garden",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF22C55E, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "BUG_HUNT",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap leaves and stones to look underneath.",
+                    "Find the bugs in the bug book; the magnifier helps."
                 )
             ),
             VaultGame(
