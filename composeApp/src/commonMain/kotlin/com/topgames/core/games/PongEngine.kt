@@ -40,6 +40,28 @@ object Pong {
     fun stars(s: PongState) = if (s.theirs <= 4) 3 else if (s.theirs <= 8) 2 else 1
     /** The computer's quickness and accuracy, 0..1, by level. */
     fun skill(level: Int) = 1f - exp(-(level - 1) / 10f)
+    /** How much the game helps a person at this strength: 1 on level 1, fading to nothing by level 11. */
+    fun help(level: Int) = (1f - (level - 1) / 10f).coerceIn(0f, 1f)
+    /** Extra reach of a person's paddle in metres: generous early, still a little forgiving later. */
+    fun grace(level: Int) = .07f + .17f * help(level)
+    /** How far a person's paddle leans towards the ball's path by itself, in metres. */
+    fun lean(level: Int) = .3f * help(level)
+    /** The poorest contact a person makes at this strength: early levels forgive an edge hit. */
+    fun touch(level: Int) = .45f + .4f * help(level)
+
+    /**
+     * Where the ball will travel from now on while paddle [who] may strike it (after its bounce on that side, below reach height),
+     * as x, y pairs. Empty when the ball is not coming to [who].
+     */
+    fun path(r: PongRally, who: Int): FloatArray {
+        if (r.winner >= 0 || r.last == who || r.serving && !r.tossed) return FloatArray(0)
+        val c = r.ghost(); val out = ArrayList<Float>(); var n = 0
+        while (n++ < 700 && c.winner < 0 && abs(c.y) < LEN / 2 + 1.2f) {
+            c.step(.006f)
+            if (c.last != who) { if (c.bounces[who] >= 1 && c.z < .7f && (n % 2 == 0)) { out += c.x; out += c.y } } else break
+        }
+        return out.toFloatArray()
+    }
 }
 
 enum class PongEvent { SERVE, HIT, TABLE, NET, POINT }
@@ -59,6 +81,12 @@ class PongRally(val server: Int, seed: Int) {
     private val rng = Random(seed)
     init { val p = paddles[server]; x = p.x; y = p.y; z = .25f }
 
+    /** A copy to look ahead with: the same flight, no paddles moving. */
+    fun ghost(): PongRally {
+        val c = PongRally(server, 0); c.x = x; c.y = y; c.z = z; c.vx = vx; c.vy = vy; c.vz = vz; c.top = top; c.side = side
+        c.last = last; c.bounces = bounces.copyOf(); c.serving = serving; c.tossed = true; return c
+    }
+
     private fun half(y: Float) = if (y > 0f) 0 else 1
     private fun end(by: Int, why: PongWhy, on: (PongEvent, Int, Float) -> Unit) { if (winner >= 0) return; winner = by; this.why = why; endAt = time; on(PongEvent.POINT, by, 0f) }
 
@@ -73,15 +101,18 @@ class PongRally(val server: Int, seed: Int) {
         last = server; on(PongEvent.SERVE, server, power)
     }
 
-    /** Strike the ball with paddle [who], whose swing is ([sx], [sy]) metres a second; [q] 0..1 how central the contact was. */
+    /**
+     * Strike the ball with paddle [who], whose swing is ([sx], [sy]) metres a second; [q] 0..1 how central the contact was.
+     * Swinging forward adds pace and topspin; pulling back makes a soft chop with backspin that floats.
+     */
     fun strike(who: Int, sx: Float, sy: Float, q: Float, on: (PongEvent, Int, Float) -> Unit = { _, _, _ -> }) {
-        val dir = if (who == 0) -1f else 1f; val forward = (sy * dir).coerceAtLeast(0f)
+        val dir = if (who == 0) -1f else 1f; val forward = (sy * dir).coerceAtLeast(0f); val back = (-sy * dir).coerceAtLeast(0f)
         val speed = (3.3f + forward * .55f).coerceIn(3.3f, 10.5f)
         val noise = (1f - q) * (rng.nextFloat() - .45f) * .5f
         val land = (.30f + .102f * speed + noise).let { if (forward > 9f) it + (forward - 9f) * .08f else it }
         val p = paddles[who]; val toX = (x * .5f + sx * .2f + (x - p.x) / Pong.PADDLE * .35f).coerceIn(-.95f, .95f)
         val goalY = dir * land
-        top = (forward / 6f).coerceIn(0f, 1.5f); side = (sx * .5f).coerceIn(-2.5f, 2.5f)
+        top = (forward / 6f).coerceIn(0f, 1.5f) - (back / 5f).coerceIn(0f, .8f); side = (sx * .5f).coerceIn(-2.5f, 2.5f)
         val g = Pong.G + top * 3f
         // A ball struck low and close to the net must loop over it: slow the stroke until its arc clears the net. A poor contact may still clip the tape.
         val clearance = Pong.NET + Pong.BALL + .035f + (1f - q) * (rng.nextFloat() - .62f) * .16f
@@ -112,7 +143,8 @@ class PongRally(val server: Int, seed: Int) {
         if (z <= Pong.BALL && vz < 0f) {
             val onTable = abs(x) <= Pong.WIDE / 2 + .005f && abs(y) <= Pong.LEN / 2 + .005f
             if (onTable) {
-                z = Pong.BALL; vz = -vz * .86f; vx += side * .04f; top *= .6f; side *= .6f
+                // Topspin kicks the ball on after the bounce; backspin checks it.
+                z = Pong.BALL; vz = -vz * .86f; vx += side * .04f; vy *= 1f + top * .06f; top *= .6f; side *= .6f
                 val h = half(y); on(PongEvent.TABLE, h, abs(vz))
                 if (winner < 0) {
                     val mine = h == last
@@ -129,11 +161,15 @@ class PongRally(val server: Int, seed: Int) {
         if (winner < 0 && abs(y) > Pong.LEN / 2 + 1.4f) end(if (bounces[1 - last] >= 1) last else 1 - last, if (bounces[1 - last] >= 1) PongWhy.MISSED else PongWhy.OUT, on)
     }
 
-    /** Is the ball where paddle [who] can strike it now? Only after a bounce on that side, coming towards it. Returns the contact quality or null. */
-    fun reach(who: Int): Float? {
+    /**
+     * Is the ball where paddle [who] can strike it now? Only after a bounce on that side, coming towards it. Returns the contact quality or null.
+     * [grace] metres of extra reach round the paddle forgive a near miss, with a poorer contact (.3 to .5) out there.
+     */
+    fun reach(who: Int, grace: Float = 0f): Float? {
         if (winner >= 0 || last == who || bounces[who] < 1 || serving && bounces[1 - who] < 1) return null
-        val p = paddles[who]; val d = hypot(x - p.x, y - p.y); if (d > Pong.PADDLE + Pong.BALL || z > .7f) return null
-        return (1f - d / (Pong.PADDLE + Pong.BALL)).coerceIn(0f, 1f).let { .5f + .5f * sqrt(it) }
+        val core = Pong.PADDLE + Pong.BALL; val p = paddles[who]; val d = hypot(x - p.x, y - p.y); if (d > core + grace || z > .7f) return null
+        if (d > core) return .5f - .2f * (d - core) / grace
+        return (1f - d / core).coerceIn(0f, 1f).let { .5f + .5f * sqrt(it) }
     }
 }
 
@@ -148,7 +184,9 @@ class PongBot(private val me: Int, private val k: Float, seed: Int) {
             // Where will the ball be when it reaches my end? Follow a copy of it forward.
             val c = PongRally(r.server, 0); c.x = r.x; c.y = r.y; c.z = r.z; c.vx = r.vx; c.vy = r.vy; c.vz = r.vz; c.top = r.top; c.side = r.side; c.last = r.last; c.bounces = r.bounces.copyOf(); c.serving = r.serving; c.tossed = true
             var n = 0; while (n++ < 600 && c.winner < 0 && (c.bounces[me] < 1 || c.z > .25f || c.vz > 0f) && abs(c.y) < Pong.LEN / 2 + 1.2f) c.step(.006f)
-            if (plan != r.hits) { plan = r.hits; wobble = (rng.nextFloat() + rng.nextFloat() - 1f) * (.42f - .34f * k) + (if (rng.nextFloat() < .03f + .1f * (1f - k)) (if (rng.nextBoolean()) .3f else -.3f) else 0f); aimX = (if (rng.nextBoolean()) 1f else -1f) * (.25f + .45f * rng.nextFloat()); power = .25f + .5f * rng.nextFloat() * (.5f + .5f * k) }
+            if (plan != r.hits) { plan = r.hits; wobble = (rng.nextFloat() + rng.nextFloat() - 1f) * (.42f - .34f * k) + (if (rng.nextFloat() < .03f + .1f * (1f - k)) (if (rng.nextBoolean()) .3f else -.3f) else 0f); aimX = (if (rng.nextBoolean()) 1f else -1f) * (.25f + (.45f + .2f * k) * rng.nextFloat()); power = .25f + .5f * rng.nextFloat() * (.5f + .5f * k)
+                // A stronger computer punishes a soft, slow ball with pace.
+                if (hypot(r.vx, r.vy) < 4.8f) power = min(1f, power + .45f * k * (.6f + .4f * rng.nextFloat())) }
             gx = c.x + wobble; gy = c.y + dir * .03f; if (gy * dir < .2f) gy = dir * .2f
         }
         val speed = 1.6f + 3.2f * k; val dx = gx - p.x; val dy = gy - p.y; val d = hypot(dx, dy); val step = min(d, speed * dt)

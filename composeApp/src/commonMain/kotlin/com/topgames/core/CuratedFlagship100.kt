@@ -285,7 +285,7 @@ object CuratedFlagship100 {
                 )
             ),
             VaultGame(
-                id = "mahjong_3d_triple", number = n++, title = "Mahjong 3D Triple",
+                id = "mahjong_3d_triple", number = n++, title = "Tile Triple",
                 subtitle = "Layered 3D jade ceramic tile matching with wooden clack foley",
                 category = GameCategory.CARDS_ARCADE, accentHex = 0xFF059669, badge = "3D TILES",
                 musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.MAHJONG_STACK,

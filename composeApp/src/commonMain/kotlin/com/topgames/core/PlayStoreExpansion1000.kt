@@ -135,6 +135,20 @@ object PlayStoreExpansion1000 {
     const val ID_SKI_SLALOM = "ski_slalom"
     const val ID_FISHING = "fishing_cast"
     const val ID_SKATE_PARK = "skateboard_tricks"
+    const val ID_TARGET_RANGE = "scope_target_range"
+    const val ID_DOLLS_HOUSE = "kids_dollhouse_play"
+    const val ID_GARDEN_BLOOM = "garden_swap_match"
+    const val ID_ROOM_MAKEOVER = "room_makeover_match"
+    const val ID_MATH_SPRINT = "mental_math_sprint"
+    const val ID_NUTS_BOLTS = "nuts_bolts_sort"
+    const val ID_FILL_GLASS = "water_fill_draw"
+    const val ID_CANDY_ROPE = "candy_rope"
+    const val ID_BRIDGE_BUILDER = "bridge_draw_car"
+    const val ID_PAPER_LAND = "paper_territory"
+    const val ID_KOI_POND = "pond_ripple_zen"
+    const val ID_BEAT_PADS = "beat_maker_pads"
+    const val ID_FLAG_ATLAS = "flag_atlas_quiz"
+    const val ID_PICTURE_RIDDLES = "emoji_riddle_quiz"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1567,6 +1581,174 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap to pump and ollie; swipe in the air for tricks.",
                     "Land clean and chain tricks for big combos."
+                )
+            ),
+            VaultGame(
+                id = ID_TARGET_RANGE, number = n++, title = "Target Range",
+                subtitle = "Hold to aim, mind the wind",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "AIM",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.ARCHERY_TARGET,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "TARGET_RANGE",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to steady your aim, let go to fire.",
+                    "Mind the wind and hit the bullseye to clear each range."
+                )
+            ),
+            VaultGame(
+                id = ID_DOLLS_HOUSE, number = n++, title = "Dolls House",
+                subtitle = "Play in every room",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFFF472B6, badge = "KIDS",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_TAP_COLORING, variantTag = "DOLLS_HOUSE",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap rooms, people and things to play.",
+                    "Drag friends and furniture anywhere you like."
+                )
+            ),
+            VaultGame(
+                id = ID_GARDEN_BLOOM, number = n++, title = "Garden Bloom",
+                subtitle = "Match three, bring the garden back",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFF22C55E, badge = "MATCH",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.TILE_MATCH_3D, variantTag = "GARDEN_BLOOM",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swap two neighbours to line up three or more.",
+                    "Finish each level's goal to bring the garden back."
+                )
+            ),
+            VaultGame(
+                id = ID_ROOM_MAKEOVER, number = n++, title = "Room Makeover",
+                subtitle = "Match three, choose every style",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFFF59E0B, badge = "MATCH",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.TILE_MATCH_3D, variantTag = "ROOM_MAKEOVER",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swap two neighbours to line up three or more.",
+                    "Win levels to earn stars and choose the style of every room."
+                )
+            ),
+            VaultGame(
+                id = ID_MATH_SPRINT, number = n++, title = "Math Sprint",
+                subtitle = "Beat the clock, sum by sum",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF6366F1, badge = "MATH",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.MATH_EQUATION,
+                engineFamily = EngineFamily.MATH_BLITZ, variantTag = "MATH_SPRINT",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Answer each sum before the clock runs out.",
+                    "Streaks build speed and score."
+                )
+            ),
+            VaultGame(
+                id = ID_NUTS_BOLTS, number = n++, title = "Nuts & Bolts",
+                subtitle = "Spin each colour onto its own bolt",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFFEF4444, badge = "SORT",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.PATTERN_CONNECT, variantTag = "NUTS_BOLTS",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Tap a bolt, then another, to move the top nuts.",
+                    "Finish with one colour on each bolt."
+                )
+            ),
+            VaultGame(
+                id = ID_FILL_GLASS, number = n++, title = "Fill the Glass",
+                subtitle = "Draw a line, fill the glass to the mark",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF38BDF8, badge = "DRAW",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LASER_MIRROR,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "FILL_GLASS",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Draw lines so the falling water reaches the glass.",
+                    "Fill it to the mark before the ink runs out."
+                )
+            ),
+            VaultGame(
+                id = ID_CANDY_ROPE, number = n++, title = "Candy Rope",
+                subtitle = "Cut the ropes, feed the little one",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFFA855F7, badge = "CUT",
+                musicProfile = GameMusicProfile.CANDY_SPARKLE, artworkKind = GameArtworkKind.LEGACY_FLAGSHIP,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "CANDY_ROPE",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Swipe across ropes to cut them.",
+                    "Swing the sweet into the little one's mouth and grab the stars."
+                )
+            ),
+            VaultGame(
+                id = ID_BRIDGE_BUILDER, number = n++, title = "Bridge Builder",
+                subtitle = "Draw a bridge, get the car to the flag",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF84CC16, badge = "DRAW",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.NODE_BRIDGES,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "BRIDGE_BUILDER",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Draw a bridge or ramp across the gap.",
+                    "Your line becomes a beam: get the car safely to the flag."
+                )
+            ),
+            VaultGame(
+                id = ID_PAPER_LAND, number = n++, title = "Paper Land",
+                subtitle = "Loop out, come home, claim the paper",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF14B8A6, badge = "CLAIM",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.HEX_TERRITORY,
+                engineFamily = EngineFamily.HEX_TERRITORY, variantTag = "PAPER_LAND",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Swipe to leave your land and draw a trail.",
+                    "Come home to claim the loop; don't let rivals cut your trail."
+                )
+            ),
+            VaultGame(
+                id = ID_KOI_POND, number = n++, title = "Koi Pond",
+                subtitle = "Ripples, koi and lanterns on a quiet pond",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFF0EA5E9, badge = "CALM",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.FIREWORKS_ZEN,
+                engineFamily = EngineFamily.CREATIVE_ZEN_CANVAS, variantTag = "KOI_POND",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Touch the water to send ripples and feed the koi.",
+                    "Float lanterns and enjoy the quiet pond."
+                )
+            ),
+            VaultGame(
+                id = ID_BEAT_PADS, number = n++, title = "Beat Pads",
+                subtitle = "Sixteen pads, a looping beat and grooves to learn",
+                category = GameCategory.ANTISTRESS_ZEN, accentHex = 0xFFA855F7, badge = "MUSIC",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BEAT_GRID,
+                engineFamily = EngineFamily.MUSIC_INSTRUMENT, variantTag = "BEAT_PADS",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap pads to play sounds and build a loop.",
+                    "Learn grooves step by step, or make your own."
+                )
+            ),
+            VaultGame(
+                id = ID_FLAG_ATLAS, number = n++, title = "Flag Atlas",
+                subtitle = "Name the flags of the world and light up your map",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF22C55E, badge = "QUIZ",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.TRIVIA_GLOBE,
+                engineFamily = EngineFamily.OFFLINE_TRIVIA, variantTag = "FLAG_ATLAS",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Pick the country that matches each flag.",
+                    "Every right answer lights up your world map."
+                )
+            ),
+            VaultGame(
+                id = ID_PICTURE_RIDDLES, number = n++, title = "Picture Riddles",
+                subtitle = "Read the pictures, spell the word",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFFF59E0B, badge = "RIDDLE",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.OFFLINE_TRIVIA, variantTag = "PICTURE_RIDDLES",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Look at the pictures and guess the word they make.",
+                    "Tap letters to spell it; hints only when you ask."
                 )
             ),
             VaultGame(

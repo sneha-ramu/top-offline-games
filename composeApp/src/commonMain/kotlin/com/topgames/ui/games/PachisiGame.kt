@@ -197,19 +197,21 @@ private fun PachisiTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     fun name(s: Int) = if (!friends && now.seats[s] == 1) "You" else RaceNames[s]
     val canThrow = person && now.throwN == 0 && now.winner < 0 && !busy && !asking; val canPick = person && now.throwN > 0 && choices.size > 1 && !busy && now.winner < 0 && !asking
 
-    fun start(next: PachisiState) { now = next; show = null; busy = false; ready = false; asking = false; news = null; hint = null }
+    // A new deal makes the old one's animations that are still running harmless: they may finish, but no longer change anything.
+    val round = remember(session) { intArrayOf(0) }
+    fun start(next: PachisiState) { round[0]++; now = next; show = null; busy = false; ready = false; asking = false; news = null; hint = null }
     fun throwShells() {
         if (busy || now.throwN != 0 || now.winner >= 0) return
-        busy = true; news = null; hint = null; val slow = now.seats[now.turn] == 1; now = Pachisi.throwShells(now); tossSeed = now.seed
+        busy = true; news = null; hint = null; val slow = now.seats[now.turn] == 1; now = Pachisi.throwShells(now); tossSeed = now.seed; val r = round[0]
         scope.launch {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playClip("dice_cup_shake.wav", 0, .6f); toss.snapTo(0f)
             toss.animateTo(1f, tween(if (slow) 760 else 560, easing = LinearOutSlowInEasing)); store.playClip("dice_roll_wood_0${1 + now.seed.mod(4)}.wav", 0, .8f)
             if (Pachisi.grace(now.throwN)) { store.playClip("chime_bamboo_${1 + now.throwN % 8}.wav", 0, .6f); spaceNow?.let { sp -> scope.launch { word.say(if (now.throwN == 25) "25! Throw again" else "${now.throwN}! Throw again", sp.at(9.5f, 7.0f)) } } }
-            busy = false
+            if (r == round[0]) busy = false
         }
     }
     fun move(piece: Int, keep: Boolean) {
-        val sh = PachisiShow(now, Pachisi.step(now, piece, keep)); val st = sh.step; val quickly = now.seats[now.turn] == 2; busy = true; news = null; hint = null; show = sh; now = st.state
+        val sh = PachisiShow(now, Pachisi.step(now, piece, keep)); val st = sh.step; val quickly = now.seats[now.turn] == 2; busy = true; news = null; hint = null; show = sh; now = st.state; val r = round[0]
         scope.launch {
             run.snapTo(0f); back.snapTo(0f); val hops = sh.path.size - 1; val each = (minOf(1700, (if (quickly) 100 else 125) * hops) / hops.coerceAtLeast(1)).coerceAtLeast(45)
             for (i in 1..hops) { run.animateTo(i.toFloat(), tween(each, easing = LinearEasing)); if (hops <= 12 || i % 2 == 0 || i == hops) store.playClip("pawn_hop_${1 + i % 2}.wav", i, .7f) }
@@ -220,6 +222,7 @@ private fun PachisiTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                 back.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
             }
             if (st.to == Pachisi.HOME) { store.playClip("pawn_home.wav"); if (spot != null) sparks.burst(spot, RaceColors[st.seat], cell, 18, 1.3f) }
+            if (r != round[0]) return@launch
             show = null; news = if (st.again) "Throw again" else null; busy = false
         }
     }

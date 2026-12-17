@@ -19,5 +19,8 @@ internal val CalmGames: Map<String, Rebuilt> = mapOf(
     "kids_pizza_chef" to Rebuilt(PizzaGuide, PizzaCover) { g, s, st -> PizzaGame(g, s, st) },
     "kids_spot_difference" to Rebuilt(SpotterGuide, SpotterCover) { g, s, st -> SpotterGame(g, s, st) },
     "silicone_pop_it_3d" to Rebuilt(SquishGuide, SquishCover) { g, s, st -> SquishGame(g, s, st) },
-    "wooden_dominoes_zen" to Rebuilt(CascadeGuide, CascadeCover) { g, s, st -> CascadeGame(g, s, st) }
+    "wooden_dominoes_zen" to Rebuilt(CascadeGuide, CascadeCover) { g, s, st -> CascadeGame(g, s, st) },
+    "kids_dollhouse_play" to Rebuilt(DollHouseGuide, DollHouseCover) { g, s, st -> DollHouseGame(g, s, st) },
+    "pond_ripple_zen" to Rebuilt(KoiPondGuide, KoiPondCover) { g, s, st -> KoiPondGame(g, s, st) },
+    "beat_maker_pads" to Rebuilt(BeatPadsGuide, BeatPadsCover) { g, s, st -> BeatPadsGame(g, s, st) },
 )

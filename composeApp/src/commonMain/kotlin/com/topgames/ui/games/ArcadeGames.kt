@@ -31,5 +31,12 @@ internal val ArcadeGames: Map<String, Rebuilt> = mapOf(
     "bus_jam_escape" to Rebuilt(BusJamGuide, BusJamCover) { g, s, st -> BusJamGame(g, s, st) },
     "screw_pin_jam" to Rebuilt(ScrewJamGuide, ScrewJamCover) { g, s, st -> ScrewJamGame(g, s, st) },
     "chicken_road_2p" to Rebuilt(ChickenCrossGuide, ChickenCrossCover) { g, s, st -> ChickenCrossGame(g, s, st) },
-    "knife_duel_2p" to Rebuilt(KnifeDuelGuide, KnifeDuelCover) { g, s, st -> KnifeDuelGame(g, s, st) }
+    "knife_duel_2p" to Rebuilt(KnifeDuelGuide, KnifeDuelCover) { g, s, st -> KnifeDuelGame(g, s, st) },
+    "scope_target_range" to Rebuilt(TargetRangeGuide, TargetRangeCover) { g, s, st -> TargetRangeGame(g, s, st) },
+    "nuts_bolts_sort" to Rebuilt(NutSortGuide, NutSortCover) { g, s, st -> NutSortGame(g, s, st) },
+    "water_fill_draw" to Rebuilt(GlassFillGuide, GlassFillCover) { g, s, st -> GlassFillGame(g, s, st) },
+    "candy_rope" to Rebuilt(CandyRopeGuide, CandyRopeCover) { g, s, st -> CandyRopeGame(g, s, st) },
+    "bridge_draw_car" to Rebuilt(BridgeCarGuide, BridgeCarCover) { g, s, st -> BridgeCarGame(g, s, st) },
+    "paper_territory" to Rebuilt(PaperLandGuide, PaperLandCover) { g, s, st -> PaperLandGame(g, s, st) },
+    "mahjong_3d_triple" to Rebuilt(TilePileGuide, TilePileCover) { g, s, st -> TilePileGame(g, s, st) },
 )

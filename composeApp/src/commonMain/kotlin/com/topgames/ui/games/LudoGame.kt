@@ -81,14 +81,16 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     fun name(s: Int) = if (!friends && now.seats[s] == 1) "You" else RaceNames[s]
     val canThrow = person && now.die == 0 && now.winner < 0 && !busy && !asking; val canPick = person && now.die > 0 && choices.size > 1 && !busy && now.winner < 0 && !asking
 
-    fun start(next: LudoState) { now = next; show = null; busy = false; ready = false; asking = false; news = null }
+    // A new deal makes the old one's animations that are still running harmless: they may finish, but no longer change anything.
+    val round = remember(session) { intArrayOf(0) }
+    fun start(next: LudoState) { round[0]++; now = next; show = null; busy = false; ready = false; asking = false; news = null }
     fun throwDie() {
         if (busy || now.die != 0 || now.winner >= 0) return
-        busy = true; news = null; val slow = now.seats[now.turn] == 1; now = Ludo.roll(now)
-        scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); busy = false }
+        busy = true; news = null; val slow = now.seats[now.turn] == 1; now = Ludo.roll(now); val r = round[0]
+        scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); if (r == round[0]) busy = false }
     }
     fun move(pawn: Int, keep: Boolean) {
-        val sh = LudoShow(now, Ludo.move(now, pawn, keep)); val st = sh.step; val quickly = now.seats[now.turn] == 2; busy = true; news = null; show = sh; now = st.state
+        val sh = LudoShow(now, Ludo.move(now, pawn, keep)); val st = sh.step; val quickly = now.seats[now.turn] == 2; busy = true; news = null; show = sh; now = st.state; val r = round[0]
         scope.launch {
             run.snapTo(0f); back.snapTo(0f)
             for (i in 1 until sh.path.size) { run.animateTo(i.toFloat(), tween(if (st.from < 0) 340 else if (quickly) 110 else 140, easing = LinearEasing)); store.playClip("pawn_hop_${1 + i % 2}.wav", i, .8f); if (!quickly) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -98,6 +100,7 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 back.animateTo(1f, tween(520, easing = FastOutSlowInEasing)); store.playClip("pawn_hop_1.wav", -3)
             }
             if (st.to == Ludo.HOME) { store.playClip("pawn_home.wav"); if (spot != null) sparks.burst(spot, RaceColors[st.seat], cell, 18, 1.3f) }
+            if (r != round[0]) return@launch
             show = null; news = if (st.again) "Go again" else null; busy = false
         }
     }

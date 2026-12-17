@@ -74,14 +74,16 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
     val canThrow = person && now.die == 0 && !now.choosing && now.winner < 0 && !busy && !asking && !closed
     fun name(s: Int) = if (!friends && now.seats[s] == 1) "You" else RaceNames[s]
 
-    fun start(next: SnakesState) { now = next; show = null; busy = false; ready = false; asking = false; again = false; news = null }
+    // A new deal makes the old one's animations that are still running harmless: they may finish, but no longer change anything.
+    val round = remember(session) { intArrayOf(0) }
+    fun start(next: SnakesState) { round[0]++; now = next; show = null; busy = false; ready = false; asking = false; again = false; news = null }
     fun throwDie() {
         if (busy || now.die != 0 || now.winner >= 0 || now.choosing) return
-        busy = true; news = null; val slow = person; now = Snakes.throwDie(now).second
-        scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); busy = false }
+        busy = true; news = null; val slow = person; now = Snakes.throwDie(now).second; val r = round[0]
+        scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); if (r == round[0]) busy = false }
     }
     fun go(step: SnakesStep) {
-        val sh = SnakesShow(now, step); val quickly = now.seats[step.seat] == 2; busy = true; news = null; show = sh; now = step.state; val sp = spaceNow
+        val sh = SnakesShow(now, step); val quickly = now.seats[step.seat] == 2; busy = true; news = null; show = sh; now = step.state; val sp = spaceNow; val r = round[0]
         scope.launch {
             run.snapTo(0f); ride.snapTo(0f); bite.snapTo(0f)
             for (i in 1 until step.hops.size) { run.animateTo(i.toFloat(), tween(if (quickly) 135 else 170, easing = LinearEasing)); store.playClip("pawn_hop_${1 + i % 2}.wav", i, .8f); if (!quickly) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -98,15 +100,16 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
                 SnakesStep.Kind.WON -> { store.playClip("pawn_home.wav"); if (sp != null) repeat(4) { sparks.burst(sp.mid(step.to), RaceColors[it], sp.cell * .7f, 14, 1.5f) } }
                 else -> {}
             }
-            delay(60); show = null; if (step.kind != SnakesStep.Kind.WON && step.kind != SnakesStep.Kind.CHOICE && step.state.turn == step.seat) news = "Go again" else if (step.kind == SnakesStep.Kind.NONE) news = if (step.hops.size > 1) null else if (step.from == 0) "Need a six to start" else "Need exactly ${Snakes.board(step.state.board).last - step.from}"
+            delay(60); if (r != round[0]) return@launch
+            show = null; if (step.kind != SnakesStep.Kind.WON && step.kind != SnakesStep.Kind.CHOICE && step.state.turn == step.seat) news = "Go again" else if (step.kind == SnakesStep.Kind.NONE) news = if (step.hops.size > 1) null else if (step.from == 0) "Need a six to start" else "Need exactly ${Snakes.board(step.state.board).last - step.from}"
             busy = false
         }
     }
     fun answer(flute: Boolean) {
         if (busy || !now.choosing) return
         if (!flute) { go(Snakes.choose(now, false)); return }
-        busy = true; val s = now.turn; val from = now.at[s]; val step = Snakes.choose(now, true); now = step.state; news = "Safe!"
-        scope.launch { store.playClip("flute_call.wav"); spaceNow?.let { val p = it.mid(from) - Offset(0f, it.cell * 1.1f); launch { word.say("Shh", p) } }; calm.snapTo(from.toFloat()); delay(1150); calm.snapTo(0f); news = null; busy = false }
+        busy = true; val s = now.turn; val from = now.at[s]; val step = Snakes.choose(now, true); now = step.state; news = "Safe!"; val r = round[0]
+        scope.launch { store.playClip("flute_call.wav"); spaceNow?.let { val p = it.mid(from) - Offset(0f, it.cell * 1.1f); launch { word.say("Shh", p) } }; calm.snapTo(from.toFloat()); delay(1150); calm.snapTo(0f); if (r == round[0]) { news = null; busy = false } }
     }
     LaunchedEffect(now, busy, asking, again) {
         if (busy || asking || again || closed || now.winner >= 0) return@LaunchedEffect

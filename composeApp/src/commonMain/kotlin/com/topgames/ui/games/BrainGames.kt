@@ -8,4 +8,7 @@ internal val BrainGames: Map<String, Rebuilt> = mapOf(
     "memory_matrix" to Rebuilt(MemoryGridGuide, MemoryGridCover) { g, s, st -> MemoryGridGame(g, s, st) },
     "echo_lights" to Rebuilt(EchoGuide, EchoCover) { g, s, st -> EchoGame(g, s, st) },
     "number_grid_sprint" to Rebuilt(HuntGuide, HuntCover) { g, s, st -> HuntGame(g, s, st) },
+    "mental_math_sprint" to Rebuilt(MathSprintGuide, MathSprintCover) { g, s, st -> MathSprintGame(g, s, st) },
+    "flag_atlas_quiz" to Rebuilt(FlagAtlasGuide, FlagAtlasCover) { g, s, st -> FlagAtlasGame(g, s, st) },
+    "emoji_riddle_quiz" to Rebuilt(PicRiddleGuide, PicRiddleCover) { g, s, st -> PicRiddleGame(g, s, st) },
 )

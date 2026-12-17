@@ -428,7 +428,21 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_BEACH_VOLLEY,
         PlayStoreExpansion1000.ID_SKI_SLALOM,
         PlayStoreExpansion1000.ID_FISHING,
-        PlayStoreExpansion1000.ID_SKATE_PARK
+        PlayStoreExpansion1000.ID_SKATE_PARK,
+        PlayStoreExpansion1000.ID_TARGET_RANGE,
+        PlayStoreExpansion1000.ID_DOLLS_HOUSE,
+        PlayStoreExpansion1000.ID_GARDEN_BLOOM,
+        PlayStoreExpansion1000.ID_ROOM_MAKEOVER,
+        PlayStoreExpansion1000.ID_MATH_SPRINT,
+        PlayStoreExpansion1000.ID_NUTS_BOLTS,
+        PlayStoreExpansion1000.ID_FILL_GLASS,
+        PlayStoreExpansion1000.ID_CANDY_ROPE,
+        PlayStoreExpansion1000.ID_BRIDGE_BUILDER,
+        PlayStoreExpansion1000.ID_PAPER_LAND,
+        PlayStoreExpansion1000.ID_KOI_POND,
+        PlayStoreExpansion1000.ID_BEAT_PADS,
+        PlayStoreExpansion1000.ID_FLAG_ATLAS,
+        PlayStoreExpansion1000.ID_PICTURE_RIDDLES
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

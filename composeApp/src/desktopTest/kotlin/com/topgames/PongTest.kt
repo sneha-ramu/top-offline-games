@@ -3,8 +3,13 @@ package com.topgames
 import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
 import com.topgames.ui.games.DuoSave
+import com.topgames.ui.games.PongSpy
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,5 +94,67 @@ class PongTest {
         SportScreen("pong", g, true, 2340, 1080, 2.75f, level = 4).use { it.wait(400); it.tap(.3f, .5f); it.wait(2500); it.shot("side") }
         SportScreen("pong", g, false, 720, 1280, 2.1f, endless = true).use { it.wait(900); it.shot("small") }
         for (i in 0..3) SportScreen("pong", g, i == 1, guide = true).use { v -> repeat(i) { v.tap(.6f, .74f); v.wait(500) }; v.wait(1600); v.shot("guide$i") }
+    }
+
+    /** A person who only keeps the paddle at the ball's current line, a hand's lag behind, and never swings: on level 1 the reach returns most balls. */
+    @Test fun holdingNearThePathRallies() {
+        for (level in listOf(1, 5, 11)) {
+            var chances = 0; var returned = 0; var mine = 0; var theirs = 0
+            for (g in 1..40) {
+                val r = PongRally(g % 2, g); val bot = PongBot(1, Pong.skill(level), g); val rr = Random(g); var t = 0f; var err = 0f; var seen = -1; var since = 0f
+                while (t < 30f && r.winner < 0) {
+                    val me = r.paddles[0]
+                    if (r.serving && !r.tossed && r.server == 0 && t > .5f) r.serve(.4f, 0f)
+                    // Like a person: about a fifth of a second to react, then the hand follows the ball's line.
+                    if (r.last == 1 && r.tossed) { if (seen != r.hits) { seen = r.hits; err = (rr.nextFloat() - .5f) * .3f; chances++; since = 0f }; since += Pong.DT
+                        if (since > .2f) { val gx = r.x + err - me.x; me.x += gx.coerceIn(-2.6f * Pong.DT, 2.6f * Pong.DT) }; me.y = Pong.LEN / 2 + .3f }
+                    r.reach(0, Pong.grace(level))?.let { q -> r.strike(0, 0f, 0f, max(q, Pong.touch(level))); returned++ }
+                    bot.drive(r, Pong.DT); r.step(Pong.DT); t += Pong.DT
+                }
+                if (r.winner == 0) mine++ else theirs++
+            }
+            println("@ holding near the path, level $level: returned $returned of $chances, points $mine to $theirs")
+            if (level == 1) { assertTrue(returned >= chances * .7f, "level 1 reach is not forgiving"); assertTrue(mine > theirs, "level 1 rallies are not winnable") }
+        }
+    }
+
+    /** On the screen, level 1: the paddle stays where the finger left it, and a finger simply held near the ball's path wins rallies. */
+    @Test fun holdNearThePathOnScreen() {
+        val g = GameCatalog500.byId("table_tennis_rally")!!
+        SportScreen("pong", g, false, 540, 1170, 1.375f, level = 1).use { v ->
+            val scene = SportScreen::class.java.getDeclaredField("scene").apply { isAccessible = true }.get(v) as ImageComposeScene
+            PongSpy.reset(); val far = Pong.LEN / 2
+            // Pick up the paddle, slide it sideways, let go: it stays there.
+            scene.sendPointerEvent(PointerEventType.Press, PongSpy.toWindow(0f, far + .55f)); v.wait(64)
+            for (i in 1..12) { scene.sendPointerEvent(PointerEventType.Move, PongSpy.toWindow(.4f * i / 12f, far + .55f)); v.wait(16) }
+            scene.sendPointerEvent(PointerEventType.Release, PongSpy.toWindow(.4f, far + .55f)); v.wait(200)
+            val left = PongSpy.paddle; v.wait(900); val after = PongSpy.paddle
+            println("@ paddle after lift: $left, a second later: $after, rests at ${PongSpy.anchor}")
+            assertTrue(abs(after.x - .4f) < .03f && abs(after.y - (far + .35f)) < .03f, "the paddle moved after the finger lifted")
+            assertTrue(abs(after.x - left.x) < .01f && abs(after.y - left.y) < .01f, "the paddle drifted after the finger lifted")
+            v.shot("lifted")
+            // Now hold a finger near the ball's line and play.
+            val rng = Random(5); var hand = Offset(.4f, far + .35f); var err = 0f; var seen = -1; var serveAt = 0; var frames = 0; var missShot = false; var praiseShot = false
+            scene.sendPointerEvent(PointerEventType.Press, PongSpy.toWindow(hand.x, hand.y + .2f))
+            while (frames++ < 5200 && PongSpy.mine < 11 && PongSpy.theirs < 11) {
+                val r = PongSpy.rally ?: break
+                var goal = Offset(0f, far + .3f)
+                if (r.serving && !r.tossed && r.server == 0) {
+                    serveAt++; goal = Offset(hand.x, far + .3f)
+                    if (serveAt in 24..30) goal = Offset(hand.x, hand.y - .07f) else if (serveAt > 45) serveAt = 0
+                    hand = if (serveAt in 24..30) goal else hand + (goal - hand).let { d -> val n = d.getDistance(); if (n > .05f) d / n * .05f else d }
+                } else {
+                    serveAt = 0
+                    if (r.tossed && r.last == 1 && r.winner < 0) { if (seen != r.hits) { seen = r.hits; err = (rng.nextFloat() - .5f) * .3f }; goal = Offset(r.x + err, far + .3f) }
+                    hand += (goal - hand).let { d -> val n = d.getDistance(); if (n > .05f) d / n * .05f else d }
+                }
+                scene.sendPointerEvent(PointerEventType.Move, PongSpy.toWindow(hand.x, hand.y + .2f)); v.wait(16)
+                if (!missShot && PongSpy.missed > 0) { missShot = true; v.wait(900); v.shot("replay") }
+                if (!praiseShot && PongSpy.praise > 0) { praiseShot = true; v.wait(150); v.shot("praise") }
+            }
+            println("@ on screen, level 1, holding near the path: ${PongSpy.mine} to ${PongSpy.theirs}, ${PongSpy.returns} returns, ${PongSpy.missed} missed, ${PongSpy.praise} praised, $frames frames")
+            assertTrue(PongSpy.returns >= 8, "a held paddle hardly returns anything")
+            assertTrue(PongSpy.mine > PongSpy.theirs, "holding near the path does not win on level 1")
+        }
     }
 }

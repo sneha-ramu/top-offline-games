@@ -124,10 +124,13 @@ internal fun DieTile(modifier: Modifier, dice: BoardDice, color: Color, ready: B
     }
 }
 
-/** Who plays: touch a seat to change it between nobody, a person and the computer. */
+/**
+ * Who plays: touch a seat to change it between nobody, a person and the computer. Any two or more may play, computers only too:
+ * then they race by themselves and the people watch. Start always deals a new game with exactly these seats.
+ */
 @Composable
 internal fun PlayersCard(title: String, start: List<Int>, extra: (@Composable () -> Unit)? = null, onClose: (() -> Unit)?, onStart: (List<Int>) -> Unit) {
-    var seats by remember { mutableStateOf(start) }; val fit = seats.count { it > 0 } >= 2 && 1 in seats
+    var seats by remember { mutableStateOf(start) }; val fit = racePlayersFit(seats)
     androidx.compose.ui.window.Popup(alignment = Alignment.Center, onDismissRequest = { onClose?.invoke() }, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
         Surface(Modifier.padding(14.dp).widthIn(max = 360.dp), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 18.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -140,13 +143,15 @@ internal fun PlayersCard(title: String, start: List<Int>, extra: (@Composable ()
                     }
                 } }
                 extra?.invoke()
-                Text(if (fit) "Touch a seat to change it" else "Two players are needed, one of them a person", fontSize = 13.sp, color = Look.InkSoft, textAlign = TextAlign.Center)
+                Text(if (!fit) "Two players are needed to start" else if (1 in seats) "Touch a seat to change it" else "Only computers: they play by themselves", fontSize = 13.sp, color = Look.InkSoft, textAlign = TextAlign.Center)
                 LookButton("Start", Modifier.fillMaxWidth().graphicsLayer { alpha = if (fit) 1f else .45f }, height = 50.dp) { if (fit) onStart(seats) }
                 if (onClose != null) LookButton("Keep playing", Modifier.fillMaxWidth(), quiet = true, height = 44.dp) { onClose() }
             }
         }
     }
 }
+/** A race can start with any two or more seats taken, people or computers. */
+internal fun racePlayersFit(seats: List<Int>) = seats.count { it > 0 } >= 2
 internal fun raceFace(seat: Int, kind: Int) = if (kind == 1) listOf(0, 2, 4, 1)[seat] else listOf(13, 11, 10, 12)[seat]
 /** Wins of everyone who plays, for the round card. */
 internal fun raceWins(seats: List<Int>, wins: List<Int>, name: (Int) -> String) = seats.indices.filter { seats[it] > 0 }.joinToString("   ") { "${name(it)} ${wins[it]}" }

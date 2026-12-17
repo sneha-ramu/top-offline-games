@@ -145,12 +145,26 @@ island_bridges_hashi=Island Bridges|Join every island with bridges
 word_swipe_grid=Word Swipe|Swipe across letters to make words
 anagram_tile_sprint=Anagrams|Unmix the letters
 world_atlas_trivia=Atlas Trivia|Places, science, history and films
-mahjong_3d_triple=Mahjong Triple|Find three of the same tile
+mahjong_3d_triple=Tile Triple|Tap free tiles, clear threes in a 3D pile
 bubble_cannon_pop=Bubble Cannon|Aim, bounce, and pop three of a colour
 ballz_volley_bounce=Ball Volley|Send a stream of balls at the blocks
 alley_strike_bowling=Bowling|Flick the ball and curve it in
 stroop_brain_flash=Colour Clash|Say the colour, not the word. Sixty seconds
 golden_pyramid_stack=Pyramid|Pair the cards that make 13
+scope_target_range=Target Range|Hold to aim, mind the wind
+kids_dollhouse_play=Dolls House|Play in every room
+garden_swap_match=Garden Bloom|Match three, bring the garden back
+room_makeover_match=Room Makeover|Match three, choose every style
+mental_math_sprint=Math Sprint|Beat the clock, sum by sum
+nuts_bolts_sort=Nuts & Bolts|Spin each colour onto its own bolt
+water_fill_draw=Fill the Glass|Draw a line, fill the glass to the mark
+candy_rope=Candy Rope|Cut the ropes, feed the little one
+bridge_draw_car=Bridge Builder|Draw a bridge, get the car to the flag
+paper_territory=Paper Land|Loop out, come home, claim the paper
+pond_ripple_zen=Koi Pond|Ripples, koi and lanterns on a quiet pond
+beat_maker_pads=Beat Pads|Sixteen pads, a looping beat and grooves to learn
+flag_atlas_quiz=Flag Atlas|Name the flags of the world and light up your map
+emoji_riddle_quiz=Picture Riddles|Read the pictures, spell the word
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {
