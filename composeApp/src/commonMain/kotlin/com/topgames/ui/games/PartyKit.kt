@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.topgames.ui.Look
 import kotlin.math.min
@@ -70,3 +72,30 @@ internal fun DrawScope.drawPartyPad(r: Rect, colour: Color, ink: TextMeasurer, l
 }
 
 private fun lerpColour(a: Color, b: Color, k: Float) = androidx.compose.ui.graphics.lerp(a, b, k)
+
+/** A number or word that pops up where something happened, rises and fades: "+12", "+1 pair". */
+internal class PartyPop(val text: String, val x: Float, val y: Float, val color: Color, val at: Float, val big: Float)
+
+/** The pop-ups of one scene. Positions are whatever the game draws them in (screen or its own world units). */
+internal class PartyPops(private val most: Int = 24) {
+    val list = ArrayList<PartyPop>()
+    fun add(text: String, x: Float, y: Float, color: Color, now: Float, big: Float = 1f) { list.add(PartyPop(text, x, y, color, now, big)); while (list.size > most) list.removeAt(0) }
+    fun clear() = list.clear()
+}
+
+/** Draws the pop-ups: each springs in, rises about 40dp over a second and fades, with a dark rim so it reads over any scene. */
+internal fun DrawScope.drawPartyPops(ink: TextMeasurer, pops: PartyPops, now: Float, dp: Float = 20f, place: (PartyPop) -> Offset = { Offset(it.x, it.y) }) {
+    pops.list.removeAll { now - it.at > 1.1f || now < it.at - 1f }
+    for (p in pops.list) {
+        if (now < p.at) continue
+        val k = ((now - p.at) / 1.1f).coerceIn(0f, 1f); val rise = 1f - (1f - k) * (1f - k)
+        val spring = if (k < .12f) .55f + k / .12f * .6f else 1.15f - .15f * ((k - .12f) / .2f).coerceIn(0f, 1f)
+        val alpha = if (k > .65f) (1f - k) / .35f else 1f
+        val size = dp * p.big * spring * density
+        val style = androidx.compose.ui.text.TextStyle(fontSize = (size / density / fontScale).sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+        val m = ink.measure(p.text, style, maxLines = 1, softWrap = false)
+        val at = place(p) - Offset(m.size.width / 2f, m.size.height / 2f + rise * 40f * density)
+        drawText(m, Color(0xFF23114A), at, alpha = alpha, drawStyle = Stroke(size * .2f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawText(m, p.color, at, alpha = alpha)
+    }
+}

@@ -417,7 +417,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_BUS_JAM,
         PlayStoreExpansion1000.ID_SCREW_JAM,
         PlayStoreExpansion1000.ID_CHICKEN_CROSS,
-        PlayStoreExpansion1000.ID_KNIFE_DUEL
+        PlayStoreExpansion1000.ID_KNIFE_DUEL,
+        PlayStoreExpansion1000.ID_BUMPER_CARS,
+        PlayStoreExpansion1000.ID_MEMORY_DUEL,
+        PlayStoreExpansion1000.ID_COLOUR_GRAB,
+        PlayStoreExpansion1000.ID_CASTLE_SIEGE,
+        PlayStoreExpansion1000.ID_LIGHT_RACERS,
+        PlayStoreExpansion1000.ID_SPIN_TOPS
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

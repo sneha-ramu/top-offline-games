@@ -25,5 +25,11 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "slap_hands_2p" to Rebuilt(SlapGuide, { _ -> drawSlapCover() }) { g, s, st -> SlapGame(g, s, st) },
     "quick_draw_2p" to Rebuilt(NoonGuide, { _ -> drawNoonCover() }) { g, s, st -> NoonGame(g, s, st) },
     "math_tug_2p" to Rebuilt(MathTugGuide, { _ -> drawMathTugCover() }) { g, s, st -> MathTugGame(g, s, st) },
-    "hot_potato_4p" to Rebuilt(PotatoGuide, { _ -> drawPotatoCover() }) { g, s, st -> PotatoGame(g, s, st) }
+    "hot_potato_4p" to Rebuilt(PotatoGuide, { _ -> drawPotatoCover() }) { g, s, st -> PotatoGame(g, s, st) },
+    "bumper_cars_4p" to Rebuilt(BumperGuide, { _ -> drawBumperCover() }) { g, s, st -> BumperGame(g, s, st) },
+    "memory_duel_2p" to Rebuilt(MemoryDuelGuide, { _ -> drawMemoryDuelCover() }) { g, s, st -> MemoryDuelGame(g, s, st) },
+    "colour_territory_4p" to Rebuilt(ColourGrabGuide, { _ -> drawColourGrabCover() }) { g, s, st -> ColourGrabGame(g, s, st) },
+    "cannon_siege_2p" to Rebuilt(CastleSiegeGuide, { _ -> drawCastleSiegeCover() }) { g, s, st -> CastleSiegeGame(g, s, st) },
+    "light_cycles_2p" to Rebuilt(LightRacersGuide, { _ -> drawLightRacersCover() }) { g, s, st -> LightRacersGame(g, s, st) },
+    "spinner_clash_2p" to Rebuilt(SpinTopsGuide, { _ -> drawSpinTopsCover() }) { g, s, st -> SpinTopsGame(g, s, st) }
 )

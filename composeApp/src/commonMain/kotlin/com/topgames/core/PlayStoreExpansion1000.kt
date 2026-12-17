@@ -124,6 +124,12 @@ object PlayStoreExpansion1000 {
     const val ID_SCREW_JAM = "screw_pin_jam"
     const val ID_CHICKEN_CROSS = "chicken_road_2p"
     const val ID_KNIFE_DUEL = "knife_duel_2p"
+    const val ID_BUMPER_CARS = "bumper_cars_4p"
+    const val ID_MEMORY_DUEL = "memory_duel_2p"
+    const val ID_COLOUR_GRAB = "colour_territory_4p"
+    const val ID_CASTLE_SIEGE = "cannon_siege_2p"
+    const val ID_LIGHT_RACERS = "light_cycles_2p"
+    const val ID_SPIN_TOPS = "spinner_clash_2p"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1435,6 +1441,72 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Tap your half to throw a knife into your spinning log.",
                     "Fill your log first; hit a knife and you lose the round. First to five."
+                )
+            ),
+            VaultGame(
+                id = ID_BUMPER_CARS, number = n++, title = "Bumper Cars",
+                subtitle = "Bump your friends off the floating rink",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "BUMPER_CARS", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Steer with your pad; bump the others off the rink.",
+                    "Last car on the rink wins; grab pick-ups for a boost."
+                )
+            ),
+            VaultGame(
+                id = ID_MEMORY_DUEL, number = n++, title = "Memory Duel",
+                subtitle = "Find more pairs than your rival",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "MEMORY_DUEL", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Turn two cards; a pair stays yours and you go again.",
+                    "Remember what your rival turned; most pairs wins."
+                )
+            ),
+            VaultGame(
+                id = ID_COLOUR_GRAB, number = n++, title = "Colour Grab",
+                subtitle = "Paint the most of the canvas in a minute",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "COLOUR_GRAB", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Fire paint at the canvas; close a loop to fill inside it.",
+                    "Most canvas in your colour after a minute wins."
+                )
+            ),
+            VaultGame(
+                id = ID_CASTLE_SIEGE, number = n++, title = "Castle Siege",
+                subtitle = "Topple your rival's crown with cannon fire",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "CASTLE_SIEGE", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Pull back to aim and set power, then let go to fire.",
+                    "Two direct hits or a fallen tower brings the crown down."
+                )
+            ),
+            VaultGame(
+                id = ID_LIGHT_RACERS, number = n++, title = "Light Racers",
+                subtitle = "Trap your rivals behind walls of light",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "LIGHT_RACERS", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Turn with your pad; your bike leaves a wall of light.",
+                    "Hit a wall and you are out; last rider racing wins."
+                )
+            ),
+            VaultGame(
+                id = ID_SPIN_TOPS, number = n++, title = "Spin Tops",
+                subtitle = "Launch, clash and outspin your rival",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "PARTY",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "SPIN_TOPS", isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Pull back and let go to launch your top into the bowl.",
+                    "Flick to nudge it; knock the other top out or outspin it."
                 )
             ),
             VaultGame(
