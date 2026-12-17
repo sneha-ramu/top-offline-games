@@ -26,5 +26,10 @@ internal val ArcadeGames: Map<String, Rebuilt> = mapOf(
     "star_defenders" to Rebuilt(StarDefendersGuide, StarDefendersCover) { g, s, st -> StarDefendersGame(g, s, st) },
     "pinball_neon" to Rebuilt(NeonPinballGuide, NeonPinballCover) { g, s, st -> NeonPinballGame(g, s, st) },
     "highway_nitro" to Rebuilt(HighwayNitroGuide, HighwayNitroCover) { g, s, st -> HighwayNitroGame(g, s, st) },
-    "drift_racer" to Rebuilt(DriftRacerGuide, DriftRacerCover) { g, s, st -> DriftRacerGame(g, s, st) }
+    "drift_racer" to Rebuilt(DriftRacerGuide, DriftRacerCover) { g, s, st -> DriftRacerGame(g, s, st) },
+    "bubble_cannon_pop" to Rebuilt(BubbleCannonGuide, BubbleCannonCover) { g, s, st -> BubbleCannonGame(g, s, st) },
+    "bus_jam_escape" to Rebuilt(BusJamGuide, BusJamCover) { g, s, st -> BusJamGame(g, s, st) },
+    "screw_pin_jam" to Rebuilt(ScrewJamGuide, ScrewJamCover) { g, s, st -> ScrewJamGame(g, s, st) },
+    "chicken_road_2p" to Rebuilt(ChickenCrossGuide, ChickenCrossCover) { g, s, st -> ChickenCrossGame(g, s, st) },
+    "knife_duel_2p" to Rebuilt(KnifeDuelGuide, KnifeDuelCover) { g, s, st -> KnifeDuelGame(g, s, st) }
 )

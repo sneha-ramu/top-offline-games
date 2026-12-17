@@ -120,6 +120,10 @@ object PlayStoreExpansion1000 {
     const val ID_PACHISI = "pachisi_cross"
     const val ID_FOX_HOUNDS = "fox_hounds"
     const val ID_SECRET_RANKS = "secret_ranks"
+    const val ID_BUS_JAM = "bus_jam_escape"
+    const val ID_SCREW_JAM = "screw_pin_jam"
+    const val ID_CHICKEN_CROSS = "chicken_road_2p"
+    const val ID_KNIFE_DUEL = "knife_duel_2p"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1387,6 +1391,50 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Arrange your hidden army, then move one piece a turn.",
                     "Attack to reveal ranks; the higher rank wins. Capture the banner."
+                )
+            ),
+            VaultGame(
+                id = ID_BUS_JAM, number = n++, title = "Bus Jam",
+                subtitle = "Drive them out in the right order",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "BUS_JAM", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap a vehicle to drive it out; blocked ones just bump.",
+                    "Matching passengers board; clear the car park before the bays fill."
+                )
+            ),
+            VaultGame(
+                id = ID_SCREW_JAM, number = n++, title = "Screw Jam",
+                subtitle = "Unscrew every plate into the right box",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "SCREW_JAM", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap a free screw to drop it in the box of its colour.",
+                    "Plates fall when their screws are out; keep the spare tray from filling."
+                )
+            ),
+            VaultGame(
+                id = ID_CHICKEN_CROSS, number = n++, title = "Chicken Cross",
+                subtitle = "Hop across roads and rivers, race a friend",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "CHICKEN_CROSS", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap to hop forward, swipe to step sideways or back.",
+                    "Dodge traffic, ride the logs, reach the finish; race a friend on one phone."
+                )
+            ),
+            VaultGame(
+                id = ID_KNIFE_DUEL, number = n++, title = "Knife Duel",
+                subtitle = "Throw faster than your rival, never hit a knife",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "KNIFE_DUEL", isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap your half to throw a knife into your spinning log.",
+                    "Fill your log first; hit a knife and you lose the round. First to five."
                 )
             ),
             VaultGame(
