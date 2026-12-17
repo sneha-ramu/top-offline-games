@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.pointerInput
@@ -73,7 +75,8 @@ private class PotatoLayout(val size: Size, val seats: Int, val friends: Boolean 
     fun turn(seat: Int) = when (place(seat)) { 0 -> 0f; 1 -> 90f; 2 -> 180f; else -> -90f }
     private fun dir(seat: Int) = when (place(seat)) { 0 -> Offset(0f, 1f); 1 -> Offset(-1f, 0f); 2 -> Offset(0f, -1f); else -> Offset(1f, 0f) }
     val rx get() = (size.width / 2 - room) * (if (friends) .78f else .7f)
-    val ry get() = (size.height / 2 - deep) * .72f
+    // Lying down against the computer the one pad runs nearly the whole width: the friends sit a little nearer the middle to stay clear of it.
+    val ry get() = (size.height / 2 - deep) * (if (lying && !friends) .6f else .72f)
     /** Where the friend sits and where the bomb rests in their hands. */
     fun friend(seat: Int) = dir(seat).let { c + Offset(it.x * (rx + bodyR * .2f), it.y * (ry + bodyR * .2f)) }
     fun hands(seat: Int) = dir(seat).let { c + Offset(it.x * (rx - bodyR * .9f), it.y * (ry - bodyR * .9f)) }
@@ -92,6 +95,8 @@ private class PotatoScene {
     var clock = 0f; var round = PotatoRound(10f, 0); var lit = 0f; var holder = 0; var from = 0; var to = 0; var flyAt = -9f; var flying = false; var caughtAt = 0f
     var blown = -1; var boomAt = -9f; var botAt = 99f; var fizzAt = -9f; var tickAt = 0f; val press = FloatArray(4)
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; val motes = Motes(260); val sooty = IntArray(4)
+    /** When the bomb last landed in someone's hands, for the little squash and dust ring as it is caught. */
+    var landAt = -9f; var trailAt = 0f
 }
 
 @Composable
@@ -158,12 +163,15 @@ private fun PotatoPicnic(game: VaultGame, store: TopGamesStore, now: PotatoState
             val age = c.clock - c.lit; val gap = max(.22f, .75f - age * .03f)
             if (c.clock - c.tickAt > gap) { c.tickAt = c.clock; store.playClip("potato_tick.wav", if ((age / gap).toInt() % 2 == 0) 0 else 2, .35f) }
             if (c.flying && c.clock - c.flyAt >= Potato.FLIGHT) {
-                c.flying = false; c.holder = c.to; c.caughtAt = c.clock; store.playClip("potato_catch.wav", 0, .5f)
+                c.flying = false; c.holder = c.to; c.caughtAt = c.clock; c.landAt = c.clock; store.playClip("potato_catch.wav", 0, .5f)
+                run { val at = potatoBombAt(c, latest.seats); repeat(8) { val a = it * PotatoPi / 4; c.motes.add(at.x, at.y, cos(a) * .35f, sin(a) * .35f, .02f, .4f, Color.White.copy(alpha = .8f), grow = .05f, kind = 3) } }
                 c.botAt = if (human(c.holder)) 99f else c.clock + Potato.botHold(strength, header, rng)
                 if (human(c.holder) && !two) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
             if (age >= c.round.fuse && !c.flying) boom(c.holder)
             else if (!c.flying && !human(c.holder) && c.clock >= c.botAt) throwFrom(c.holder, rng.nextBoolean())
+            // A puff of smoke trails the bomb through the air.
+            if (c.flying && c.clock - c.trailAt > .03f) { c.trailAt = c.clock; val at = potatoBombAt(c, latest.seats); c.motes.add(at.x, at.y, (rng.nextFloat() - .5f) * .1f, -.05f, .025f + rng.nextFloat() * .015f, .45f, Color(0xFFE8E2EA).copy(alpha = .8f), grow = .04f, kind = 3) }
             // Sparks from the fuse.
             if (rng.nextFloat() < dt * 30f) { val at = potatoBombAt(c, latest.seats); c.motes.add(at.x, at.y, (rng.nextFloat() - .5f) * .6f, -rng.nextFloat() * .8f, .006f + rng.nextFloat() * .006f, .35f, if (rng.nextBoolean()) Color(0xFFFFE27A) else Color(0xFFFF8A3A), pull = 1.5f, kind = 1) }
         }
@@ -190,7 +198,11 @@ private fun PotatoPicnic(game: VaultGame, store: TopGamesStore, now: PotatoState
             else PartyTools(m, wide, listOf("Computer", "Friends"), if (two) 1 else 0, { if (stage == PotatoStage.READY) onTwo(it == 1) }, seatsTile, { mm -> EndlessTool(mm, store, game.id, endless, !finished && stage == PotatoStage.READY) }, short = listOf("Solo", "Friends"))
         }, slim = .56f, broad = 1.7f
     ) { _ ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            // The boom shakes the whole picnic for a moment.
+            clock.frame; val k = scene.clock - scene.boomAt; val q = if (k in 0f..0.45f) (1f - k / .45f).let { it * it } else 0f
+            translationX = sin(scene.clock * 83f) * q * 9.dp.toPx(); translationY = cos(scene.clock * 71f) * q * 6.dp.toPx()
+        }) {
             val dark = Look.dark; val seats = now.seats
             Spacer(Modifier.fillMaxSize().drawWithCache { val lay = PotatoLayout(size, seats, two); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawPotatoBlanket(lay, dark) }; onDrawBehind { drawImage(pic) } })
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hot potato picnic with $seats seats. Round ${now.round + 1}. Tap your pad to throw the bomb on" }
@@ -215,7 +227,7 @@ private fun PotatoPicnic(game: VaultGame, store: TopGamesStore, now: PotatoState
                 drawPotatoPlay(lay, scene, now, stage, two, ink)
             }
             Cheer(cheer)
-            if (stage == PotatoStage.READY && !finished && cheer == null) NotePill(if (now.round == 0) "Touch to light the fuse" else "Touch to go on", androidx.compose.ui.BiasAlignment(0f, .2f))
+            if (stage == PotatoStage.READY && !finished && cheer == null) NotePill(if (now.round == 0) "Touch to light the fuse" else "Touch to go on", androidx.compose.ui.BiasAlignment(0f, -.12f))
         }
     }
 }
@@ -256,8 +268,18 @@ private fun DrawScope.drawPotatoBlanket(lay: PotatoLayout, dark: Boolean) {
     clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), rad)) }) {
         drawRect(SafeBrush.radialGradient(if (dark) listOf(Color(0xFF2E5A3A), Color(0xFF14261A)) else listOf(Color(0xFF9ADB6E), Color(0xFF5FA845)), lay.c, max(size.width, size.height) * .7f), size = size)
         for (i in 0 until 160) { val p = Offset(size.width * scatter(i, 61), size.height * scatter(i, 62)); drawLine((if (dark) Color(0xFF4A8A5A) else Color(0xFF3E8A3A)).copy(alpha = .5f), p, p + Offset(2 * density, -6 * density * (.5f + scatter(i, 63))), 1.4f * density) }
-        // Daisies or fireflies.
-        for (i in 0 until 18) { val p = Offset(size.width * scatter(i, 64), size.height * scatter(i, 65)); if (dark) drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF4A0).copy(alpha = .8f), Color.Transparent), p, 7 * density), 7 * density, p) else { for (k in 0 until 5) { val a = k * 2 * PotatoPi / 5; drawCircle(Color.White, 2.2f * density, p + Offset(cos(a), sin(a)) * (3 * density)) }; drawCircle(Color(0xFFFFD23F), 2 * density, p) } }
+        // Light falls brighter in the middle of the lawn; the corners lie in the shade of the trees.
+        drawRect(SafeBrush.radialGradient(.45f to Color.Transparent, 1f to Color(0xFF0A2A10).copy(alpha = if (dark) .45f else .28f), center = lay.c, radius = max(size.width, size.height) * .75f), size = size)
+        for ((k, corner) in listOf(Offset(0f, 0f), Offset(1f, 1f), Offset(1f, 0f)).withIndex()) { val p = Offset(size.width * corner.x, size.height * corner.y); val rr = min(size.width, size.height) * (.3f + .06f * k)
+            for (b in 0 until 6) { val q = p + Offset((scatter(b + k * 7, 66) - .5f) * rr * 1.1f, (scatter(b + k * 7, 67) - .5f) * rr * 1.1f); val br = rr * (.4f + .22f * scatter(b, 68))
+                drawCircle(SafeBrush.radialGradient(listOf(Color(0xFF0E3A14).copy(alpha = if (dark) .3f else .16f), Color(0xFF0E3A14).copy(alpha = if (dark) .22f else .1f), Color.Transparent), q, br), br, q) } }
+        // Daisies by day.
+        if (!dark) for (i in 0 until 22) { val p = Offset(size.width * scatter(i, 64), size.height * scatter(i, 65)); for (k in 0 until 5) { val a = k * 2 * PotatoPi / 5; drawCircle(Color.White, 2.2f * density, p + Offset(cos(a), sin(a)) * (3 * density)) }; drawCircle(Color(0xFFFFD23F), 2 * density, p) }
+        // Round bushes with berries at two corners.
+        for ((k, corner) in listOf(Offset(.04f, .96f), Offset(.96f, .04f)).withIndex()) { val p = Offset(size.width * corner.x, size.height * corner.y); val br = min(size.width, size.height) * .11f
+            drawCircle(Color.Black.copy(alpha = .2f), br * 1.1f, p + Offset(br * .15f, br * .2f))
+            for (b in 0 until 5) { val a = b * 2 * PotatoPi / 5 + k; val q = p + Offset(cos(a), sin(a)) * br * .5f; drawCircle(SafeBrush.radialGradient(listOf(if (dark) Color(0xFF3E7A4A) else Color(0xFF7CC85A), if (dark) Color(0xFF1E4A2A) else Color(0xFF3A8A3A)), q - Offset(br * .2f, br * .2f), br * .8f), br * .62f, q) }
+            for (b in 0 until 6) drawCircle(Color(0xFFE0453A), br * .07f, p + Offset((scatter(b, 69 + k) - .5f) * br * 1.3f, (scatter(b, 70 + k) - .5f) * br * 1.3f)) }
         // The blanket: red and cream checks, a little turned.
         val bw = lay.rx * 2.1f; val bh = lay.ry * 2.1f
         rotate(-4f, lay.c) {
@@ -268,7 +290,20 @@ private fun DrawScope.drawPotatoBlanket(lay: PotatoLayout, dark: Boolean) {
                 var x = r.left; var i = 0; while (x < r.right) { if (i % 2 == 0) drawRect(Color(0xFFE0453A).copy(alpha = .55f), Offset(x, r.top), Size(step, bh)); x += step; i++ }
                 var y = r.top; i = 0; while (y < r.bottom) { if (i % 2 == 0) drawRect(Color(0xFFE0453A).copy(alpha = .55f), Offset(r.left, y), Size(bw, step)); y += step; i++ }
                 drawRect(SafeBrush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .12f)), lay.c, max(bw, bh) * .7f), r.topLeft, r.size)
+                // A stitched hem just inside the edge.
+                drawRoundRect(Color.White.copy(alpha = .7f), r.topLeft + Offset(5 * density, 5 * density), Size(bw - 10 * density, bh - 10 * density), CornerRadius(10 * density), style = Stroke(1.4f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * density, 4 * density))))
             }
+            // A plate of sandwiches and a slice of watermelon on the blanket.
+            val pl = lay.c + Offset(-lay.rx * .62f, -lay.ry * .66f); val pr = lay.bodyR * .42f
+            drawCircle(Color.Black.copy(alpha = .15f), pr * 1.05f, pl + Offset(pr * .1f, pr * .15f)); drawCircle(Color.White, pr, pl); drawCircle(Color(0xFFE6EEF6), pr * .78f, pl, style = Stroke(1.2f * density))
+            // Three cookies with chocolate chips.
+            for (k in 0 until 3) { val a = k * 2f * PotatoPi / 3f + .4f; val q = pl + Offset(cos(a), sin(a)) * pr * .38f
+                drawCircle(Color(0xFF9A6A3A), pr * .34f, q + Offset(0f, pr * .04f)); drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFF2C27A), Color(0xFFD8964A)), q - Offset(pr * .1f, pr * .1f), pr * .4f), pr * .32f, q)
+                for (j in 0 until 3) drawCircle(Color(0xFF5A321A), pr * .055f, q + Offset(cos(a + j * 2.1f), sin(a + j * 2.1f)) * pr * .16f) }
+            val wm = lay.c + Offset(lay.rx * .66f, lay.ry * .7f); val wr = lay.bodyR * .38f
+            drawArc(Color.Black.copy(alpha = .15f), 0f, 180f, true, wm - Offset(wr, wr) + Offset(wr * .1f, wr * .15f), Size(wr * 2f, wr * 2f))
+            drawArc(Color(0xFF3A9A4A), 0f, 180f, true, wm - Offset(wr, wr), Size(wr * 2f, wr * 2f)); drawArc(Color(0xFFF2F6E0), 0f, 180f, true, wm - Offset(wr * .88f, wr * .88f), Size(wr * 1.76f, wr * 1.76f)); drawArc(Color(0xFFF2506A), 0f, 180f, true, wm - Offset(wr * .78f, wr * .78f), Size(wr * 1.56f, wr * 1.56f))
+            for (k in 0 until 4) drawCircle(Color(0xFF2A1A20), wr * .06f, wm + Offset((k - 1.5f) * wr * .32f, wr * (.25f + .12f * (k % 2))))
         }
         // A basket and lemonade at a corner of the blanket.
         val bk = lay.c + Offset(lay.rx * .78f, -lay.ry * .8f); val s = lay.bodyR * .7f
@@ -284,7 +319,18 @@ private fun DrawScope.drawPotatoBlanket(lay: PotatoLayout, dark: Boolean) {
 
 /** Pads, friends, the bomb in flight or in hand, sparks, confetti and the shout. */
 private fun DrawScope.drawPotatoPlay(lay: PotatoLayout, c: PotatoScene, s: PotatoState, stage: PotatoStage, two: Boolean, ink: TextMeasurer) {
-    val t = c.clock; val n = s.seats
+    val t = c.clock; val n = s.seats; val dark = Look.dark
+    // Life in the park: cloud shadows drift over the grass by day; at night fireflies blink and wander.
+    if (!dark) for (i in 0 until 3) { val w = size.width * (.5f + .2f * scatter(i, 81)); val x = ((scatter(i, 82) * 1.6f + t * .012f * (1f + i * .3f)) % 1.6f - .3f) * size.width; val y = size.height * (.15f + .32f * i)
+        drawOval(SafeBrush.radialGradient(listOf(Color(0xFF1E4A1A).copy(alpha = .16f), Color.Transparent), Offset(x, y), w * .5f), Offset(x - w * .5f, y - w * .22f), Size(w, w * .44f)) }
+    else for (i in 0 until 12) { val p = Offset(size.width * (scatter(i, 84) + .04f * sin(t * .5f + i)), size.height * (scatter(i, 85) + .03f * cos(t * .4f + i * 1.7f))); val blink = (.5f + .5f * sin(t * (1.1f + scatter(i, 86)) + i * 2f)).let { it * it }
+        drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF4A0).copy(alpha = .7f * blink), Color.Transparent), p, 9.dp.toPx()), 9.dp.toPx(), p); drawCircle(Color(0xFFFFFBD0).copy(alpha = blink), 1.6f.dp.toPx(), p) }
+    // Butterflies by day, flitting round the blanket.
+    if (!dark) for (i in 0 until 2) { val a = t * (.35f + .1f * i) + i * 3f; val p = lay.c + Offset(cos(a) * lay.rx * (1.05f + .1f * i), sin(a * 1.3f) * lay.ry * 1.15f); val flap = kotlin.math.abs(sin(t * 14f + i)); val wr = lay.bodyR * .16f; val col = if (i == 0) Color(0xFFFFB3D9) else Color(0xFFFFE27A)
+        for (sd in listOf(-1f, 1f)) { val ww = wr * 1.2f * flap + 1f; drawOval(col, Offset(if (sd < 0) p.x - ww else p.x, p.y - wr * .6f), Size(ww, wr * 1.2f)) }; drawLine(Color(0xFF3A2A40), p - Offset(0f, wr * .6f), p + Offset(0f, wr * .6f), wr * .25f, StrokeCap.Round) }
+    // The heat: the longer the fuse has burned, the redder the edges glow, throbbing with every tick.
+    if (stage == PotatoStage.LIVE) { val hot = ((t - c.lit) / 12f).coerceIn(0f, 1f); val tick = (1f - (t - c.tickAt) / .2f).coerceIn(0f, 1f); val a = (.06f + .22f * hot) * (.65f + .35f * tick)
+        drawRect(SafeBrush.radialGradient(.55f to Color.Transparent, 1f to Color(0xFFFF4A2A).copy(alpha = a), center = lay.c, radius = max(size.width, size.height) * .72f), size = size) }
     // Pads for the people at the table.
     for (seat in 0 until n) { if (!(two || seat == 0)) continue
         val col = PotatoColours[seat]; val mine = stage == PotatoStage.LIVE && c.holder == seat && !c.flying; val glow = if (mine) .5f + .5f * sin(t * 12f) else 0f
@@ -294,7 +340,21 @@ private fun DrawScope.drawPotatoPlay(lay: PotatoLayout, c: PotatoScene, s: Potat
     // Friends round the blanket: everyone watches the bomb.
     val bomb = potatoBombScreen(lay, c, n, t)
     for (seat in 0 until n) drawPotatoFriend(lay, seat, bomb, t, holding = stage == PotatoStage.LIVE && !c.flying && c.holder == seat, sooty = c.sooty[seat] == 1 && stage == PotatoStage.BOOM, bot = !(two || seat == 0))
-    if (stage != PotatoStage.BOOM) drawPotatoBomb(bomb, lay.bodyR * .62f * (if (c.flying) 1f + .35f * sin(PotatoPi * ((t - c.flyAt) / Potato.FLIGHT).coerceIn(0f, 1f)) else 1f), t, if (stage == PotatoStage.LIVE) t - c.lit else 0f, stage == PotatoStage.LIVE)
+    if (stage != PotatoStage.BOOM) {
+        val fk = ((t - c.flyAt) / Potato.FLIGHT).coerceIn(0f, 1f); val caught = (1f - (t - c.landAt) / .25f).coerceIn(0f, 1f); val tick = if (stage == PotatoStage.LIVE) (1f - (t - c.tickAt) / .12f).coerceIn(0f, 1f) else 0f
+        val r = lay.bodyR * .62f * (if (c.flying) 1f + .35f * sin(PotatoPi * fk) else 1f) * (1f + .06f * tick)
+        // Its shadow stays on the blanket while it flies high.
+        if (c.flying) { val ground = lay.hands(c.from) + (lay.hands(c.to) - lay.hands(c.from)) * (fk * fk * (3 - 2 * fk)); drawOval(Color.Black.copy(alpha = .18f), Offset(ground.x - r * .8f, ground.y + r * .5f), Size(r * 1.6f, r * .45f)) }
+        val sq = sin(caught * PotatoPi) * .22f
+        rotate(if (c.flying) fk * 360f * (if (Potato.places(n)[c.to] == 1 || Potato.places(n)[c.to] == 2) -1f else 1f) else 0f, bomb) { scale(1f + sq, 1f - sq, bomb + Offset(0f, r)) {
+            drawPotatoBomb(bomb, r, t, if (stage == PotatoStage.LIVE) t - c.lit else 0f, stage == PotatoStage.LIVE) } }
+        if (caught > 0f) drawCircle(Color.White.copy(alpha = .7f * caught), r * (1.2f + (1f - caught) * 1.2f), bomb, style = Stroke(3.dp.toPx() * caught + .5f))
+    }
+    // The boom: a white flash, a ring that rushes out and a puff of smoke where the bomb was.
+    if (stage == PotatoStage.BOOM) { val k = t - c.boomAt; val at = lay.hands(c.blown.coerceAtLeast(0))
+        if (k in 0f..0.3f) { val a = 1f - k / .3f; drawRect(Color.White.copy(alpha = .55f * a * a), size = size); drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF4C0).copy(alpha = a), Color(0xFFFF9A3A).copy(alpha = .6f * a), Color.Transparent), at, lay.bodyR * 3f), lay.bodyR * 3f, at) }
+        if (k in 0f..0.6f) { val e = k / .6f; drawCircle(Color.White.copy(alpha = .8f * (1f - e)), lay.bodyR * (.6f + 4.5f * (1f - (1f - e) * (1f - e))), at, style = Stroke(lay.bodyR * .18f * (1f - e) + 1f)) }
+    }
     // Sparks, smoke and confetti.
     c.motes.each { m ->
         val p = lay.c + Offset(m.x * lay.rx, m.y * lay.ry)
@@ -305,8 +365,9 @@ private fun DrawScope.drawPotatoPlay(lay: PotatoLayout, c: PotatoScene, s: Potat
             else -> drawCircle(m.color.copy(alpha = 1f - m.k), m.r * lay.rx, p)
         }
     }
-    val big = min(size.width, size.height) * .16f
-    drawShout(ink, c.shout, t - c.shoutAt, lay.c, big, c.shoutColour, 1.4f)
+    val big = min(size.width, size.height) * .13f
+    // The shout sits a little above the middle, clear of the friends at the sides.
+    drawShout(ink, c.shout, t - c.shoutAt, lay.c - Offset(0f, if (n > 2) lay.ry * .42f else 0f), big, c.shoutColour, 1.4f)
 }
 
 private fun potatoBombScreen(lay: PotatoLayout, c: PotatoScene, n: Int, t: Float): Offset {

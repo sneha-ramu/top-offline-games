@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.TextMeasurer
 import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.*
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -131,6 +133,10 @@ private fun DrawScope.drawSorterTruck(lay: SorterLay, dx: Float, spin: Float, da
     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6CC3F5), Color(0xFF3A93DA)), bx.top, bx.bottom), bx.topLeft, bx.size, CornerRadius(w * .03f))
     drawRoundRect(Color.White.copy(alpha = .25f), bx.topLeft + Offset(w * .012f, w * .01f), Size(bx.width - w * .024f, w * .02f), CornerRadius(w * .01f))
     drawRoundRect(Color(0xFF2A6FB0), bx.topLeft, bx.size, CornerRadius(w * .03f), style = Stroke(w * .008f))
+    // A painted bevel along the foot, bolts at the corners and a long shine across the top.
+    drawRoundRect(Color(0xFF2A78C0).copy(alpha = .55f), Offset(bx.left + w * .01f, bx.bottom - w * .035f), Size(bx.width - w * .02f, w * .025f), CornerRadius(w * .012f))
+    for (c in listOf(Offset(bx.left + w * .025f, bx.top + w * .025f), Offset(bx.right - w * .025f, bx.top + w * .025f), Offset(bx.left + w * .025f, bx.bottom - w * .05f), Offset(bx.right - w * .025f, bx.bottom - w * .05f))) {
+        drawCircle(Color(0xFF2A6FB0), w * .009f, c + Offset(0f, w * .002f)); drawCircle(Color(0xFFCFE8FA), w * .008f, c); drawCircle(Color.White, w * .003f, c - Offset(w * .002f, w * .002f)) }
     // Big chunky wheels.
     for (wx in listOf(.16f, .5f, .84f)) { val c = Offset(x0 + w * wx, lay.road - wr)
         drawCircle(Color(0xFF2A2530), wr, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFE8ECF2), Color(0xFFA8B0BE)), c - Offset(wr * .2f, wr * .2f), wr * .7f), wr * .55f, c)
@@ -138,21 +144,80 @@ private fun DrawScope.drawSorterTruck(lay: SorterLay, dx: Float, spin: Float, da
         drawCircle(Color.White.copy(alpha = .15f), wr * .9f, c - Offset(wr * .1f, wr * .1f), style = Stroke(wr * .08f)) }
 }
 
+/** A soft round glow; [com.topgames.ui.SafeBrush] keeps a zero-size one from crashing on Android. */
+private fun DrawScope.sorterGlow(c: Offset, r: Float, colour: Color) {
+    if (r < 1f || colour.alpha <= .005f) return
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(colour, colour.copy(alpha = colour.alpha * .35f), Color.Transparent), c, r), r, c)
+}
+
+/** A round tree: a trunk and a soft ball of leaves lit from the upper left. */
+private fun DrawScope.drawSorterTree(foot: Offset, r: Float, dark: Boolean, sway: Float) {
+    drawLine(if (dark) Color(0xFF4A3A3A) else Color(0xFF8A5A3A), foot, foot - Offset(0f, r * 1.1f), r * .22f, StrokeCap.Round)
+    val c = foot - Offset(-sway, r * 1.45f)
+    drawCircle(Color.Black.copy(alpha = .12f), r, c + Offset(r * .12f, r * .15f))
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(if (dark) listOf(Color(0xFF3E7A5A), Color(0xFF1E4A38)) else listOf(Color(0xFF9EE07A), Color(0xFF4AA84A)), c - Offset(r * .35f, r * .4f), r * 1.5f), r, c)
+    drawCircle(com.topgames.ui.SafeBrush.radialGradient(if (dark) listOf(Color(0xFF4A8A68), Color(0xFF2A5A44)) else listOf(Color(0xFFB4EC8A), Color(0xFF62B858)), c + Offset(r * .45f, r * .2f) - Offset(r * .2f, r * .2f), r), r * .62f, c + Offset(r * .45f, r * .2f))
+}
+
+/**
+ * The park: sky with a turning sun (or the moon and twinkling stars), clouds drifting at two speeds, far and near hills
+ * with round trees, a road with a kerb, flowery grass, and the play mat the blocks wait on.
+ */
 private fun DrawScope.drawSorterPark(lay: SorterLay, t: Float, dark: Boolean) {
-    val w = size.width; val h = size.height
-    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF1C2350), Color(0xFF3B3F78)) else listOf(Color(0xFF8FD6FA), Color(0xFFE4F6FF)), 0f, lay.road))
-    if (!dark) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6B0), Color(0xFFFFD23F)), Offset(w * .86f, h * .1f), h * .06f), h * .05f, Offset(w * .86f, h * .1f))
-    else drawCircle(Color(0xFFFFF4D0), h * .04f, Offset(w * .86f, h * .1f))
-    drawPuffCloud(Offset((w * .2f + t * w * .01f) % (w * 1.2f), h * .08f), h * .035f, Color.White.copy(alpha = if (dark) .25f else .9f))
-    drawPath(Path().apply { moveTo(0f, lay.road); for (k in 0..20) lineTo(w * k / 20f, lay.road - h * (.09f + .04f * sin(k * .7f))); lineTo(w, lay.road); close() }, if (dark) Color(0xFF2C5A48) else Color(0xFF8ED36E))
-    drawRect(Color(0xFF6E6A78), Offset(0f, lay.road - h * .01f), Size(w, h * .035f))
-    for (k in 0 until 10) drawRect(Color.White.copy(alpha = .7f), Offset(w * k / 10f + w * .02f, lay.road + h * .006f), Size(w * .05f, h * .006f))
-    drawRect(if (dark) Color(0xFF2E5A3E) else Color(0xFF7CCB62), Offset(0f, lay.road + h * .025f), Size(w, h - lay.road))
-    // The mat the blocks wait on.
-    val m = lay.mat
-    drawRoundRect(Color.Black.copy(alpha = .14f), m.topLeft + Offset(0f, h * .008f), m.size, CornerRadius(h * .03f))
-    drawRoundRect(if (dark) Color(0xFF4A3A60) else Color(0xFFFFF1D8), m.topLeft, m.size, CornerRadius(h * .03f))
-    drawRoundRect(if (dark) Color(0xFF6A5480) else Color(0xFFFFD9A8), m.topLeft + Offset(h * .012f, h * .012f), Size(m.size.width - h * .024f, m.size.height - h * .024f), CornerRadius(h * .024f), style = Stroke(h * .006f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(h * .02f, h * .014f))))
+    val w = size.width; val h = size.height; val road = lay.road; val m0 = min(w, h)
+    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF121840), Color(0xFF283070), Color(0xFF4A3F7A)) else listOf(Color(0xFF5FBDF2), Color(0xFF9ED8FA), Color(0xFFE6F6FF)), 0f, road), size = Size(w, road))
+    // The sun sits clear of the mat; at night the moon does.
+    val sunC = Offset(if (lay.mat.top < road) lay.truckX + lay.truckW * .9f else w * .84f, road * .17f); val sr = m0 * .055f
+    if (!dark) { sorterGlow(sunC, sr * 3.2f, Color(0xFFFFF3B0).copy(alpha = .75f))
+        rotate(t * 10f, sunC) { for (k in 0 until 12) { val a = k * PI.toFloat() / 6f; drawLine(Color(0xFFFFE07A).copy(alpha = .8f), sunC + Offset(cos(a), sin(a)) * sr * 1.3f, sunC + Offset(cos(a), sin(a)) * sr * (1.75f + .15f * sin(t * 2f + k)), sr * .16f, StrokeCap.Round) } }
+        drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFFBD0), Color(0xFFFFD84A), Color(0xFFFFB83A)), sunC - Offset(sr * .3f, sr * .3f), sr * 1.3f), sr, sunC) }
+    else { for (i in 0 until 26) { val p = Offset(w * scatter(i, 91), road * .7f * scatter(i, 92)); val tw = .5f + .5f * sin(t * (1.2f + scatter(i, 93) * 1.5f) + i); drawCircle(Color(0xFFFFF6D8).copy(alpha = .35f + .6f * tw), m0 * (.003f + .003f * tw), p) }
+        sorterGlow(sunC, sr * 2.8f, Color(0xFFFFF4D0).copy(alpha = .35f)); drawCircle(Color(0xFFFFF4D0), sr * .85f, sunC); drawCircle(Color(0xFFE8DDB8).copy(alpha = .6f), sr * .18f, sunC + Offset(-sr * .25f, sr * .1f)); drawCircle(Color(0xFFE8DDB8).copy(alpha = .5f), sr * .12f, sunC + Offset(sr * .3f, -sr * .25f)) }
+    // Clouds: far ones small and slow, near ones bigger and a little quicker.
+    for (i in 0 until 4) { val far = i < 2; val r = m0 * (if (far) .026f else .038f); val speed = if (far) .006f else .011f
+        val x = ((scatter(i, 94) * 1.5f + t * speed) % 1.5f - .25f) * w; val y = road * (if (far) .14f + .1f * i else .3f + .1f * (i - 2))
+        drawPuffCloud(Offset(x, y), r, Color.White.copy(alpha = if (dark) .16f else if (far) .75f else .95f)) }
+    // Far hills, pale with distance, then the near hills with a row of round trees.
+    // In a tall park the far hills rise higher, so they still peek out over the truck.
+    val hillH = h * (if (lay.wide) .17f else .27f)
+    drawPath(Path().apply { moveTo(0f, road); for (k in 0..24) lineTo(w * k / 24f, road - hillH * (1f + .3f * sin(k * .5f + 1.3f) + .12f * sin(k * 1.7f))); lineTo(w, road); close() }, Brush.verticalGradient(if (dark) listOf(Color(0xFF2E3E6A), Color(0xFF26405A)) else listOf(Color(0xFFB8E4C8), Color(0xFFA6DDB0)), road - hillH * 1.4f, road))
+    val near = { x: Float -> road - h * (.085f + .035f * sin(x / w * 14f * .7f)) }
+    drawPath(Path().apply { moveTo(0f, road); for (k in 0..40) lineTo(w * k / 40f, near(w * k / 40f)); lineTo(w, road); close() }, Brush.verticalGradient(if (dark) listOf(Color(0xFF2E6A50), Color(0xFF24503E)) else listOf(Color(0xFF9ADE74), Color(0xFF7CCB5E)), road - h * .13f, road))
+    for (k in 0 until 7) { val x = w * (k + .3f + .4f * scatter(k, 95)) / 7f; drawSorterTree(Offset(x, near(x) + h * .012f), m0 * (.028f + .012f * scatter(k, 96)), dark, sin(t * 1.3f + k) * m0 * .002f) }
+    // The road: a kerb, soft asphalt and a dashed line.
+    drawRect(if (dark) Color(0xFFB8B4C8) else Color(0xFFF2EEE6), Offset(0f, road - h * .016f), Size(w, h * .008f))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF7A7686), Color(0xFF5E5A6A)), road - h * .01f, road + h * .025f), Offset(0f, road - h * .01f), Size(w, h * .035f))
+    for (k in 0 until 10) drawRoundRect(Color.White.copy(alpha = .75f), Offset(w * k / 10f + w * .02f, road + h * .005f), Size(w * .05f, h * .006f), CornerRadius(h * .003f))
+    drawRect(if (dark) Color(0xFF9A96AA) else Color(0xFFE2DED4), Offset(0f, road + h * .025f), Size(w, h * .007f))
+    // Grass with tufts and little flowers.
+    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF2E5A3E), Color(0xFF22462F)) else listOf(Color(0xFF86D468), Color(0xFF6CBE54)), road + h * .032f, h), Offset(0f, road + h * .032f), Size(w, h - road))
+    for (i in 0 until 40) { val p = Offset(w * scatter(i, 97), road + h * .04f + (h - road) * scatter(i, 98)); if (lay.mat.contains(p)) continue
+        if (i % 3 == 0 && !dark) { val col = listOf(Color.White, Color(0xFFFFD84A), Color(0xFFFF8AB8))[(i / 3) % 3]; for (k in 0 until 5) { val a = k * 2f * PI.toFloat() / 5f; drawCircle(col, m0 * .006f, p + Offset(cos(a), sin(a)) * m0 * .008f) }; drawCircle(Color(0xFFFFB23D), m0 * .005f, p) }
+        else drawLine((if (dark) Color(0xFF3E7A50) else Color(0xFF4E9E40)).copy(alpha = .6f), p, p + Offset(m0 * .004f, -m0 * .016f), m0 * .004f, StrokeCap.Round) }
+    // The mat the blocks wait on: soft felt with a stitched edge and a pattern of little stars.
+    val m = lay.mat; val mr = CornerRadius(m0 * .045f)
+    drawRoundRect(Color.Black.copy(alpha = .16f), m.topLeft + Offset(0f, h * .01f), m.size, mr)
+    drawRoundRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF574872), Color(0xFF41345A)) else listOf(Color(0xFFFFF6E6), Color(0xFFFFE8C8)), m.top, m.bottom), m.topLeft, m.size, mr)
+    clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(m, mr)) }) {
+        val st = m0 * .09f; var row = 0; var y = m.top + st * .5f
+        while (y < m.bottom) { var x = m.left + st * (if (row % 2 == 0) .5f else 1f); while (x < m.right) { sorterStarFlat(Offset(x, y), st * .1f, if (dark) Color(0x22FFFFFF) else Color(0x1AE08A3A)); x += st }; y += st * .8f; row++ }
+    }
+    drawRoundRect(if (dark) Color(0xFF7A66A0) else Color(0xFFFFC98A), m.topLeft + Offset(m0 * .018f, m0 * .018f), Size(m.size.width - m0 * .036f, m.size.height - m0 * .036f), CornerRadius(mr.x * .8f), style = Stroke(m0 * .006f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(m0 * .024f, m0 * .016f))))
+    // A soft resting spot under each place on the mat.
+    for (i in lay.s.blocks.indices) { val c = lay.slot(i); val r = lay.blockR(lay.s.blocks[i]); drawOval(Color.Black.copy(alpha = if (dark) .14f else .07f), Offset(c.x - r * .95f, c.y + r * .35f), Size(r * 1.9f, r * .7f)) }
+}
+
+/** A flat little five-point star, for patterns. */
+private fun DrawScope.sorterStarFlat(c: Offset, r: Float, colour: Color) {
+    drawPath(Path().apply { for (i in 0 until 10) { val a = -PI.toFloat() / 2f + i * PI.toFloat() / 5f; val d = if (i % 2 == 0) r else r * .45f; val p = c + Offset(cos(a) * d, sin(a) * d); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }, colour)
+}
+
+/** Puffs of smoke from the exhaust: a gentle one now and then while idling, a stream while driving. */
+private fun DrawScope.drawSorterExhaust(lay: SorterLay, dx: Float, t: Float, driving: Boolean) {
+    val pipe = Offset(lay.truckX + dx - lay.truckW * .01f, lay.bodyBottom - lay.truckW * .02f); val rate = if (driving) 3.2f else .7f; val n = if (driving) 6 else 3
+    for (j in 0 until n) { val age = ((t * rate + j / n.toFloat()) % 1f); if (!driving && age > .7f) continue
+        val r = lay.wheelR * (.18f + .45f * age); val p = pipe + Offset(-lay.truckW * (.04f + .12f * age) * (if (driving) 1.6f else 1f), -lay.wheelR * .9f * age)
+        drawCircle(Color.White.copy(alpha = (if (driving) .6f else .45f) * (1f - age)), r, p) }
 }
 
 // ==================== SCREEN ====================
@@ -178,6 +243,8 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
     var hint by remember(session) { mutableStateOf<Pair<Int, String>?>(null) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
     var grown by remember(session) { mutableStateOf(false) }; var leaving by remember(session) { mutableStateOf(false) }
     val rng = remember(session) { Random(9) }
+    // When each hole was last filled (frame time), for its flash and the little dip of the truck.
+    val filledAt = remember(session) { LongArray(8) }; var dipAt by remember(session) { mutableLongStateOf(0L) }
     LaunchedEffect(session) { while (true) { val t = withFrameNanos { it }; frame = t; for (f in flights) if (f.born == 0L) f.born = t; flights.removeAll { it.born > 0 && t - it.born > 420_000_000L } } }
     LaunchedEffect(now.seed, now.done) { if (arrive.value > 0f) { store.playClip("tot_truck.wav", 2, .45f); arrive.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) } }
     LaunchedEffect(hint) { if (hint != null) { totFrameDelay(9000); hint = null } }
@@ -196,8 +263,10 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
     }
 
     val current by rememberUpdatedState(now)
+    // On a tall phone the park grows taller rather than leaving bare wallpaper above and below it.
+    BoxWithConstraints(Modifier.fillMaxSize()) { val tall = ((minOf(maxWidth, 620.dp) - 24.dp) / (maxHeight - 205.dp).coerceAtLeast(1.dp)).coerceIn(.66f, .82f)
     GameTable(
-        ratio = { wide -> if (wide) 1.7f else .82f },
+        ratio = { wide -> if (wide) 1.7f else tall },
         top = { m, _ ->
             val got = Sorter.filled(now); val n = now.holes.size
             if (endless) GoalCard(m, "Endless  ·  Truck ${now.done + 1}", "$got of $n shapes in", got / n.toFloat(), "${now.done + if (Sorter.won(now)) 1 else 0}", "trucks")
@@ -232,7 +301,7 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
                                     val target = if (close) near!! else -1
                                     if (target >= 0 && Sorter.fits(s, i, target)) {
                                         now = Sorter.put(s, i, target) ?: s; flights += SorterFlight(i, c, true); hint = null
-                                        scope.launch { delay(230); store.playClip("tot_plonk_${rng.nextInt(1, 4)}.wav", Sorter.filled(now) - 1, .85f); sparks.burst(lay.holeAt(target), SorterColours[s.blocks[i].colour % 6], lay.hole * .4f, 7, .7f) }
+                                        scope.launch { delay(230); store.playClip("tot_plonk_${rng.nextInt(1, 4)}.wav", Sorter.filled(now) - 1, .85f); sparks.burst(lay.holeAt(target), SorterColours[s.blocks[i].colour % 6], lay.hole * .4f, 9, .8f); if (target < filledAt.size) filledAt[target] = frame; dipAt = frame }
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         if (Sorter.won(now)) full(lay)
                                     } else {
@@ -246,16 +315,29 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
                     }
             ) {
                 val tn = frame; val t = (tn - start).coerceAtLeast(0L) / 1e9f; val s = now; val lay = SorterLay(size, s, wide); val dark = Look.dark
+                // The whole park sits in a rounded frame, like a toy box lid.
+                val frameR = CornerRadius(min(size.width, size.height) * .05f)
+                clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset.Zero, size), frameR)) }) {
                 drawSorterPark(lay, t, dark)
                 val dx = drive.value * (size.width - lay.truckX + lay.truckW * .1f) - arrive.value * (lay.truckX + lay.truckW * 1.1f)
-                val spin = dx / lay.wheelR * 180f / PI.toFloat()
-                val bump = if (drive.value > 0f || arrive.value > 0f) sin(t * 30f) * lay.wheelR * .03f else 0f
+                val spin = dx / lay.wheelR * 180f / PI.toFloat(); val moving = drive.value > 0f || arrive.value > 0f
+                // The engine idles: the truck rocks very gently; on the move it bumps along. A filled hole makes it dip.
+                val dip = if (dipAt == 0L) 0f else ((tn - dipAt) / 4e8f).let { if (it in 0f..1f) sin(it * PI.toFloat()) * (1f - it) else 0f }
+                val bump = (if (moving) sin(t * 30f) * lay.wheelR * .03f else sin(t * 9f) * lay.wheelR * .012f) + dip * lay.wheelR * .12f
+                drawSorterExhaust(lay, dx, t, moving)
                 translate(0f, bump) { drawSorterTruck(lay, dx, spin, dark) }
                 // The holes, and the blocks already in them.
                 val pulse = .5f + .5f * sin(t * 5f)
                 val hintHole = hint?.let { Sorter.homeOf(s.copy(inHole = s.inHole.toMutableList().also { l -> l[it.first] = -1 }), it.first) } ?: -1
+                // While a block is carried, the hole it would drop into (any hole, right or wrong) gets a soft outline.
+                val over = if (held < 0) -1 else (heldAt + grab).let { c -> s.holes.indices.filter { !s.inHole.contains(it) }.minByOrNull { (lay.holeAt(it) - c).getDistance() }?.takeIf { (lay.holeAt(it) - c).getDistance() < lay.hole * 1.25f } ?: -1 }
                 for (h in s.holes.indices) { val c = lay.holeAt(h) + Offset(dx, bump); drawSorterHole(s.holes[h], c, lay.holeR(s.holes[h]), s.colours, if (h == hintHole) pulse else 0f)
-                    val b = s.inHole.indexOf(h); if (b >= 0 && flights.none { it.block == b }) drawSorterBlock(s.blocks[b], c + Offset(0f, lay.hole * .08f), lay.blockR(s.blocks[b]) * .94f) }
+                    if (h == over) drawPath(sorterShape(s.holes[h].shape, c, lay.holeR(s.holes[h]) * 1.2f), Color.White.copy(alpha = .55f + .25f * pulse), style = Stroke(lay.hole * .07f, join = StrokeJoin.Round))
+                    val b = s.inHole.indexOf(h); if (b >= 0 && flights.none { it.block == b }) drawSorterBlock(s.blocks[b], c + Offset(0f, lay.hole * .08f), lay.blockR(s.blocks[b]) * .94f)
+                    // A flash and a ring of light as a block drops home.
+                    val fk = if (h < filledAt.size && filledAt[h] != 0L) (tn - filledAt[h]) / 5e8f else 9f
+                    if (fk in 0f..1f) { sorterGlow(c, lay.hole * (1.3f + .5f * fk), Color(0xFFFFF4B0).copy(alpha = .65f * (1f - fk)))
+                        drawPath(sorterShape(s.holes[h].shape, c, lay.holeR(s.holes[h]) * (1.05f + .5f * fk)), Color.White.copy(alpha = .9f * (1f - fk)), style = Stroke(lay.hole * .08f * (1f - fk) + 1f, join = StrokeJoin.Round)) } }
                 // Blocks waiting on the mat.
                 for (i in s.blocks.indices) { if (s.inHole[i] >= 0 || i == held || flights.any { it.block == i }) continue
                     val c = lay.slot(i) + Offset(0f, -arrive.value * 0f); val r = lay.blockR(s.blocks[i]); drawSorterBlock(s.blocks[i], c, r)
@@ -267,16 +349,20 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
                     else { val back = 1f - k; val e = 1f + 2.2f * (k - 1f) * (k - 1f) * (k - 1f) + 1.2f * (k - 1f) * (k - 1f)
                         drawSorterBlock(b, f.from + (lay.slot(f.block) - f.from) * e - Offset(0f, sin(k * PI.toFloat()) * lay.hole * .5f), r, back * .5f) } }
                 // The block in the hand.
-                if (held >= 0) { val c = heldAt + grab
-                    drawSorterBlock(s.blocks[held], c, lay.blockR(s.blocks[held]) * 1.1f, 1f) }
+                if (held >= 0) { val c = heldAt + grab; val r = lay.blockR(s.blocks[held])
+                    sorterGlow(c, r * 1.9f, Color.White.copy(alpha = .35f))
+                    drawSorterBlock(s.blocks[held], c, r * 1.1f, 1f) }
                 // Show me: a finger moves from the block to its hole.
                 hint?.let { (b, _) -> if (held < 0 && b in s.blocks.indices && s.inHole[b] < 0 && hintHole >= 0) { val k = (t % 2f) / 2f; val e = calmEase(k, .15f, .75f); val from = lay.slot(b); val to = lay.holeAt(hintHole) + Offset(dx, 0f)
                     drawFinger(from + (to - from) * e + Offset(0f, lay.hole * .3f), lay.hole * .9f, 1f - calmEase(k, .85f, 1f), e > 0f && e < 1f) } }
+                }
+                drawRoundRect(Color.White.copy(alpha = if (dark) .18f else .6f), Offset.Zero, size, frameR, style = Stroke(min(size.width, size.height) * .008f))
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
             CalmHintCard(hint?.second, false) { hint = null }
         }
+    }
     }
     TotGrownUps(grown, store, game, endless, state.dailyModeActive, now.pace, onPace = { p -> now = Sorter.new(1, true, Random.nextInt(1, 1_000_000), p, now.done); grown = false; hint = null }, onClose = { grown = false })
 }

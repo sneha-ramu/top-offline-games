@@ -46,10 +46,13 @@ class AnimalPianoTest {
             var s = TotPiano.new(level, endless, 4); repeat(notes) { s = TotPiano.press(s, TotPiano.nextKey(s)).first }
             return GameSaveJson.encodeToString(TotPianoState.serializer(), s.copy(free = free, voices = voices))
         }
-        GameScreen("piano", g, false).use { s -> s.wait(500); s.shot("start"); s.tap(.3f, .62f); s.wait(150); s.shot("press"); s.tap(.16f, .62f); s.tap(.42f, .62f); s.wait(200); s.shot("notes") }
+        GameScreen("piano", g, false).use { s -> s.wait(500); s.shot("start"); s.tap(.3f, .74f); s.wait(150); s.shot("press"); s.tap(.16f, .74f); s.tap(.42f, .74f); s.wait(200); s.shot("notes") }
         GameScreen("piano3", g, false, level = 3, save = at(3, 9)).use { s -> s.wait(300); s.shot("mid") }
         GameScreen("piano5", g, true, level = 5, save = at(5, 11)).use { s -> s.wait(300); s.shot("dark") }
-        GameScreen("piano1", g, false, level = 1, save = at(1, 16)).use { s -> s.wait(300); s.shot("last"); for (x in listOf(.1f, .2f, .3f, .4f, .5f, .6f, .7f, .8f, .9f)) { s.tap(x, .62f) }; s.wait(600); s.shot("party") }
+        // The last note of the song: tap its key (keys sit about a tenth of the screen apart) and see the bow.
+        val last = TotPiano.new(1, false, 4).let { var st = it; repeat(16) { st = TotPiano.press(st, TotPiano.nextKey(st)).first }; TotPiano.nextKey(st) }
+        GameScreen("piano1", g, false, level = 1, save = at(1, 16)).use { s -> s.wait(300); s.shot("last"); s.tap(.15f + .097f * last, .74f); s.wait(250); s.shot("party"); s.wait(500); s.shot("party2") }
+        GameScreen("piano", g, true, level = 2, save = at(2, 0, free = true)).use { s -> s.wait(300); for (x in listOf(.15f, .44f, .34f, .54f, .83f)) s.tap(x, .74f); s.wait(100); s.shot("tune") }
         GameScreen("piano", g, false, endless = true, save = at(1, 4, true)).use { s -> s.wait(300); s.shot("endless") }
         GameScreen("piano", g, false, level = 2, save = at(2, 0, free = true, voices = true)).use { s -> s.wait(300); s.shot("free") }
         GameScreen("piano", g, false, 1280, 800, 1f, level = 7, save = at(7, 5)).use { s -> s.wait(300); s.shot("desk") }

@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -113,6 +114,9 @@ private fun ThumbRing(game: VaultGame, store: TopGamesStore, now: ThumbState, se
 
     fun boutOver(by: Int) {
         val s = Thumb.point(latest, by); set(s); stage = ThumbStage.OVER; scene.since = 0f; scene.winnerOf = by
+        // Confetti in the winner's colour bursts up from the pin.
+        run { val b = scene.bout; val w = b.h[by]; val r = scene.motes.rng; val team = if (by == 0) ThumbBlue else ThumbRed
+            repeat(60) { val a = r.nextFloat() * 2 * ThumbPi; val sp = .5f + r.nextFloat() * 1.3f; scene.motes.add(w.x, w.y, cos(a) * sp, sin(a) * sp - .5f, .018f + r.nextFloat() * .014f, 1.2f + r.nextFloat() * .5f, listOf(team.lit(.2f), Color(0xFFFFD23F), Color.White, team.lit(.5f))[it % 4], kind = 2, spin = 320f) } }
         shout(if (two) "${name(by)} wins the bout" else if (by == 0) "Three! Pinned!" else "Pinned!", if (by == 0) ThumbBlue.lit(.45f) else ThumbRed.lit(.4f))
         store.playClip("thumb_bell.wav", 0, .7f); store.playClip(if (by == 0 || two) "crowd_cheer.wav" else "crowd_ooh.wav", gain = .45f); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         scope.launch {
@@ -151,7 +155,11 @@ private fun ThumbRing(game: VaultGame, store: TopGamesStore, now: ThumbState, se
         },
         tools = { m, wide -> DuoTools(m, wide, two, { if (stage != ThumbStage.OVER) onTwo(it) }, if (daily || two) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && stage != ThumbStage.OVER) }) }, slim = .56f, broad = 1.75f
     ) { _ ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            // A thumb slamming down on the mat gives the ring a little jolt.
+            clock.frame; val k = scene.clock - max(scene.landAt[0], scene.landAt[1]); val q = if (k in 0f..0.22f) (1f - k / .22f).let { it * it } else 0f
+            translationX = sin(scene.clock * 97f) * q * 4.dp.toPx(); translationY = cos(scene.clock * 83f) * q * 4.dp.toPx()
+        }) {
             val dark = Look.dark
             Spacer(Modifier.fillMaxSize().drawWithCache { val lay = ThumbLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawThumbTable(lay, dark) }; onDrawBehind { drawImage(pic) } })
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Thumb war ring. Bouts ${now.mine} to ${now.theirs}. Hold and slide to move your thumb, let go to bring it down" }
@@ -209,6 +217,12 @@ private fun DrawScope.drawThumbTable(lay: ThumbLayout, dark: Boolean) {
         for (i in 0 until 26) { val y = size.height * (i + .5f) / 26f; drawLine(Color.Black.copy(alpha = .05f + .05f * scatter(i, 2)), Offset(0f, y + sin(i * 1.7f) * 3f), Offset(size.width, y - sin(i * 1.3f) * 3f), 1.5f * density) }
         for (i in 1 until 4) { val y = size.height * i / 4f; drawLine(Color.Black.copy(alpha = .16f), Offset(0f, y), Offset(size.width, y), 2f * density) }
         drawRect(SafeBrush.radialGradient(listOf(Color(0xFFFFF3D6).copy(alpha = if (dark) .30f else .22f), Color.Transparent), lay.c, u * 2.2f), size = size)
+        // The lamp's pool fades to shadow at the table's edges, which draws the eye to the ring.
+        val far = max(size.width, size.height) * .75f
+        drawRect(SafeBrush.radialGradient(0f to Color.Transparent, .6f to Color.Transparent, 1f to Color.Black.copy(alpha = if (dark) .45f else .22f), center = lay.c, radius = far), size = size)
+        // Two faint mug rings, the marks of many friendly matches.
+        for (k in 0 until 2) { val p = Offset(size.width * (if (k == 0) .1f else .9f), size.height * (if (k == 0) .12f else .9f)); val r = u * (.2f + .04f * k)
+            drawCircle(Color(0xFF6A4020).copy(alpha = if (dark) .18f else .12f), r, p, style = Stroke(u * .025f)); drawArc(Color(0xFF6A4020).copy(alpha = if (dark) .12f else .08f), 30f, 220f, false, p - Offset(r * 1.05f, r * 1.05f), Size(r * 2.1f, r * 2.1f), style = Stroke(u * .012f)) }
     }
     // The ring's apron and mat.
     val e = 1.06f; val tl = lay.at(-e, -e); val br = lay.at(e, e); val mat = Rect(min(tl.x, br.x), min(tl.y, br.y), max(tl.x, br.x), max(tl.y, br.y))
@@ -237,9 +251,21 @@ private fun DrawScope.drawThumbPlay(lay: ThumbLayout, c: ThumbScene, blend: Floa
     val u = lay.u; val b = c.bout
     // The one standing taller is drawn last.
     val order = if (b.h[0].mode == ThumbMode.ON_TOP || (b.h[1].mode != ThumbMode.ON_TOP && b.h[0].rear > b.h[1].rear)) listOf(1, 0) else listOf(0, 1)
+    // Cameras flash in the crowd round the ring while the thumbs wrestle.
+    if (live) for (i in 0 until 4) { val slot = (c.clock * 1.6f + i * .37f).toInt(); val k = (c.clock * 1.6f + i * .37f) % 1f; if (k > .18f) continue
+        // Off the ring's corners, clear of the arms: the parts of the table the crowd leans over.
+        val q = slot * 4 + i; val p = lay.at((if (scatter(q, 51) < .5f) -1f else 1f) * (.6f + .42f * scatter(q, 52)), (if (scatter(q, 53) < .5f) -1f else 1f) * (1.22f + .6f * scatter(q, 54))); val f = 1f - k / .18f
+        drawCircle(SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .8f * f), Color(0xFFFFF4C8).copy(alpha = .3f * f), Color.Transparent), p, u * .22f), u * .22f, p)
+        drawLine(Color.White.copy(alpha = f), p - Offset(u * .09f * f, 0f), p + Offset(u * .09f * f, 0f), u * .012f, StrokeCap.Round); drawLine(Color.White.copy(alpha = f), p - Offset(0f, u * .09f * f), p + Offset(0f, u * .09f * f), u * .012f, StrokeCap.Round) }
+    // A pin glows in the colour of the thumb on top.
+    if (b.pinned >= 0f) { val on = b.h.firstOrNull { it.mode == ThumbMode.ON_TOP }; if (on != null) { val p = lay.at(on.x, on.y); val team = if (on.who == 0) ThumbBlue else ThumbRed; val pulse = .5f + .5f * sin(c.clock * 10f)
+        drawCircle(SafeBrush.radialGradient(listOf(team.lit(.3f).copy(alpha = .55f), team.copy(alpha = .2f), Color.Transparent), p, u * (.55f + .08f * pulse)), u * (.55f + .08f * pulse), p)
+        drawCircle(team.lit(.5f).copy(alpha = .5f + .3f * pulse), u * (.42f + .05f * pulse), p, style = Stroke(u * .02f)) } }
     // The sleeves run on past the table's edge: keep them on the table.
     clipRect(0f, 0f, size.width, size.height) { for (who in order) drawThumbHand(lay, c, b.h[who], blend) }
-    c.motes.each { m -> drawCircle(m.color.copy(alpha = (1f - m.k) * .7f), m.r * u, lay.at(m.x, m.y)) }
+    c.motes.each { m -> val p = lay.at(m.x, m.y)
+        if (m.kind == 2) rotate(m.turn, p) { drawRect(m.color.copy(alpha = 1f - m.k * m.k), p - Offset(m.r * u, m.r * u * .5f), Size(m.r * u * 2f, m.r * u)) }
+        else drawCircle(m.color.copy(alpha = (1f - m.k) * .7f), m.r * u, p) }
     // Help words at each player's end, over their sleeve so they can always be read.
     for (who in 0..1) { if (who == 1 && !two) continue
         // Alone with the phone lying down, the words sit upright along the bottom edge.
@@ -250,8 +276,12 @@ private fun DrawScope.drawThumbPlay(lay: ThumbLayout, c: ThumbScene, blend: Floa
     val pin = b.pinned
     if (pin >= 0f) {
         val top = b.h.first { it.mode == ThumbMode.ON_TOP || it.mode == ThumbMode.PINNED }.let { lay.at(it.x, it.y) }
-        for (i in 0 until 3) { val p = top + Offset((i - 1) * u * .2f, -u * .42f); val lit = pin * 3f > i + .001f || b.count > i
-            drawCircle(Color.Black.copy(alpha = .35f), u * .075f, p); drawCircle(if (lit) Color(0xFFFFD23F) else Color(0xFF5B5468), u * .06f, p); boardWords(ink, "${i + 1}", p, 12f, if (lit) Color(0xFF4A3300) else Color.White) }
+        for (i in 0 until 3) { val p = top + Offset((i - 1) * u * .26f, -u * .46f); val lit = pin * 3f > i + .001f || b.count > i
+            // A lamp pops a little bigger the moment it lights.
+            val pop = if (lit) (1f + .25f * (1f - ((pin * 3f - i).coerceIn(0f, 1f) * 4f).coerceAtMost(1f))) else 1f; val r = u * .08f * pop
+            if (lit) drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .7f), Color.Transparent), p, r * 2.4f), r * 2.4f, p)
+            drawCircle(Color.Black.copy(alpha = .4f), r * 1.22f, p + Offset(0f, r * .12f)); drawCircle(if (lit) Color(0xFFFFD23F) else Color(0xFF5B5468), r, p)
+            drawCircle(Color.White.copy(alpha = if (lit) .7f else .25f), r, p, style = Stroke(r * .12f)); boardWords(ink, "${i + 1}", p, 13f * pop, if (lit) Color(0xFF4A3300) else Color.White) }
         val down = b.h.first { it.mode == ThumbMode.PINNED }; val k = (down.escape / Thumb.ESCAPE).coerceIn(0f, 1f); val at = lay.at(0f, if (down.who == 0) 1.62f else -1.62f)
         val w = u * 1.2f; val h = 10.dp.toPx()
         rotate(lay.facing(down.who), at) { drawRoundRect(Color.Black.copy(alpha = .4f), at - Offset(w / 2 + 3.dp.toPx(), h / 2 + 3.dp.toPx()), Size(w + 6.dp.toPx(), h + 6.dp.toPx()), CornerRadius(h)); drawRoundRect(Color(0xFF7CE38B), at - Offset(w / 2, h / 2), Size(w * k, h), CornerRadius(h / 2)) }
@@ -278,10 +308,15 @@ private fun DrawScope.drawThumbHand(lay: ThumbLayout, c: ThumbScene, a: ThumbHan
         // While turned, draw as if this hand comes from the bottom of an upright screen.
         val fc = Offset(if (lay.lying) f.x else cx, fy)
         val sleeve = Rect(fc.x - u * .46f, fc.y + u * .18f, fc.x + u * .46f, fc.y + u * 2.2f)
-        drawRoundRect(Brush.horizontalGradient(listOf(team.lit(-.2f), team.lit(.15f), team.lit(-.3f)), sleeve.left, sleeve.right), sleeve.topLeft, sleeve.size, CornerRadius(u * .12f))
-        if (who == 0) for (i in 0 until 4) { val sx = sleeve.left + sleeve.width * (i + .5f) / 4; drawLine(Color.White.copy(alpha = .6f), Offset(sx, sleeve.top + u * .12f), Offset(sx, sleeve.bottom), u * .05f) }
-        else for (i in 0 until 14) { val sx = sleeve.left + sleeve.width * (.12f + .76f * scatter(i, 5)); val sy = sleeve.top + u * (.18f + 1.7f * scatter(i, 6)); drawCircle(Color(0xFFFFE27A), u * .045f, Offset(sx, sy)) }
-        drawRoundRect(Color.White.copy(alpha = .85f), Offset(sleeve.left, sleeve.top + u * .02f), Size(sleeve.width, u * .1f), CornerRadius(u * .05f))
+        // The sleeve: a soft round tube of cloth with its pattern, creases and a crisp cuff.
+        drawRoundRect(Color.Black.copy(alpha = .22f), sleeve.topLeft + Offset(u * .04f, u * .06f), sleeve.size, CornerRadius(u * .14f))
+        drawRoundRect(Brush.horizontalGradient(listOf(team.lit(-.45f), team.lit(-.05f), team.lit(.22f), team.lit(.02f), team.lit(-.45f)), sleeve.left, sleeve.right), sleeve.topLeft, sleeve.size, CornerRadius(u * .14f))
+        if (who == 0) for (i in 0 until 4) { val sx = sleeve.left + sleeve.width * (i + .5f) / 4; drawLine(Color.White.copy(alpha = .5f), Offset(sx, sleeve.top + u * .12f), Offset(sx, sleeve.bottom), u * .05f) }
+        else for (i in 0 until 14) { val sx = sleeve.left + sleeve.width * (.12f + .76f * scatter(i, 5)); val sy = sleeve.top + u * (.18f + 1.7f * scatter(i, 6)); drawCircle(Color(0xFFFFE27A).copy(alpha = .9f), u * .042f, Offset(sx, sy)) }
+        for (i in 0 until 3) drawArc(team.lit(-.6f).copy(alpha = .3f), 200f, 140f, false, Offset(sleeve.left + sleeve.width * .12f, sleeve.top + u * (.35f + i * .5f)), Size(sleeve.width * .76f, u * .16f), style = Stroke(u * .016f, cap = StrokeCap.Round))
+        drawLine(Color.White.copy(alpha = .18f), Offset(sleeve.center.x + sleeve.width * .12f, sleeve.top + u * .2f), Offset(sleeve.center.x + sleeve.width * .12f, sleeve.bottom), u * .05f, StrokeCap.Round)
+        drawRoundRect(Color.Black.copy(alpha = .15f), Offset(sleeve.left, sleeve.top + u * .06f), Size(sleeve.width, u * .13f), CornerRadius(u * .06f))
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6DCE6)), sleeve.top, sleeve.top + u * .14f), Offset(sleeve.left, sleeve.top + u * .01f), Size(sleeve.width, u * .13f), CornerRadius(u * .06f))
         // The fist from above: the back of the hand and four knuckles towards the ring.
         val back = Rect(fc.x - u * .44f, fc.y - u * .30f, fc.x + u * .44f, fc.y + u * .3f)
         drawRoundRect(Color.Black.copy(alpha = .22f), back.topLeft + Offset(u * .03f, u * .06f), back.size, CornerRadius(u * .26f))
@@ -294,9 +329,10 @@ private fun DrawScope.drawThumbHand(lay: ThumbLayout, c: ThumbScene, a: ThumbHan
     drawLine(Color.Black.copy(alpha = .22f - .08f * rear), base + sh * .3f, tip + sh, u * .28f, StrokeCap.Round)
     // The thumb itself: a thick, rounded finger, a crease at the knuckle.
     val w = u * (.27f + .05f * rear)
-    drawLine(skin.lit(-.25f), base, tip, w * 1.08f, StrokeCap.Round)
-    drawLine(Brush.linearGradient(listOf(skin.lit(.14f), skin, skin.lit(-.1f)), base, tip), base, tip, w, StrokeCap.Round)
     val ang = atan2(tip.y - base.y, tip.x - base.x); val along = Offset(cos(ang), sin(ang)); val side = Offset(-along.y, along.x)
+    drawLine(skin.lit(-.28f), base, tip, w * 1.08f, StrokeCap.Round)
+    // Shaded across its width, so the thumb reads round rather than flat.
+    drawLine(Brush.linearGradient(listOf(skin.lit(-.16f), skin.lit(.1f), skin.lit(.2f), skin, skin.lit(-.2f)), base + side * (w * .5f), base - side * (w * .5f)), base, tip, w, StrokeCap.Round)
     val mid = base + (tip - base) * .45f
     for (k in listOf(-.04f, .03f)) drawArc(skin.lit(-.28f), ang * 180f / ThumbPi + 60f, 60f, false, mid + along * (k * u) - Offset(w * .45f, w * .45f), Size(w * .9f, w * .9f), style = Stroke(u * .012f, cap = StrokeCap.Round))
     // The tip: bigger when reared up, flat when pinned, with a mask and eyes on the rival.

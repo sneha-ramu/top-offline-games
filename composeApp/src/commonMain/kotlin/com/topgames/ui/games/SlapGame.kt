@@ -139,7 +139,9 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
         c.noteAt = c.clock
         if (out == SlapOutcome.DODGE) store.playClip("slap_whoosh.wav", -2, .5f)
         if (s != latest) set(s)
-        if (s.winner >= 0) { over = true }
+        if (s.winner >= 0) { over = true
+            // Confetti from the middle of the table for the match.
+            val r = c.motes.rng; repeat(70) { val a = r.nextFloat() * 2 * SlapPi; val sp = .5f + r.nextFloat() * 1.4f; c.motes.add(0f, 0f, cos(a) * sp, sin(a) * sp - .6f, .02f + r.nextFloat() * .015f, 1.3f + r.nextFloat() * .5f, listOf(SlapBlue, SlapRed, Color(0xFFFFD23F), Color(0xFF7CE38B), Color.White)[it % 5], pull = 1.2f, kind = 2, spin = 300f) } }
     }
 
     SportLoop(clock, !finished) { dt ->
@@ -249,6 +251,10 @@ private fun DrawScope.drawSlapTable(lay: SlapLayout, dark: Boolean) {
             if (i % 9 == 0) rotate(scatter(i, 43) * 360f, p) { drawArc(col.copy(alpha = .35f), 200f, 140f, false, p - Offset(8.dp.toPx(), 4.dp.toPx()), Size(16.dp.toPx(), 8.dp.toPx()), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round)) }
             else drawCircle(col.copy(alpha = .28f), (1f + 1.6f * scatter(i, 44)) * density, p) }
         drawRect(SafeBrush.radialGradient(listOf(Color(0xFFFFF2CC).copy(alpha = if (dark) .28f else .2f), Color.Transparent), lay.c, lay.u * 1.6f), size = size)
+        // The glossy top catches a long streak of the diner's light, and the edges fall into a soft shade.
+        rotate(-28f, lay.c) { val d = max(size.width, size.height); drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = if (dark) .06f else .16f), Color.Transparent), lay.c.x - d * .25f, lay.c.x - d * .05f), Offset(lay.c.x - d * .25f, lay.c.y - d), Size(d * .2f, d * 2f))
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = if (dark) .04f else .1f), Color.Transparent), lay.c.x + d * .02f, lay.c.x + d * .1f), Offset(lay.c.x + d * .02f, lay.c.y - d), Size(d * .08f, d * 2f)) }
+        drawRect(SafeBrush.radialGradient(.6f to Color.Transparent, 1f to Color(0xFF0A2A2A).copy(alpha = if (dark) .4f else .16f), center = lay.c, radius = max(size.width, size.height) * .72f), size = size)
         // Each player's end: a soft mat in their colour.
         for (who in 0..1) { val e = lay.end(who, size); val col = if (who == 0) SlapBlue else SlapRed
             drawRect(Brush.linearGradient(listOf(col.copy(alpha = 0f), col.copy(alpha = .16f)), if (lay.lying) Offset(if (who == 0) e.right else e.left, 0f) else Offset(0f, if (who == 0) e.top else e.bottom), if (lay.lying) Offset(if (who == 0) e.left else e.right, 0f) else Offset(0f, if (who == 0) e.bottom else e.top)), e.topLeft, e.size) }
@@ -274,10 +280,15 @@ private fun DrawScope.drawSlapPlay(lay: SlapLayout, c: SlapScene, s: SlapState, 
         if (!slapOnTop) { drawSlapPair(lay, c, slapper, true, reach); drawSlapPair(lay, c, dodger, false, reach) } else { drawSlapPair(lay, c, dodger, false, reach); drawSlapPair(lay, c, slapper, true, reach) }
         // The slap's flash and stars.
         val k = t - c.hitAt
+        if (k in 0f..0.5f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val e = k / .5f
+            drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFE6A0).copy(alpha = .8f * (1f - e)), Color(0xFFFF7A4A).copy(alpha = .35f * (1f - e)), Color.Transparent), p, u * .7f), u * .7f, p)
+            drawCircle(Color.White.copy(alpha = .75f * (1f - e)), u * (.25f + .7f * (1f - (1f - e) * (1f - e))), p, style = Stroke(u * .04f * (1f - e) + 1f)) }
         if (k in 0f..0.35f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val r = u * (.2f + k * 1.2f)
             val star = Path(); for (i in 0 until 16) { val a = i * SlapPi / 8 + k; val rr = if (i % 2 == 0) r else r * .5f; val q = p + Offset(cos(a) * rr, sin(a) * rr); if (i == 0) star.moveTo(q.x, q.y) else star.lineTo(q.x, q.y) }; star.close()
             drawPath(star, Color(0xFFFFE27A).copy(alpha = (1f - k / .35f) * .85f)); drawPath(star, Color.White.copy(alpha = 1f - k / .35f), style = Stroke(2.dp.toPx())) }
-        c.motes.each { mo -> drawCircle(mo.color.copy(alpha = 1f - mo.k), mo.r * u, lay.at(mo.x, mo.y)) }
+        c.motes.each { mo -> val p = lay.at(mo.x, mo.y)
+            if (mo.kind == 2) rotate(mo.turn, p) { drawRect(mo.color.copy(alpha = (1f - mo.k * mo.k)), p - Offset(mo.r * u, mo.r * u * .5f), Size(mo.r * u * 2f, mo.r * u)) }
+            else drawCircle(mo.color.copy(alpha = 1f - mo.k), mo.r * u, p) }
     } }
     // The pads at each end, over the sleeves: the arms run back under them to the players.
     for (who in 0..1) { if (!two && who == 1) continue
@@ -299,8 +310,11 @@ private fun DrawScope.drawSlapPlay(lay: SlapLayout, c: SlapScene, s: SlapState, 
 }
 
 private fun DrawScope.drawSlapCaption(ink: TextMeasurer, text: String, at: Offset, lay: SlapLayout, a: Float = 1f) {
-    val w = min(size.width * .8f, (text.length * 8.5f + 30f) * density); val h = 28.dp.toPx()
-    drawRoundRect(Color(0xFF1B1430).copy(alpha = .55f * a), at - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2))
+    val w = min(size.width * .8f, (text.length * 8.5f + 30f) * density); val h = 28.dp.toPx(); val m = 8.dp.toPx()
+    // Kept whole inside the board, even when it belongs to a narrow end of a phone lying down.
+    val at = Offset(at.x.coerceIn(w / 2 + m, (size.width - w / 2 - m).coerceAtLeast(w / 2 + m)), at.y)
+    drawRoundRect(Color(0xFF1B1430).copy(alpha = .6f * a), at - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2))
+    drawRoundRect(Color.White.copy(alpha = .22f * a), at - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2), style = Stroke(1.dp.toPx()))
     boardWords(ink, text, at, 14f, Color.White.copy(alpha = a))
 }
 
@@ -313,9 +327,13 @@ private fun DrawScope.drawSlapPair(lay: SlapLayout, c: SlapScene, who: Int, slap
             // Palms up under the other hands; on a slap they rise, flip over and come down on top.
             val arc = sin(SlapPi * reach.coerceIn(0f, 1f)); val y = dir * (.56f - .36f * reach)
             val flip = cos(SlapPi * reach.coerceIn(0f, 1f))
+            // Speed lines stream back along both sides of a hand on its way.
+            if (arc > .15f) { val hx = x + side * dir * .1f * arc; for (j in listOf(-1f, 1f)) for (q in 0..1) { val lx = hx + j * (.24f + .05f * q); drawLine(Color.White.copy(alpha = .6f * arc * (1f - .35f * q)), lay.at(lx, y - dir * (.35f - .1f * q)), lay.at(lx, y + dir * (.05f + .3f * arc)), u * (.022f - .006f * q), StrokeCap.Round) } }
             drawSlapHand(lay, lay.at(x + side * dir * .1f * arc, y), who, side, 1f + .32f * arc, if (flip >= 0f) 1f else 0f, max(.12f, abs(flip)), arc)
         } else {
             val l = c.lift; val y = dir * (.44f + .36f * l); val mark = (1f - (c.clock - c.hitAt) / 2.5f).coerceIn(0f, 1f) * if (c.hitAt > 0f) 1f else 0f
+            // A quick whoosh as the hands snap back out of the way.
+            val lt = c.clock - (c.liftAt ?: -9f); if (lt in 0f..0.3f) { val e = lt / .3f; for (j in listOf(-1f, 1f)) drawLine(Color.White.copy(alpha = .7f * (1f - e)), lay.at(x + j * .23f, y - dir * (.1f + .25f * (1f - e))), lay.at(x + j * .23f, y - dir * (.55f + .1f * e)), u * .02f, StrokeCap.Round) }
             drawSlapHand(lay, lay.at(x, y), who, side, 1f + .22f * l, 0f, 1f, l * .8f, mark)
         }
     }
@@ -330,12 +348,17 @@ private fun DrawScope.drawSlapHand(lay: SlapLayout, wrist: Offset, who: Int, sid
     val shadow = Offset(u * (.05f + .18f * lift), u * (.08f + .25f * lift))
     withTransform({ rotate(lay.facing(who), wrist); translate(wrist.x, wrist.y) }) {
         val o = Offset.Zero
-        // Sleeve running back to the player's edge.
-        drawRect(Color.Black.copy(alpha = .18f), Offset(-u * .2f, 0f) + shadow, Size(u * .4f, u * 1.6f))
-        drawRect(Brush.horizontalGradient(listOf(team.lit(-.25f), team.lit(.12f), team.lit(-.3f)), -u * .2f, u * .2f), Offset(-u * .2f, u * .04f), Size(u * .4f, u * 1.6f))
-        if (who == 0) for (i in 0 until 3) drawLine(Color.White.copy(alpha = .7f), Offset(-u * .2f, u * (.3f + i * .22f)), Offset(u * .2f, u * (.3f + i * .22f)), u * .05f)
-        else for (i in 0 until 6) drawCircle(Color(0xFFFFE27A), u * .035f, Offset(u * (-.12f + .24f * scatter(i, 3)), u * (.25f + .2f * i)))
-        drawRoundRect(Color.White.copy(alpha = .9f), Offset(-u * .21f, u * .02f), Size(u * .42f, u * .09f), CornerRadius(u * .04f))
+        // Sleeve running back to the player's edge: a soft round tube with a few creases and a crisp cuff.
+        val sx = -u * .21f; val sl = Size(u * .42f, u * 1.62f)
+        drawRoundRect(Color.Black.copy(alpha = .2f), Offset(sx, u * .02f) + shadow, sl, CornerRadius(u * .1f))
+        drawRoundRect(Brush.horizontalGradient(listOf(team.lit(-.45f), team.lit(-.08f), team.lit(.22f), team.lit(.02f), team.lit(-.42f)), sx, sx + sl.width), Offset(sx, u * .04f), sl, CornerRadius(u * .1f))
+        if (who == 0) for (i in 0 until 5) drawLine(Color.White.copy(alpha = .55f), Offset(sx + u * .015f, u * (.3f + i * .26f)), Offset(sx + sl.width - u * .015f, u * (.3f + i * .26f)), u * .045f)
+        else for (i in 0 until 8) drawCircle(Color(0xFFFFE27A).copy(alpha = .9f), u * .032f, Offset(u * (-.13f + .26f * scatter(i, 3)), u * (.25f + .17f * i)))
+        for (i in 0 until 3) drawArc(team.lit(-.55f).copy(alpha = .35f), 200f, 140f, false, Offset(-u * .17f, u * (.34f + i * .4f)), Size(u * .34f, u * .12f), style = Stroke(u * .014f, cap = StrokeCap.Round))
+        drawLine(Color.White.copy(alpha = .2f), Offset(u * .05f, u * .22f), Offset(u * .05f, u * 1.6f), u * .035f, StrokeCap.Round)
+        drawRoundRect(Color.Black.copy(alpha = .15f), Offset(-u * .225f, u * .05f), Size(u * .45f, u * .13f), CornerRadius(u * .05f))
+        drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6DCE6)), u * .01f, u * .14f), Offset(-u * .225f, u * .01f), Size(u * .45f, u * .13f), CornerRadius(u * .05f))
+        drawCircle(team.lit(-.15f), u * .022f, Offset(u * .13f, u * .075f)); drawCircle(Color.White.copy(alpha = .6f), u * .008f, Offset(u * .125f, u * .07f))
         withTransform({ scale(squash * side, 1f, o) }) {
             // Shadow of the hand.
             drawSlapHandShape(o + Offset(shadow.x * side * squash, shadow.y), u, Color.Black.copy(alpha = .22f - .08f * lift), null)
@@ -348,7 +371,8 @@ private fun DrawScope.drawSlapHand(lay: SlapLayout, wrist: Offset, who: Int, sid
             } else {
                 // Knuckles and nails on the back of the hand.
                 for (i in 0 until 4) { val fx = -u * .135f + i * u * .09f; drawCircle(skin.lit(.18f), u * .03f, Offset(fx, -u * .4f)); drawRoundRect(Color(0xFFFFE6DC), Offset(fx - u * .025f, -u * (.68f - .03f * abs(i - 1.5f))), Size(u * .05f, u * .06f), CornerRadius(u * .025f)) }
-                if (mark > 0f) drawOval(Color(0xFFE0453A).copy(alpha = .45f * mark), Offset(-u * .15f, -u * .4f), Size(u * .3f, u * .26f))
+                // A glowing red mark where the slap landed, fading over a couple of seconds.
+                if (mark > 0f) drawOval(SafeBrush.radialGradient(listOf(Color(0xFFE0302A).copy(alpha = .7f * mark), Color(0xFFE0453A).copy(alpha = .3f * mark), Color.Transparent), Offset(0f, -u * .3f), u * .24f), Offset(-u * .2f, -u * .5f), Size(u * .4f, u * .4f))
             }
         }
     }
