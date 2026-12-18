@@ -92,20 +92,20 @@ internal fun B5TierProgress(left: String, right: String, progress: Float) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 left, Modifier.weight(1f),
-                fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE2E8F0),
+                fontSize = 11.sp, fontWeight = FontWeight.Black, color = VaultPalette.Gold,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.width(8.dp))
-            Text(right, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = VaultPalette.Gold, maxLines = 1, softWrap = false)
+            Text(right, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCBD5E1), maxLines = 1, softWrap = false)
         }
         Box(
-            Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.10f))
+            Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.12f))
         ) {
             Box(
                 Modifier.fillMaxWidth(progress.coerceIn(0.03f, 1f)).fillMaxHeight()
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Brush.horizontalGradient(listOf(VaultPalette.Gold.copy(alpha = 0.85f), Color(0xFFFDE047))))
+                    .background(Brush.horizontalGradient(listOf(VaultPalette.Sky, VaultPalette.Emerald, VaultPalette.Gold)))
             )
         }
     }
@@ -115,19 +115,19 @@ internal fun B5TierProgress(left: String, right: String, progress: Float) {
 internal fun B5TurnPill(text: String, accent: Color) {
     Surface(
         shape = CircleShape,
-        color = Color(0xFF0C1220).copy(alpha = 0.62f),
-        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f)),
+        color = Color(0xFF151B26),
+        border = BorderStroke(1.2.dp, accent),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(accent))
-            Spacer(Modifier.width(7.dp))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(accent))
+            Spacer(Modifier.width(8.dp))
             Text(
-                text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF1F5F9),
+                text, fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = Color.White,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
             )
         }

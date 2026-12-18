@@ -1943,32 +1943,6 @@ private fun playerFacingBadge(game: VaultGame): String = when {
     else -> "1P Classic"
 }
 
-private fun playsLikeLabel(game: VaultGame): String? = when (game.id) {
-    GameId.GEM_CRUSH.id -> "Plays like Candy Crush"
-    GameId.BLOCK_CLEAR.id -> "Plays like Block Blast!"
-    GameId.FIVE_LETTER_GUESS.id -> "Plays like Wordle"
-    GameId.WORD_LINKS_4X4.id -> "Plays like Connections"
-    "color_match_4p_classic" -> "Plays like UNO"
-    PlayStoreExpansion1000.ID_THREE_TILES -> "Plays like Triple Tile"
-    PlayStoreExpansion1000.ID_ROYAL_KINGDOM -> "Plays like Royal Match"
-    PlayStoreExpansion1000.ID_TOWNSHIP_FARM -> "Plays like Township"
-    PlayStoreExpansion1000.ID_HOTEL_TYCOON -> "Plays like Perfect Hotel"
-    PlayStoreExpansion1000.ID_HILL_CLIMB -> "Plays like Hill Climb"
-    PlayStoreExpansion1000.ID_CROSSWALK -> "Plays like Crossy Road"
-    PlayStoreExpansion1000.ID_CROWD_GATE -> "Plays like Mob Control"
-    "neon_cube_jump" -> "Plays like Geometry Dash"
-    PlayStoreExpansion1000.ID_METRO_SURFER -> "Plays like Subway Surfers"
-    PlayStoreExpansion1000.ID_GARDEN_DEFENSE -> "Plays like PvZ"
-    PlayStoreExpansion1000.ID_SLINGSHOT -> "Plays like Angry Birds"
-    PlayStoreExpansion1000.ID_BRAIN_RIDDLES -> "Plays like Brain Test"
-    PlayStoreExpansion1000.ID_PIANO_TILES -> "Plays like Magic Tiles"
-    GameId.POOL_8_BALL.id -> "Plays like 8 Ball Pool"
-    GameId.FOUR_IN_ROW_BOT.id -> "Plays like Connect 4"
-    GameId.NAVAL_GRID.id -> "Plays like Battleship"
-    GameId.YATZY_DICE.id -> "Plays like Yahtzee"
-    else -> if (game.variantTag == "TILE_RUMMY") "Plays like Rummikub" else null
-}
-
 @Composable
 private fun GameVaultPosterCard(
     game: VaultGame,
@@ -1978,22 +1952,21 @@ private fun GameVaultPosterCard(
     onClick: () -> Unit
 ) {
     val accent = Color(game.accentHex)
-    val playsLike = remember(game.id) { playsLikeLabel(game) }
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(108.dp)
+                    .height(104.dp)
                     .padding(6.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .clip(RoundedCornerShape(14.dp))
             ) {
                 VaultGameCardArtwork(game = game, modifier = Modifier.fillMaxSize())
                 Row(
@@ -2006,13 +1979,13 @@ private fun GameVaultPosterCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF0F172A).copy(alpha = 0.80f),
-                        modifier = Modifier.weight(1f, fill = false).height(21.dp)
+                        color = Color(0xFF0F172A).copy(alpha = 0.84f),
+                        modifier = Modifier.weight(1f, fill = false).height(22.dp)
                     ) {
                         Box(Modifier.fillMaxHeight().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 playerFacingBadge(game),
-                                fontSize = 9.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
                                 maxLines = 1,
@@ -2025,36 +1998,16 @@ private fun GameVaultPosterCard(
                         onClick = onToggleFav,
                         shape = CircleShape,
                         color = Color(0xFF0F172A).copy(alpha = 0.72f),
-                        modifier = Modifier.size(25.dp)
+                        modifier = Modifier.size(26.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                 contentDescription = "Favorite ${game.title}",
                                 tint = if (isFavorite) VaultPalette.Gold else Color.White,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(15.dp)
                             )
                         }
-                    }
-                }
-                if (playsLike != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF0B101D).copy(alpha = 0.86f),
-                        border = BorderStroke(0.7.dp, VaultPalette.Gold.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(6.dp)
-                    ) {
-                        Text(
-                            playsLike,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFDE68A),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-                        )
                     }
                 }
             }
@@ -2905,34 +2858,21 @@ private fun SmallCircleIconBtn(icon: androidx.compose.ui.graphics.vector.ImageVe
 
 @Composable
 fun VaultStatBar(items: List<Pair<String, String>>, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (label, value) ->
             Surface(
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF0E1526).copy(alpha = 0.68f),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(
-                    modifier = Modifier.padding(vertical = 5.dp, horizontal = 6.dp),
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        label.uppercase(),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
-                        color = Color(0xFF94A3B8),
-                        maxLines = 1
-                    )
-                    Text(
-                        value,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        maxLines = 1
-                    )
+                    Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(value, fontSize = 15.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 }
             }
         }
