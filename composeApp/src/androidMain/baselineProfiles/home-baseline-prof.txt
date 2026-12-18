@@ -1,0 +1,36 @@
+# Speed profile for opening the app and scrolling Home, compiled ahead on a qa or release install
+# (Compose's own libraries bring theirs). Wildcards: * is any part of one name, ** any number of them.
+HSPLcom/sneha/topofflinegames/MainActivity*;->**(**)**
+HSPLcom/topgames/ui/VaultShellScreensKt*;->**(**)**
+HSPLcom/topgames/ui/MoreScreensKt*;->**(**)**
+HSPLcom/topgames/ui/HomeScreenKt*;->**(**)**
+HSPLcom/topgames/ui/ComposableSingletons$HomeScreenKt*;->**(**)**
+HSPLcom/topgames/ui/HomePlace*;->**(**)**
+HSPLcom/topgames/ui/Hub*;->**(**)**
+HSPLcom/topgames/ui/HomeLists*;->**(**)**
+HSPLcom/topgames/ui/HomeSectionsKt*;->**(**)**
+HSPLcom/topgames/ui/Section*;->**(**)**
+HSPLcom/topgames/ui/HomeTab*;->**(**)**
+HSPLcom/topgames/ui/CoverCache*;->**(**)**
+HSPLcom/topgames/ui/CoverPainter*;->**(**)**
+HSPLcom/topgames/ui/CoverOrder*;->**(**)**
+HSPLcom/topgames/ui/CoverThreads*;->**(**)**
+HSPLcom/topgames/ui/GameCoversKt*;->**(**)**
+HSPLcom/topgames/ui/GameCovers2Kt*;->**(**)**
+HSPLcom/topgames/ui/AppLookKt*;->**(**)**
+HSPLcom/topgames/ui/Look*;->**(**)**
+HSPLcom/topgames/ui/Sky*;->**(**)**
+HSPLcom/topgames/ui/World*;->**(**)**
+HSPLcom/topgames/ui/Scene*;->**(**)**
+HSPLcom/topgames/core/TopGamesStore*;->**(**)**
+HSPLcom/topgames/core/TopGamesUiState*;->**(**)**
+HSPLcom/topgames/core/TopGamesConfig*;->**(**)**
+HSPLcom/topgames/core/GameCatalog500*;->**(**)**
+Lcom/sneha/topofflinegames/MainActivity*;
+Lcom/topgames/ui/HomeScreenKt*;
+Lcom/topgames/ui/ComposableSingletons$HomeScreenKt*;
+Lcom/topgames/ui/CoverCache*;
+Lcom/topgames/ui/CoverPainter*;
+Lcom/topgames/ui/AppLookKt*;
+Lcom/topgames/ui/WorldsKt*;
+Lcom/topgames/core/TopGamesStore*;

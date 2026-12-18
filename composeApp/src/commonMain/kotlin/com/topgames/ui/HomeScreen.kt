@@ -52,12 +52,8 @@ import androidx.compose.ui.unit.sp
 import com.topgames.core.*
 import com.topgames.ui.games.Rebuilts
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import com.topgames.core.games.WordBank
-import topofflinegames.composeapp.generated.resources.Res
-import kotlin.time.TimeSource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import kotlin.math.roundToInt
 
 /** Lives above the screens, so coming back from a game lands exactly where you left: the tab, the search, every row's scroll and the page in My games. */
@@ -147,7 +143,7 @@ private class Hub(
     @Composable
     fun Tile(g: VaultGame, modifier: Modifier = Modifier) = GameTile(
         g, store.statsFor(g), g.id in state.config.favoriteGameIds, state.isWaiting(g.id), modifier, { store.toggleFavoriteGame(g) }
-    ) { store.openVaultGame(g) }
+    ) { CoverPainter.stop(); store.openVaultGame(g) }
 }
 
 @Composable
@@ -159,8 +155,11 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
     val words = remember(kids, cfg.kidsOffGameIds) { lists.all.associate { it.id to searchText(it) } }
     val all = lists.all; val kinds = lists.kinds; val saved = lists.saved; val loved = lists.loved; val featured = lists.featured; val recent = lists.recent
     LaunchedEffect(kinds) { if (place.section != null && place.section !in kinds) place.section = null }
-    val ink = rememberTextMeasurer(cacheSize = 0)
+    // Leaving Home (to a game, settings or parent controls): the cover painter stops first, waiting for the cover in hand,
+    // because game screens draw with some of the same kits and those kits are not made for two threads.
+    if (state.currentScreen != VaultScreen.HOME) CoverPainter.stop()
     val density = LocalDensity.current
+    val fonts = LocalFontFamilyResolver.current
 
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         val g = place.grid
@@ -170,29 +169,36 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
         val wide = maxWidth >= 840.dp
         val roomy = maxWidth >= 600.dp
         val narrow = maxWidth < 380.dp
-        val hub = Hub(
-            state, store, place, sky, kids, all, kinds, saved, loved, recent, featured, words, wide, roomy,
-            side = if (wide) 28.dp else if (roomy) 24.dp else 16.dp, cell = if (wide) 186.dp else if (narrow) 138.dp else 156.dp,
-            tileW = if (wide) 184.dp else if (roomy) 172.dp else if (narrow) 146.dp else 158.dp,
-            top = 14.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = if (wide) 40.dp else 120.dp
-        )
-        // Right after the first frame, the first covers of every row are drawn a few at a time between frames,
-        // so the first scroll only shows pictures that are already made.
+        val top = 14.dp + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        // Made again only when something it shows changes, never because the page scrolled, so the rows and tiles on
+        // screen are not built again while a finger is moving them.
+        val hub = remember(state, store, place, sky, kids, lists, words, wide, roomy, narrow, top) {
+            Hub(
+                state, store, place, sky, kids, all, kinds, saved, loved, recent, featured, words, wide, roomy,
+                side = if (wide) 28.dp else if (roomy) 24.dp else 16.dp, cell = if (wide) 186.dp else if (narrow) 138.dp else 156.dp,
+                tileW = if (wide) 184.dp else if (roomy) 172.dp else if (narrow) 146.dp else 158.dp,
+                top = top, bottom = if (wide) 40.dp else 120.dp
+            )
+        }
+        // Right after the first frame the painter starts making the covers of every row, nearest first and off the main
+        // thread, so a swipe only shows pictures that are already made: today's puzzles and the first three of every row,
+        // then the next three of every row, as many as the cache holds with room to spare. Rows ask for more as they are swiped sideways (see ShelfRow).
         val coverW = with(density) { hub.tileW.roundToPx() }; val coverH = with(density) { 112.dp.roundToPx() }
+        val dayW = with(density) { 132.dp.roundToPx() }; val dayH = with(density) { 76.dp.roundToPx() }
         val dark = Look.dark
-        LaunchedEffect(kinds, dark, coverW) {
+        val onHome = state.currentScreen == VaultScreen.HOME
+        LaunchedEffect(density, fonts, onHome) { if (onHome) { withFrameNanos { }; CoverPainter.run(density, fonts) } }
+        LaunchedEffect(lists, dark, coverW) {
             withFrameNanos { }
-            withContext(Dispatchers.Default) {
-                for (n in CoverWordFiles) if (!WordBank.has(n)) runCatching { WordBank.install(n, Res.readBytes("files/words/$n.txt").decodeToString()) }
-            }
-            val first = (listOf(recent.take(4), loved.take(4)) + kinds.values.map { it.take(4) }).flatten().distinctBy { it.id }
-            var start = TimeSource.Monotonic.markNow()
-            for (g in first) {
-                val key = CoverCache.key(g.id, coverW, coverH, dark)
-                if (key in CoverCache || !canKeepCover(g)) continue
-                runCatching { paintCover(g, coverW, coverH, density, ink, dark) }.getOrNull()?.let { CoverCache[key] = it }
-                if (start.elapsedNow().inWholeMilliseconds >= 6) { withFrameNanos { }; start = TimeSource.Monotonic.markNow() }
-            }
+            val rows = listOf(recent, kinds[Section.TOP].orEmpty(), loved) + kinds.filterKeys { it != Section.TOP }.values
+            val shelves = rows.filter { it.isNotEmpty() }.map { it.take(InRow).filter(::canKeepCover) }
+            val today = if (kids) emptyList() else store.todaysDailyLineup().map { GameCatalog500.fromLegacy(it) }.filter(::canKeepCover)
+            CoverPainter.want(
+                today.map { CoverOrder(it, dayW, dayH, dark, soon = false) } +
+                    listOf(0 until 3, 3 until 6).flatMap { band -> shelves.flatMap { row -> band.mapNotNull { row.getOrNull(it) } } }
+                        .distinctBy { it.id }.take(CoverCache.fits(coverW, coverH))
+                        .map { CoverOrder(it, coverW, coverH, dark, soon = false) }
+            )
         }
         Row(Modifier.fillMaxSize()) {
             if (wide) SidePanel(hub)
@@ -214,19 +220,32 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
                 if (!wide) BottomBar(hub, Modifier.align(Alignment.BottomCenter))
             }
         }
-        // Once the page moves, the clock gets a plain strip behind it and the settings button steps aside.
-        val atTop by remember { derivedStateOf { place.grid.firstVisibleItemIndex == 0 && place.grid.firstVisibleItemScrollOffset < 40 } }
-        AnimatedVisibility(!atTop, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(sky.top.copy(alpha = .94f)))
-        }
-        if (!kids) AnimatedVisibility(
-            !wide && (atTop || place.tab == HomeTab.MINE), Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = hub.side), enter = fadeIn(), exit = fadeOut()
-        ) { LookIcon(Icons.Rounded.Settings, "Settings") { store.openSettings() } }
+        TopShade(place, sky, Modifier.align(Alignment.TopCenter))
+        if (!kids) SettingsCorner(place, wide, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = hub.side)) { CoverPainter.stop(); store.openSettings() }
     }
     when (place.gate) {
         "leave" -> GrownUpGate({ place.gate = null }) { place.gate = null; store.setKidsSafeMode(false) }
-        "parent" -> GrownUpGate({ place.gate = null }, "Open") { place.gate = null; store.openParentControls() }
+        "parent" -> GrownUpGate({ place.gate = null }, "Open") { place.gate = null; CoverPainter.stop(); store.openParentControls() }
     }
+}
+
+/**
+ * Once the page moves, the clock gets a plain strip behind it. Reads the scroll itself, so when the strip comes and goes
+ * only this small piece is built again, not the whole page (that once made the first swipe after opening stick).
+ */
+@Composable
+private fun TopShade(place: HomePlace, sky: Sky, modifier: Modifier) {
+    val atTop by remember(place) { derivedStateOf { place.grid.firstVisibleItemIndex == 0 && place.grid.firstVisibleItemScrollOffset < 40 } }
+    AnimatedVisibility(!atTop, modifier, enter = fadeIn(), exit = fadeOut()) {
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(sky.top.copy(alpha = .94f)))
+    }
+}
+
+/** The settings button, which steps aside once the page moves. Like [TopShade], it reads the scroll on its own. */
+@Composable
+private fun SettingsCorner(place: HomePlace, wide: Boolean, modifier: Modifier, onOpen: () -> Unit) {
+    val show by remember(place, wide) { derivedStateOf { !wide && (place.tab == HomeTab.MINE || (place.grid.firstVisibleItemIndex == 0 && place.grid.firstVisibleItemScrollOffset < 40)) } }
+    AnimatedVisibility(show, modifier, enter = fadeIn(), exit = fadeOut()) { LookIcon(Icons.Rounded.Settings, "Settings", onClick = onOpen) }
 }
 
 private fun LazyGridScope.full(key: String, type: String = key, content: @Composable LazyGridItemScope.() -> Unit) =
@@ -377,7 +396,7 @@ private fun SearchBox(value: String, count: Int, onChange: (String) -> Unit) {
 @Composable
 private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, endless: Boolean, wide: Boolean) {
     val level = store.statsFor(game).currentLevel
-    Surface(onClick = { store.openVaultGame(game) }, shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 6.dp) {
+    Surface(onClick = { CoverPainter.stop(); store.openVaultGame(game) }, shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 6.dp) {
         val words: @Composable (Modifier) -> Unit = { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(if (waiting) "Waiting for you" else if (game.id in TopGameIds) "Most loved" else "Try this one", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Look.Berry)
@@ -385,7 +404,7 @@ private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, end
                 Text(if (waiting) (if (endless) "Endless" else "Level $level") + ", right where you stopped" else game.subtitle, fontSize = 15.sp, lineHeight = 20.sp, color = Look.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        val go: @Composable (Modifier) -> Unit = { m -> LookButton(if (waiting) "Carry on" else "Play", m, Icons.Rounded.PlayArrow) { store.openVaultGame(game) } }
+        val go: @Composable (Modifier) -> Unit = { m -> LookButton(if (waiting) "Carry on" else "Play", m, Icons.Rounded.PlayArrow) { CoverPainter.stop(); store.openVaultGame(game) } }
         if (wide) Row(Modifier.height(196.dp), verticalAlignment = Alignment.CenterVertically) {
             GameCover(game, Modifier.weight(1.1f).fillMaxHeight())
             Column(Modifier.weight(1f).padding(28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { words(Modifier); go(Modifier.widthIn(min = 170.dp)) }
@@ -412,7 +431,7 @@ private fun TodayRow(store: TopGamesStore, sky: Sky, days: Int, side: Dp) {
         Row(Modifier.bleed(side).horizontalScroll(rememberScrollState()).padding(horizontal = side, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             games.forEach { id ->
                 val done = store.isDailyCompletedToday(id)
-                Surface(onClick = { store.openGame(id, dailyChallenge = true) }, shape = RoundedCornerShape(20.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 3.dp, modifier = Modifier.width(132.dp)) {
+                Surface(onClick = { CoverPainter.stop(); store.openGame(id, dailyChallenge = true) }, shape = RoundedCornerShape(20.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 3.dp, modifier = Modifier.width(132.dp)) {
                     Column {
                         Box {
                             KeptCover(GameCatalog500.fromLegacy(id), Modifier.fillMaxWidth().height(76.dp))
@@ -440,7 +459,15 @@ internal fun Badge(icon: ImageVector, tint: Long, size: Dp = 34.dp) {
 @Composable
 private fun ShelfRow(hub: Hub, section: Section, games: List<VaultGame>, onSeeAll: () -> Unit) {
     val rowState = hub.place.row(section)
-    val shown = games.take(InRow)
+    val shown = remember(games) { games.take(InRow) }
+    // As the row is swiped sideways, the next covers along are asked for ahead of the finger.
+    val density = LocalDensity.current
+    val w = with(density) { hub.tileW.roundToPx() }; val h = with(density) { 112.dp.roundToPx() }; val dark = Look.dark
+    LaunchedEffect(rowState, shown, w, h, dark) {
+        snapshotFlow { rowState.firstVisibleItemIndex }.collect { i ->
+            CoverPainter.want(shown.drop(i).take(5).filter(::canKeepCover).map { CoverOrder(it, w, h, dark, soon = true) })
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Badge(section.icon, section.tint)
@@ -672,7 +699,7 @@ private fun SidePanel(hub: Hub) {
                 Spacer(Modifier.height(8.dp))
                 LookButton("Leave kids mode", Modifier.fillMaxWidth(), Icons.Rounded.Lock, quiet = true, height = 48.dp) { place.gate = "leave" }
             }
-            else LookButton("Settings", Modifier.fillMaxWidth(), Icons.Rounded.Settings, quiet = true, height = 48.dp) { hub.store.openSettings() }
+            else LookButton("Settings", Modifier.fillMaxWidth(), Icons.Rounded.Settings, quiet = true, height = 48.dp) { CoverPainter.stop(); hub.store.openSettings() }
         }
     }
 }

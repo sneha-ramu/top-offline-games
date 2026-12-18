@@ -59,6 +59,9 @@ kotlin {
                 implementation("androidx.activity:activity-compose:1.9.3")
                 implementation("androidx.core:core-ktx:1.13.1")
                 implementation("com.google.android.play:review-ktx:2.0.2")
+                // Lets Android use the ready-made speed profiles that Compose ships (and ours, below) on a qa or release
+                // install, so lists scroll at full speed from the first swipe instead of after the code warms up.
+                implementation("androidx.profileinstaller:profileinstaller:1.3.1")
             }
         }
 
@@ -101,6 +104,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        manifestPlaceholders["appLabel"] = "Top Offline Games"
 
         if (hasAndroidNdk) {
             externalNativeBuild {
@@ -129,7 +133,26 @@ android {
         getByName("release") {
             isMinifyEnabled = false
         }
+        // The build to judge real speed on a phone: shrunk and optimised by R8 like a store build, not debuggable,
+        // with the speed profiles, and signed with the debug key so it installs straight from the computer.
+        // It has its own id (".qa") and name, so it sits beside the debug app and never touches its saves.
+        // After installing, `adb shell cmd package compile -f -m speed-profile com.sneha.topofflinegames.qa`
+        // compiles the profiles at once (otherwise Android does it on its own while the phone is idle and charging).
+        create("qa") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = false
+            isDebuggable = false
+            applicationIdSuffix = ".qa"
+            manifestPlaceholders["appLabel"] = "Top Games QA"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
     }
+
+    // Our own speed profile for Home (src/androidMain/baselineProfiles), added to the ones the libraries bring.
+    sourceSets.getByName("main").baselineProfiles.srcDir("src/androidMain/baselineProfiles")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

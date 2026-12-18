@@ -218,6 +218,93 @@ class HomeHubTest {
         for (id in listOf("klondike_solitaire", "indian_rummy_13", "ludo_race", "chess_bot")) assertFalse(isBettingGame(GameCatalog500.fromId(id)), "$id is not betting")
     }
 
+    /**
+     * The owner's report: right after the app opens, the first swipe on Home sticks, then scrolling is fine.
+     * This opens Home in a fresh test (run it alone, so nothing is warmed up before it), waits 200 ms like a person
+     * reaching for the screen, then swipes up with a finger and lets it fling, then does the same again later.
+     * Every frame is timed as the main thread sees it: the frame itself plus any work handed back to the main thread.
+     * A single "main" thread is modelled by [MainLoop], so work an effect does between frames counts, as it would on a phone.
+     * Run alone: --tests com.topgames.HomeHubTest.firstSwipeAfterLaunchFrameTimes ; numbers go to stdout and to $SHOTS/first_scroll.txt.
+     */
+    @Test fun firstSwipeAfterLaunchFrameTimes() {
+        val s = played(store(14, false)); val place = HomePlace()
+        val main = MainLoop()
+        val w = 1080; val h = 2340
+        val scene = ImageComposeScene(w, h, Density(2.75f), coroutineContext = main) {
+            val st by s.state.collectAsState()
+            Look.dark = st.config.brightnessId == "dark"
+            MaterialTheme(colorScheme = Look.scheme) {
+                Surface(Modifier.fillMaxSize(), color = Sky.now().top, contentColor = Look.Ink) {
+                    if (st.currentScreen == VaultScreen.HOME) HomeScreen(st, s, place) else Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+        var now = 0L
+        val start = System.nanoTime()
+        fun frame(before: () -> Unit = {}): Double {
+            now += 16_666_667L
+            val t = System.nanoTime(); main.pump(); before(); scene.render(now).close(); main.pump()
+            return (System.nanoTime() - t) / 1e6
+        }
+        val firstFrame = frame()
+        val waiting = List(12) { frame() }
+        fun swipe(): List<Double> {
+            val times = mutableListOf<Double>()
+            var y = h * .80f; val x = w * .5f
+            fun touch(type: androidx.compose.ui.input.pointer.PointerEventType) =
+                scene.sendPointerEvent(type, androidx.compose.ui.geometry.Offset(x, y), timeMillis = now / 1_000_000L, type = androidx.compose.ui.input.pointer.PointerType.Touch)
+            times += frame { touch(androidx.compose.ui.input.pointer.PointerEventType.Press) }
+            repeat(18) { times += frame { y -= 46f; touch(androidx.compose.ui.input.pointer.PointerEventType.Move) } }
+            times += frame { touch(androidx.compose.ui.input.pointer.PointerEventType.Release) }
+            var still = 0
+            while (still < 3 && times.size < 140) { val at = place.home.firstVisibleItemIndex to place.home.firstVisibleItemScrollOffset; times += frame(); still = if (at == (place.home.firstVisibleItemIndex to place.home.firstVisibleItemScrollOffset)) still + 1 else 0 }
+            return times
+        }
+        val first = swipe()
+        val firstAt = place.home.firstVisibleItemIndex
+        val rest = List(60) { frame() }
+        val second = swipe()
+        val third = swipe()
+        val total = (System.nanoTime() - start) / 1e6
+        // How long one cover takes to draw when nothing has drawn it yet: the work a new row costs if its pictures were not made ahead.
+        val ink = androidx.compose.ui.text.TextMeasurer(androidx.compose.ui.text.font.createFontFamilyResolver(), Density(2.75f), androidx.compose.ui.unit.LayoutDirection.Ltr, 0)
+        val coverTimes = homeLists(s.state.value).all.filter { canKeepCover(it) }.takeLast(40).map { g ->
+            val t = System.nanoTime(); paintCover(g, 435, 308, Density(2.75f), ink, false); (System.nanoTime() - t) / 1e6
+        }
+        scene.close()
+        fun List<Double>.line(n: String) = sorted().let { v ->
+            "%-26s frames %3d  mean %6.1f ms  p90 %6.1f ms  worst %6.1f ms  over 16.7 ms: %2d  over 8.3 ms: %2d  first five: %s".format(
+                n, v.size, v.average(), v[(v.size * .9).toInt().coerceAtMost(v.size - 1)], v.last(), v.count { it > 16.7 }, v.count { it > 8.3 },
+                this.take(5).joinToString(" ") { "%.0f".format(it) })
+        }
+        val text = listOf(
+            "Home on a phone (1080x2340 @2.75), fresh start, swipe 200 ms after Home appears (cover cache ${if (CoverCache.enabled) "on" else "off"})",
+            "first frame of Home        %.1f ms".format(firstFrame),
+            waiting.line("waiting before the touch"),
+            first.line("first swipe + fling"),
+            rest.line("resting 1 s"),
+            second.line("second swipe + fling"),
+            third.line("third swipe + fling"),
+            coverTimes.line("one cover drawn cold"),
+            // The test draws every pixel on the processor each frame (a phone's graphics chip does that part), so a still
+            // frame already costs the resting median; what is above it is the work the swipe itself brought.
+            rest.sorted()[rest.size / 2].let { floor -> listOf("first" to first, "second" to second, "third" to third).joinToString("\n") { (n, v) ->
+                "$n swipe above a still frame: total %.0f ms, frames more than 8 ms above: %d, worst %.0f ms".format(v.sumOf { (it - floor).coerceAtLeast(0.0) }, v.count { it - floor > 8.0 }, v.max() - floor)
+            } },
+            "first swipe reached row $firstAt; covers kept ${CoverCache.size}; whole run %.0f ms".format(total)
+        ).joinToString("\n")
+        println(text)
+        System.getenv("SHOTS")?.let { File(it).apply { mkdirs() }.resolve("first_scroll.txt").writeText(text + "\n") }
+        assertTrue(firstAt > 0, "the first swipe moved Home")
+    }
+
+    /** The phone's main thread in a test: work handed to it waits until [pump], between frames, as on Android. */
+    private class MainLoop : kotlinx.coroutines.CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+        override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { synchronized(queue) { queue.addLast(block) } }
+        fun pump() { while (true) { val r = synchronized(queue) { queue.removeFirstOrNull() } ?: return; r.run() } }
+    }
+
     /** A grid of 250 tiles scrolled top to bottom twice: the time each frame takes, the old way and with covers kept as pictures. */
     @Test fun twoHundredFiftyTilesScrollSmoothly() {
         val s = store(14, false)
