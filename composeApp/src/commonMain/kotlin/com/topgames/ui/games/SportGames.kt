@@ -40,4 +40,10 @@ internal val SportGames: Map<String, Rebuilt> = mapOf(
     "uk_9ball_pool" to Rebuilt(NineBallGuide, { ink -> drawNineCover(ink) }) { g, s, st -> NineBallGame(g, s, st) },
     "penalty_duel_2p" to Rebuilt(PenaltyDuelGuide, { ink -> drawPenaltyDuelCover(ink) }) { g, s, st -> PenaltyDuelGame(g, s, st) },
     "table_tennis_tour" to Rebuilt(TableTourGuide, { ink -> drawTableTourCover(ink) }) { g, s, st -> TableTourGame(g, s, st) },
+    "court_tennis_match" to Rebuilt(TennisGuide, { _ -> drawTennisCover() }) { g, s, st -> TennisGame(g, s, st) },
+    "fairway_golf_18" to Rebuilt(GolfGuide, { _ -> drawGolfCover() }) { g, s, st -> GolfGame(g, s, st) },
+    "curling_stones" to Rebuilt(CurlingGuide, { _ -> drawCurlingCover() }) { g, s, st -> CurlingGame(g, s, st) },
+    "track_field_meet" to Rebuilt(TrackGuide, { _ -> drawTrackCover() }) { g, s, st -> TrackGame(g, s, st) },
+    "arm_wrestle_2p" to Rebuilt(WrestleGuide, { _ -> drawWrestleCover() }) { g, s, st -> WrestleGame(g, s, st) },
+    "ice_hockey_shootout" to Rebuilt(RinkShootoutGuide, { _ -> drawRinkShootoutCover() }) { g, s, st -> RinkShootoutGame(g, s, st) },
 )

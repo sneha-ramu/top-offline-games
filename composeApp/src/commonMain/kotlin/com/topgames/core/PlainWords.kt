@@ -197,6 +197,12 @@ sky_hopper_jump=Sky Hopper|Bounce up the clouds
 swing_hero_rope=Swing Hero|Swing, let go, fly
 paper_plane_glide=Paper Plane|Glide through the house
 snowball_fight_2p=Snowball Fight|Topple their snowmen
+court_tennis_match=Court Tennis|Serve, rally and win the set
+fairway_golf_18=Fairway Golf|Drive, chip and putt
+curling_stones=Curling|Slide, curl and sweep
+track_field_meet=Track Meet|Sprint, hurdle, jump and throw
+arm_wrestle_2p=Arm Wrestle|Tap in time to pin
+ice_hockey_shootout=Hockey Shootout|Shoot, score and save
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

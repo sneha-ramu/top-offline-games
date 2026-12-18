@@ -181,6 +181,12 @@ object PlayStoreExpansion1000 {
     const val ID_SWING_HERO = "swing_hero_rope"
     const val ID_PAPER_PLANE = "paper_plane_glide"
     const val ID_SNOWBALL_FIGHT = "snowball_fight_2p"
+    const val ID_COURT_TENNIS = "court_tennis_match"
+    const val ID_FAIRWAY_GOLF = "fairway_golf_18"
+    const val ID_CURLING = "curling_stones"
+    const val ID_TRACK_MEET = "track_field_meet"
+    const val ID_ARM_WRESTLE = "arm_wrestle_2p"
+    const val ID_HOCKEY_SHOOTOUT = "ice_hockey_shootout"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -2165,6 +2171,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Drag back to aim and throw.",
                     "Knock over all their snowmen first; play the computer or a friend."
+                )
+            ),
+            VaultGame(
+                id = ID_COURT_TENNIS, number = n++, title = "Court Tennis",
+                subtitle = "Serve, rally and win the set",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF84CC16, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "COURT_TENNIS",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap in time to serve; swipe to hit back.",
+                    "Win points to take games and the set."
+                )
+            ),
+            VaultGame(
+                id = ID_FAIRWAY_GOLF, number = n++, title = "Fairway Golf",
+                subtitle = "Drive, chip and putt",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF16A34A, badge = "SPORT",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "FAIRWAY_GOLF",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Pick a club, aim, and set the power.",
+                    "Mind the wind and slopes; finish each hole in few shots."
+                )
+            ),
+            VaultGame(
+                id = ID_CURLING, number = n++, title = "Curling",
+                subtitle = "Slide, curl and sweep",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF0EA5E9, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "CURLING",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Aim, set the curl and slide the stone.",
+                    "Sweep to carry it further; closest to the centre scores."
+                )
+            ),
+            VaultGame(
+                id = ID_TRACK_MEET, number = n++, title = "Track Meet",
+                subtitle = "Sprint, hurdle, jump and throw",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFEF4444, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LANE_RUNNER,
+                engineFamily = EngineFamily.LANE_RUNNER, variantTag = "TRACK_MEET",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap fast to run; tap to jump the hurdles.",
+                    "Hold and let go at the right moment to jump and throw."
+                )
+            ),
+            VaultGame(
+                id = ID_ARM_WRESTLE, number = n++, title = "Arm Wrestle",
+                subtitle = "Tap in time to pin",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF97316, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "ARM_WRESTLE",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Tap fast, and tap when the ring lines up for extra push.",
+                    "Pin your rival's hand to win."
+                )
+            ),
+            VaultGame(
+                id = ID_HOCKEY_SHOOTOUT, number = n++, title = "Hockey Shootout",
+                subtitle = "Shoot, score and save",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF38BDF8, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "HOCKEY_SHOOTOUT",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Skate in and swipe to shoot past the keeper.",
+                    "Then swap and make saves in goal."
                 )
             ),
             VaultGame(

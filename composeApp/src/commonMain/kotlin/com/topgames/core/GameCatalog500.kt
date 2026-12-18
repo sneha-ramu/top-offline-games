@@ -474,7 +474,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_SKY_HOPPER,
         PlayStoreExpansion1000.ID_SWING_HERO,
         PlayStoreExpansion1000.ID_PAPER_PLANE,
-        PlayStoreExpansion1000.ID_SNOWBALL_FIGHT
+        PlayStoreExpansion1000.ID_SNOWBALL_FIGHT,
+        PlayStoreExpansion1000.ID_COURT_TENNIS,
+        PlayStoreExpansion1000.ID_FAIRWAY_GOLF,
+        PlayStoreExpansion1000.ID_CURLING,
+        PlayStoreExpansion1000.ID_TRACK_MEET,
+        PlayStoreExpansion1000.ID_ARM_WRESTLE,
+        PlayStoreExpansion1000.ID_HOCKEY_SHOOTOUT
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
