@@ -64,6 +64,7 @@ fun RenderVaultGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
         "HEARTS_MOONSHOT" -> { HeartsMoonshotEngine(game, state, store); return }
         "CRAZY_EIGHTS" -> { CrazyEightsParlorEngine(game, state, store); return }
         "TILE_RUMMY" -> { TileRummyEngine(game, state, store); return }
+        "KABADDI_RAID" -> { KabaddiRaidAAAEngine(game, state, store); return }
     }
     when (game.engineFamily) {
         EngineFamily.LEGACY_FLAGSHIP -> RenderGameById(game.legacyGameId ?: GameId.CHESS_BOT, state, store)

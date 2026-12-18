@@ -58,6 +58,7 @@ object PlayStoreExpansion1000 {
     const val ID_HEARTS_MOONSHOT = "hearts_moonshot_4p"
     const val ID_CRAZY_EIGHTS = "crazy_eights_parlor"
     const val ID_TILE_RUMMY = "tile_rummy_walnut"
+    const val ID_KABADDI_RAID = "kabaddi_raid_sprint"
 
     fun buildPlayStoreTop5Flagships(startNum: Int): List<VaultGame> {
         var n = startNum
@@ -648,6 +649,18 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Select 3+ tiles on your wooden rack forming a same-color Run (5-6-7) or Set (9-9-9).",
                     "Tap LAY MELD to place them on the walnut table and empty your rack!"
+                )
+            ),
+            VaultGame(
+                id = ID_KABADDI_RAID, number = n++, title = "Kabaddi Raid Sprint",
+                subtitle = "Pro Kabaddi floodlit mat — articulate Raider vs 4-Defender chain, Baulk & Bonus lines",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFEA580C, badge = "PRO SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.SPLIT_ARENA_2P,
+                engineFamily = EngineFamily.SPLIT_PARTY_2P, variantTag = "KABADDI_RAID",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag your Raider across the white Baulk Line into enemy territory on a 15-second breath.",
+                    "Hand-touch defenders or touch the gold Bonus Line, dodge tackles & sprint back across the Mid-Line!"
                 )
             )
         )

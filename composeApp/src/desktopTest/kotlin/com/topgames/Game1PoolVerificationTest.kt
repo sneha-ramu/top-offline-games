@@ -228,8 +228,8 @@ class Game1PoolVerificationTest {
             store.advanceToNextLevel(carrom)
         }
 
-        // Verify Home Hub Polished showcase contains all 98 verified Play-Store-grade games
-        assertEquals(98, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 98 polished games")
+        // Verify Home Hub Polished showcase contains all 99 verified Play-Store-grade games
+        assertEquals(99, GameCatalog500.polishedReadyGames.size, "Home Hub Polished showcase must list all 99 polished games")
 
         // Verify Points-to-Chips Free Virtual Bank conversion & free house refill
         val bankStore = freshStore()
@@ -252,8 +252,8 @@ class Game1PoolVerificationTest {
         assertEquals(unique.size, unique.map { it.title.lowercase() }.distinct().size, "uniqueGames titles must be 100% unique")
         assertTrue(kids.none { it.title.contains(" — ") }, "Kids Safe must contain ZERO suffixed reskin clones")
         assertEquals(kids.size, kids.map { it.title.lowercase() }.distinct().size, "Kids Safe titles must be 100% unique")
-        assertEquals(144, unique.size, "Player-facing catalog must contain exactly 144 real, distinct games (zero padding)")
-        assertEquals(144, flagships.size, "Studio Flagships tier must contain 144 zero-twin real games")
+        assertEquals(145, unique.size, "Player-facing catalog must contain exactly 145 real, distinct games (zero padding)")
+        assertEquals(145, flagships.size, "Studio Flagships tier must contain 145 zero-twin real games")
         // Ordering check: Polished 1st -> Remaining Studio Flagships 2nd
         val polishedIds = GameCatalog500.POLISHED_READY_IDS
         assertEquals(polishedIds, unique.take(polishedIds.size).map { it.id }, "Polished games must appear 1st in All Games")
@@ -806,6 +806,12 @@ class Game1PoolVerificationTest {
         capture("g94_tile_rummy") { store ->
             store.completeOnboarding()
             store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_TILE_RUMMY)!!)
+        }
+
+        // 99. Kabaddi Raid Sprint — Articulated Raider vs 4-Defender Chain on Pro Mat
+        capture("g95_kabaddi_raid") { store ->
+            store.completeOnboarding()
+            store.openVaultGame(GameCatalog500.byId(PlayStoreExpansion1000.ID_KABADDI_RAID)!!)
         }
     }
 }

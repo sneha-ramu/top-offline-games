@@ -1,6 +1,7 @@
 package com.topgames.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,15 +18,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.*
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -643,16 +653,19 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
     var status by remember(sessionKey) { mutableStateOf("Tap plots to plant & harvest in 3s — zero real-time waits!") }
     var won by remember(sessionKey) { mutableStateOf(false) }
 
+    var animTick by remember(sessionKey) { mutableStateOf(0f) }
+
     // Fast offline growth loop (3–4 seconds per crop — zero multi-hour Play Store wait timers!)
     LaunchedEffect(sessionKey, won) {
         while (!won) {
-            kotlinx.coroutines.delay(180L)
+            kotlinx.coroutines.delay(90L)
+            animTick += 0.14f
             plots = plots.map { p ->
                 if (p.cropType > 0 && p.growthPct < 1f) {
                     val rate = when (p.cropType) {
-                        1 -> 0.08f // Wheat: ~2.2s
-                        2 -> 0.06f // Corn: ~3.0s
-                        else -> 0.05f // Carrot: ~3.6s
+                        1 -> 0.04f // Wheat: ~2.2s
+                        2 -> 0.03f // Corn: ~3.0s
+                        else -> 0.025f // Carrot: ~3.6s
                     }
                     p.copy(growthPct = (p.growthPct + rate).coerceAtMost(1f))
                 } else p
@@ -738,70 +751,218 @@ fun TownshipFarmCityEngine(game: VaultGame, state: TopGamesUiState, store: TopGa
             )
         )
         B5TierProgress(
-            left = "🏡 Township Lv.$level (${diff.tier.label})",
+            left = "🏡 Little Farm Town Lv.$level (${diff.tier.label})",
             right = "$ordersDone Orders Shipped",
             progress = (coins.toFloat() / coinGoal).coerceIn(0.05f, 1f)
         )
         B5TurnPill(text = status, accent = Color(0xFF22C55E))
 
-        // 2.5D Green Valley Farm Grid (6 Interactive Soil Plots)
+        // 2.5D Illustrated Valley Farm Panorama + Interactive Plowed Soil Plots
         Surface(
             shape = RoundedCornerShape(22.dp),
             color = Color(0xFF14532D),
-            border = BorderStroke(2.dp, Color(0xFF4ADE80).copy(alpha = 0.55f)),
+            border = BorderStroke(2.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF166534), Color(0xFF14532D))))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
-                for (r in 0..1) {
-                    Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (c in 0..2) {
-                            val idx = r * 3 + c
-                            val p = plots[idx]
-                            val ready = p.cropType > 0 && p.growthPct >= 1f
-                            Surface(
-                                onClick = { tapPlot(idx) },
-                                shape = RoundedCornerShape(16.dp),
-                                color = when {
-                                    ready -> Color(0xFF713F12)
-                                    p.cropType > 0 -> Color(0xFF451A03)
-                                    else -> Color(0xFF5C3A21)
-                                },
-                                border = BorderStroke(
-                                    width = if (ready) 2.2.dp else 1.2.dp,
-                                    color = if (ready) Color(0xFFFACC15) else Color(0xFF92400E)
-                                ),
-                                modifier = Modifier.weight(1f).fillMaxHeight()
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxSize().padding(6.dp),
-                                    verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                // Illustrated 2.5D Farm Horizon (Sunlit Sky, Rolling Hills, Red Barn, Silo, Spinning Windmill & Cow)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(104.dp)
+                ) {
+                    val w = size.width
+                    val h = size.height
+
+                    // Sunlit sky gradient
+                    drawRect(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF93C5FD), Color(0xFFFEF08A).copy(alpha = 0.75f))))
+
+                    // Warm sun + glow
+                    val sunCenter = Offset(w * 0.84f, h * 0.24f)
+                    drawCircle(Color(0xFFFDE047).copy(alpha = 0.28f), 26f, sunCenter)
+                    drawCircle(Color(0xFFFEF08A), 14f, sunCenter)
+
+                    // Soft drifting clouds
+                    val cloudShift = (animTick * 6f) % (w + 90f)
+                    val cx = cloudShift - 45f
+                    drawOval(Color.White.copy(alpha = 0.85f), Offset(cx, h * 0.14f), Size(46f, 16f))
+                    drawOval(Color.White.copy(alpha = 0.85f), Offset(cx + 12f, h * 0.08f), Size(28f, 14f))
+
+                    // Distant emerald rolling hills
+                    val backHill = Path().apply {
+                        moveTo(0f, h * 0.72f)
+                        quadraticTo(w * 0.28f, h * 0.42f, w * 0.56f, h * 0.66f)
+                        quadraticTo(w * 0.80f, h * 0.48f, w, h * 0.64f)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
+                    drawPath(backHill, Color(0xFF22C55E))
+
+                    // Foreground meadow
+                    drawRect(Color(0xFF16A34A), Offset(0f, h * 0.68f), Size(w, h * 0.32f))
+
+                    // Grain Silo (left of barn)
+                    val barnX = w * 0.14f
+                    val barnY = h * 0.36f
+                    drawRoundRect(Color(0xFFE2E8F0), Offset(barnX - 24f, barnY + 2f), Size(20f, 38f), CornerRadius(8f, 8f))
+                    drawOval(Color(0xFF94A3B8), Offset(barnX - 24f, barnY - 5f), Size(20f, 14f))
+
+                    // Iconic Red Wooden Barn + Gambrel Roof + White X-Doors
+                    drawRect(Color(0xFFB91C1C), Offset(barnX, barnY + 12f), Size(48f, 30f))
+                    val roof = Path().apply {
+                        moveTo(barnX - 6f, barnY + 14f)
+                        lineTo(barnX + 24f, barnY - 6f)
+                        lineTo(barnX + 54f, barnY + 14f)
+                        close()
+                    }
+                    drawPath(roof, Color(0xFF7F1D1D))
+                    drawPath(roof, Color.White.copy(alpha = 0.85f), style = Stroke(2f))
+                    // Barn X-Door
+                    drawRect(Color(0xFF991B1B), Offset(barnX + 14f, barnY + 22f), Size(20f, 20f))
+                    drawRect(Color.White, Offset(barnX + 14f, barnY + 22f), Size(20f, 20f), style = Stroke(1.8f))
+                    drawLine(Color.White, Offset(barnX + 14f, barnY + 22f), Offset(barnX + 34f, barnY + 42f), 1.6f)
+                    drawLine(Color.White, Offset(barnX + 34f, barnY + 22f), Offset(barnX + 14f, barnY + 42f), 1.6f)
+
+                    // Spinning Wooden Windmill (right-center hill)
+                    val wmX = w * 0.66f
+                    val wmBaseY = h * 0.72f
+                    val wmTower = Path().apply {
+                        moveTo(wmX - 11f, wmBaseY)
+                        lineTo(wmX - 5f, wmBaseY - 40f)
+                        lineTo(wmX + 5f, wmBaseY - 40f)
+                        lineTo(wmX + 11f, wmBaseY)
+                        close()
+                    }
+                    drawPath(wmTower, Color(0xFFD97706))
+                    val hub = Offset(wmX, wmBaseY - 37f)
+                    for (b in 0..3) {
+                        val ang = animTick * 1.1f + b * (PI.toFloat() / 2f)
+                        val tip = Offset(hub.x + cos(ang) * 22f, hub.y + sin(ang) * 22f)
+                        drawLine(Color(0xFFFEF3C7), hub, tip, 3.2f, StrokeCap.Round)
+                    }
+                    drawCircle(Color(0xFF78350F), 4f, hub)
+
+                    // Grazing Spotted Dairy Cow on meadow (center)
+                    val cowX = w * 0.44f + sin(animTick * 0.5f) * 8f
+                    val cowY = h * 0.77f
+                    drawOval(Color.White, Offset(cowX - 12f, cowY - 7f), Size(24f, 13f))
+                    drawCircle(Color(0xFF1E293B), 3.5f, Offset(cowX - 3f, cowY - 1f))
+                    drawCircle(Color(0xFF1E293B), 2.8f, Offset(cowX + 5f, cowY - 3f))
+                    drawCircle(Color.White, 5.5f, Offset(cowX + 13f, cowY - 4f))
+                    drawLine(Color(0xFF334155), Offset(cowX - 8f, cowY + 5f), Offset(cowX - 8f, cowY + 11f), 2.2f)
+                    drawLine(Color(0xFF334155), Offset(cowX + 6f, cowY + 5f), Offset(cowX + 6f, cowY + 11f), 2.2f)
+
+                    // Wooden White Picket Fence along bottom edge of panorama
+                    drawLine(Color(0xFFFEF3C7), Offset(0f, h - 7f), Offset(w, h - 7f), 2.5f)
+                    for (fx in 10..w.toInt() step 22) {
+                        drawLine(Color(0xFFFEF3C7), Offset(fx.toFloat(), h - 14f), Offset(fx.toFloat(), h), 2.5f)
+                    }
+                }
+
+                // 6 Interactive Plowed Soil Plots
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                ) {
+                    for (r in 0..1) {
+                        Row(modifier = Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            for (c in 0..2) {
+                                val idx = r * 3 + c
+                                val p = plots[idx]
+                                val ready = p.cropType > 0 && p.growthPct >= 1f
+                                Surface(
+                                    onClick = { tapPlot(idx) },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = when {
+                                        ready -> Color(0xFF713F12)
+                                        p.cropType > 0 -> Color(0xFF451A03)
+                                        else -> Color(0xFF5C3A21)
+                                    },
+                                    border = BorderStroke(
+                                        width = if (ready) 2.4.dp else 1.4.dp,
+                                        color = if (ready) Color(0xFFFACC15) else Color(0xFFA16207)
+                                    ),
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
                                 ) {
-                                    Text(
-                                        when {
-                                            p.cropType == 0 -> "🌱"
-                                            ready -> listOf("", "🌾", "🌽", "🥕")[p.cropType]
-                                            else -> "🌿"
-                                        },
-                                        fontSize = 28.sp
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        when {
-                                            p.cropType == 0 -> "TAP PLANT"
-                                            ready -> "HARVEST!"
-                                            else -> "${(p.growthPct * 100).toInt()}%"
-                                        },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (ready) Color(0xFFFDE047) else Color(0xFFE2E8F0)
-                                    )
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        // Plowed soil furrow lines & growing crop stalks
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val pw = size.width
+                                            val ph = size.height
+                                            for (row in 1..4) {
+                                                val ry = ph * (row * 0.21f)
+                                                drawLine(
+                                                    color = Color(0xFF291407).copy(alpha = 0.55f),
+                                                    start = Offset(8f, ry),
+                                                    end = Offset(pw - 8f, ry),
+                                                    strokeWidth = 3f,
+                                                    cap = StrokeCap.Round
+                                                )
+                                            }
+                                            if (p.cropType > 0) {
+                                                val stalkH = (ph * 0.34f) * p.growthPct.coerceIn(0.2f, 1f)
+                                                val stalkColor = when {
+                                                    ready && p.cropType == 1 -> Color(0xFFFACC15)
+                                                    ready && p.cropType == 2 -> Color(0xFFFDE047)
+                                                    ready && p.cropType == 3 -> Color(0xFFF97316)
+                                                    else -> Color(0xFF4ADE80)
+                                                }
+                                                for (sx in listOf(0.24f, 0.50f, 0.76f)) {
+                                                    drawLine(
+                                                        color = Color(0xFF22C55E),
+                                                        start = Offset(pw * sx, ph * 0.72f),
+                                                        end = Offset(pw * sx, ph * 0.72f - stalkH),
+                                                        strokeWidth = 4f,
+                                                        cap = StrokeCap.Round
+                                                    )
+                                                    drawCircle(
+                                                        color = stalkColor,
+                                                        radius = 5.5f * p.growthPct.coerceIn(0.4f, 1f),
+                                                        center = Offset(pw * sx, ph * 0.72f - stalkH)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Column(
+                                            modifier = Modifier.fillMaxSize().padding(6.dp),
+                                            verticalArrangement = Arrangement.Center,
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                when {
+                                                    p.cropType == 0 -> "🌱"
+                                                    ready -> listOf("", "🌾", "🌽", "🥕")[p.cropType]
+                                                    else -> "🌿"
+                                                },
+                                                fontSize = 24.sp
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = Color(0xAA0F172A)
+                                            ) {
+                                                Text(
+                                                    when {
+                                                        p.cropType == 0 -> "PLANT"
+                                                        ready -> "HARVEST!"
+                                                        else -> "${(p.growthPct * 100).toInt()}%"
+                                                    },
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (ready) Color(0xFFFDE047) else Color(0xFFE2E8F0),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -394,22 +395,67 @@ fun HillClimbProAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val skyColors = when (worldIdx) {
-                    0 -> listOf(Color(0xFF0284C7), Color(0xFF38BDF8), Color(0xFFBAE6FD))
-                    1 -> listOf(Color(0xFFEA580C), Color(0xFFF59E0B), Color(0xFFFDE68A))
+                    0 -> listOf(Color(0xFF0369A1), Color(0xFF38BDF8), Color(0xFFBAE6FD))
+                    1 -> listOf(Color(0xFF9A3412), Color(0xFFEA580C), Color(0xFFFDE68A))
                     2 -> listOf(Color(0xFF1E3A8A), Color(0xFF60A5FA), Color(0xFFE0F2FE))
                     else -> listOf(Color(0xFF020617), Color(0xFF0F172A), Color(0xFF1E293B))
                 }
                 drawRect(Brush.verticalGradient(skyColors), size = size)
 
+                // Parallax sky details: Sun/Moon + Stars or Clouds
+                if (worldIdx == 3) {
+                    for (s in 0..18) {
+                        val sx = ((s * 67f - dist * 1.5f) % size.width + size.width) % size.width
+                        val sy = 18f + (s * 31f) % (size.height * 0.42f)
+                        drawCircle(Color.White.copy(alpha = 0.75f), if (s % 3 == 0) 2.5f else 1.5f, Offset(sx, sy))
+                    }
+                    drawCircle(Color(0xFF38BDF8), 26f, Offset(size.width * 0.80f, size.height * 0.16f)) // Distant Earth!
+                } else {
+                    drawCircle(Color(0xFFFEF08A).copy(alpha = 0.35f), 42f, Offset(size.width * 0.82f, size.height * 0.15f))
+                    drawCircle(Color(0xFFFEF08A), 20f, Offset(size.width * 0.82f, size.height * 0.15f))
+                    for (c in 0..3) {
+                        val cx = ((c * 130f - dist * 4f) % (size.width + 80f) + size.width + 80f) % (size.width + 80f) - 40f
+                        val cy = size.height * (0.14f + (c % 2) * 0.10f)
+                        drawOval(Color.White.copy(alpha = 0.55f), Offset(cx, cy), Size(56f, 20f))
+                        drawOval(Color.White.copy(alpha = 0.55f), Offset(cx + 14f, cy - 8f), Size(34f, 18f))
+                    }
+                }
+
+                // Distant Parallax Mountain Range
+                val mtnColor = when (worldIdx) {
+                    0 -> Color(0xFF166534).copy(alpha = 0.45f)
+                    1 -> Color(0xFFB45309).copy(alpha = 0.45f)
+                    2 -> Color(0xFF93C5FD).copy(alpha = 0.55f)
+                    else -> Color(0xFF334155).copy(alpha = 0.65f)
+                }
+                val mtnPath = Path().apply {
+                    moveTo(0f, size.height)
+                    for (px in 0..size.width.toInt() step 16) {
+                        val mx = dist * 0.3f + px * 0.03f
+                        val my = size.height * (0.52f + sin(mx * 0.12f) * 0.08f + cos(mx * 0.05f) * 0.06f)
+                        lineTo(px.toFloat(), my)
+                    }
+                    lineTo(size.width, size.height)
+                    close()
+                }
+                drawPath(mtnPath, color = mtnColor)
+
+                // Foreground Sculpted Terrain + Grass/Snow Top Crust
                 val groundFill = when (worldIdx) {
-                    0 -> Color(0xFF15803D)
-                    1 -> Color(0xFFD97706)
-                    2 -> Color(0xFFCBD5E1)
-                    else -> Color(0xFF475569)
+                    0 -> Color(0xFF5C3A21) // Rich earth under grass
+                    1 -> Color(0xFFB45309)
+                    2 -> Color(0xFF94A3B8)
+                    else -> Color(0xFF334155)
+                }
+                val crustColor = when (worldIdx) {
+                    0 -> Color(0xFF22C55E)
+                    1 -> Color(0xFFF59E0B)
+                    2 -> Color(0xFFF8FAFC)
+                    else -> Color(0xFF64748B)
                 }
                 val hillPath = Path().apply {
                     moveTo(0f, size.height)
-                    for (px in 0..size.width.toInt() step 8) {
+                    for (px in 0..size.width.toInt() step 6) {
                         val worldX = dist + (px - size.width * 0.28f) * 0.08f
                         val py = terrainHeight(worldX, worldIdx) * size.height
                         lineTo(px.toFloat(), py)
@@ -418,18 +464,72 @@ fun HillClimbProAAAEngine(game: VaultGame, state: TopGamesUiState, store: TopGam
                     close()
                 }
                 drawPath(hillPath, color = groundFill)
+                val crustPath = Path().apply {
+                    for (px in 0..size.width.toInt() step 6) {
+                        val worldX = dist + (px - size.width * 0.28f) * 0.08f
+                        val py = terrainHeight(worldX, worldIdx) * size.height
+                        if (px == 0) moveTo(0f, py) else lineTo(px.toFloat(), py)
+                    }
+                }
+                drawPath(crustPath, color = crustColor, style = Stroke(width = 12f, cap = StrokeCap.Round))
 
-                // Vehicle chassis + 2 suspension wheels
+                // Visible Track Collectibles: Spinning Gold Coins & Red Fuel Cans ahead!
+                val startM = (dist.toInt() / 10) * 10
+                for (m in startM..(startM + 45) step 10) {
+                    if (m <= 0) continue
+                    val sx = size.width * 0.28f + (m - dist) / 0.08f
+                    if (sx < 16f || sx > size.width - 16f) continue
+                    val sy = terrainHeight(m.toFloat(), worldIdx) * size.height - 22f
+                    if (m % 40 == 0) {
+                        // Red Fuel Can
+                        drawRoundRect(Color(0xFFDC2626), Offset(sx - 10f, sy - 12f), Size(20f, 24f), CornerRadius(4f, 4f))
+                        drawRoundRect(Color(0xFFFDE047), Offset(sx - 4f, sy - 16f), Size(8f, 5f), CornerRadius(2f, 2f))
+                        drawLine(Color.White, Offset(sx - 5f, sy - 2f), Offset(sx + 5f, sy + 6f), 2.2f)
+                    } else {
+                        // Spinning Gold Coin
+                        drawCircle(Color(0xFFF59E0B), 10f, Offset(sx, sy))
+                        drawCircle(Color(0xFFFDE047), 7f, Offset(sx, sy))
+                    }
+                }
+
+                // Detailed 2.5D Vehicle with Slope Rotation, Suspension Struts, Roll Cage & Driver!
                 val carX = size.width * 0.28f
-                val carY = terrainHeight(dist, worldIdx) * size.height - 26f
-                val bodyColor = listOf(Color(0xFFEF4444), Color(0xFF38BDF8), Color(0xFFA855F7), Color(0xFFFACC15))[vehicleIdx]
-                drawRoundRect(bodyColor, Offset(carX - 34f, carY - 18f), Size(68f, 24f), CornerRadius(9f, 9f))
-                drawCircle(Color(0xFFFDE68A), 10f, Offset(carX - 4f, carY - 24f)) // Driver helmet
-                // Rear & front wheels
-                drawCircle(Color(0xFF0F172A), 14f, Offset(carX - 22f, carY + 12f))
-                drawCircle(Color(0xFF94A3B8), 6f, Offset(carX - 22f, carY + 12f))
-                drawCircle(Color(0xFF0F172A), 14f, Offset(carX + 22f, carY + 12f))
-                drawCircle(Color(0xFF94A3B8), 6f, Offset(carX + 22f, carY + 12f))
+                val rearY = terrainHeight(dist - 2.0f, worldIdx) * size.height
+                val frontY = terrainHeight(dist + 2.0f, worldIdx) * size.height
+                val slopeDeg = (atan2(frontY - rearY, 50f) * 180.0 / PI).toFloat()
+                val carY = (rearY + frontY) / 2f - 28f
+                val bodyColor = listOf(Color(0xFFDC2626), Color(0xFF0284C7), Color(0xFF9333EA), Color(0xFFEAB308))[vehicleIdx]
+                val wheelSpin = (dist * 26f) % 360f
+
+                rotate(slopeDeg + pitch * 0.35f, pivot = Offset(carX, carY)) {
+                    // Articulated Suspension Struts
+                    drawLine(Color(0xFFCBD5E1), Offset(carX - 18f, carY + 2f), Offset(carX - 24f, carY + 16f), 4f, StrokeCap.Round)
+                    drawLine(Color(0xFFCBD5E1), Offset(carX + 18f, carY + 2f), Offset(carX + 24f, carY + 16f), 4f, StrokeCap.Round)
+                    // Roll cage + Windshield
+                    drawLine(Color(0xFF334155), Offset(carX - 22f, carY - 12f), Offset(carX - 8f, carY - 30f), 3.5f, StrokeCap.Round)
+                    drawLine(Color(0xFF334155), Offset(carX - 8f, carY - 30f), Offset(carX + 16f, carY - 26f), 3.5f, StrokeCap.Round)
+                    drawLine(Color(0xFF38BDF8), Offset(carX + 16f, carY - 26f), Offset(carX + 24f, carY - 10f), 4f, StrokeCap.Round)
+                    // Driver torso + helmet + visor
+                    drawRoundRect(Color(0xFF1E293B), Offset(carX - 10f, carY - 20f), Size(14f, 14f), CornerRadius(4f, 4f))
+                    drawCircle(Color(0xFFF8FAFC), 9.5f, Offset(carX - 3f, carY - 27f))
+                    drawRoundRect(Color(0xFF0F172A), Offset(carX + 1f, carY - 30f), Size(7f, 5f), CornerRadius(2f, 2f))
+                    // Sculpted Vehicle Chassis + Headlight
+                    drawRoundRect(bodyColor, Offset(carX - 38f, carY - 14f), Size(76f, 22f), CornerRadius(10f, 10f))
+                    drawRoundRect(Color.White.copy(alpha = 0.25f), Offset(carX - 32f, carY - 11f), Size(64f, 6f), CornerRadius(4f, 4f))
+                    drawCircle(Color(0xFFFEF08A), 4.5f, Offset(carX + 36f, carY - 4f))
+                    // Rear & Front Spinning Off-Road Tires with Spokes
+                    val wheelR = if (vehicleIdx == 2) 18f else 15f
+                    for (wx in listOf(carX - 24f, carX + 24f)) {
+                        val wc = Offset(wx, carY + 16f)
+                        drawCircle(Color(0xFF0F172A), wheelR, wc)
+                        drawCircle(Color(0xFF475569), wheelR - 3f, wc, style = Stroke(2.5f))
+                        drawCircle(Color(0xFFE2E8F0), wheelR * 0.45f, wc)
+                        rotate(wheelSpin, pivot = wc) {
+                            drawLine(Color(0xFF0F172A), Offset(wx - wheelR * 0.4f, wc.y), Offset(wx + wheelR * 0.4f, wc.y), 2.5f)
+                            drawLine(Color(0xFF0F172A), Offset(wx, wc.y - wheelR * 0.4f), Offset(wx, wc.y + wheelR * 0.4f), 2.5f)
+                        }
+                    }
+                }
             }
         }
 
@@ -611,51 +711,117 @@ fun RealCricket360AAAEngine(game: VaultGame, state: TopGamesUiState, store: TopG
             modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
             Canvas(modifier = Modifier.fillMaxSize().clickable { swingOrBowl() }) {
-                // Night stadium sky + floodlights + lush green outfield
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF0B132B), Color(0xFF14532D), Color(0xFF166534))), size = size)
-                drawCircle(Color(0xFFFEF08A).copy(alpha = 0.25f), 46f, Offset(size.width * 0.16f, size.height * 0.10f))
-                drawCircle(Color(0xFFFEF08A).copy(alpha = 0.25f), 46f, Offset(size.width * 0.84f, size.height * 0.10f))
+                // Night international stadium sky + tiered spectator stands
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF060B1A), Color(0xFF10203E), Color(0xFF14532D))), size = size)
+                // Curved stadium roof & crowd tier
+                drawRect(Color(0xFF1E293B), Offset(0f, size.height * 0.08f), Size(size.width, size.height * 0.13f))
+                for (i in 0..28) {
+                    val cx = 10f + i * (size.width / 29f)
+                    val crowdCol = listOf(Color(0xFF38BDF8), Color(0xFFFACC15), Color(0xFFEF4444), Color(0xFFF8FAFC), Color(0xFF22C55E))[i % 5]
+                    drawCircle(crowdCol.copy(alpha = 0.72f), 3.2f, Offset(cx, size.height * (0.11f + (i % 3) * 0.025f)))
+                }
+                // Floodlight towers & volumetric light beams
+                for (fx in listOf(size.width * 0.14f, size.width * 0.86f)) {
+                    drawCircle(Color(0xFFFEF9C3), 12f, Offset(fx, size.height * 0.06f))
+                    drawCircle(Color(0xFFFEF08A).copy(alpha = 0.22f), 44f, Offset(fx, size.height * 0.06f))
+                }
 
-                // 30-yard oval boundary circle
+                // Lush mowed striped stadium outfield
+                drawRect(Color(0xFF15803D), Offset(0f, size.height * 0.21f), Size(size.width, size.height * 0.79f))
+                for (band in 0..6) {
+                    if (band % 2 == 0) {
+                        drawRect(
+                            Color(0xFF16A34A).copy(alpha = 0.35f),
+                            Offset(0f, size.height * (0.21f + band * 0.11f)),
+                            Size(size.width, size.height * 0.11f)
+                        )
+                    }
+                }
+
+                // Boundary rope & 30-yard oval circle
                 drawOval(
-                    color = Color.White.copy(alpha = 0.25f),
-                    topLeft = Offset(size.width * 0.06f, size.height * 0.18f),
-                    size = Size(size.width * 0.88f, size.height * 0.72f),
+                    color = Color.White.copy(alpha = 0.35f),
+                    topLeft = Offset(size.width * 0.05f, size.height * 0.24f),
+                    size = Size(size.width * 0.90f, size.height * 0.68f),
                     style = Stroke(3f)
                 )
 
                 // 3D Perspective Clay Pitch Trapezoid
                 val pitch = Path().apply {
-                    moveTo(size.width * 0.43f, size.height * 0.22f)
-                    lineTo(size.width * 0.57f, size.height * 0.22f)
-                    lineTo(size.width * 0.68f, size.height * 0.90f)
-                    lineTo(size.width * 0.32f, size.height * 0.90f)
+                    moveTo(size.width * 0.43f, size.height * 0.28f)
+                    lineTo(size.width * 0.57f, size.height * 0.28f)
+                    lineTo(size.width * 0.67f, size.height * 0.92f)
+                    lineTo(size.width * 0.33f, size.height * 0.92f)
                     close()
                 }
-                drawPath(pitch, color = Color(0xFFD6B278))
+                drawPath(pitch, color = Color(0xFFD9B882))
+                drawPath(pitch, color = Color(0xFF92400E).copy(alpha = 0.35f), style = Stroke(2f))
+
                 // Gold Crease Timing Zone
-                val creaseY = size.height * (0.22f + 0.80f * 0.68f)
+                val creaseY = size.height * (0.28f + 0.78f * 0.64f)
                 drawRect(
                     color = Color(0xFFFACC15).copy(alpha = 0.36f),
-                    topLeft = Offset(size.width * 0.35f, creaseY - 16f),
-                    size = Size(size.width * 0.30f, 32f)
+                    topLeft = Offset(size.width * 0.36f, creaseY - 14f),
+                    size = Size(size.width * 0.28f, 28f)
                 )
-                drawLine(Color.White, Offset(size.width * 0.34f, creaseY), Offset(size.width * 0.66f, creaseY), 3f)
+                drawLine(Color.White, Offset(size.width * 0.35f, creaseY), Offset(size.width * 0.65f, creaseY), 3f)
 
-                // 3 Wooden Stumps at Batter End
-                val stumpY = size.height * 0.88f
+                // 3 Wooden Stumps at Bowler & Batter Ends
+                for (dx in listOf(-6f, 0f, 6f)) {
+                    drawLine(Color(0xFFFDE68A), Offset(size.width / 2f + dx, size.height * 0.30f), Offset(size.width / 2f + dx, size.height * 0.30f - 14f), 2.5f, StrokeCap.Round)
+                }
+                val stumpY = size.height * 0.90f
                 for (dx in listOf(-10f, 0f, 10f)) {
-                    drawLine(Color(0xFFFDE68A), Offset(size.width / 2f + dx, stumpY), Offset(size.width / 2f + dx, stumpY - 28f), 4f, StrokeCap.Round)
+                    drawLine(Color(0xFFFDE68A), Offset(size.width / 2f + dx, stumpY), Offset(size.width / 2f + dx, stumpY - 26f), 4f, StrokeCap.Round)
                 }
 
-                // Incoming Red Leather Cricket Ball (scales with 3D perspective!)
+                // 2 Articulated Outfielders patrolling left & right
+                val fielderLook = HumanAppearance(skinTone = Color(0xFFC68642), jerseyColor = Color(0xFFFACC15), jerseyAccent = Color(0xFF15803D), shortsColor = Color(0xFF14532D))
+                drawArticulatedHuman(Offset(size.width * 0.18f, size.height * 0.56f), scale = 0.72f, pose = HumanPose.IDLE, facingRight = true, appearance = fielderLook)
+                drawArticulatedHuman(Offset(size.width * 0.82f, size.height * 0.52f), scale = 0.72f, pose = HumanPose.IDLE, facingRight = false, appearance = fielderLook)
+
+                // Articulated Bowler running in & releasing ball!
+                drawArticulatedHuman(
+                    footCenter = Offset(size.width * 0.54f, size.height * (0.28f + (if (bowling) (ballProg * 0.12f).coerceAtMost(0.06f) else 0f))),
+                    scale = 0.68f,
+                    pose = if (bowling) HumanPose.CRICKET_BOWL else HumanPose.IDLE,
+                    animPhase = ballProg * 14f,
+                    facingRight = false,
+                    appearance = fielderLook
+                )
+
+                // Articulated Batter (India Blue & Gold Kit, Helmet & White Pads!)
+                val batterPose = when {
+                    ballFlightAngle != null -> HumanPose.CRICKET_SWING
+                    finished && runs >= targetRuns -> HumanPose.CELEBRATE
+                    else -> HumanPose.CRICKET_STANCE
+                }
+                drawArticulatedHuman(
+                    footCenter = Offset(size.width * 0.40f, creaseY + 14f),
+                    scale = 1.18f,
+                    pose = batterPose,
+                    animPhase = if (ballFlightAngle != null) 0.75f else 0f,
+                    facingRight = true,
+                    appearance = HumanAppearance(
+                        skinTone = Color(0xFFC88A55),
+                        jerseyColor = Color(0xFF1D4ED8),
+                        jerseyAccent = Color(0xFFF97316),
+                        shortsColor = Color(0xFF1E3A8A),
+                        hasHelmet = true,
+                        hasPads = true
+                    )
+                )
+
+                // Incoming Red Leather Cricket Ball with Ground Shadow!
                 if (bowling) {
                     val swingX = if (deliveryIdx == 1) sin(ballProg * PI.toFloat()) * 22f else 0f
                     val bx = size.width / 2f + swingX
-                    val by = size.height * (0.22f + ballProg * 0.68f)
-                    val br = 6f + ballProg * 11f
-                    drawCircle(Color(0xFFDC2626), br, Offset(bx, by))
-                    drawCircle(Color.White.copy(alpha = 0.7f), br * 0.3f, Offset(bx - br * 0.3f, by - br * 0.3f))
+                    val by = size.height * (0.28f + ballProg * 0.64f)
+                    val bounceLift = abs(sin(ballProg * PI.toFloat() * 1.3f)) * 16f
+                    val br = 5.5f + ballProg * 10.5f
+                    drawOval(Color.Black.copy(alpha = 0.30f), Offset(bx - br, by - 2f), Size(br * 2f, 5f))
+                    drawCircle(Color(0xFFDC2626), br, Offset(bx, by - bounceLift))
+                    drawCircle(Color.White.copy(alpha = 0.75f), br * 0.28f, Offset(bx - br * 0.28f, by - bounceLift - br * 0.28f))
                 }
 
                 // Wagon-Wheel Shot Flight Trail on Hit!
