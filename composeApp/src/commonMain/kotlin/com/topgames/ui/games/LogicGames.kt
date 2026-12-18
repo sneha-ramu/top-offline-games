@@ -32,4 +32,10 @@ internal val LogicGames: Map<String, Rebuilt> = mapOf(
     "tents_trees" to Rebuilt(TentsTreesGuide, TentsTreesCover) { g, s, st -> TentsTreesGame(g, s, st) },
     "akari_light_up" to Rebuilt(LightUpGuide, LightUpCover) { g, s, st -> LightUpGame(g, s, st) },
     "masyu_pearls" to Rebuilt(PearlLoopGuide, PearlLoopCover) { g, s, st -> PearlLoopGame(g, s, st) },
+    "peg_solitaire_board" to Rebuilt(PegJumpGuide, PegJumpCover) { g, s, st -> PegJumpGame(g, s, st) },
+    "tower_of_hanoi" to Rebuilt(RingTowerGuide, RingTowerCover) { g, s, st -> RingTowerGame(g, s, st) },
+    "cube_twist_3d" to Rebuilt(CubeTwistGuide, CubeTwistCover) { g, s, st -> CubeTwistGame(g, s, st) },
+    "tangram_shapes" to Rebuilt(TangramGuide, TangramCover) { g, s, st -> TangramGame(g, s, st) },
+    "marble_maze_tilt" to Rebuilt(MarbleMazeGuide, MarbleMazeCover) { g, s, st -> MarbleMazeGame(g, s, st) },
+    "one_line_draw" to Rebuilt(OneLineGuide, OneLineCover) { g, s, st -> OneLineGame(g, s, st) },
 )

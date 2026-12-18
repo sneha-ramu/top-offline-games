@@ -169,6 +169,12 @@ object PlayStoreExpansion1000 {
     const val ID_MILL = "nine_mens_morris"
     const val ID_STAR_JUMPS = "chinese_checkers"
     const val ID_WALL_MAZE = "quoridor_walls"
+    const val ID_PEG_JUMP = "peg_solitaire_board"
+    const val ID_RING_TOWER = "tower_of_hanoi"
+    const val ID_CUBE_TWIST = "cube_twist_3d"
+    const val ID_TANGRAM = "tangram_shapes"
+    const val ID_MARBLE_MAZE = "marble_maze_tilt"
+    const val ID_ONE_LINE = "one_line_draw"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -2009,6 +2015,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Move one square or place a wall each turn.",
                     "Reach the far side first; walls can slow but never fully block."
+                )
+            ),
+            VaultGame(
+                id = ID_PEG_JUMP, number = n++, title = "Peg Jump",
+                subtitle = "Jump pegs until only one is left",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFFB45309, badge = "PUZZLE",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "PEG_JUMP",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Jump a peg over a neighbour into an empty hole to take it.",
+                    "Finish with just one peg left."
+                )
+            ),
+            VaultGame(
+                id = ID_RING_TOWER, number = n++, title = "Ring Tower",
+                subtitle = "Move the whole tower, one ring at a time",
+                category = GameCategory.BRAIN_MEMORY, accentHex = 0xFF7C3AED, badge = "PUZZLE",
+                musicProfile = GameMusicProfile.BRAIN_FOCUS, artworkKind = GameArtworkKind.BRAIN_SPARK,
+                engineFamily = EngineFamily.COGNITIVE_GYM, variantTag = "RING_TOWER",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Move one ring at a time to another peg.",
+                    "Never put a big ring on a small one; move the whole tower."
+                )
+            ),
+            VaultGame(
+                id = ID_CUBE_TWIST, number = n++, title = "Cube Twist",
+                subtitle = "Twist the faces until every side is one colour",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFFEF4444, badge = "PUZZLE",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "CUBE_TWIST",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Swipe a row to turn a face; drag the background to look around.",
+                    "Make every side one colour."
+                )
+            ),
+            VaultGame(
+                id = ID_TANGRAM, number = n++, title = "Tangram",
+                subtitle = "Lay seven pieces into the shadow",
+                category = GameCategory.DAILY_VIRAL, accentHex = 0xFF0EA5E9, badge = "PUZZLE",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.PIXEL_CANVAS,
+                engineFamily = EngineFamily.KIDS_JIGSAW_SNAP, variantTag = "TANGRAM",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Drag pieces onto the shadow; tap a piece to turn it.",
+                    "Cover the whole shadow with all seven pieces."
+                )
+            ),
+            VaultGame(
+                id = ID_MARBLE_MAZE, number = n++, title = "Marble Maze",
+                subtitle = "Tilt the tray and roll the marble home",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF16A34A, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.MAZE_CHASE,
+                engineFamily = EngineFamily.MAZE_CHASE, variantTag = "MARBLE_MAZE",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Drag to tilt the tray and roll the marble.",
+                    "Avoid the holes and reach the cup."
+                )
+            ),
+            VaultGame(
+                id = ID_ONE_LINE, number = n++, title = "One Line",
+                subtitle = "Draw the whole picture without lifting your pen",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFFEC4899, badge = "PUZZLE",
+                musicProfile = GameMusicProfile.LOGIC_LOFI, artworkKind = GameArtworkKind.NODE_BRIDGES,
+                engineFamily = EngineFamily.PATTERN_CONNECT, variantTag = "ONE_LINE",
+                isQuick2Min = true, isKidsSafe = true, isBrainteaser = true,
+                howToPlay = listOf(
+                    "Trace every line once, from dot to dot.",
+                    "You can't go over a line twice."
                 )
             ),
             VaultGame(

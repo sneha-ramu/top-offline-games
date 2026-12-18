@@ -185,6 +185,12 @@ go_9x9=Go|Surround more of the board
 nine_mens_morris=Mill|Three in a row takes a piece
 chinese_checkers=Star Jumps|Hop your marbles across the star
 quoridor_walls=Wall Maze|Race across, wall your rival in
+peg_solitaire_board=Peg Jump|Jump pegs until only one is left
+tower_of_hanoi=Ring Tower|Move the whole tower, one ring at a time
+cube_twist_3d=Cube Twist|Twist the faces until every side is one colour
+tangram_shapes=Tangram|Lay seven pieces into the shadow
+marble_maze_tilt=Marble Maze|Tilt the tray and roll the marble home
+one_line_draw=One Line|Draw the whole picture without lifting your pen
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

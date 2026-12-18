@@ -462,7 +462,13 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_GO_BOARD,
         PlayStoreExpansion1000.ID_MILL,
         PlayStoreExpansion1000.ID_STAR_JUMPS,
-        PlayStoreExpansion1000.ID_WALL_MAZE
+        PlayStoreExpansion1000.ID_WALL_MAZE,
+        PlayStoreExpansion1000.ID_PEG_JUMP,
+        PlayStoreExpansion1000.ID_RING_TOWER,
+        PlayStoreExpansion1000.ID_CUBE_TWIST,
+        PlayStoreExpansion1000.ID_TANGRAM,
+        PlayStoreExpansion1000.ID_MARBLE_MAZE,
+        PlayStoreExpansion1000.ID_ONE_LINE
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {
