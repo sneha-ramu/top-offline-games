@@ -20,4 +20,5 @@ internal val WordGames: Map<String, Rebuilt> = mapOf(
     "word_chain_link" to Rebuilt(WordChainGuide, WordChainCover) { g, s, st -> WordChainGame(g, s, st) },
     "rhyme_time_pairs" to Rebuilt(RhymeTimeGuide, RhymeTimeCover) { g, s, st -> RhymeTimeGame(g, s, st) },
     "letter_tiles_duel" to Rebuilt(LetterTilesGuide, LetterTilesCover) { g, s, st -> LetterTilesGame(g, s, st) },
+    "word_bloom_garden" to Rebuilt(WordBloomGuide, { ink -> drawWordBloomCover(ink) }) { g, s, st -> WordBloomGame(g, s, st) },
 )

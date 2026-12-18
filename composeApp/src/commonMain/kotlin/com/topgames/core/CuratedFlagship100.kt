@@ -186,10 +186,10 @@ object CuratedFlagship100 {
                 )
             ),
             VaultGame(
-                id = "farkle_10k_dice", number = n++, title = "Farkle 10,000 Dice",
-                subtitle = "Push-your-luck 3D tumbling ivory dice lounge with wooden rattle foley",
+                id = "farkle_10k_dice", number = n++, title = "Farkle",
+                subtitle = "Push your luck to 10,000",
                 category = GameCategory.BOARD_BOT, accentHex = 0xFFEAB308, badge = "3D DICE",
-                musicProfile = GameMusicProfile.CASINO_VELVET, artworkKind = GameArtworkKind.DICE_PAIR,
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.DICE_PAIR,
                 engineFamily = EngineFamily.DICE_STRATEGY, isQuick2Min = true, isKidsSafe = true,
                 howToPlay = listOf(
                     "Tap Toss 3D Dice to roll five perspective ivory cubes for scoring 1s, 5s & triples.",

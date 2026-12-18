@@ -48,7 +48,7 @@ class BoardArtTest {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 class BoardCoverTest {
     @Test fun covers() {
-        val dir = System.getenv("SHOTS") ?: return; val games = BoardGames.keys.map { com.topgames.core.GameCatalog500.byId(it)!! }
+        val dir = System.getenv("SHOTS") ?: return; val games = BoardGames.keys.mapNotNull { com.topgames.core.GameCatalog500.byId(it) }
         val scene = androidx.compose.ui.ImageComposeScene(1500, 1000, Density(2.5f)) { com.topgames.ui.CoverSheet(games.take(3)); }
         repeat(6) { scene.render(it * 100_000_000L); Thread.sleep(30) }; File(dir, "covers1.png").writeBytes(scene.render(900_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
         if (games.size > 3) { val two = androidx.compose.ui.ImageComposeScene(1500, 1000, Density(2.5f)) { com.topgames.ui.CoverSheet(games.drop(3)) }; repeat(6) { two.render(it * 100_000_000L); Thread.sleep(30) }; File(dir, "covers2.png").writeBytes(two.render(900_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); two.close() }

@@ -137,7 +137,7 @@ hex_bridge_strategy=Hex Bridges|Join your two sides of the board
 table_tennis_rally=Table Tennis|Quick rallies at the table
 badminton_smash=Badminton|Clear, drop, smash
 bastion_tower_defense=Bastion|Build towers and hold the path
-farkle_10k_dice=Farkle Dice|Keep rolling or bank your points
+farkle_10k_dice=Farkle|Push your luck to 10,000
 laser_mirror_prism=Light Beam|Turn the mirrors and light every crystal
 glacier_ice_slide=Ice Slide|Slide the penguin to the fish
 calcudoku_math_grid=Math Cages|Little sums in cages, each number once
@@ -177,6 +177,14 @@ cipher_quotes=Secret Code|Crack the symbol code to read the saying
 word_chain_link=Word Chain|Each word starts with the last letter
 rhyme_time_pairs=Rhyme Time|Tap the pictures that rhyme
 letter_tiles_duel=Letter Tiles|A crossword tile game for two
+uk_9ball_pool=9-Ball Pool|Lowest ball first, sink the nine to win
+penalty_duel_2p=Penalty Duel|Pick a dive in secret, then take your kick
+table_tennis_tour=Table Tennis Tour|Four venues, four rivals, one world tour
+word_bloom_garden=Word Bloom|Trace the petals, grow the garden
+go_9x9=Go|Surround more of the board
+nine_mens_morris=Mill|Three in a row takes a piece
+chinese_checkers=Star Jumps|Hop your marbles across the star
+quoridor_walls=Wall Maze|Race across, wall your rival in
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

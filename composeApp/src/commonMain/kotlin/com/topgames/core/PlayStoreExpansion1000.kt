@@ -161,6 +161,14 @@ object PlayStoreExpansion1000 {
     const val ID_WORD_CHAIN = "word_chain_link"
     const val ID_RHYME_TIME = "rhyme_time_pairs"
     const val ID_LETTER_TILES = "letter_tiles_duel"
+    const val ID_NINE_BALL = "uk_9ball_pool"
+    const val ID_PENALTY_DUEL = "penalty_duel_2p"
+    const val ID_TABLE_TOUR = "table_tennis_tour"
+    const val ID_WORD_BLOOM = "word_bloom_garden"
+    const val ID_GO_BOARD = "go_9x9"
+    const val ID_MILL = "nine_mens_morris"
+    const val ID_STAR_JUMPS = "chinese_checkers"
+    const val ID_WALL_MAZE = "quoridor_walls"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -1905,6 +1913,102 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Place tiles to make words across or down.",
                     "Use bonus squares to score big; play the computer or a friend."
+                )
+            ),
+            VaultGame(
+                id = ID_NINE_BALL, number = n++, title = "9-Ball Pool",
+                subtitle = "Lowest ball first, sink the nine to win",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFFF59E0B, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "NINE_BALL",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Always hit the lowest numbered ball first.",
+                    "Sink the 9 to win the rack; three fouls in a row loses."
+                )
+            ),
+            VaultGame(
+                id = ID_PENALTY_DUEL, number = n++, title = "Penalty Duel",
+                subtitle = "Pick a dive in secret, then take your kick",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF22C55E, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "PENALTY_DUEL",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Take turns as striker and keeper.",
+                    "Aim your kick, then guess the dive; most goals after five kicks wins."
+                )
+            ),
+            VaultGame(
+                id = ID_TABLE_TOUR, number = n++, title = "Table Tennis Tour",
+                subtitle = "Four venues, four rivals, one world tour",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF0EA5E9, badge = "SPORT",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "TABLE_TOUR",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Slide to move your bat; swipe to hit.",
+                    "Win to 11, two clear, and beat every rival on the tour."
+                )
+            ),
+            VaultGame(
+                id = ID_WORD_BLOOM, number = n++, title = "Word Bloom",
+                subtitle = "Trace the petals, grow the garden",
+                category = GameCategory.WORD_CIPHER, accentHex = 0xFFEC4899, badge = "WORD",
+                musicProfile = GameMusicProfile.WORD_CAFE, artworkKind = GameArtworkKind.WORD_WHEEL,
+                engineFamily = EngineFamily.BOGGLE_SWIPE, variantTag = "WORD_BLOOM",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Trace petals to spell words.",
+                    "Find every garden word to make the flower bloom."
+                )
+            ),
+            VaultGame(
+                id = ID_GO_BOARD, number = n++, title = "Go",
+                subtitle = "Surround more of the board",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFFB45309, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.GOMOKU_STONES,
+                engineFamily = EngineFamily.HEX_TERRITORY, variantTag = "GO_BOARD",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Place stones to surround empty points and capture stones.",
+                    "Most area at the end wins; play the computer or a friend."
+                )
+            ),
+            VaultGame(
+                id = ID_MILL, number = n++, title = "Mill",
+                subtitle = "Three in a row takes a piece",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF92400E, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.GOMOKU_STONES,
+                engineFamily = EngineFamily.HEX_TERRITORY, variantTag = "MILL",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Place and move pieces to make a line of three.",
+                    "Each mill takes a rival piece; leave them with two or no moves."
+                )
+            ),
+            VaultGame(
+                id = ID_STAR_JUMPS, number = n++, title = "Star Jumps",
+                subtitle = "Hop your marbles across the star",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF7C3AED, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.HEX_TERRITORY,
+                engineFamily = EngineFamily.HEX_TERRITORY, variantTag = "STAR_JUMPS",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Move one step or hop over marbles, as many hops as you like.",
+                    "Be first to fill the far point of the star."
+                )
+            ),
+            VaultGame(
+                id = ID_WALL_MAZE, number = n++, title = "Wall Maze",
+                subtitle = "Race across, wall your rival in",
+                category = GameCategory.BOARD_BOT, accentHex = 0xFF0F766E, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ROYAL_TABLETOP, artworkKind = GameArtworkKind.MAZE_CHASE,
+                engineFamily = EngineFamily.MAZE_CHASE, variantTag = "WALL_MAZE",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Move one square or place a wall each turn.",
+                    "Reach the far side first; walls can slow but never fully block."
                 )
             ),
             VaultGame(

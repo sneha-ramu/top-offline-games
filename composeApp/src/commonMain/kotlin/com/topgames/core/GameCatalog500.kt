@@ -454,7 +454,15 @@ object GameCatalog500 {
         PlayStoreExpansion1000.ID_SECRET_CODE,
         PlayStoreExpansion1000.ID_WORD_CHAIN,
         PlayStoreExpansion1000.ID_RHYME_TIME,
-        PlayStoreExpansion1000.ID_LETTER_TILES
+        PlayStoreExpansion1000.ID_LETTER_TILES,
+        PlayStoreExpansion1000.ID_NINE_BALL,
+        PlayStoreExpansion1000.ID_PENALTY_DUEL,
+        PlayStoreExpansion1000.ID_TABLE_TOUR,
+        PlayStoreExpansion1000.ID_WORD_BLOOM,
+        PlayStoreExpansion1000.ID_GO_BOARD,
+        PlayStoreExpansion1000.ID_MILL,
+        PlayStoreExpansion1000.ID_STAR_JUMPS,
+        PlayStoreExpansion1000.ID_WALL_MAZE
     )
 
     val polishedReadyGames: List<VaultGame> by lazy {

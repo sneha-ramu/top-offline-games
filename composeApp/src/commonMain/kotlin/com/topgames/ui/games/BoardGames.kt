@@ -21,5 +21,11 @@ internal val BoardGames: Map<String, Rebuilt> = mapOf(
     "pachisi_cross" to Rebuilt(PachisiGuide, PachisiCover) { g, s, st -> PachisiGame(g, s, st) },
     "fox_hounds" to Rebuilt(FoxHoundsGuide, FoxHoundsCover) { g, s, st -> FoxHoundsGame(g, s, st) },
     "secret_ranks" to Rebuilt(SecretRanksGuide, SecretRanksCover) { g, s, st -> SecretRanksGame(g, s, st) },
-    "mahjong_pairs" to Rebuilt(MahjongGuide, MahjongCover) { g, s, st -> MahjongGame(g, s, st) }
+    "mahjong_pairs" to Rebuilt(MahjongGuide, MahjongCover) { g, s, st -> MahjongGame(g, s, st) },
+    "yatzy_dice" to Rebuilt(YatzyGuide, YatzyCover) { g, s, st -> YatzyGame(g, s, st) },
+    "go_9x9" to Rebuilt(GoGuide, GoCover) { g, s, st -> GoGame(g, s, st) },
+    "nine_mens_morris" to Rebuilt(MillGuide, MillCover) { g, s, st -> MillGame(g, s, st) },
+    "chinese_checkers" to Rebuilt(StarJumpsGuide, StarJumpsCover) { g, s, st -> StarJumpsGame(g, s, st) },
+    "quoridor_walls" to Rebuilt(WallMazeGuide, WallMazeCover) { g, s, st -> WallMazeGame(g, s, st) },
+    "farkle_10k_dice" to Rebuilt(FarkleGuide, FarkleCover) { g, s, st -> FarkleGame(g, s, st) }
 )
