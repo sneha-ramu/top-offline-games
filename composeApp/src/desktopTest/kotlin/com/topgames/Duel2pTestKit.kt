@@ -16,7 +16,7 @@ import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultGame
 import com.topgames.ui.games.setFriends
 
-// Helpers for the two-player tests of cricket, penalties, five-a-side, kabaddi, kites and gin rummy.
+// Helpers for the two-player tests of penalties, five-a-side, kabaddi, kites and gin rummy.
 // They work on a GameScreen or a SportScreen alike.
 
 /** One of the pretend screens, seen from the outside. */

@@ -4,6 +4,15 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -39,6 +48,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.topgames.core.*
@@ -57,7 +67,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-private enum class Stage { WAIT, AIM, PACE, FACE, BALL, PLAY, PAUSE }
+private enum class Stage { WAIT, AIM, PACE, BALL, PLAY, PAUSE }
 private const val PIf = PI.toFloat()
 private val Sweets = mapOf("drive" to V3(-.17f, .35f, .50f), "loft" to V3(-.32f, .41f, .58f), "cut" to V3(-.08f, .87f, 1.06f), "pull" to V3(-.50f, .94f, .92f), "glance" to V3(-.11f, .42f, .57f))
 private val Ours = Kit(Color(0xFF2467E0), trim = Color(0xFFFFD45E), hat = Hat.HELMET, pads = true, gloves = Color(0xFFF4F2EA), number = 7)
@@ -90,10 +100,12 @@ private class CricketScene(var state: CricketState) {
     val tallKits = HashMap<Kit, HashMap<Int, Kit>>()
     fun grown(k: Kit, by: Float): Kit { val q = (by * 10f).roundToInt(); if (q <= 10) return k
         return tallKits.getOrPut(k) { HashMap() }.getOrPut(q) { Kit(k.shirt, k.trousers, k.trim, k.skin, k.hair, k.hat, k.hatColour, k.shoes, k.socks, k.shorts, k.pads, k.gloves, k.number, k.sleeves, k.tall * q / 10f, k.coat) } }
-    /** The camera behind the bowler (true) or behind the batter. Against the computer it follows who you are; for two it changes with the turn. */
-    var bowlView = state.bowling || state.two
-    /** The blue side is batting. */
-    val homeBats get() = if (state.two) state.batter == 0 else !state.bowling
+    /** The camera behind the bowler (true) or behind the batter: it follows what you do, bowl or bat. */
+    var bowlView = state.bowling
+    /** The blue side, yours, is batting. */
+    val homeBats get() = !state.bowling
+    /** The goal shown as a level or an innings begins, and when it began. */
+    var goalText = ""; var goalAt = -99f
     fun yell(text: String, col: Color) { shout = text; shoutAt = clock; shoutColour = col }
     val runs get() = (play?.runs ?: 0) + if (extra) 1 else 0
     fun ballNow(): V3? { val p = play; return when {
@@ -105,33 +117,61 @@ private class CricketScene(var state: CricketState) {
     private fun thrown(p: Play, t: Float): V3? { val go = p.metAt + .55f; if (p.ending == Ending.CAUGHT || t < go) return null; val a = p.path.last().copy(y = 1.7f); val b = V3(.25f, .8f, if (p.toBowler) Cricket.PITCH else 0f); val k = ((t - go) / (p.backAt - go).coerceAtLeast(.1f)).coerceIn(0f, 1f); val far = (b - a).length; return a.to(b, k).let { it.copy(y = it.y + far * .10f * 4 * k * (1 - k)) } }
 }
 
-@Composable
-internal fun CricketGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
-    val mode = boardMode(game.id, state)
-    key(mode) { CricketGround(game, state, store, mode) }
+/** The ways to play cricket, all against the computer. [short] fits on a tool button. */
+internal enum class CricketPlay(val label: String, val short: String) { LEVELS("Levels", "Levels"), MATCH("Team match", "Match"), SUPER("Super over", "Super over"), ENDLESS("Endless", "Endless") }
+private fun cricketFlag(gameId: String, p: CricketPlay) = "${gameId}__play_${p.name.lowercase()}"
+/** The way of playing chosen for [gameId]. Daily play is always the levels. */
+internal fun cricketPlay(gameId: String, s: TopGamesUiState) = when {
+    s.dailyModeActive -> CricketPlay.LEVELS
+    cricketFlag(gameId, CricketPlay.MATCH) in s.config.endlessGames -> CricketPlay.MATCH
+    cricketFlag(gameId, CricketPlay.SUPER) in s.config.endlessGames -> CricketPlay.SUPER
+    gameId in s.config.endlessGames -> CricketPlay.ENDLESS
+    else -> CricketPlay.LEVELS
+}
+/** Chooses how cricket is played. Each way keeps its own game. Cricket has no game for two on one phone, so that switch is always cleared. */
+internal fun TopGamesStore.setCricketPlay(gameId: String, p: CricketPlay) {
+    setFriends(gameId, false)
+    setEndless(cricketFlag(gameId, CricketPlay.MATCH), p == CricketPlay.MATCH); setEndless(cricketFlag(gameId, CricketPlay.SUPER), p == CricketPlay.SUPER); setEndless(gameId, p == CricketPlay.ENDLESS)
+}
+/** Where a way of playing keeps its game. */
+internal fun cricketSlot(gameId: String, p: CricketPlay) = when (p) { CricketPlay.MATCH -> "${gameId}__match"; CricketPlay.SUPER -> "${gameId}__super"; else -> gameId }
+
+/** The one line shown as a level, an innings or a super over begins. */
+private fun cricketGoal(s: CricketState) = when {
+    s.match > 0 && s.innings == 1 -> "${if (Cricket.isSuperOver(s)) "Super over" else "Your turn to bowl"}  ·  They need ${s.target} from ${s.overs * 6} balls"
+    s.match > 0 -> if (Cricket.isSuperOver(s)) "Super over  ·  You bat: 6 balls, ${s.wicketsAllowed} wickets" else "Team match  ·  You bat: ${s.overs} overs, ${s.wicketsAllowed} wickets"
+    s.endless -> "Endless  ·  Bat until ${s.wicketsAllowed} wickets fall"
+    s.bowling -> "Level ${s.level}  ·  Keep them under ${s.target} in ${s.overs * 6} balls"
+    else -> "Level ${s.level}  ·  Score ${s.target} off ${s.overs * 6} balls"
 }
 
 @Composable
-private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, mode: BoardMode) {
-    val endless = mode == BoardMode.ENDLESS; val two = mode == BoardMode.FRIENDS; val slot = mode.slot(game.id)
+internal fun CricketGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
+    val play = cricketPlay(game.id, state)
+    key(play) { CricketGround(game, state, store, play) }
+}
+
+@Composable
+private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, play: CricketPlay) {
+    val endless = play == CricketPlay.ENDLESS; val kind = when (play) { CricketPlay.MATCH -> Cricket.MATCH; CricketPlay.SUPER -> Cricket.SUPER; else -> 0 }; val inMatch = kind > 0; val slot = cricketSlot(game.id, play)
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<CricketState>(store, slot, session) { if (two) it.two else !it.two && it.endless == endless && (endless || it.level == level) }
+    val saved = rememberSavedGame<CricketState>(store, slot, session) { it.match == kind && (inMatch || it.endless == endless && (endless || it.level == level)) }
+    fun fresh(seed: Int) = when (kind) { Cricket.MATCH -> Cricket.match(level, seed); Cricket.SUPER -> Cricket.superOver(level, seed); else -> Cricket.new(level, seed, endless) }
     // `now` holds the result the moment bat and ball decide it; `seen` is what the scoreboard shows so far.
-    var now by remember(session) { mutableStateOf(saved ?: if (two) Cricket.duel(Random.nextInt(1, 1_000_000)) else Cricket.new(level, if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000), endless)) }
+    var now by remember(session) { mutableStateOf(saved ?: fresh(if (state.dailyModeActive) currentEpochDay().toInt() else Random.nextInt(1, 1_000_000))) }
     var seen by remember(session) { mutableStateOf(now) }
     var finished by remember(session) { mutableStateOf(false) }
     AutoSaveGame(store, slot, session, inProgress = !finished) { now }
-    // For two: 0 nothing, 1 the break between innings, 2 the result, 3 who does what before the first ball.
-    var cover by remember(session) { mutableStateOf(if (!two) 0 else if (now.balls + now.wickets > 0 && Cricket.inningsOver(now)) (if (Cricket.duelOver(now)) 2 else 1) else if (now.innings == 0 && now.balls == 0) 3 else 0) }
-    fun batName() = duel2pName(now.batter)
-    fun bowlName() = duel2pName(1 - now.batter)
+    // In a match: 0 playing, 1 the break between the innings, 2 the result, 3 scores level before a super over.
+    fun coverFor(s: CricketState) = when (Cricket.result(s)) { null -> 1; 0 -> 3; else -> 2 }
+    var cover by remember(session) { mutableStateOf(if (inMatch && Cricket.inningsOver(now)) coverFor(now) else 0) }
 
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val sparks = remember(session) { Sparks() }
-    val scene = remember(session) { CricketScene(now) }; val clock = remember(session) { SportClock() }
-    val first = if (now.bowling || two) Stage.AIM else Stage.WAIT
+    val scene = remember(session) { CricketScene(now).also { if (now.balls == 0 && cover == 0) { it.goalText = cricketGoal(now); it.goalAt = 0f } } }; val clock = remember(session) { SportClock() }
+    val first = if (now.bowling) Stage.AIM else Stage.WAIT
     var stage by remember(session) { mutableStateOf(first) }
     var lofted by remember(session) { mutableStateOf(false) }
-    var note by remember(session) { mutableStateOf(if (two) "${bowlName()}, drag to aim your ball" else if (now.bowling) "Drag to aim your ball" else if (now.balls == 0) "Tap when you are ready" else "Tap to go on") }
+    var note by remember(session) { mutableStateOf(if (cover != 0) "" else if (now.bowling) "Drag to aim your ball" else if (now.balls == 0) "Tap when you are ready" else "Tap to go on") }
     var offer by remember(session) { mutableStateOf(0f) }
     // The player's own bowling: style, which way it bends, and the place.
     var style by remember(session) { mutableStateOf(0) }; var curl by remember(session) { mutableStateOf(1f) }
@@ -139,9 +179,17 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
     val arena = remember(session) { cricketArena(ink, Ours.shirt, scene.theirs) }
     val best = store.statsFor(game).bestScore / 10
 
-    fun bat() = store.playClip("cricket_bat.wav")
     fun finish() {
-        if (two) { if (cover == 0) { cover = if (Cricket.duelOver(now)) 2 else 1; seen = now; if (cover == 2) store.playClip("crowd_cheer.wav", gain = .8f) else store.playClip("ref_whistle.wav", gain = .5f) }; return }
+        if (inMatch) {
+            if (cover != 0) return
+            seen = now; note = ""; cover = coverFor(now)
+            when (cover) {
+                1 -> store.playClip("ref_whistle.wav", gain = .5f)
+                3 -> { store.playClip("crowd_ooh.wav", gain = .8f); store.playClip("ref_whistle.wav", gain = .5f) }
+                else -> if (Cricket.result(now) == 1) { store.playClip("crowd_cheer.wav", gain = .9f); store.playClip("crowd_horn.wav", gain = .5f); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else store.playClip("crowd_ooh.wav", gain = .8f)
+            }
+            return
+        }
         if (finished) return; finished = true
         scope.launch {
             delay(700)
@@ -152,12 +200,11 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
     }
     fun nextBall(tapped: Boolean) {
         val c = scene; if (Cricket.over(now)) { finish(); return }
-        c.state = now; c.men = Cricket.fielders(now); c.names = Cricket.fieldNames(now); c.strike = null; c.play = null; c.swung = null; c.choice = null; c.broken = null; c.extra = false; c.out = false; c.revealed = false; c.joyGoal = 0f; c.trail.clear(); c.said = 0; c.cheered = false; offer = 0f; needleAt = null; clock.pace = 1f
+        c.state = now; c.bowlView = now.bowling; c.men = Cricket.fielders(now); c.names = Cricket.fieldNames(now); c.strike = null; c.play = null; c.swung = null; c.choice = null; c.broken = null; c.extra = false; c.out = false; c.revealed = false; c.joyGoal = 0f; c.trail.clear(); c.said = 0; c.cheered = false; offer = 0f; needleAt = null; clock.pace = 1f
         c.party = 0; c.crossAt = null; c.hitAt = -9f; c.shakeAt = -9f; c.intro = 0f; c.touring = false
         // A new over opens on the whole field from high up, every fielder in place and named.
         val fresh = now.balls % 6 == 0
-        if (two) { stage = Stage.AIM; c.t = -9f; c.bowlView = true; note = "${bowlName()}, drag to aim your ball"; if (fresh) { c.intro = 2.2f; c.touring = true } }
-        else if (now.bowling) { stage = Stage.AIM; c.t = -9f; note = "Drag to aim your ball"; if (fresh) { c.intro = 2.2f; c.touring = true } }
+        if (now.bowling) { stage = Stage.AIM; c.t = -9f; note = "Drag to aim your ball"; if (fresh) { c.intro = 2.2f; c.touring = true } }
         else if (!tapped && fresh) { stage = Stage.WAIT; c.t = -9f; c.ball = Cricket.nextBall(now); c.touring = true; note = "Over ${now.balls / 6 + 1}. Tap when you are ready" }
         else { stage = Stage.BALL; c.ball = Cricket.nextBall(now); c.t = -2.2f; note = if (now.balls < 2 && now.level < 3 && !endless) "Swipe where you want to hit. Quick and firm hits hardest" else "" }
     }
@@ -184,7 +231,7 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
         c.tour += ((if (c.touring) 1f else 0f) - c.tour) * min(1f, dt * 4f)
         if (c.intro > 0f) { c.intro -= dt; if (c.intro <= 0f) c.touring = false }
         when (stage) {
-            Stage.WAIT, Stage.AIM, Stage.FACE -> { c.t = -9f }
+            Stage.WAIT, Stage.AIM -> { c.t = -9f }
             Stage.PACE -> { c.t = -9f }
             Stage.BALL -> {
                 val old = c.t; c.t += dt; val d = c.ball
@@ -242,63 +289,55 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
         film(c, stage, dt)
     }
     LaunchedEffect(session) { if (Cricket.over(now)) finish() else {
-        if (stage == Stage.WAIT) scene.touring = true else if (stage == Stage.AIM && !two && now.balls % 6 == 0) { scene.intro = 2.2f; scene.touring = true }
+        if (stage == Stage.WAIT) scene.touring = true else if (stage == Stage.AIM && now.balls % 6 == 0) { scene.intro = 2.2f; scene.touring = true }
         cameraHome(scene, scene.bowlView, true) } }
     SportLoop(clock, !finished || scene.clock < 2f) { step(it) }
 
     val live by rememberUpdatedState(stage); val lift by rememberUpdatedState(lofted); val needle = { sin(scene.clock * 3.3f) }
     fun lockPace() { val n = needle(); needleAt = n; val care = (1f - (abs(n) - .16f).coerceAtLeast(0f) / .84f); val c = scene; c.ball = Cricket.ownBall(now, style, spot.x, spot.z, curl, care); c.state = now; c.men = Cricket.fielders(now)
-        // For two, the batter takes over: the view goes behind the bat and waits for them.
-        if (two) { c.choice = null; c.t = -9f; needleAt = null; stage = Stage.FACE; c.bowlView = false; cameraHome(c, false, true); c.fade = 1f; note = "${batName()}, tap when you are ready to bat"; store.playTap(); return }
         c.choice = Cricket.answer(now, c.ball); c.t = -1.5f; stage = Stage.BALL; note = if (care > .95f) "Spot on" else if (care > .6f) "Nearly" else "Wide of the mark"; store.playTap() }
-    /** For two: the batter is ready and the bowler runs in. */
-    fun face() { if (stage != Stage.FACE) return; stage = Stage.BALL; scene.t = -2.2f; note = ""; store.playTap() }
-    /** For two: the card over the ground is put away. */
+    /** In a match: the card over the ground is put away and play goes on: the chase, the super over, or the next match. */
     fun goOn() {
+        if (cover == 0) return
         val c = scene
-        when (cover) {
-            3 -> { cover = 0; nextBall(false); cameraHome(c, c.bowlView, true) }
-            1 -> { now = Cricket.swap(now); seen = now; c.fade = 1f; cover = 0; nextBall(false); cameraHome(c, c.bowlView, true) }
-            2 -> { now = Cricket.rematch(now, Random.nextInt(1, 1_000_000)); seen = now; c.fade = 1f; c.yell("", Color.White); nextBall(false); cameraHome(c, c.bowlView, true); cover = 3 }
-        }
+        now = when (cover) { 1 -> Cricket.chase(now); 3 -> Cricket.breakTie(now); else -> Cricket.rematch(now, Random.nextInt(1, 1_000_000), level) }
+        seen = now; cover = 0; c.fade = 1f; c.yell("", Color.White); nextBall(false); cameraHome(c, c.bowlView, true); c.goalText = cricketGoal(now); c.goalAt = c.clock
         store.playTap()
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     SportTable(
-        top = { m, _ -> if (two) CricketDuoScore(m, seen, scene.theirs) else CricketScore(m, seen, best) },
+        top = { m, wide -> if (inMatch) CricketMatchScore(m, seen, scene.theirs, wide) else CricketScore(m, seen, best) },
         tools = { m, wide ->
-            val people: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode, ready = stage != Stage.PLAY) }
-            if (now.bowling || two && cover == 0 && (stage == Stage.AIM || stage == Stage.PACE)) ToolGrid(m, wide, *Cricket.Styles.indices.map<Int, @Composable (Modifier) -> Unit> { i -> { mm ->
+            val ready = stage != Stage.PLAY && !finished
+            val ways: List<@Composable (Modifier) -> Unit> = if (state.dailyModeActive) emptyList() else listOf { mm -> CricketPlayTool(mm, store, game.id, play, if (now.bowling && !wide) "Mode" else play.short, ready) }
+            if (now.bowling) ToolGrid(m, wide, *(Cricket.Styles.indices.map<Int, @Composable (Modifier) -> Unit> { i -> { mm ->
                 val bends = i >= 2; val on = style == i
-                ToolTile(mm, when (i) { 0 -> Icons.Rounded.Bolt; 1 -> Icons.Rounded.HourglassBottom; 2 -> Icons.Rounded.Air; else -> Icons.Rounded.Sync }, Cricket.Styles[i] + if (bends && on) (if (curl > 0) " →" else " ←") else "", active = on, ready = stage == Stage.AIM || stage == Stage.PACE) { if (on && bends) curl = -curl else style = i; store.playTap() } } }.toTypedArray())
-            else if (two) ToolGrid(m, wide,
-                { ToolTile(it, if (lofted) Icons.Rounded.NorthEast else Icons.Rounded.East, if (lofted) "In the air" else "Along ground", active = lofted) { lofted = !lofted; store.playTap() } }, people)
-            else ToolGrid(m, wide,
-                { ToolTile(it, if (lofted) Icons.Rounded.NorthEast else Icons.Rounded.East, if (lofted) "In the air" else "Along ground", active = lofted) { lofted = !lofted; store.playTap() } },
-                { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }, people)
+                ToolTile(mm, when (i) { 0 -> Icons.Rounded.Bolt; 1 -> Icons.Rounded.HourglassBottom; 2 -> Icons.Rounded.Air; else -> Icons.Rounded.Sync }, Cricket.Styles[i] + if (bends && on) (if (curl > 0) " →" else " ←") else "", active = on, ready = stage == Stage.AIM || stage == Stage.PACE) { if (on && bends) curl = -curl else style = i; store.playTap() } } } + ways).toTypedArray())
+            else ToolGrid(m, wide, *(listOf<@Composable (Modifier) -> Unit>({ ToolTile(it, if (lofted) Icons.Rounded.NorthEast else Icons.Rounded.East, if (lofted) "In the air" else "Along ground", active = lofted) { lofted = !lofted; store.playTap() } }) + ways).toTypedArray())
         }
     ) { wide ->
         Box(Modifier.fillMaxSize().sportFrame()) {
             Canvas(
-                Modifier.fillMaxSize().semantics { contentDescription = if (two) cricketDuoWords(seen) else cricketWords(seen) }.focusRequester(focus).focusable()
+                Modifier.fillMaxSize().semantics { contentDescription = cricketWords(seen) }.focusRequester(focus).focusable()
                     .onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) {
-                        Key.DirectionUp -> { if (stage == Stage.WAIT) nextBall(true) else if (stage == Stage.FACE) face() else swing(0f, lofted); true }
+                        Key.DirectionUp -> { if (stage == Stage.WAIT) nextBall(true) else swing(0f, lofted); true }
                         Key.DirectionLeft -> { swing(-1.0f, lofted); true }; Key.DirectionRight -> { swing(.95f, lofted); true }; Key.DirectionDown -> { swing(if (scene.aim <= 0f) -2.6f else 2.6f, lofted); true }
-                        Key.Spacebar, Key.Enter -> { if (cover != 0) goOn() else if (stage == Stage.WAIT) nextBall(true) else if (stage == Stage.FACE) face() else if (stage == Stage.PACE) lockPace() else if (offer > 0f) extraRun(); true }
+                        Key.Spacebar, Key.Enter -> { if (cover != 0) goOn() else if (stage == Stage.WAIT) nextBall(true) else if (stage == Stage.PACE) lockPace() else if (offer > 0f) extraRun(); true }
                         else -> false } }
                     .pointerInput(session) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume(); var swiped = false
                             if (live == Stage.AIM && scene.intro > 0f) { scene.intro = 0f; scene.touring = false; cameraHome(scene, scene.bowlView, true) }
-                            when (live) { Stage.WAIT -> { store.playTap(); nextBall(true) }; Stage.FACE -> face(); Stage.PACE -> { lockPace(); return@awaitEachGesture }; else -> {} }
+                            when (live) { Stage.WAIT -> { store.playTap(); nextBall(true) }; Stage.PACE -> { lockPace(); return@awaitEachGesture }; else -> {} }
                             val up = 46.dp.toPx(); val need = 22.dp.toPx()
                             fun place(p: Offset) { groundAt(scene.cam, p - Offset(0f, up))?.let { spot = V3(it.x.coerceIn(-.95f, .95f), 0f, it.z.coerceIn(1.0f, 10.5f)) } }
                             if (live == Stage.AIM) place(down.position)
                             while (true) {
                                 val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume()
-                                if (live == Stage.AIM) { place(ch.position); if (!ch.pressed) { stage = Stage.PACE; note = "Tap when the needle is in the green"; store.playTap() } }
+                                // The spot follows the finger and stays where it was when the finger lifts.
+                                if (live == Stage.AIM) { if (ch.pressed) place(ch.position) else { stage = Stage.PACE; note = "Tap when the needle is in the green"; store.playTap() } }
                                 else if (live == Stage.BALL && !now.bowling && !swiped) { val w = ch.position - down.position; if (w.getDistance() > need) {
                                     // A quick, firm swipe swings hard; a slow push only taps it away.
                                     val ms = (ch.uptimeMillis - down.uptimeMillis).coerceAtLeast(8L).toFloat(); val speed = w.getDistance() / density / ms
@@ -319,6 +358,7 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
                 if (c.party > 0) { if (c.party == 6) drawFireworks(c.clock - c.partyAt, c.state.balls + c.state.seed); drawBanner(since, c.party, at, big) }
                 drawShout(ink, c.shout, since, at, big, c.shoutColour, if (c.party > 0) 2.2f else 1.5f)
                 if (c.party == 6 && c.landing > 0f && since in .25f..2.1f) readableText(ink, "${c.landing.roundToInt()} metres", at + Offset(0f, big * 1.02f), (big * .30f).coerceAtLeast(15.dp.toPx()), Color(0xFFFFF1C0), alpha = glide(since, .25f, .45f) * (1f - glide(since, 1.8f, 2.1f)))
+                if (cover == 0 && stage != Stage.PLAY) drawGoalLine(ink, c.goalText, c.clock - c.goalAt)
                 if (c.fade > 0f) drawRect(Color(0xFF0A1026).copy(alpha = c.fade * c.fade * .9f))
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
@@ -329,25 +369,19 @@ private fun CricketGround(game: VaultGame, state: TopGamesUiState, store: TopGam
                     Column { Text("One more run", fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.Black); Text(if (last > .7f) "Looks safe" else if (last > .4f) "It will be close" else "Very risky", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold) }
                 }
             }
-            else NotePill(note)
-            if (two && cover == 0) { val bowl = stage == Stage.AIM || stage == Stage.PACE; val who = if (bowl) 1 - now.batter else now.batter; Duel2pTurn(who, if (bowl) "${duel2pName(who)} bowls" else "${duel2pName(who)} bats") }
-            if (two) {
-                val s = seen; val w = if (Cricket.duelOver(s)) Cricket.duelWinner(s) else -1; val other = 1 - s.batter
-                Duel2pCover(cover != 0, when (cover) { 1 -> other; 2 -> if (w < 0) 0 else w; else -> s.batter },
-                    when (cover) { 1 -> "Innings break"; 2 -> if (w < 0) "A tie!" else "${duel2pName(w)} wins!"; else -> "Super over" },
-                    when (cover) {
-                        1 -> "${duel2pName(s.batter)} made ${s.runs} for ${s.wickets}. Pass the phone: ${duel2pName(other)} bats and needs ${s.runs + 1} from 6 balls."
-                        2 -> "${duel2pName(0)} ${Cricket.runsOf(s, 0) ?: 0}, ${duel2pName(1)} ${Cricket.runsOf(s, 1) ?: 0}. Matches won: ${s.tally[0] + if (w == 0) 1 else 0} to ${s.tally[1] + if (w == 1) 1 else 0}."
-                        else -> "${duel2pName(s.batter)} bats first and ${duel2pName(1 - s.batter)} bowls. Six balls and two wickets each; the higher score wins."
-                    },
-                    when (cover) { 1 -> "${duel2pName(other)} bats"; 2 -> "Play again"; else -> "Play" }) { goOn() }
-            }
+            else if (cover == 0) NotePill(note)
+            if (inMatch) CricketMatchCard(cover, seen, scene.theirs, level) { goOn() }
         }
     }
 }
 
-private fun cricketDuoWords(s: CricketState) = "${duel2pName(s.batter)} bats and has ${s.runs} for ${s.wickets}" + if (s.innings == 1) ", needing ${s.needed} from ${s.ballsLeft} balls" else ", ${s.ballsLeft} balls left"
-private fun cricketWords(s: CricketState) = if (s.bowling) "You bowl. They have ${s.runs} for ${s.wickets} and need ${s.needed} from ${s.ballsLeft} balls" else if (s.endless) "You have ${s.runs} for ${s.wickets}" else "You have ${s.runs} for ${s.wickets} and need ${s.needed} from ${s.ballsLeft} balls"
+private fun cricketWords(s: CricketState): String = when {
+    s.match > 0 && s.innings == 1 -> "You bowl. The computer has ${s.runs} for ${s.wickets} after ${Cricket.oversText(s)} overs and needs ${s.needed} from ${s.ballsLeft} balls. You made ${s.firstRuns}"
+    s.match > 0 -> "You bat first and have ${s.runs} for ${s.wickets} after ${Cricket.oversText(s)} overs, ${s.ballsLeft} balls left"
+    s.bowling -> "You bowl. They have ${s.runs} for ${s.wickets} and need ${s.needed} from ${s.ballsLeft} balls"
+    s.endless -> "You have ${s.runs} for ${s.wickets}"
+    else -> "You have ${s.runs} for ${s.wickets} and need ${s.needed} from ${s.ballsLeft} balls"
+}
 internal fun cricketArena(ink: TextMeasurer, a: Color, b: Color) = Arena(ovalBays(72f, Cricket.MIDDLE), listOf(14f, -14f, 72f, -72f, 140f, -140f).map { val r = it * PIf / 180f; V3(sin(r) * 104f, 0f, cos(r) * 104f) }, listOf(a, b), CricketWords, ink)
 
 private fun groundAt(cam: SportCamera, p: Offset): V3? {
@@ -388,19 +422,152 @@ private fun CricketOverRow(m: Modifier, balls: List<Int>) {
     }
 }
 
-/** Both players in a match for two: who bats, the runs, the balls of this over, and what the chase needs. */
+// ==================== A MATCH AGAINST THE COMPUTER ====================
+
+/** Run rate in tenths, written as 7.5. */
+private fun cricketRate(tenths: Int) = "${tenths / 10}.${tenths % 10}"
+
+/** The scoreboard of a match: both teams, who bats, the balls of this over, the target and the rate the chase needs. */
 @Composable
-private fun CricketDuoScore(m: Modifier, s: CricketState, theirs: Color) {
-    val title = if (s.innings == 0) "Super over  ·  ${duel2pName(s.batter)} sets the score" else if (s.needed > 0) "${duel2pName(s.batter)} needs ${s.needed} from ${s.ballsLeft}" else "Super over  ·  chase done"
-    fun side(who: Int): Side {
-        val bats = who == s.batter; val runs = Cricket.runsOf(s, who)
-        val score = if (bats) "${s.runs}/${s.wickets}" else if (runs != null) "${s.firstRuns}/${s.firstWickets}" else "0"
-        return Side(duel2pName(who), score, bats, if (who == 0) Ours.shirt else theirs) {
-            if (bats) CricketOverRow(Modifier.fillMaxWidth().height(22.dp), s.thisOver)
-            else Text(if (runs != null) "Set ${s.firstRuns + 1} to win" else "Bowling", fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold, maxLines = 1)
+private fun CricketMatchScore(m: Modifier, s: CricketState, theirs: Color, wide: Boolean) = Surface(m, shape = RoundedCornerShape(24.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) {
+    val chase = s.innings == 1; val superOver = Cricket.isSuperOver(s)
+    val title = when {
+        chase && Cricket.inningsOver(s) -> when (Cricket.result(s)) { 1 -> "You won ${Cricket.margin(s)}"; -1 -> "The computer won ${Cricket.margin(s)}"; else -> "Scores level" }
+        chase -> "Target ${s.target}  ·  Need ${s.needed} from ${s.ballsLeft}  ·  Rate ${cricketRate(Cricket.rateTenths(s))}"
+        Cricket.inningsOver(s) -> "Innings over  ·  The computer needs ${s.runs + 1}"
+        superOver -> "Super over  ·  6 balls, ${s.wicketsAllowed} wickets${if (wide) "" else " each"}"
+        else -> "Team match  ·  ${s.overs} overs, ${s.wicketsAllowed} wickets${if (wide) "" else " each"}"
+    }
+    Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(title, color = Look.InkSoft, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = if (wide) 2 else 1, overflow = TextOverflow.Ellipsis)
+        val you: @Composable (Modifier) -> Unit = { mm -> if (chase) CricketTeamBox(mm, "You", Ours.shirt, false, "${s.firstRuns}/${s.firstWickets}", s, "Target ${s.target}") else CricketTeamBox(mm, "You", Ours.shirt, true, "${s.runs}/${s.wickets}", s, "") }
+        val them: @Composable (Modifier) -> Unit = { mm -> if (chase) CricketTeamBox(mm, "Computer", theirs, true, "${s.runs}/${s.wickets}", s, "") else CricketTeamBox(mm, "Computer", theirs, false, "", s, "Yet to bat") }
+        if (wide) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { you(Modifier.fillMaxWidth()); them(Modifier.fillMaxWidth()) }
+        // The batting side gets a little more room for its name, its score and the balls of the over.
+        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { you(Modifier.weight(if (chase) 1f else 1.3f)); them(Modifier.weight(if (chase) 1.3f else 1f)) }
+    }
+}
+
+/** One team on the match scoreboard. The batting side is lit in its colour and shows the overs and the balls of this over. */
+@Composable
+private fun CricketTeamBox(m: Modifier, name: String, col: Color, bats: Boolean, score: String, s: CricketState, line: String) {
+    val k by animateFloatAsState(if (bats) 1f else 0f)
+    // The runs jump when they go up: a big jump for a four or a six.
+    val pop = remember { Animatable(1f) }; var was by remember { mutableStateOf(s.runs) }
+    LaunchedEffect(s.runs, bats) { val gain = s.runs - was; was = s.runs; if (bats && gain > 0) { pop.snapTo(1f + .07f * gain.coerceAtMost(6)); pop.animateTo(1f, spring(dampingRatio = .4f, stiffness = 420f)) } }
+    val rest = Look.CreamDeep
+    Box(m.clip(RoundedCornerShape(16.dp)).drawBehind {
+        val v = k; drawRect(lerp(rest, col, .24f * v))
+        drawRoundRect(col.copy(alpha = v), Offset(1.5.dp.toPx(), 1.5.dp.toPx()), Size(size.width - 3.dp.toPx(), size.height - 3.dp.toPx()), CornerRadius(15.dp.toPx()), style = Stroke(3.dp.toPx()))
+    }.padding(horizontal = 11.dp, vertical = 6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Canvas(Modifier.size(11.dp)) { drawCircle(SafeBrush.radialGradient(listOf(col.lit(.35f), col, col.lit(-.3f)), center - Offset(size.width * .18f, size.height * .18f), size.width * .7f), size.width / 2) }
+                Text(name, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (score.isNotEmpty()) Text(score, Modifier.graphicsLayer { val q = pop.value; scaleX = q; scaleY = q; transformOrigin = TransformOrigin(1f, .5f) }, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            }
+            if (bats) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${Cricket.oversText(s)} ov", fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                CricketOverRow(Modifier.weight(1f).height(22.dp), s.thisOver)
+            } else Text(line, fontSize = 13.sp, lineHeight = 16.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-    DuoCard(m, title, side(0), side(1))
+}
+
+/**
+ * The card over the ground between the innings and at the end of a match: the scores of both teams, what happens next, and one button.
+ * [cover] 1 the innings break, 2 the result, 3 scores level before a super over. It catches every touch while it shows.
+ */
+@Composable
+private fun BoxScope.CricketMatchCard(cover: Int, s: CricketState, theirs: Color, level: Int, onGo: () -> Unit) {
+    val k by animateFloatAsState(if (cover != 0) 1f else 0f, spring(dampingRatio = .75f, stiffness = 380f))
+    // While it fades away it keeps showing what it showed.
+    var kept by remember { mutableStateOf(s to cover) }; if (cover != 0) kept = s to cover
+    if (k < .01f) return
+    val (m, which) = kept; val r = Cricket.result(m); val superOver = Cricket.isSuperOver(m); val needs = m.runs + 1
+    val title = when (which) { 1 -> if (superOver) "Super over break" else "Innings break"; 3 -> "It's a tie!"; else -> if (r == 1) "You win!" else "The computer wins" }
+    val line = when (which) {
+        1 -> "The computer needs $needs from ${m.overs * 6} balls. Your turn to bowl."
+        3 -> "Both teams made ${m.target - 1}. A super over decides it: you bat first, 6 balls and 2 wickets."
+        else -> if (r == 1) "You won ${Cricket.margin(m)}." else "They won ${Cricket.margin(m)}. Bowl full and mix your pace."
+    }
+    val button = when (which) { 1 -> "Bowl"; 3 -> "Play the super over"; else -> "Play again" }
+    val youMood = when (which) { 2 -> if (r == 1) Mood.HAPPY else Mood.SAD; 3 -> Mood.THINK; else -> Mood.HAPPY }
+    val themMood = when (which) { 2 -> if (r == 1) Mood.SAD else Mood.HAPPY; 3 -> Mood.THINK; else -> Mood.CALM }
+    // Every part of the match so far: the tied ones, then this one. A team match starts with the match itself, then super overs.
+    val supers = if (m.match == Cricket.MATCH) m.tied.size else m.tied.size + 1
+    fun label(i: Int) = if (m.match == Cricket.MATCH && i == 0) "Match" else if (supers > 1) "Super over ${if (m.match == Cricket.MATCH) i else i + 1}" else "Super over"
+    fun ov(b: Int) = "(${b / 6}.${b % 6})"  // overs, as 1.3
+    val parts = m.tied.mapIndexed { i, p -> Triple(label(i), "${p[0]}/${p[1]}" to ov(p[2]), "${p[3]}/${p[4]}" to ov(p[5])) } +
+        Triple(label(m.tied.size), if (m.innings == 1) "${m.firstRuns}/${m.firstWickets}" to ov(m.firstBalls) else "${m.runs}/${m.wickets}" to ov(m.balls),
+            if (m.innings == 1) "${m.runs}/${m.wickets}" to ov(m.balls) else "Yet to bat" to "")
+    BoxWithConstraints(Modifier.matchParentSize().graphicsLayer { alpha = k.coerceIn(0f, 1f) }.background(Brush.verticalGradient(listOf(Color(0xFF0A1026).copy(alpha = .35f), Color(0xFF0A1026).copy(alpha = .72f))))
+        .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } }
+        .semantics { contentDescription = "$title. $line" }, contentAlignment = Alignment.Center) {
+        // Short boards (a small phone, a phone on its side) get a closer card; narrow ones put the overs under the score.
+        val tight = maxHeight < 520.dp; val tiny = maxHeight < 380.dp; val broad = maxWidth > maxHeight; val stack = maxWidth < 420.dp
+        val face: @Composable (Int, Mood, Dp) -> Unit = { who, mood, d -> Canvas(Modifier.size(d)) { drawFace(who, center, size.width * .48f, mood) } }
+        Surface(Modifier.padding(if (tight) 10.dp else 16.dp).widthIn(max = if (broad) 440.dp else 350.dp).graphicsLayer { scaleX = .86f + .14f * k; scaleY = scaleX; translationY = (1f - k) * 40.dp.toPx() }, shape = RoundedCornerShape(if (tight) 24.dp else 28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 18.dp, border = BorderStroke(1.dp, Look.Edge)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (tight) 14.dp else 20.dp, vertical = if (tight) 10.dp else 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp)) {
+                if (!tight) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    face(1, youMood, 54.dp); Text("v", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Look.InkSoft); face(computerFace(level), themMood, 54.dp)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (tight && !tiny) face(1, youMood, 34.dp)
+                    Text(title, Modifier.weight(1f, fill = false), fontSize = if (tight) 20.sp else 23.sp, lineHeight = if (tight) 24.sp else 27.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    if (tight && !tiny) face(computerFace(level), themMood, 34.dp)
+                }
+                // The scores, a row for each part of the match.
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Look.CreamDeep).padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.weight(.9f))
+                        for ((name, col) in listOf("You" to Ours.shirt, "Computer" to theirs)) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                            Canvas(Modifier.size(9.dp)) { drawCircle(SafeBrush.radialGradient(listOf(col.lit(.35f), col, col.lit(-.3f)), center - Offset(size.width * .18f, size.height * .18f), size.width * .7f), size.width / 2) }
+                            Text(name, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    for ((label, a, b) in parts) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(.9f), fontSize = 13.sp, lineHeight = 15.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        for ((big, small) in listOf(a, b)) {
+                            val score: @Composable () -> Unit = { Text(big, fontSize = if (small.isEmpty()) 14.sp else 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.Black, color = if (small.isEmpty()) Look.InkSoft else Look.Ink, maxLines = 1, softWrap = false) }
+                            val overs: @Composable () -> Unit = { if (small.isNotEmpty()) Text(small, fontSize = 13.sp, lineHeight = 15.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                            if (stack) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { score(); overs() }
+                            else Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) { score(); Box(Modifier.padding(bottom = 2.dp)) { overs() } }
+                        }
+                    }
+                }
+                Text(line, fontSize = if (tight) 13.sp else 14.sp, lineHeight = if (tight) 17.sp else 19.sp, color = Look.InkSoft, textAlign = TextAlign.Center)
+                if (which == 2) { val t = Cricket.tallyAfter(m)
+                    Row(Modifier.clip(CircleShape).background(Look.CreamDeep).padding(horizontal = 16.dp, vertical = if (tight) 4.dp else 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Won ${t[0]}", fontSize = 14.sp, fontWeight = FontWeight.Black); Text("·", color = Look.InkSoft); Text("Lost ${t[1]}", fontSize = 14.sp, fontWeight = FontWeight.Black)
+                    } }
+                LookButton(button, Modifier.fillMaxWidth().padding(top = 2.dp).semantics { contentDescription = button }, height = if (tight) 46.dp else 50.dp, onClick = onGo)
+            }
+        }
+    }
+}
+
+/** The button that chooses how to play: levels, a team match, a super over or endless, all against the computer. */
+@Composable
+private fun CricketPlayTool(m: Modifier, store: TopGamesStore, gameId: String, play: CricketPlay, label: String, ready: Boolean) {
+    var asking by remember { mutableStateOf(false) }
+    ToolTile(m, Icons.Rounded.SportsCricket, label, ready = ready) { store.playTap(); asking = true }
+    if (asking) AskCard("How would you like to play?", "Each way keeps its own game, so nothing is lost.",
+        CricketPlay.entries.filter { it != play }.map { p -> p.label to { asking = false; store.playTap(); store.setCricketPlay(gameId, p) } } + ("Keep playing" to { asking = false })) { asking = false }
+}
+
+/** The goal as a level, an innings or a super over begins: one line on a dark band under the field map. [t] is seconds since it began. */
+private fun DrawScope.drawGoalLine(ink: TextMeasurer, text: String, t: Float) {
+    if (text.isEmpty() || t < 0f || t > 4.2f) return
+    val a = glide(t, 0f, .35f) * (1f - glide(t, 3.6f, 4.2f)); if (a <= .01f) return
+    val px = min(16.dp.toPx(), size.width * .042f); val m = ink.measure(text, TextStyle(fontSize = (px / density / fontScale).sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
+    val fit = min(1f, (size.width - 40.dp.toPx()) / m.size.width.coerceAtLeast(1)); val h = px * 2.3f; val w = m.size.width * fit + h * 1.1f
+    val radar = min(min(size.width * .125f, size.height * .12f), 56.dp.toPx())
+    val c = Offset(size.width / 2, min(radar * 2 + 30.dp.toPx() + h / 2, size.height * .42f) - (1f - glide(t, 0f, .35f)) * 12.dp.toPx())
+    drawRoundRect(Color.Black.copy(alpha = .22f * a), c - Offset(w / 2, h / 2 - 3.dp.toPx()), Size(w, h), CornerRadius(h / 2))
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF26315A), Color(0xFF10182F)), c.y - h / 2, c.y + h / 2), c - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2), alpha = .9f * a)
+    drawRoundRect(Color(0xFFFFD34D).copy(alpha = .85f * a), c - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2), style = Stroke(1.5.dp.toPx()))
+    readableText(ink, text, c, px * fit, Color.White, alpha = a)
 }
 
 // ==================== FILMING ====================
@@ -517,7 +684,7 @@ private fun DrawScope.drawCricket(c: CricketScene, arena: Arena, ink: TextMeasur
             val u = if (p == null) (if (stage == Stage.PAUSE) 2f else t) else 9f
             val before = if (u < -.17f) (-.17f - u).coerceAtMost(2.4f) * 5.2f else 0f
             when {
-                stage == Stage.WAIT || stage == Stage.AIM || stage == Stage.PACE || stage == Stage.FACE || u < -8f -> person(V3(x, 0f, body + if (bowling) 5.6f else 8.5f), PIf, Moves.idle(time), fieldKits[0], ball = leather)
+                stage == Stage.WAIT || stage == Stage.AIM || stage == Stage.PACE || u < -8f -> person(V3(x, 0f, body + if (bowling) 5.6f else 8.5f), PIf, Moves.idle(time), fieldKits[0], ball = leather)
                 u < -.62f -> person(V3(x, 0f, body + before), PIf, Moves.run((-.62f - u) * -5.2f / 2.35f + .02f, .9f), fieldKits[0], ball = leather)
                 u < .70f -> person(V3(x, 0f, body + before), PIf, Moves.bowl.at(u), fieldKits[0], ball = if (u < -.01f) leather else null)
                 else -> { val at = V3(x, 0f, body - 2.05f); person(if (p == null) at else at.to(V3(.5f, 0f, Cricket.PITCH + .5f), if (done) glide(pt, .2f, 1.8f) else 0f), if (ball != null) towards(at, ball) else PIf, if (c.out && pt > 0f || c.out && p == null) Moves.cheer(time) else Moves.ready(time), fieldKits[0]) }
@@ -725,7 +892,7 @@ internal val CricketGuide = listOf(
             track(-13f, .4f, glide(t, .3f, 1.4f), Color(0xFF8CF0B0)); track(12f, 13f, glide(t, 1.4f, 2.8f), Color(0xFFFFD34D))
         }, V3(0f, 5.5f, -6f), V3(0f, 2f, 20f), 1.1f)
     },
-    GuidePage("Every fourth level you bowl", "Drag to choose where the ball lands, then tap when the needle is in the green. Full balls are hard to hit.", 3.4f) { t, ink ->
+    GuidePage("Bowl them out", "Every fourth level, and in a team match, you bowl. Drag to choose where the ball lands, then tap when the needle is in the green.", 3.4f) { t, ink ->
         smallGround({ cam ->
             val k = glide(t, .4f, 1.3f); val spot = V3(.4f - .35f * k, 0f, 8f - 6f * k); drawStumps(cam, 0f, null, 1f); drawFigure(cam, V3(-.50f, 0f, 1f), PIf / 2, Moves.guard(t), Kit(TheirColours[0], hat = Hat.HELMET, pads = true, gloves = Color.White), withBat = true, ink = ink); drawSpot(cam, spot, t, Color(0xFFFFD34D), 0f)
             if (t < 1.7f) drawFinger(cam.at(spot) + Offset(0f, size.height * .12f), size.height * .17f, 1f - glide(t, 1.4f, 1.7f), true)

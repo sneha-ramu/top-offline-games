@@ -5,44 +5,7 @@ import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
 import kotlin.test.*
 
-// Two players on one device for cricket, penalties, five-a-side, kabaddi, kites and gin rummy: the rules, then pictures.
-
-class Duel2pCricketTest {
-    private val g get() = GameCatalog500.byId("super_over_cricket")!!
-
-    @Test fun superOverForTwo() {
-        var s = Cricket.duel(7)
-        assertTrue(s.two); assertEquals(0, s.batter); assertEquals(0, s.innings); assertFalse(Cricket.won(s)); assertFalse(Cricket.lost(s))
-        for (r in listOf(4, 0, 6, 1, 0)) s = Cricket.add(s, r)
-        assertFalse(Cricket.over(s), "five balls: the innings goes on"); s = Cricket.add(s, Cricket.OUT)
-        assertTrue(Cricket.inningsOver(s)); assertTrue(Cricket.over(s)); assertFalse(Cricket.duelOver(s), "only the first innings is done")
-        s = Cricket.swap(s)
-        assertEquals(1, s.batter, "Player 2 bats now"); assertEquals(11, s.firstRuns); assertEquals(12, s.target); assertEquals(0, s.runs); assertEquals(11, Cricket.runsOf(s, 0)); assertEquals(0, Cricket.runsOf(s, 1))
-        s = Cricket.add(Cricket.add(s, 6), 4); assertFalse(Cricket.duelOver(s)); s = Cricket.add(s, 2)
-        assertTrue(Cricket.duelOver(s), "the chase is done at once"); assertEquals(1, Cricket.duelWinner(s))
-        val next = Cricket.rematch(s, 9); assertEquals(listOf(0, 1, 0), next.tally); assertEquals(1, next.batter, "the other player bats first next time"); assertEquals(0, next.innings)
-        // Two wickets end an innings; a tie when the chase falls one short.
-        var t = Cricket.swap(Cricket.add(Cricket.add(Cricket.duel(3), 6), 2)); assertEquals(9, t.target)
-        t = Cricket.add(Cricket.add(Cricket.add(t, 4), 4), Cricket.OUT); assertFalse(Cricket.duelOver(t)); t = Cricket.add(t, Cricket.OUT)
-        assertTrue(Cricket.duelOver(t)); assertEquals(-1, Cricket.duelWinner(t)); assertEquals(listOf(0, 0, 1), Cricket.rematch(t, 4).tally)
-        // Losing the chase.
-        val u = Cricket.add(Cricket.add(Cricket.swap(Cricket.add(Cricket.duel(5), 6)), Cricket.OUT), Cricket.OUT); assertEquals(0, Cricket.duelWinner(u))
-        assertEquals(s, GameSaveJson.decodeFromString(CricketState.serializer(), GameSaveJson.encodeToString(CricketState.serializer(), s)))
-    }
-
-    @Test fun pictures() {
-        fun json(s: CricketState) = GameSaveJson.encodeToString(CricketState.serializer(), s)
-        SportScreen("duel2p_cricket", g, false, level = 3).use { v -> val d = Duel2pScreen(v); d.friends(); v.shot("start"); assertNotNull(d.textAt("Super over")); d.tapText("Play", exact = true); v.wait(900); v.shot("aim")
-            v.drag(.5f, .7f, .53f, .62f); v.wait(400); v.shot("pace"); v.tap(.5f, .5f); v.wait(1600); v.shot("face"); assertNotNull(d.textAt("bats")); v.tap(.5f, .5f); v.wait(1500); v.shot("ball"); v.wait(2500); v.shot("after")
-            assertTrue(d.saved()!!.contains("\"two\":true")) }
-        var first = Cricket.duel(11); for (r in listOf(1, 4, 0, 6, 2, Cricket.OUT)) first = Cricket.add(first, r)
-        SportScreen("duel2p_cricket", g, true, level = 3).use { v -> val d = Duel2pScreen(v); d.friends(json(first)); v.shot("break"); assertNotNull(d.textAt("Innings break")); d.tapText("Player 2 bats"); v.wait(900); v.shot("second") }
-        var done = Cricket.swap(first); for (r in listOf(6, 6, 2)) done = Cricket.add(done, r)
-        SportScreen("duel2p_cricket", g, false, 720, 1280, 2.1f).use { v -> val d = Duel2pScreen(v); d.friends(json(done)); v.shot("small_won"); assertNotNull(d.textAt("Player 2 wins!")) }
-        SportScreen("duel2p_cricket", g, true, 2340, 1080, 2.75f).use { v -> val d = Duel2pScreen(v); d.friends(json(Cricket.add(Cricket.add(Cricket.swap(first), 4), 1))); v.shot("side") }
-        SportScreen("duel2p_cricket", g, false, 1280, 800, 1f).use { v -> val d = Duel2pScreen(v); d.friends(json(Cricket.add(Cricket.add(Cricket.duel(4), 6), 1))); v.shot("desk") }
-    }
-}
+// Two players on one device for penalties, five-a-side, kabaddi, kites and gin rummy: the rules, then pictures. (Cricket is played against the computer only.)
 
 class Duel2pPenaltyTest {
     private val g get() = GameCatalog500.byId("penalty_kick")!!
