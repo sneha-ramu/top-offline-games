@@ -204,7 +204,7 @@ private fun PyramidTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless · pyramid ${now.wins + 1}" else "Level $level · ${pyramidRoundsWords(now.rounds)}", (28 - now.left) / 28f, if (endless) listOf("score" to grouped(now.total + now.score), "cleared" to "${now.wins}") else listOf("score" to grouped(now.score), "cards left" to "${now.left}"), wide) },
+        top = { m, wide -> SlimGoal(m, if (endless) "Endless · pyramid ${now.wins + 1}" else "Level $level · pairs make 13", (28 - now.left) / 28f, if (endless) listOf("score" to grouped(now.total + now.score), "cleared" to "${now.wins}") else listOf("score" to grouped(now.score), "cards left" to "${now.left}"), wide) },
         tools = { m, wide ->
             val undo: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", active = goBack > 0, ready = !busy && now.past.isNotEmpty()) { undo() } }
             val light: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = !busy) { help() } }
@@ -306,7 +306,6 @@ private fun PyramidTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
 }
 
-private fun pyramidRoundsWords(n: Int) = when (n) { 1 -> "one pass"; 2 -> "two passes"; else -> "three passes" }
 
 /** A small number on the corner of the pack. */
 @Composable

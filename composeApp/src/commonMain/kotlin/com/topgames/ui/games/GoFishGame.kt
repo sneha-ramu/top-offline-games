@@ -159,7 +159,7 @@ private fun GoFishTable(game: VaultGame, state: TopGamesUiState, store: TopGames
 
     CardRoom(
         top = { m, wide ->
-            val title = when (mode) { BoardMode.LEVELS -> "Level $level · ${n - 1} ${if (n == 2) "rival" else "rivals"}"; BoardMode.ENDLESS -> "Endless · games won ${now.wonGames}"; else -> "Friends · $n players" }
+            val title = when (mode) { BoardMode.LEVELS -> "Level $level · most books wins"; BoardMode.ENDLESS -> "Endless · games won ${now.wonGames}"; else -> "Friends · $n players" }
             val best = (0 until n).filter { it != viewer }.maxOfOrNull { now.books.getOrNull(it)?.size ?: 0 } ?: 0
             SlimGoal(m, title, (GoFish.bookCount(now) / 13f).coerceIn(0f, 1f), listOf("books" to "${now.books.getOrNull(viewer)?.size ?: 0}", "best" to "$best", "ocean" to "${now.ocean.size}"), wide)
         },

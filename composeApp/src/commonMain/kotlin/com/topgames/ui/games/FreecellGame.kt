@@ -107,7 +107,7 @@ private fun FreecellTable(game: VaultGame, state: TopGamesUiState, store: TopGam
     }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless" else "Level $level", now.home / 52f, listOf("home" to "${now.home}/52", if (endless) "won" to "${now.wins}" else "moves" to "${now.moves}"), wide) },
+        top = { m, wide -> SlimGoal(m, if (endless) "Endless · bring every card home" else "Level $level · bring all 52 home", now.home / 52f, listOf("home" to "${now.home}/52", if (endless) "won" to "${now.wins}" else "moves" to "${now.moves}"), wide) },
         tools = { m, wide ->
             val undo: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", active = goBack > 0, ready = !busy && now.past.isNotEmpty()) { undo() } }
             val light: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = thinking?.isActive == true, ready = !busy) { help() } }

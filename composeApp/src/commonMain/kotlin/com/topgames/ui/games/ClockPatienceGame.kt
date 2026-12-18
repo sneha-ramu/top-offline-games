@@ -150,7 +150,7 @@ private fun ClockPatienceTable(game: VaultGame, state: TopGamesUiState, store: T
     }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless · clock ${now.games + 1}" else "Level $level", now.up / 52f, if (endless) listOf("turned" to "${now.up}/52", "kings" to "${now.kings}/4", "full clocks" to "${now.clocks}") else listOf("turned" to "${now.up}/52", "kings" to "${now.kings}/4", "goal" to "${now.goal}"), wide) },
+        top = { m, wide -> SlimGoal(m, if (endless) "Endless · clock ${now.games + 1}" else "Level $level · turn ${now.goal} cards", now.up / 52f, if (endless) listOf("turned" to "${now.up}/52", "kings" to "${now.kings}/4", "full clocks" to "${now.clocks}") else listOf("turned" to "${now.up}/52", "kings" to "${now.kings}/4", "goal" to "${now.goal}"), wide) },
         tools = { m, wide ->
             val play: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.PlayArrow, if (auto) "Stop" else "Auto", active = auto, ready = !busy) { auto = !auto; store.playTap() } }
             val light: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint, ready = !busy) { hint = !hint; store.playTap() } }

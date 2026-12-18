@@ -174,7 +174,7 @@ private fun JigsawBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
         top = { m, _ ->
             val got = Jigsaw.placedCount(now)
             if (endless) GoalCard(m, "Endless  ·  Puzzle ${now.done + 1}  ·  ${now.size} pieces", "$got of ${now.size} pieces in", Jigsaw.progress(now), "${now.done + if (won) 1 else 0}", "done")
-            else GoalCard(m, "Level $level  ·  ${Jigsaw.PictureNames[now.picture].removePrefix("the ").replaceFirstChar { it.uppercase() }}", "$got of ${now.size} pieces in", Jigsaw.progress(now), "${now.size}", "pieces")
+            else GoalCard(m, "Level $level  ·  ${Jigsaw.PictureNames[now.picture].removePrefix("the ").replaceFirstChar { it.uppercase() }} puzzle", "$got of ${now.size} pieces in", Jigsaw.progress(now), "${now.size}", "pieces")
         },
         tools = { m, wide ->
             ToolGrid(m, wide,

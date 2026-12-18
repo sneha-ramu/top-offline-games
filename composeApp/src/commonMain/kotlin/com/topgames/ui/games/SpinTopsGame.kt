@@ -60,9 +60,11 @@ private class SpinLayout(val size: Size) {
 private class SpinScene {
     var bowl = SpinBowl(0, 1, 1); var clock = 0f; var since = 0f; val motes = Motes(260); var shake = 0f
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var roundWinner = -1
-    /** Each side's pull while launching: where the finger came down and where it is. */
-    val from = arrayOfNulls<Offset>(2); val to = arrayOfNulls<Offset>(2); val ids = arrayOfNulls<PointerId>(2)
-    val flicks = HashMap<PointerId, Pair<Offset, Int>>()
+    /** Fingers on the board, by pointer. */
+    val touches = HashMap<PointerId, SpinTouch>()
+    /** When each side last pushed its top, for the picture. */
+    val pushAt = floatArrayOf(-9f, -9f)
+    var lay = SpinLayout(Size(100f, 100f))
 }
 
 @Composable
@@ -102,39 +104,43 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
     fun name(side: Int) = if (two) listOf("Red", "Blue")[side] else listOf("You", "Computer")[side]
     fun shout(t: String, c: Color) { scene.shout = t; scene.shoutAt = scene.clock; scene.shoutColour = c }
 
+    // A new round waits for each person to pull back and let go: nothing launches by itself.
     fun begin() {
         var s = latest
         if (!two) { val d = bot.pick(s.design[0]); if (d != s.design[1]) { s = s.copy(design = listOf(s.design[0], d)); set(s) } }
-        scene.bowl = SpinBowl(s.design[0], s.design[1], s.seed * 11 + s.round); scene.motes.clear(); scene.since = 0f; scene.roundWinner = -1; clock.pace = 1f
-        for (i in 0..1) { scene.from[i] = null; scene.to[i] = null; scene.ids[i] = null }
-        stage = SpinStage.PULL; shout("3", Color.White); store.playClip("spin_count.wav", 0, .5f)
+        scene.bowl = SpinBowl(s.design[0], s.design[1], s.seed * 11 + s.round); SpinTopsWatch.bowl = scene.bowl
+        scene.motes.clear(); scene.since = 0f; scene.roundWinner = -1; clock.pace = 1f; scene.touches.values.removeAll { it.mode == 2 }
+        stage = SpinStage.PULL; store.playClip("spin_count.wav", 0, .4f)
     }
-    fun pullOf(side: Int, lay: SpinLayout): Triple<Float, Float, Float>? {
-        val f = scene.from[side] ?: return null; val t = scene.to[side] ?: return null
-        val v = lay.world(f) - lay.world(t); val l = hypot(v.x, v.y); if (l < .15f) return null
-        return Triple(v.x, v.y, (l / (SpinTops.BOWL * .6f)).coerceIn(0f, 1f))
+    /** A new top for one side, before any top of the round is launched; the computer answers with its own pick. */
+    fun restyle(side: Int) {
+        if (stage != SpinStage.READY && (stage != SpinStage.PULL || scene.bowl.tops.any { it.launched })) return
+        store.playTap(); val d = latest.design.toMutableList(); d[side] = (d[side] + 1) % 3; var s = latest.copy(design = d)
+        if (!two) s = s.copy(design = listOf(d[0], bot.pick(d[0])))
+        set(s); if (stage == SpinStage.PULL) { scene.bowl = SpinBowl(s.design[0], s.design[1], s.seed * 11 + s.round); SpinTopsWatch.bowl = scene.bowl }
     }
-    val layBox = remember { arrayOf(SpinLayout(Size(100f, 100f))) }
-    fun rip() {
-        val b = scene.bowl
-        for (side in 0..1) if (human(side)) { val p = pullOf(side, layBox[0]); val home = SpinTops.home(side)
-            if (p != null) b.launch(side, p.first, p.second, p.third) else b.launch(side, -home.first, -home.second, .35f) }
+    fun launch(side: Int, dx: Float, dy: Float, power: Float) {
+        val b = scene.bowl; if (stage != SpinStage.PULL || b.tops[side].launched) return
+        b.launch(side, dx, dy, power); store.playClip("spin_rip.wav", if (side == 0) 0 else 2, .45f + .2f * power); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         if (!two) bot.launch(b)
-        for (i in 0..1) { scene.from[i] = null; scene.to[i] = null; scene.ids[i] = null }
-        stage = SpinStage.BATTLE; scene.since = 0f; shout("Let it rip!", Color(0xFFFFE27A)); store.playClip("spin_rip.wav", 0, .6f)
-        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (b.running) { stage = SpinStage.BATTLE; scene.since = 0f; shout("Let it rip!", Color(0xFFFFE27A)) }
+        else shout("${name(side)} ready", SpinColours[side].lit(.4f))
+    }
+    fun nudge(side: Int, dx: Float, dy: Float, power: Float) {
+        if (stage != SpinStage.BATTLE) return
+        if (scene.bowl.nudge(side, dx, dy, power)) { store.playClip("spin_nudge.wav", if (side == 0) 0 else 2, .35f + .2f * power); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); scene.pushAt[side] = scene.clock }
     }
     fun roundOver(w: Int) {
-        val s = if (w >= 0) SpinTops.point(latest, w) else SpinTops.draw(latest); set(s); stage = SpinStage.OVER; scene.since = 0f; scene.roundWinner = w; clock.pace = 1f
+        val s = if (w >= 0) SpinTops.point(latest, w) else SpinTops.draw(latest); set(s); stage = SpinStage.OVER; scene.since = 0f; scene.roundWinner = w; clock.pace = 1f; scene.touches.clear()
         shout(if (w < 0) "A draw!" else if (two) "${name(w)} wins the round" else if (w == 0) "Still spinning!" else "Computer's round", if (w >= 0) SpinColours[w].lit(.4f) else Color.White)
         store.playClip(if (w == 0 || two && w >= 0) "crowd_cheer.wav" else "crowd_ooh.wav", gain = .45f)
         if (s.winner >= 0) over = true
     }
 
+    // The first round waits straight away for the person's pull.
+    LaunchedEffect(Unit) { if (stage == SpinStage.READY && !finished && now.winner < 0) begin() }
     SportLoop(clock, stage != SpinStage.READY && !finished) { dt ->
         val c = scene; val b = c.bowl; c.clock += dt; c.since += dt; c.motes.step(dt); c.shake = max(0f, c.shake - dt * 3f)
-        if (stage == SpinStage.PULL) { val k = (c.since / .8f).toInt()
-            if (k >= 3) rip() else if (c.shout != "${3 - k}") { shout("${3 - k}", Color.White); store.playClip("spin_count.wav", k, .5f) } }
         if (stage == SpinStage.BATTLE || stage == SpinStage.OVER) {
             if (stage == SpinStage.BATTLE && !two) bot.think(b, dt)
             b.step(dt) { e, who, v ->
@@ -144,7 +150,6 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
                         repeat(8 + (v * 2).toInt().coerceAtMost(14)) { val an = rng.nextFloat() * 2 * SpinPi; val sp = 2f + rng.nextFloat() * (3f + v); c.motes.add(m.x, m.y, cos(an) * sp, sin(an) * sp, .05f + rng.nextFloat() * .05f, .3f + rng.nextFloat() * .3f, if (rng.nextBoolean()) Color(0xFFFFE08A) else Color.White, kind = 1) }
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                     SpinEvent.RIM -> store.playClip("spin_rim.wav", Random.nextInt(-1, 2), min(.6f, .2f + v * .08f))
-                    SpinEvent.NUDGE -> store.playClip("spin_nudge.wav", if (who == 0) 0 else 2, .4f)
                     SpinEvent.WOBBLE -> store.playClip("spin_wobble.wav", 0, .4f)
                     SpinEvent.TOPPLE -> { store.playClip("spin_topple.wav", 0, .6f); if (human(who)) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                     SpinEvent.FLY_OUT -> { store.playClip("spin_flyout.wav", 0, .65f); c.shake = .8f; if (human(who)) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -153,7 +158,7 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
             }
             if (stage == SpinStage.BATTLE && b.winner != -2) roundOver(b.winner)
         }
-        if (stage == SpinStage.OVER && c.since > 2.4f && !over) { stage = SpinStage.READY }
+        if (stage == SpinStage.OVER && c.since > 2.4f && !over) begin()
     }
     LaunchedEffect(over) {
         if (!over) return@LaunchedEffect
@@ -164,6 +169,10 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
     }
 
     val idle = stage == SpinStage.READY
+    // The touch handler keeps running between frames: it reads all of these through updated states.
+    val st by rememberUpdatedState(stage); val canStart by rememberUpdatedState(!finished && !over && now.winner < 0)
+    val act by rememberUpdatedState(SpinActs({ begin() }, { sd, x, y, p -> launch(sd, x, y, p) }, { sd, x, y, p -> nudge(sd, x, y, p) },
+        { sd -> restyle(sd) }))
     SportTable(
         top = { m, _ ->
             DuoCard(m, "${if (two) "Two players" else if (endless) "Endless · won ${now.won}" else "Level ${now.level}"}  ·  First to ${SpinTops.WINS} rounds",
@@ -171,7 +180,8 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
                 Side("${name(1)} · ${SpinTops.designs[now.design[1]].name}", "${now.points[1]}", scene.roundWinner == 1 && stage == SpinStage.OVER, SpinColours[1]))
         },
         tools = { m, wide ->
-            val designTile: @Composable (Modifier) -> Unit = { mm -> ToolTile(mm, Icons.Rounded.Autorenew, SpinTops.designs[now.design[0]].name, ready = idle) { if (idle) { store.playTap(); set(now.copy(design = listOf((now.design[0] + 1) % 3, now.design[1]))) } } }
+            val choose = idle || stage == SpinStage.PULL && scene.touches.isEmpty() && !scene.bowl.tops[0].launched && !scene.bowl.tops[1].launched
+            val designTile: @Composable (Modifier) -> Unit = { mm -> ToolTile(mm, Icons.Rounded.Autorenew, SpinTops.designs[now.design[0]].name, ready = choose) { if (choose) restyle(0) } }
             if (two || daily) PartyTools(m, wide, listOf("Computer", "Two players"), if (two) 1 else 0, { if (idle) onTwo(it == 1) }, designTile, short = listOf("Computer", "Two"))
             else PartyTools(m, wide, listOf("Computer", "Two players"), 0, { if (idle) onTwo(it == 1) }, designTile, { mm -> EndlessTool(mm, store, game.id, endless, !finished && idle && now.round == 0) }, short = listOf("Computer", "Two"))
         }, slim = .56f, broad = 1.7f
@@ -179,55 +189,76 @@ private fun SpinTopsBowl(game: VaultGame, store: TopGamesStore, now: SpinState, 
         Box(Modifier.fillMaxSize().sportFrame()) {
             val dark = Look.dark
             Spacer(Modifier.fillMaxSize().drawWithCache { val lay = SpinLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawSpinTable(lay, dark) }; onDrawBehind { drawImage(pic) } })
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Spin tops bowl. ${name(0)} ${now.points[0]}, ${name(1)} ${now.points[1]}. Pull back on your side to launch, flick to nudge your top" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Spin tops bowl. ${name(0)} ${now.points[0]}, ${name(1)} ${now.points[1]}. Pull back on your side and let go to launch your top, then drag on your side to push it" }
                 .arcadeKeys { key, down ->
                     val dirs = mapOf(Key.DirectionUp to Offset(0f, -1f), Key.DirectionDown to Offset(0f, 1f), Key.DirectionLeft to Offset(-1f, 0f), Key.DirectionRight to Offset(1f, 0f), Key.W to Offset(0f, -1f), Key.S to Offset(0f, 1f), Key.A to Offset(-1f, 0f), Key.D to Offset(1f, 0f))
                     if (key !in dirs && key != Key.Spacebar && key != Key.Enter) return@arcadeKeys false
                     if (!down) return@arcadeKeys true
-                    if (stage == SpinStage.READY) { if (!finished && !over && latest.winner < 0) { store.playTap(); begin() }; return@arcadeKeys true }
-                    if (stage == SpinStage.PULL && (key == Key.Spacebar || key == Key.Enter)) { rip(); return@arcadeKeys true }
+                    if (st == SpinStage.READY) { if (canStart) { store.playTap(); act.begin() }; return@arcadeKeys true }
+                    // Space launches the waiting tops a person controls, straight at the middle and fairly hard.
+                    if (st == SpinStage.PULL && (key == Key.Spacebar || key == Key.Enter)) { for (sd in 0..1) if (human(sd)) { val h = SpinTops.home(sd); act.launch(sd, -h.first, -h.second, .75f) }; return@arcadeKeys true }
                     val v = dirs[key] ?: return@arcadeKeys true
-                    if (stage == SpinStage.BATTLE) { val side = if (two && key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)) 1 else 0; val w = layBox[0].world(layBox[0].c + v) ; scene.bowl.nudge(side, w.x, w.y) { _, _, _ -> store.playClip("spin_nudge.wav", 0, .4f) } }
+                    if (st == SpinStage.BATTLE) { val side = if (two && key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)) 1 else 0; val w = scene.lay.world(scene.lay.c + v); act.nudge(side, w.x, w.y, .7f) }
                     true
                 }
                 .pointerInput(two) {
                     awaitPointerEventScope {
                         while (true) {
-                            val e = awaitPointerEvent(); val lay = SpinLayout(Size(size.width.toFloat(), size.height.toFloat()))
+                            val e = awaitPointerEvent(); val lay = SpinLayout(Size(size.width.toFloat(), size.height.toFloat())); val dead = 14.dp.toPx(); val reach = min(size.width, size.height) * .3f
                             for (ch in e.changes) {
+                                val t = scene.touches[ch.id]
                                 if (ch.pressed && !ch.previousPressed) {
                                     ch.consume()
-                                    if (stage == SpinStage.READY) {
-                                        // On a launch band between rounds: change that player's top.
-                                        val side = (0..1).firstOrNull { lay.bandRect(it).contains(ch.position) && human(it) }
-                                        if (side != null && !over && !finished) { store.playTap(); val d = latest.design.toMutableList(); d[side] = (d[side] + 1) % 3; set(latest.copy(design = d)) }
-                                        else if (!finished && !over && latest.winner < 0) { store.playTap(); begin() }
-                                        continue
-                                    }
                                     val side = if (two) lay.mine(ch.position) else 0
-                                    if (stage == SpinStage.PULL) { if (scene.ids[side] == null) { scene.ids[side] = ch.id; scene.from[side] = ch.position; scene.to[side] = ch.position } }
-                                    else if (stage == SpinStage.BATTLE) scene.flicks[ch.id] = ch.position to side
-                                } else if (ch.pressed) {
-                                    val side = scene.ids.indexOf(ch.id); if (side >= 0) { scene.to[side] = ch.position; ch.consume() }
-                                    val f = scene.flicks[ch.id]
-                                    if (f != null && stage == SpinStage.BATTLE) { val v = ch.position - f.first
-                                        if (hypot(v.x, v.y) > 22.dp.toPx()) { scene.flicks.remove(ch.id); val w = lay.world(lay.c + v); if (scene.bowl.nudge(f.second, w.x, w.y)) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
-                                } else if (!ch.pressed && ch.previousPressed) {
-                                    scene.flicks.remove(ch.id); val side = scene.ids.indexOf(ch.id); if (side >= 0) scene.ids[side] = null
+                                    when (st) {
+                                        // Between rounds a tap on a launch band changes that player's top; a pull anywhere on your side starts the round.
+                                        SpinStage.READY -> if (canStart) scene.touches[ch.id] = SpinTouch(side, ch.position, if (lay.bandRect(side).contains(ch.position)) 0 else 1)
+                                        SpinStage.PULL -> if (!scene.bowl.tops[side].launched && scene.touches.values.none { it.side == side && it.mode != 2 }) scene.touches[ch.id] = SpinTouch(side, ch.position, if (lay.bandRect(side).contains(ch.position)) 0 else 1)
+                                        SpinStage.BATTLE -> if (!scene.bowl.tops[side].out) scene.touches[ch.id] = SpinTouch(side, ch.position, 2)
+                                        else -> {}
+                                    }
+                                    if (st == SpinStage.READY && scene.touches[ch.id]?.mode == 1) act.begin()
+                                } else if (ch.pressed && t != null) {
+                                    ch.consume(); t.at = ch.position; val v = t.down - ch.position; val l = hypot(v.x, v.y)
+                                    if (t.mode == 0 && l > dead) { t.mode = 1; if (st == SpinStage.READY) act.begin() }
+                                    if (l > dead) { val w = lay.world(lay.c + if (t.mode == 2) -v else v); t.trail += Triple(ch.uptimeMillis, w, ((l - dead) / reach).coerceIn(0f, 1f))
+                                        while (t.trail.size > 2 && ch.uptimeMillis - t.trail[0].first > 1000L) t.trail.removeAt(0) }
+                                } else if (!ch.pressed && t != null) {
+                                    ch.consume(); scene.touches.remove(ch.id)
+                                    // The lift's own movement is ignored: what counts is the pull held at least 90 ms before the finger came up.
+                                    val last = t.down - t.at; val pick = t.trail.lastOrNull { it.first <= ch.uptimeMillis - 90L } ?: t.trail.lastOrNull()
+                                    when {
+                                        t.mode == 0 -> if (canStart) act.change(t.side)
+                                        pick == null || hypot(last.x, last.y) <= dead -> {}
+                                        t.mode == 1 -> act.launch(t.side, pick.second.x, pick.second.y, pick.third)
+                                        t.mode == 2 -> act.nudge(t.side, pick.second.x, pick.second.y, pick.third)
+                                    }
                                 }
                             }
                         }
                     }
                 }) {
-                clock.frame; val lay = SpinLayout(size); layBox[0] = lay
+                clock.frame; val lay = SpinLayout(size); scene.lay = lay
                 val sh = scene.shake; translate(if (sh > 0f) sin(scene.clock * 70f) * sh * lay.s * .12f else 0f, if (sh > 0f) cos(scene.clock * 53f) * sh * lay.s * .1f else 0f) {
-                    drawSpinPlay(lay, scene, latest, stage, two, dark, ink, { pullOf(it, lay) }) { name(it) } }
+                    drawSpinPlay(lay, scene, latest, stage, two, dark, ink, { human(it) }) { name(it) } }
             }
             Cheer(cheer)
-            if (stage == SpinStage.READY && !finished && cheer == null && !over) NotePill(if (now.round == 0) "Outspin your rival or knock it out. Touch the bowl" else "Touch the bowl for the next round", BiasAlignment(0f, .0f))
+            if (!finished && cheer == null && !over && stage == SpinStage.PULL && !scene.bowl.running)
+                NotePill("Goal: knock their top out, or keep yours spinning longest", BiasAlignment(0f, -.3f))
+            if (!finished && cheer == null && !over && stage == SpinStage.READY) NotePill("Pull back on your side to start", BiasAlignment(0f, -.3f))
         }
     }
 }
+
+/** What the touch handler may do; kept in one updated state so it always calls the newest versions. */
+private class SpinActs(val begin: () -> Unit, val launch: (Int, Float, Float, Float) -> Unit, val nudge: (Int, Float, Float, Float) -> Unit, val change: (Int) -> Unit)
+
+/** One finger: whose side, where it came down and is now, what it does (0 a tap on a launch band so far, 1 a launch pull, 2 a push), and its recent pulls as (time, way in the bowl, power). */
+private class SpinTouch(val side: Int, val down: Offset, var mode: Int) { var at = down; val trail = ArrayList<Triple<Long, Offset, Float>>() }
+
+/** The bowl of the round on screen, for tests that check a person's pull really launched their top. */
+internal object SpinTopsWatch { var bowl: SpinBowl? = null }
+
 
 // ==================== DRAWING ====================
 
@@ -252,20 +283,48 @@ private fun DrawScope.drawSpinTable(lay: SpinLayout, dark: Boolean) {
     if (dark) drawRect(SafeBrush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .55f)), c, max(size.width, size.height) * .7f))
 }
 
-private fun DrawScope.drawSpinPlay(lay: SpinLayout, c: SpinScene, s: SpinState, stage: SpinStage, two: Boolean, dark: Boolean, ink: TextMeasurer, pull: (Int) -> Triple<Float, Float, Float>?, name: (Int) -> String) {
+private fun DrawScope.drawSpinPlay(lay: SpinLayout, c: SpinScene, s: SpinState, stage: SpinStage, two: Boolean, dark: Boolean, ink: TextMeasurer, human: (Int) -> Boolean, name: (Int) -> String) {
     val b = c.bowl; val u = lay.s; val t = c.clock
-    // The launch bands.
+    // The launch bands, with what each player can do now.
+    val bandWords = ArrayList<Triple<String, Offset, Float>>()
     for (side in 0..1) { val r = lay.bandRect(side); val col = SpinColours[side]; val m = 6f * density; val br = Rect(r.left + m, r.top + m, r.right - m, r.bottom - m)
-        drawRoundRect(col.copy(alpha = .16f), br.topLeft, br.size, CornerRadius(18 * density)); drawRoundRect(col.copy(alpha = .55f), br.topLeft, br.size, CornerRadius(18 * density), style = Stroke(2 * density))
-        val words = when { stage == SpinStage.READY && (two || side == 0) -> "${name(side)}: ${SpinTops.designs[s.design[side]].name}  ·  tap to change"; stage == SpinStage.READY -> "Computer: ${SpinTops.designs[s.design[side]].name}"
-            stage == SpinStage.PULL && (two || side == 0) -> "${name(side)}, pull back to launch"; stage == SpinStage.BATTLE && (two || side == 0) -> if (b.tops[side].nudgeWait <= 0f && !b.tops[side].out) "${name(side)}: flick to nudge" else name(side); else -> name(side) }
-        rotate(if (two || side == 0) lay.turn(side) else 0f, br.center) { boardWords(ink, words, br.center, 17f, if (dark) Color.White else Look.Ink, shadow = dark) } }
-    // Pull bands while launching.
-    if (stage == SpinStage.PULL) for (side in 0..1) { val p = pull(side) ?: continue; val f = c.from[side] ?: continue; val to = c.to[side] ?: continue
-        drawLine(SpinColours[side].copy(alpha = .6f), f, to, 4f * density, StrokeCap.Round); drawCircle(SpinColours[side], 10 * density, to)
-        val home = SpinTops.home(side); val h = lay.p(home.first, home.second); val dir = lay.p(home.first + p.first, home.second + p.second) - h; val l = max(1f, hypot(dir.x, dir.y))
-        drawLine(Color.White.copy(alpha = .8f), h, h + dir / l * (u * (1f + 2f * p.third)), 5f * density, StrokeCap.Round)
-        drawArc(SpinColours[side], -90f, 360f * p.third, false, h - Offset(u * .9f, u * .9f), Size(u * 1.8f, u * 1.8f), style = Stroke(4 * density, cap = StrokeCap.Round)) }
+        val top = b.tops[side]; val waiting = stage == SpinStage.PULL && human(side) && !top.launched
+        drawRoundRect(col.copy(alpha = if (waiting) .22f + .1f * sin(t * 4f) else .16f), br.topLeft, br.size, CornerRadius(18 * density)); drawRoundRect(col.copy(alpha = .55f), br.topLeft, br.size, CornerRadius(18 * density), style = Stroke(2 * density))
+        val who = if (two) "${name(side)}: " else ""
+        val words = when {
+            stage == SpinStage.READY && human(side) -> "${name(side)}: ${SpinTops.designs[s.design[side]].name}  ·  tap to change"
+            stage == SpinStage.READY -> "Computer: ${SpinTops.designs[s.design[side]].name}"
+            waiting -> "${who}Pull back on your side to launch"
+            stage == SpinStage.PULL && top.launched -> "${name(side)} ready"
+            stage == SpinStage.BATTLE && human(side) && !top.out -> if (top.nudgeWait <= 0f) "${who}Drag on your side to push your top" else "${who}Your top is resting"
+            else -> name(side) }
+        // The words sit towards the outer edge, clear of the hand that shows the pull; side bands in landscape read along the band.
+        val wc = br.center + spinBackward(lay, side) * (min(br.width, br.height) * .2f)
+        bandWords += Triple(words, wc, if (human(side) || lay.wide) lay.turn(side) else 0f) }
+    // A person waiting to launch: a hand shows the pull, and the top's ring pulses.
+    if (stage == SpinStage.PULL) for (side in 0..1) { val top = b.tops[side]; if (!human(side) || top.launched || c.touches.values.any { it.side == side && it.mode == 1 }) continue
+        val h = lay.p(top.x, top.y); val back = spinBackward(lay, side); val k = ((t * .7f) % 1f); val pull = .65f * glide(k, .1f, .65f) * (1f - glide(k, .85f, 1f))
+        drawCircle(SpinColours[side].copy(alpha = .35f + .3f * sin(t * 5f)), top.r * u * 1.9f, h, style = Stroke(3f * density))
+        drawSpinLauncher(lay, h, -back, pull, SpinColours[side], ghost = true)
+        drawFinger(h + back * (u * (1.1f + 2.4f * pull)), min(size.width, size.height) * .1f, 1f - glide(k, .85f, 1f), k in .1f..0.8f) }
+    // The band words go over the hand, so they always read.
+    for ((words, wc, turn) in bandWords) rotate(turn, wc) { boardWords(ink, words, wc, 16f, if (dark) Color.White else Look.Ink, shadow = dark) }
+    // Launch pulls: the ripcord stretches back from the top to the finger's handle, with the power on a meter.
+    if (stage == SpinStage.PULL) for (tc in c.touches.values) { if (tc.mode != 1) continue; val side = tc.side; val top = b.tops[side]; if (top.launched) continue
+        val v = tc.down - tc.at; val l = hypot(v.x, v.y); if (l < 14f * density) continue
+        val p = ((l - 14f * density) / (min(size.width, size.height) * .3f)).coerceIn(0f, 1f); val h = lay.p(top.x, top.y)
+        drawSpinLauncher(lay, h, v / l, p, SpinColours[side], ghost = false)
+        drawSpinMeter(ink, h - spinBackward(lay, side) * (u * 2.2f), p, SpinColours[side], lay.turn(side)) }
+    // Pushes being set during a round: an arrow from the top the way the finger drags.
+    if (stage == SpinStage.BATTLE) for (tc in c.touches.values) { if (tc.mode != 2) continue; val top = b.tops[tc.side]; if (top.out) continue
+        val v = tc.at - tc.down; val l = hypot(v.x, v.y); if (l < 14f * density) continue
+        val p = ((l - 14f * density) / (min(size.width, size.height) * .3f)).coerceIn(0f, 1f); val h = lay.p(top.x, top.y); val dir = v / l
+        val ready = top.nudgeWait <= 0f; val col = if (ready) SpinColours[tc.side].lit(.2f) else Color(0xFF9AA0AA)
+        val start = h + dir * (top.r * u * 1.3f); val end = start + dir * (u * (.7f + 1.9f * p)); val n = Offset(-dir.y, dir.x)
+        drawLine(Color.Black.copy(alpha = .3f), start + Offset(0f, 3f * density), end + Offset(0f, 3f * density), u * .3f, StrokeCap.Round)
+        drawLine(col, start, end, u * .26f, StrokeCap.Round)
+        val head = Path().apply { moveTo(end.x + dir.x * u * .55f, end.y + dir.y * u * .55f); lineTo(end.x + n.x * u * .45f, end.y + n.y * u * .45f); lineTo(end.x - n.x * u * .45f, end.y - n.y * u * .45f); close() }
+        drawPath(head, col); drawPath(head, Color.White, style = Stroke(2f * density, join = StrokeJoin.Round)) }
     // Tops: those still waiting sit at home; the rest spin, rock, lie down or fly off.
     for (top in b.tops.sortedBy { if (it.out) 0 else 1 }) {
         val at = if (top.flying) lay.p(top.fx, top.fy) else lay.p(top.x, top.y)
@@ -274,9 +333,50 @@ private fun DrawScope.drawSpinPlay(lay: SpinLayout, c: SpinScene, s: SpinState, 
         drawSpinTop(at, u * (1f + k * .8f), top, s.design[top.seat], SpinColours[top.seat], t, alpha = 1f - k, lying = top.out && !top.flying)
         // The spin left, as a thin ring round the top.
         if (!top.out && top.launched) drawArc(Color.White.copy(alpha = .8f), -90f, 360f * top.spin, false, at - Offset(top.r * u * 1.35f, top.r * u * 1.35f), Size(top.r * u * 2.7f, top.r * u * 2.7f), style = Stroke(2.5f * density, cap = StrokeCap.Round))
+        // A person's own top wears a ring in their colour; during a round it fills back up after a push, and glows when ready.
+        if (human(top.seat) && !top.out && stage != SpinStage.READY) { val rr = top.r * u * 1.72f; val col = SpinColours[top.seat]
+            drawCircle(Color.Black.copy(alpha = .25f), rr, at + Offset(0f, 2f * density), style = Stroke(5f * density))
+            if (stage == SpinStage.BATTLE && top.nudgeWait > 0f) { drawCircle(col.copy(alpha = .35f), rr, at, style = Stroke(5f * density)); drawArc(col.lit(.15f), -90f, 360f * (1f - top.nudgeWait / SpinTops.NUDGE_WAIT), false, at - Offset(rr, rr), Size(rr * 2, rr * 2), style = Stroke(5f * density, cap = StrokeCap.Round)) }
+            else { drawCircle(col.lit(.15f), rr, at, style = Stroke(5f * density)); if (stage == SpinStage.BATTLE) drawCircle(Color.White.copy(alpha = .25f + .25f * sin(t * 6f)), rr + 4f * density, at, style = Stroke(2f * density)) }
+            val pk = (t - c.pushAt[top.seat]) / .35f; if (pk in 0f..1f) drawCircle(Color.White.copy(alpha = .7f * (1f - pk)), rr * (1f + .6f * pk), at, style = Stroke(4f * density * (1f - pk)))
+            val pulling = stage == SpinStage.PULL && c.touches.values.any { it.side == top.seat && it.mode == 1 }
+            if (!pulling && (stage == SpinStage.PULL || stage == SpinStage.BATTLE && b.time < 2.5f)) rotate(lay.turn(top.seat), at) { readableText(ink, if (two) name(top.seat) else "You", at - Offset(0f, rr + 13f * density), 15f * density) } }
     }
     c.motes.each { m -> drawCircle(m.color.copy(alpha = 1f - m.k), m.r * u, lay.p(m.x, m.y)) }
     drawShout(ink, c.shout, t - c.shoutAt, lay.c, min(size.width, size.height) * .12f, c.shoutColour, if (c.shout.length < 3) .7f else 1.4f)
+}
+
+/** The way from a side's launch point back towards its own edge of the board, on screen: the way to pull. */
+private fun spinBackward(lay: SpinLayout, side: Int): Offset { val h = SpinTops.home(side); val d = lay.p(h.first * 2f, h.second * 2f) - lay.p(h.first, h.second); val l = max(1f, hypot(d.x, d.y)); return d / l }
+
+/** The launcher round a top: a ripcord from the top back to its T-handle, stretched by [power] the opposite way to [ahead]. */
+private fun DrawScope.drawSpinLauncher(lay: SpinLayout, h: Offset, ahead: Offset, power: Float, col: Color, ghost: Boolean) {
+    val u = lay.s; val a = if (ghost) .55f else 1f; val back = -ahead; val n = Offset(-back.y, back.x)
+    val handle = h + back * (u * (1.1f + 2.4f * power))
+    // The launcher's grip round the top and a short nose the way it will go.
+    drawCircle(Color(0xFF2E3138).copy(alpha = .5f * a), u * 1.05f, h, style = Stroke(u * .16f))
+    val nose = h + ahead * (u * (1.1f + .5f * power))
+    drawPath(Path().apply { moveTo(nose.x + ahead.x * u * .4f, nose.y + ahead.y * u * .4f); lineTo(nose.x + n.x * u * .3f, nose.y + n.y * u * .3f); lineTo(nose.x - n.x * u * .3f, nose.y - n.y * u * .3f); close() }, Color.White.copy(alpha = .85f * a))
+    // The toothed ripcord.
+    val from = h + back * (u * .9f)
+    drawLine(Color.Black.copy(alpha = .25f * a), from + Offset(0f, 3f * density), handle + Offset(0f, 3f * density), u * .3f, StrokeCap.Round)
+    drawLine(Color(0xFFE8E2D4).copy(alpha = a), from, handle, u * .24f, StrokeCap.Round)
+    val len = hypot(handle.x - from.x, handle.y - from.y); var d = u * .2f
+    while (d < len) { val p = from + back * d; drawLine(Color(0xFF8A8270).copy(alpha = a), p - n * (u * .1f), p + n * (u * .1f), u * .05f); d += u * .22f }
+    // The T-handle in the player's colour.
+    drawLine(Color.Black.copy(alpha = .3f * a), handle - n * (u * .7f) + Offset(0f, 3f * density), handle + n * (u * .7f) + Offset(0f, 3f * density), u * .42f, StrokeCap.Round)
+    drawLine(col.copy(alpha = a), handle - n * (u * .7f), handle + n * (u * .7f), u * .4f, StrokeCap.Round)
+    drawLine(Color.White.copy(alpha = .45f * a), handle - n * (u * .6f) - back * (u * .07f), handle + n * (u * .6f) - back * (u * .07f), u * .1f, StrokeCap.Round)
+}
+
+/** A power meter by a top while it is pulled back: a bar that fills green to red, turned to face its player. */
+private fun DrawScope.drawSpinMeter(ink: TextMeasurer, at: Offset, power: Float, col: Color, turn: Float) = rotate(turn, at) {
+    val w = 128f * density; val h = 26f * density; val r = Rect(at - Offset(w / 2, h / 2), Size(w, h)); val rad = CornerRadius(h / 2)
+    drawRoundRect(Color.Black.copy(alpha = .3f), r.topLeft + Offset(0f, 3f * density), r.size, rad)
+    drawRoundRect(Color(0xFF1E2230).copy(alpha = .88f), r.topLeft, r.size, rad)
+    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF4CC46A), Color(0xFFF2C335), Color(0xFFE8503A)), r.left, r.right), r.topLeft, Size(max(h, w * power), h), rad)
+    drawRoundRect(col.lit(.3f), r.topLeft, r.size, rad, style = Stroke(2.5f * density))
+    readableText(ink, "Power ${(power * 100).toInt()}%", at, 13f * density)
 }
 
 /** A top seen from above: its design's ring, a coloured face, the hub; turning with its spin, rocking when it is slow. */
@@ -314,7 +414,7 @@ private fun DrawScope.drawSpinTop(at: Offset, u: Float, top: SpinTop, design: In
 
 private fun DrawScope.spinMoment(t: Float, ink: TextMeasurer, b: SpinBowl, s: SpinState, stage: SpinStage = SpinStage.BATTLE, set: (SpinScene) -> Unit = {}) {
     val lay = SpinLayout(size); drawSpinTable(lay, Look.dark); val c = SpinScene(); c.bowl = b; c.clock = t; set(c)
-    drawSpinPlay(lay, c, s, stage, true, Look.dark, ink, { null }) { listOf("Red", "Blue")[it] }
+    drawSpinPlay(lay, c, s, stage, true, Look.dark, ink, { true }) { listOf("Red", "Blue")[it] }
 }
 
 /** Two tops launched at each other and run to a moment, for the guide pages. */
@@ -324,17 +424,18 @@ private fun spinSample(d0: Int, d1: Int, seed: Int, t: Float, p0: Float = .8f, p
 }
 
 internal val SpinTopsGuide = listOf(
-    GuidePage("Pull back to launch", "On three, pull back on your side. A harder pull spins faster.", 3f) { t, ink ->
+    GuidePage("Pull back to launch", "Pull back on your side and let go. A longer pull spins your top faster.", 3.2f) { t, ink ->
         val s = SpinState(1, two = true, design = listOf(0, 1)); val lay = SpinLayout(size); val b = SpinBowl(0, 1, 1)
-        val from = lay.c + Offset(0f, size.height * .3f); val k = glide(t, .2f, 1.6f); val to = from + Offset(-size.width * .08f * k, size.height * .12f * k)
-        if (t < 1.8f) spinMoment(t, ink, b, s, SpinStage.PULL) { c -> c.from[0] = from; c.to[0] = to }
+        val home = SpinTops.home(0); val from = lay.p(home.first, home.second) - spinBackward(lay, 0) * (lay.s * .4f); val k = glide(t, .2f, 1.6f)
+        val to = from + spinBackward(lay, 0) * (min(size.width, size.height) * .3f * .85f * k) + Offset(-size.width * .03f * k, 0f)
+        if (t < 1.8f) spinMoment(t, ink, b, s, SpinStage.PULL) { c -> b.tops[1].launched = true; c.touches[PointerId(1L)] = SpinTouch(0, from, 1).also { it.at = to } }
         else { val bb = spinSample(0, 1, 1, t - 1.8f, .9f, .6f); spinMoment(t, ink, bb, s) }
         if (t < 1.8f) drawFinger(to, min(size.width, size.height) * .12f, 1f, true)
     },
     GuidePage("Knock them out", "Tops clash and lose spin. Hit one hard over the rim and it is out.", 3.4f) { t, ink ->
         spinMoment(t, ink, spinSample(0, 2, 5, .3f + t * 1.6f, 1f, .5f), SpinState(1, two = true, design = listOf(0, 2)))
     },
-    GuidePage("Flick to nudge", "Flick on your side to push your top. Then it needs a moment to rest.", 3f) { t, ink ->
+    GuidePage("Push your top", "Drag on your side and let go to push your top. Its ring fills up again before the next push.", 3f) { t, ink ->
         spinMoment(t, ink, spinSample(1, 2, 8, .5f + t * 1.4f) { b, time -> if (time in 1f..1.01f) b.nudge(0, 1f, -1f) }, SpinState(1, two = true, design = listOf(1, 2)))
     },
     GuidePage("Pick your top", "Striker hits hard, Guard is heavy, Stayer spins longest. Play the computer or a friend.", 3f) { t, ink ->

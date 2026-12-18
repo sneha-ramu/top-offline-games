@@ -4,10 +4,16 @@ import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
 import com.topgames.ui.games.DuoSave
+import com.topgames.ui.games.SpinTopsWatch
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import kotlin.math.hypot
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SpinTopsTest {
@@ -54,6 +60,48 @@ class SpinTopsTest {
         }
     }
 
+    /** A finger on the pretend phone with its own clock, so the time between moves is what a real hand would take. */
+    private class Finger(val v: SportScreen, val w: Int, val h: Int) {
+        private val scene = SportScreen::class.java.getDeclaredField("scene").also { it.isAccessible = true }.get(v) as ImageComposeScene
+        var time = 50_000L
+        private fun send(type: PointerEventType, x: Float, y: Float) = scene.sendPointerEvent(type, Offset(x * w, y * h), timeMillis = time, type = PointerType.Touch)
+        fun drag(x0: Float, y0: Float, x1: Float, y1: Float, n: Int, hold: Long, lift: Pair<Float, Float> = x1 to y1, during: () -> Unit = {}) {
+            send(PointerEventType.Press, x0, y0); v.wait(32)
+            for (i in 1..n) { time += 16; send(PointerEventType.Move, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); v.wait(16) }
+            during(); time += hold; v.wait(hold.toInt()); send(PointerEventType.Release, lift.first, lift.second); v.wait(16)
+        }
+        fun tap(x: Float, y: Float) { send(PointerEventType.Press, x, y); time += 60; v.wait(64); send(PointerEventType.Release, x, y); time += 16; v.wait(16) }
+    }
+
+    /** Nothing launches by itself: the person's top waits for their pull, goes the way they pulled (not where the lifting finger slid), and moves when they push it. */
+    @Test fun playerLaunchesAndPushes() {
+        val g = game
+        SportScreen("spinplay", g, false, level = 1).use { v ->
+            v.wait(500); val f = Finger(v, 1080, 2340)
+            // A tap on the bowl starts the round but launches nothing, however long the player waits.
+            f.tap(.5f, .5f); v.wait(4000); v.shot("waiting")
+            val b = assertNotNull(SpinTopsWatch.bowl); assertTrue(!b.tops[0].launched && !b.running, "the top launched with no pull")
+            // Pull back down and to the left, hold, then the finger slides far right as it lifts.
+            f.drag(.52f, .70f, .42f, .86f, 24, 160, .9f to .9f) { v.shot("pulling") }
+            val me = b.tops[0]; println("@ launched ${me.launched}, v ${me.vx}, ${me.vy}")
+            assertTrue(me.launched && b.running, "the pull did not launch"); assertTrue(me.vy < 0f && me.vx > 0f, "launched the wrong way: ${me.vx}, ${me.vy}")
+            v.wait(1200); v.shot("spinning")
+            // A drag to the left on the player's side pushes their top left.
+            val vx0 = me.vx; f.drag(.6f, .75f, .35f, .75f, 10, 40) { v.shot("pushing") }
+            println("@ push: vx $vx0 -> ${me.vx}, rest ${me.nudgeWait}")
+            assertTrue(me.nudgeWait > 0f && me.vx < vx0 - .8f, "the push did not move the top")
+            v.wait(300); v.shot("pushed")
+        }
+        fun json(solo: SpinState, duo: SpinState, two: Boolean) = GameSaveJson.encodeToString(DuoSave.serializer(SpinState.serializer()), DuoSave(solo, duo, two))
+        SportScreen("spinplay", g, false, save = json(SpinState(1, seed = 2), SpinState(1, true, true, listOf(2, 1), seed = 4), true)).use { v ->
+            v.wait(400); val f = Finger(v, 1080, 2340)
+            f.drag(.5f, .70f, .55f, .86f, 20, 120); v.wait(1500); v.shot("tworedready")
+            val b = assertNotNull(SpinTopsWatch.bowl); assertTrue(b.tops[0].launched && !b.running, "red's top should wait for blue")
+            f.drag(.5f, .30f, .45f, .14f, 20, 120); v.wait(300)
+            assertTrue(b.tops[1].launched && b.running && b.tops[1].vy > 0f, "blue's pull did not launch it"); v.wait(900); v.shot("twobattle")
+        }
+    }
+
     @Test fun playOnScreen() {
         val g = game
         fun json(solo: SpinState, duo: SpinState = SpinState(1, true, true, listOf(0, 2), seed = 5), two: Boolean = false) = GameSaveJson.encodeToString(DuoSave.serializer(SpinState.serializer()), DuoSave(solo, duo, two))
@@ -62,13 +110,13 @@ class SpinTopsTest {
             v.drag(.5f, .7f, .42f, .84f, 600) { v.wait(700); v.shot("pull"); v.wait(1200) }; v.wait(300); v.shot("rip"); v.wait(900); v.shot("mid")
             v.drag(.5f, .6f, .6f, .45f, 80); v.wait(600); v.shot("nudge"); v.wait(3000); v.shot("later")
         }
-        SportScreen("spin", g, true, level = 6).use { v -> v.wait(400); v.tap(.5f, .5f); v.wait(2600); v.wait(1500); v.shot("night") }
+        SportScreen("spin", g, true, level = 6).use { v -> v.wait(400); v.shot("nightwait"); v.drag(.5f, .7f, .45f, .85f, 500); v.wait(2500); v.shot("night") }
         SportScreen("spin", g, false, save = json(SpinState(1, seed = 2), SpinState(1, true, true, listOf(2, 1), seed = 4), true)).use { v ->
             v.wait(400); v.shot("two0"); v.tap(.5f, .5f); v.wait(200)
             v.drag(.5f, .7f, .45f, .85f, 500) { v.wait(400) }
             v.wait(1200); v.shot("two") }
-        SportScreen("spin", g, false, 1280, 800, 1f, level = 4).use { v -> v.wait(400); v.tap(.6f, .5f); v.wait(3000); v.shot("desk") }
-        SportScreen("spin", g, true, 2340, 1080, 2.75f, level = 8).use { v -> v.wait(400); v.tap(.5f, .5f); v.wait(3200); v.shot("side") }
+        SportScreen("spin", g, false, 1280, 800, 1f, level = 4).use { v -> v.wait(400); v.drag(.6f, .5f, .5f, .55f, 500) { v.shot("deskpull") }; v.wait(2500); v.shot("desk") }
+        SportScreen("spin", g, true, 2340, 1080, 2.75f, level = 8).use { v -> v.wait(400); v.drag(.6f, .5f, .5f, .58f, 500); v.wait(1600); v.drag(.6f, .5f, .7f, .4f, 300) { v.shot("sidepush") }; v.wait(1200); v.shot("side") }
         SportScreen("spin", g, false, 720, 1280, 2.1f, endless = true).use { v -> v.wait(600); v.shot("small") }
         for (i in 0..3) SportScreen("spin", g, i == 1, guide = true).use { v -> repeat(i) { v.tap(.6f, .74f); v.wait(500) }; v.wait(2000); v.shot("guide$i") }
     }

@@ -127,7 +127,7 @@ private fun FortyTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
     fun finish() { val all = Forty.finishing(now); if (busy || all == null) return; quiet(); running = true; scope.launch { for (m in all) { play(m, true); store.playCardSlide(); tablePause(60) }; running = false } }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless" else "Level $level", now.home / 104f, listOf("home" to "${now.home}/104", "pack" to "${now.stock.size}", if (endless) "won" to "${now.wins}" else if (now.rounds > 1) "pass" to "${now.passes + 1} of ${now.rounds}" else "moves" to "${now.moves}"), wide) },
+        top = { m, wide -> SlimGoal(m, if (endless) "Endless · bring every card home" else "Level $level · bring all 104 home", now.home / 104f, listOf("home" to "${now.home}/104", "pack" to "${now.stock.size}", if (endless) "won" to "${now.wins}" else if (now.rounds > 1) "pass" to "${now.passes + 1} of ${now.rounds}" else "moves" to "${now.moves}"), wide) },
         tools = { m, wide ->
             val undo: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", active = goBack > 0 || stuck, ready = !busy && now.past.isNotEmpty()) { undo() } }
             val light: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = !busy) { help() } }

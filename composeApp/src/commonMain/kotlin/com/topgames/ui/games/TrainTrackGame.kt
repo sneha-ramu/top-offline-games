@@ -186,7 +186,7 @@ private fun TrainTrackBoard(game: VaultGame, state: TopGamesUiState, store: TopG
         top = { m, _ ->
             val s = now; val got = TrainSet.reached(s).size
             if (endless) GoalCard(m, "Free building  ·  ${s.trips} trips", "Build any track you like", null, "${TrainSet.pieces(s)}", "pieces")
-            else GoalCard(m, "Level $level  ·  join the stations", if (got >= s.stations.size) "All joined!" else "${got} of ${s.stations.size} stations joined", TrainSet.progress(s), "${TrainSet.pieces(s)}", "pieces")
+            else GoalCard(m, "Level $level  ·  Join the stations", if (got >= s.stations.size) "All joined!" else "${got} of ${s.stations.size} stations joined", TrainSet.progress(s), "${TrainSet.pieces(s)}", "pieces")
         },
         tools = { m, wide ->
             ToolGrid(m, wide,

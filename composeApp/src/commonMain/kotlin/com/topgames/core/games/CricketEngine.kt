@@ -13,8 +13,10 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * One innings at a time. In the levels you chase [target], or ([bowling]) you stop the computer from reaching it.
- * In a match against the computer's team ([match] is [Cricket.MATCH] or [Cricket.SUPER]) you bat first ([innings] 0) and then bowl while the computer chases ([innings] 1).
+ * One innings at a time. You always bat and the computer always bowls to you; in the levels you chase [target].
+ * In a match against the computer's team ([match] is [Cricket.MATCH] or [Cricket.SUPER]) there are two innings ([innings] 0 and 1).
+ * [bowling] is true while the computer's team bats: that innings is played for you, ball by ball, by [Cricket.autoBall].
+ * Old saves may hold a level where the player bowled; [Cricket.repair] turns it into a batting level.
  */
 @Serializable
 data class CricketState(
@@ -27,10 +29,14 @@ data class CricketState(
     val lastSpot: Float = -1f, val lastLine: Float = 0f, val lastPace: Float = 0f,
     /** 0 for levels and endless, [Cricket.MATCH] for a team match, [Cricket.SUPER] for a super over on its own. */
     val match: Int = 0,
-    /** In a match: 0 you bat and set the score, 1 the computer chases it while you bowl. */
+    /** In a match: 0 the first innings sets the score, 1 the second innings chases it. */
     val innings: Int = 0,
-    /** Your innings in this part of the match, kept while the computer chases. */
+    /** The first innings of this part of the match, kept during the chase. */
     val firstRuns: Int = 0, val firstWickets: Int = 0, val firstBalls: Int = 0,
+    /** In a match: you bat first (true) or chase (false). In a super over after a tie the side that chased bats first. */
+    val youFirst: Boolean = true,
+    /** In a match: the toss has been made. Saves from before the toss existed count as tossed. */
+    val tossed: Boolean = true,
     /** Parts of the match that ended level, oldest first: your runs, wickets and balls, then the computer's. A super over follows each. */
     val tied: List<List<Int>> = emptyList(),
     /** Matches won and lost against the computer, carried on to the next match. */
@@ -92,60 +98,78 @@ object Cricket {
 
     /** 0 on the first level, close to 1 far on. */
     fun skill(level: Int) = 1f - exp(-(level - 1) / 13f)
-    fun bowls(level: Int) = level % 4 == 0
     private fun oversFor(level: Int) = when { level <= 3 -> 1; level <= 7 -> if (level % 2 == 0) 2 else 1; else -> listOf(1, 2, 3, 2, 4, 1, 3, 5)[(level - 8) % 8] }
 
     fun new(level: Int, seed: Int, endless: Boolean): CricketState {
         if (endless) return CricketState(level, seed, true, overs = 0, wicketsAllowed = 3, target = 0)
-        val bowl = bowls(level); val overs = if (bowl) (oversFor(level)).coerceAtMost(3) else oversFor(level); val k = skill(level)
-        // The others chase fewer runs each time, so you must bowl better.
-        val each = if (bowl) 8.5f - 2.8f * k else 2.6f + 3.6f * k
-        return CricketState(level, seed, false, bowl, overs, if (overs == 1) 2 else overs + 2, (each * overs * (1f - .03f * (overs - 1))).roundToInt() + 1)
+        val overs = oversFor(level); val each = 2.6f + 3.6f * skill(level)
+        return CricketState(level, seed, false, false, overs, if (overs == 1) 2 else overs + 2, (each * overs * (1f - .03f * (overs - 1))).roundToInt() + 1)
     }
+    /** A level saved when the player still bowled some levels becomes that level's batting goal. Matches need nothing: the computer's innings is simply played for you. */
+    fun repair(s: CricketState) = if (s.match == 0 && s.bowling) new(s.level, s.seed, s.endless) else s
 
     fun over(s: CricketState) = if (s.match > 0) inningsOver(s) else won(s) || lost(s)
-    fun won(s: CricketState) = s.match == 0 && !s.endless && if (s.bowling) s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6) else s.runs >= s.target
-    fun lost(s: CricketState) = s.match == 0 && if (s.endless) s.wickets >= s.wicketsAllowed else if (s.bowling) s.runs >= s.target else s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6)
+    fun won(s: CricketState) = s.match == 0 && !s.endless && s.runs >= s.target
+    fun lost(s: CricketState) = s.match == 0 && if (s.endless) s.wickets >= s.wicketsAllowed else s.runs < s.target && (s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6)
 
     // ==================== A MATCH AGAINST THE COMPUTER ====================
 
     const val MATCH = 1
     const val SUPER = 2
-    /** A short match: you bat two overs with three wickets, then the computer chases. */
-    fun match(level: Int, seed: Int, tally: List<Int> = listOf(0, 0)) = CricketState(level, seed, overs = 2, wicketsAllowed = 3, target = 0, match = MATCH, tally = tally)
-    /** A super over on its own: six balls and two wickets each. */
-    fun superOver(level: Int, seed: Int, tally: List<Int> = listOf(0, 0)) = CricketState(level, seed, overs = 1, wicketsAllowed = 2, target = 0, match = SUPER, tally = tally)
+    /** A short match: two overs and three wickets each. The toss comes first. */
+    fun match(level: Int, seed: Int, tally: List<Int> = listOf(0, 0)) = CricketState(level, seed, overs = 2, wicketsAllowed = 3, target = 0, match = MATCH, tally = tally, tossed = false)
+    /** A super over on its own: six balls and two wickets each. The toss comes first. */
+    fun superOver(level: Int, seed: Int, tally: List<Int> = listOf(0, 0)) = CricketState(level, seed, overs = 1, wicketsAllowed = 2, target = 0, match = SUPER, tally = tally, tossed = false)
+    /** The coin: heads (true) or tails, the same for the same match. */
+    fun coin(s: CricketState) = Random(s.seed * 13 + 5).nextBoolean()
+    /** When the computer wins the toss, whether it chooses to bat first. */
+    fun computerBatsFirst(s: CricketState) = Random(s.seed * 17 + 3).nextInt(5) < 3
+    /** The toss is made: you bat first, or the computer does and you chase. */
+    fun start(s: CricketState, youFirst: Boolean) = s.copy(tossed = true, youFirst = youFirst, bowling = !youFirst)
     /** This part of the match is one over each. */
     fun isSuperOver(s: CricketState) = s.match == SUPER || s.tied.isNotEmpty()
     /** The balls are bowled, the wickets are down, or the chase is done. */
     fun inningsOver(s: CricketState) = s.wickets >= s.wicketsAllowed || s.balls >= s.overs * 6 || s.innings == 1 && s.runs >= s.target
     /** Once the chase is over: 1 you won, -1 the computer won, 0 the scores are level. Null before that. */
-    fun result(s: CricketState): Int? = if (s.match == 0 || s.innings == 0 || !inningsOver(s)) null else if (s.runs >= s.target) -1 else if (s.runs == s.target - 1) 0 else 1
-    /** Your innings is done: the computer bats and needs one more run than you made, and you bowl. */
-    fun chase(s: CricketState) = s.copy(seed = s.seed + 101, innings = 1, bowling = true, firstRuns = s.runs, firstWickets = s.wickets, firstBalls = s.balls, target = s.runs + 1,
+    fun result(s: CricketState): Int? {
+        if (s.match == 0 || s.innings == 0 || !inningsOver(s)) return null
+        if (s.runs == s.target - 1) return 0
+        val chaserWon = s.runs >= s.target
+        return if (chaserWon != s.youFirst) 1 else -1
+    }
+    /** The first innings is done: the other side bats and needs one more run. */
+    fun chase(s: CricketState) = s.copy(seed = s.seed + 101, innings = 1, bowling = s.youFirst, firstRuns = s.runs, firstWickets = s.wickets, firstBalls = s.balls, target = s.runs + 1,
         runs = 0, wickets = 0, balls = 0, log = emptyList(), lastSpot = -1f, lastLine = 0f, lastPace = 0f)
-    /** The scores are level: a super over follows, and you bat first again. */
-    fun breakTie(s: CricketState) = s.copy(seed = s.seed + 211, innings = 0, bowling = false, overs = 1, wicketsAllowed = 2, target = 0,
-        tied = s.tied + listOf(listOf(s.firstRuns, s.firstWickets, s.firstBalls, s.runs, s.wickets, s.balls)),
+    /** Your runs, wickets and balls in this part of the match, or null before you bat. */
+    fun yours(s: CricketState): List<Int>? = side(s, true)
+    /** The computer's runs, wickets and balls in this part of the match, or null before it bats. */
+    fun theirs(s: CricketState): List<Int>? = side(s, false)
+    private fun side(s: CricketState, you: Boolean): List<Int>? {
+        val first = s.youFirst == you
+        return if (first) (if (s.innings == 0) listOf(s.runs, s.wickets, s.balls) else listOf(s.firstRuns, s.firstWickets, s.firstBalls)) else if (s.innings == 1) listOf(s.runs, s.wickets, s.balls) else null
+    }
+    /** The scores are level: a super over follows. As in real cricket, the side that batted second bats first. */
+    fun breakTie(s: CricketState) = s.copy(seed = s.seed + 211, innings = 0, youFirst = !s.youFirst, bowling = s.youFirst, overs = 1, wicketsAllowed = 2, target = 0,
+        tied = s.tied + listOf(yours(s)!! + theirs(s)!!),
         runs = 0, wickets = 0, balls = 0, log = emptyList(), lastSpot = -1f, lastLine = 0f, lastPace = 0f, firstRuns = 0, firstWickets = 0, firstBalls = 0)
     /** The tally after this match: won, lost. */
     fun tallyAfter(s: CricketState): List<Int> { val r = result(s); return listOf(s.tally.getOrElse(0) { 0 } + if (r == 1) 1 else 0, s.tally.getOrElse(1) { 0 } + if (r == -1) 1 else 0) }
     /** The next match of the same kind, with the result put on the tally. */
     fun rematch(s: CricketState, seed: Int, level: Int = s.level) = if (s.match == SUPER) superOver(level, seed, tallyAfter(s)) else match(level, seed, tallyAfter(s))
     /** How the match was won, for example "by 6 runs" or "with 2 wickets left". */
-    fun margin(s: CricketState): String = when (result(s)) {
-        1 -> (s.target - 1 - s.runs).let { "by $it run${if (it == 1) "" else "s"}" }
-        -1 -> (s.wicketsAllowed - s.wickets).let { "with $it wicket${if (it == 1) "" else "s"} left" }
-        else -> ""
+    fun margin(s: CricketState): String = when {
+        result(s) == null || result(s) == 0 -> ""
+        s.runs >= s.target -> (s.wicketsAllowed - s.wickets).let { "with $it wicket${if (it == 1) "" else "s"} left" }
+        else -> (s.target - 1 - s.runs).let { "by $it run${if (it == 1) "" else "s"}" }
     }
     /** Runs an over the chase still needs, in tenths. */
     fun rateTenths(s: CricketState) = if (s.ballsLeft <= 0) 0 else (s.needed * 60 + s.ballsLeft / 2) / s.ballsLeft
     /** How strong the computer's team is in a match: it grows slowly with your level. */
     fun teamSkill(level: Int) = .12f + .55f * skill(level)
-    /** In a match the computer's batters time the ball better than in the levels, where they only chase small totals: 0 no better, 1 perfect. */
-    fun teamSharp(s: CricketState) = if (s.match > 0) .45f + .35f * skill(s.level) else 0f
+    /** How much better than an ordinary batter the computer's team times the ball: 0 no better, 1 perfect. It grows with your level. */
+    fun teamSharp(s: CricketState) = .22f + .58f * skill(s.level)
 
-    fun stars(s: CricketState) = if (s.bowling) { val short = s.target - 1 - s.runs; if (short >= s.overs * 4 || s.wickets >= s.wicketsAllowed) 3 else if (short >= s.overs * 2) 2 else 1 } else if (s.wickets == 0) 3 else if (s.wickets == 1) 2 else 1
+    fun stars(s: CricketState) = if (s.wickets == 0) 3 else if (s.wickets == 1) 2 else 1
     /** [what] is the runs of this ball, or [OUT]. Out while running after some safe runs is [OUT] minus those runs. */
     fun add(s: CricketState, what: Int) = s.copy(runs = s.runs + if (what >= 0) what else OUT - what, wickets = s.wickets + if (what < 0) 1 else 0, balls = s.balls + 1, log = s.log + what)
     fun oversText(s: CricketState) = "${s.balls / 6}.${s.balls % 6}"
@@ -173,13 +197,24 @@ object Cricket {
         return aimed(style, pace, .34f, want, bz, if (style == 2) side * (1.2f + 2.4f * k) else 0f, if (style == 3) side * (.9f + 1.3f * k) else 0f)
     }
 
-    /** The player's ball. [bx], [bz] is the spot he chose, [curl] -1 or 1 the way it bends, [care] 0..1 how well he stopped the pace bar. */
+    /** A ball from your team's bowler while the computer bats. [bx], [bz] is the spot, [curl] -1 or 1 the way it bends, [care] 0..1 how well it comes out. */
     fun ownBall(s: CricketState, style: Int, bx: Float, bz: Float, curl: Float, care: Float): Delivery {
         val r = rng(s, 23); val off = (1f - care)
         val pace = when (style) { 0 -> 21f; 1 -> 14.5f; 2 -> 18.5f; else -> 14f } * (.86f + .14f * care)
         val z = (bz + (r.nextFloat() - .35f) * 3.2f * off).coerceIn(.9f, 11f); val x = bx + (r.nextFloat() - .5f) * .9f * off
         return Delivery(style, pace, .34f, x, z, if (style == 2) curl * 2.6f * (.35f + .65f * care) else 0f, if (style == 3) curl * 1.9f * (.35f + .65f * care) else 0f)
     }
+
+    /** One ball of the computer's innings, played for you: your team's bowler picks a ball, the computer's batter answers it. The same each time for the same moment. */
+    fun autoBall(s: CricketState, sharp: Float = teamSharp(s)): CricketState {
+        val r = rng(s, 37); val style = r.nextInt(4); val bz = if (r.nextInt(3) > 0) 1.3f + r.nextFloat() * 1.4f else 4.5f + r.nextFloat() * 3f
+        val d = ownBall(s, style, -.05f + r.nextFloat() * .25f, bz, if (r.nextBoolean()) 1f else -1f, .7f + .3f * r.nextFloat())
+        val c = answer(s, d, sharp); val hit = strike(s, d, c.swipe, c.dir, c.lofted, .3f, c.force); val t = remember(s, d)
+        if (hit.speed == null) return add(t, if (bowled(d)) OUT else 0)
+        val p = play(s, hit); return add(t, if (p.ending == Ending.CAUGHT) OUT else if (p.chance > .62f) (if (p.extraWorks) p.runs + 1 else OUT - p.runs) else p.runs)
+    }
+    /** The rest of the computer's innings at once, for the Skip button. */
+    fun finishInnings(s: CricketState): CricketState { var x = s; while (x.bowling && !inningsOver(x)) x = autoBall(x); return x }
 
     // ==================== BATTING ====================
 
@@ -289,7 +324,7 @@ object Cricket {
 
     /** What the other side's batter does with your ball. Full, well placed and unexpected balls are hard; the same ball again is easy. */
     fun answer(s: CricketState, d: Delivery, sharp: Float = teamSharp(s)): Choice {
-        val r = rng(s, 71); val k = if (s.match > 0) teamSkill(s.level) else skill(s.level)
+        val r = rng(s, 71); val k = teamSkill(s.level)
         var miss = .056f - .026f * k
         if (d.bz < 2.2f) miss += .045f else if (d.bz in 4.6f..7.2f) miss += .022f else if (d.bz in 2.2f..4f) miss -= .016f else if (d.bz > 8.6f) miss -= .008f
         miss += abs(d.swing) * .007f + abs(d.turn) * .011f
@@ -302,7 +337,7 @@ object Cricket {
         val men = fielders(s); var best = 0f; var top = -9f
         repeat(2 + (4 * k).toInt()) { val a = ((if (x > .15f) 35f else -25f) + (r.nextFloat() - .5f) * 170f) * PI.toFloat() / 180f; val gap = men.drop(2).minOf { m -> abs(turn(atan2(m.x, m.z) - a)) }; val v = gap + r.nextFloat() * .15f; if (v > top) { top = v; best = a } }
         // In a match he also hits harder as your level grows, so a big total is not safe for ever.
-        val push = if (s.match > 0) .10f * skill(s.level) else 0f
+        val push = .10f * skill(s.level)
         return Choice(d.timeAt(MEET) - SWING + bell * miss, best, lofted, (if (lofted) .78f else .70f) + push)
     }
     private fun turn(a: Float): Float { var x = a; while (x > PI) x -= 2 * PI.toFloat(); while (x < -PI) x += 2 * PI.toFloat(); return x }

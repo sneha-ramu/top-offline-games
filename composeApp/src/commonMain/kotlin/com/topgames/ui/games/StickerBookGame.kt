@@ -164,7 +164,7 @@ private fun StickerBookBoard(game: VaultGame, state: TopGamesUiState, store: Top
         top = { m, _ ->
             val s = now; val n = StickerBook.page(s).size; val scene = StickerBook.SceneNames[s.scene].replaceFirstChar { it.uppercase() }
             if (endless) GoalCard(m, "Free play  ·  $scene page", "Every page is open", null, "$n", "stickers")
-            else { val code = StickerBook.nextOpen(s); GoalCard(m, "Level $level  ·  $scene page", if (code >= 0) "Next: the ${StickerBook.SceneNames[code]} page" else "Play for a present", StickerBook.progress(s), "$n", "stickers") }
+            else { val code = StickerBook.nextOpen(s); GoalCard(m, "Level $level  ·  Decorate the ${scene.lowercase()} page", if (code >= 0) "Next: the ${StickerBook.SceneNames[code]} page" else "Play for a present", StickerBook.progress(s), "$n", "stickers") }
         },
         tools = { m, wide ->
             ToolGrid(m, wide,

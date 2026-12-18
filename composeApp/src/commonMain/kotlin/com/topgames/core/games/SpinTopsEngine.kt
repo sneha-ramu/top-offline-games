@@ -34,7 +34,7 @@ object SpinTops {
     const val DT = 1f / 120f
     /** After this long the top with more spin left takes the round. */
     const val LONGEST = 45f
-    const val NUDGE_WAIT = 1.1f
+    const val NUDGE_WAIT = .8f
     val designs = listOf(
         SpinDesign("Striker", 1.0f, .76f, .040f, 1.45f, .85f),
         SpinDesign("Guard", 1.75f, .86f, .036f, .85f, 1.45f),
@@ -67,10 +67,10 @@ class SpinBowl(val d0: Int, val d1: Int, seed: Int) {
         if (tops.all { it.launched }) running = true
     }
 
-    /** A flick on a spinning top: a small push that costs a little spin. Allowed whenever it has rested since the last. */
-    fun nudge(seat: Int, dx: Float, dy: Float, on: (SpinEvent, Int, Float) -> Unit = { _, _, _ -> }): Boolean {
+    /** A flick on a spinning top: a small push that costs a little spin. Allowed whenever it has rested since the last. [power] 0..1: a longer flick pushes harder. */
+    fun nudge(seat: Int, dx: Float, dy: Float, power: Float = .625f, on: (SpinEvent, Int, Float) -> Unit = { _, _, _ -> }): Boolean {
         val t = tops[seat]; if (!running || t.out || t.nudgeWait > 0f) return false
-        val l = max(1e-3f, hypot(dx, dy)); val k = 2.6f / t.design.mass
+        val l = max(1e-3f, hypot(dx, dy)); val k = (1.6f + 1.6f * power.coerceIn(0f, 1f)) / t.design.mass
         t.vx += dx / l * k; t.vy += dy / l * k; t.spin = max(0f, t.spin - .025f); t.nudgeWait = SpinTops.NUDGE_WAIT; on(SpinEvent.NUDGE, seat, 1f); return true
     }
 

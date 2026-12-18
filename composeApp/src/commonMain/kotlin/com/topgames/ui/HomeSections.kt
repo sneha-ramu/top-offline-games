@@ -8,8 +8,9 @@ import com.topgames.core.*
 /**
  * THE switch for betting games (casino, slots, poker, bingo, keno, scratch cards). While it is false they disappear
  * from every list, row, chip and search in this app, and the Casino row is gone. Kids mode never shows them either way.
+ * It follows the build's feature flag ([CasinoGamesFlag]): on in debug and qa builds, off in the store build.
  */
-const val SHOW_CASINO_GAMES = true
+val SHOW_CASINO_GAMES: Boolean get() = CasinoGamesFlag
 
 /** A game played for chips: everything in the Casino kind. */
 internal fun isBettingGame(g: VaultGame): Boolean = with(GameCatalog500) { g.isBetting } || Section.CASINO.has(g)
@@ -98,7 +99,8 @@ internal fun Section.has(g: VaultGame): Boolean = when (this) {
     Section.RECENT, Section.FAVOURITES -> false
     Section.TOP -> g.id in TopRank
     Section.KIDS -> g.isKidsSafe && (g.id.startsWith("kids_") || g.engineFamily in KidsEngines || g.id in KidsExtras)
-    Section.CASINO -> (g.engineFamily == EngineFamily.BLACKJACK_CASINO && g.id !in TrickCards) || g.id in CasinoDice
+    // Every betting game, so the Casino row and its "See all" list hold all of them in one place.
+    Section.CASINO -> (g.engineFamily == EngineFamily.BLACKJACK_CASINO && g.id !in TrickCards) || g.id in CasinoDice || with(GameCatalog500) { g.isBetting }
     Section.CARDS -> g.id in SoloCards || g.id in TrickCards || g.engineFamily == EngineFamily.SOLITAIRE_VARIANTS || g.engineFamily == EngineFamily.COLOR_MATCH_CARDS
     Section.BOARD -> (g.category == GameCategory.BOARD_BOT && g.engineFamily != EngineFamily.TOWER_DEFENSE) || g.id == "yatzy_dice"
     Section.PUZZLES -> g.category == GameCategory.LOGIC_GRID || g.engineFamily == EngineFamily.GRID_DEDUCTION || g.id in PuzzleExtras ||

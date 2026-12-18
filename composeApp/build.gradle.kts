@@ -92,6 +92,7 @@ kotlin {
 
 android {
     namespace = "com.sneha.topofflinegames"
+    buildFeatures { buildConfig = true }
     compileSdk = 35
 
     val androidSdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
@@ -105,6 +106,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         manifestPlaceholders["appLabel"] = "Top Offline Games"
+        // Feature flag: the casino games (chips, slots, poker, bingo...) show in debug and qa builds for testing,
+        // and are hidden in the store build. They are kept in the code for the separate casino app.
+        buildConfigField("boolean", "CASINO_GAMES", "true")
 
         if (hasAndroidNdk) {
             externalNativeBuild {
@@ -132,6 +136,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            buildConfigField("boolean", "CASINO_GAMES", "false")
         }
         // The build to judge real speed on a phone: shrunk and optimised by R8 like a store build, not debuggable,
         // with the speed profiles, and signed with the debug key so it installs straight from the computer.
@@ -145,6 +150,7 @@ android {
             isDebuggable = false
             applicationIdSuffix = ".qa"
             manifestPlaceholders["appLabel"] = "Top Games QA"
+            buildConfigField("boolean", "CASINO_GAMES", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

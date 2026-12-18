@@ -17,10 +17,27 @@ class BumperTest {
     private val game get() = GameCatalog500.byId("air_hockey_2p")!!.copy(id = "bumper_cars_4p", title = "Bumper Cars", subtitle = "Bump your friends off the floating rink")
 
     @Test fun rules() {
-        // A car driven over the rim falls out; the last one left wins.
-        val r = BumperRink(2, 1); r.cars[1].x = Bumper.RINK - .1f; r.cars[1].y = 0f; r.cars[1].vx = 3f; var fell = -1
-        var t = 0f; while (t < 1f && r.winner == -2) { r.step(Bumper.DT) { e, who, _ -> if (e == BumperEvent.FALL) fell = who }; t += Bumper.DT }
-        assertEquals(1, fell); assertEquals(0, r.winner)
+        // A car driven into the rail bounces back and stays on the rink, however long it keeps pushing.
+        val r = BumperRink(2, 1); r.cars[1].x = Bumper.RINK - 1f; r.cars[1].y = 0f; r.cars[1].vx = 3f; r.cars[0].x = -2f; r.cars[0].y = 0f
+        var t = 0f; while (t < 4f) { r.cars[1].sx = 1f; r.cars[1].sy = 0f; r.step(Bumper.DT); t += Bumper.DT }
+        assertTrue(!r.cars[1].out && hypot(r.cars[1].x, r.cars[1].y) < Bumper.RINK, "a car drove off by itself")
+        // A car knocked hard just by the rail goes over it into the water; the last one left wins.
+        val k0 = BumperRink(2, 1); k0.cars[1].x = Bumper.RINK - 1.7f; k0.cars[1].y = 0f; k0.cars[0].x = Bumper.RINK - 3.4f; k0.cars[0].y = 0f; k0.cars[0].vx = Bumper.TOP; var fell = -1
+        t = 0f; while (t < 2f && k0.winner == -2) { k0.cars[0].sx = 1f; k0.step(Bumper.DT) { e, who, _ -> if (e == BumperEvent.FALL) fell = who }; t += Bumper.DT }
+        assertEquals(1, fell); assertEquals(0, k0.winner)
+        // A soft nudge by the rail is not enough.
+        val k1 = BumperRink(2, 1); k1.cars[1].x = Bumper.RINK - 1.7f; k1.cars[1].y = 0f; k1.cars[0].x = Bumper.RINK - 3.2f; k1.cars[0].y = 0f; k1.cars[0].vx = 1.2f
+        t = 0f; while (t < 2f) { k1.cars[0].sx = .3f; k1.step(Bumper.DT); t += Bumper.DT }; assertTrue(k1.winner == -2, "a soft nudge pushed a car off")
+        // Steering: a resting thumb does nothing, the car gathers speed smoothly to a gentle top speed, grips, and brakes when let go.
+        assertEquals(0f to 0f, Bumper.stick(.15f, .05f)); assertTrue(Bumper.stick(1f, 0f).first > .99f); assertTrue(Bumper.stick(.5f, 0f).first in .2f..0.5f)
+        val d = BumperRink(2, 1); val car = d.cars[0]; car.x = 0f; car.y = 3.2f; d.cars[1].x = -3.5f; d.cars[1].y = 0f; var most = 0f; var at90 = -1f
+        t = 0f; while (t < 1.6f) { car.sx = 0f; car.sy = -1f; d.step(Bumper.DT); t += Bumper.DT; most = maxOf(most, car.speed); if (at90 < 0f && car.speed > Bumper.TOP * .9f) at90 = t; if (car.y < -3f) break }
+        println("@ top speed $most, 90% after $at90 s"); assertTrue(most <= Bumper.TOP + .01f && at90 in .2f..1.2f)
+        val e0 = BumperRink(2, 1); val c0 = e0.cars[0]; c0.x = 0f; c0.y = 0f; e0.cars[1].x = 0f; e0.cars[1].y = -4.2f; c0.vx = 3f; c0.vy = 0f
+        repeat(96) { c0.sx = 0f; c0.sy = 0f; e0.step(Bumper.DT) }; println("@ speed after .8 s of braking ${c0.speed}, slid ${c0.x}"); assertTrue(c0.speed < .4f && c0.x < 1.6f)
+        // Sideways slide is gripped away: driving up while sliding right soon goes mostly up.
+        val g0 = BumperRink(2, 1); val c1 = g0.cars[0]; c1.x = 0f; c1.y = 2f; g0.cars[1].x = 0f; g0.cars[1].y = -4.2f; c1.vx = 3f
+        repeat(72) { c1.sx = 0f; c1.sy = -1f; g0.step(Bumper.DT) }; assertTrue(kotlin.math.abs(c1.vx) < .8f, "still sliding sideways ${c1.vx}")
         // A head-on bump pushes the lighter car back; a heavy car hardly moves.
         fun hit(heavy: Boolean): Float { val k = BumperRink(2, 1); k.cars[0].x = -1.5f; k.cars[0].y = 0f; k.cars[1].x = 0f; k.cars[1].y = 0f; k.cars[0].vx = 4f; if (heavy) k.cars[1].heavy = 9f
             repeat(60) { k.step(Bumper.DT) }; return k.cars[1].x }
@@ -74,6 +91,7 @@ class BumperTest {
         SportScreen("bumper", g, true, level = 6).use { v -> v.tap(.5f, .5f); v.wait(2600); v.drag(.2f, .75f, .35f, .6f, 1200); v.wait(400); v.shot("night") }
         SportScreen("bumper", g, false, save = json(BumperState(1, cars = 4, people = 1), BumperState(1, true, true, cars = 4, people = 4, points = listOf(1, 0, 2, 0), round = 3), true)).use { v -> v.wait(400); v.shot("four0"); v.tap(.5f, .5f); v.wait(2600); v.shot("four") }
         SportScreen("bumper", g, false, save = json(BumperState(1, cars = 4, people = 1), BumperState(1, true, true, cars = 2, people = 2), true)).use { v -> v.tap(.5f, .5f); v.wait(3000); v.shot("two") }
+        SportScreen("bumper", g, false, save = json(BumperState(1, cars = 4, people = 1), BumperState(1, true, true, cars = 3, people = 3), true)).use { v -> v.tap(.5f, .5f); v.wait(2200); v.drag(.25f, .8f, .3f, .7f, 600) { v.shot("three") }; v.wait(800) }
         SportScreen("bumper", g, false, 1280, 800, 1f, level = 4).use { it.wait(500); it.tap(.6f, .5f); it.wait(3500); it.shot("desk") }
         SportScreen("bumper", g, true, 2340, 1080, 2.75f, level = 4).use { it.wait(500); it.tap(.6f, .5f); it.wait(3500); it.shot("side") }
         SportScreen("bumper", g, false, 720, 1280, 2.1f, endless = true).use { it.wait(900); it.shot("small") }

@@ -3,11 +3,13 @@ package com.topgames.ui.games
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -72,6 +74,10 @@ private class SiegeScene {
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White
     /** The aim shown on the cannon while it is set, and the pull of the finger. */
     var angle = 45f; var power = .6f; var pullFrom: Offset? = null; var pullTo: Offset? = null; var recoil = 0f; var flashAt = -9f
+    /** True once the finger has pulled far enough to aim; the band and the power meter show at the cannon. */
+    var pulling = false
+    /** The aim while the finger is down: (time, angle, power). On lifting, the aim from a moment before is used, so the lift itself cannot move it. */
+    val aims = ArrayList<Triple<Long, Float, Float>>()
     val scorch = ArrayList<Triple<Float, Float, Float>>()
     val trail = ArrayList<Offset>()
     /** The camera: where it looks, how wide, and where it is heading. */
@@ -109,6 +115,8 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
     val latest by rememberUpdatedState(now)
     var stage by remember(now.seed) { mutableStateOf(if (now.winner >= 0) SiegeStage.OVER else SiegeStage.AIM) }
     var kind by remember { mutableStateOf(SiegeShot.STONE) }; var cheer by remember { mutableStateOf<String?>(null) }
+    // Hint shows the flight of the aim being set, for this turn only. Each side is told how to fire on its first turn of a battle.
+    var hint by remember(now.seed, now.shots) { mutableStateOf(false) }; var taught by remember(now.seed) { mutableStateOf(setOf<Int>()) }
     val strength = now.level + if (endless) now.won else 0
     val bot = remember(two, now.seed) { SiegeBot(if (two) 0f else SiegeBot.mix(strength, header), now.seed * 5) }
     fun human(side: Int) = two || side == 0
@@ -116,8 +124,11 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
     fun shout(t: String, c: Color) { scene.shout = t; scene.shoutAt = scene.clock; scene.shoutColour = c }
     LaunchedEffect(now.seed, now.turn, now.shots) { scene.angle = now.angle[now.turn]; scene.power = now.power[now.turn]; kind = SiegeShot.STONE }
 
-    fun fire(angle: Float, power: Float, k0: SiegeShot) {
-        val s = latest; if (stage != SiegeStage.AIM && stage != SiegeStage.THINK) return
+    fun fire(angle: Float, power: Float, k0: SiegeShot, byBot: Boolean) {
+        val s = latest
+        // A person fires only their own cannon on their own turn; the computer only while it is thinking.
+        if (byBot) { if (stage != SiegeStage.THINK || human(s.turn)) return } else if (stage != SiegeStage.AIM || !human(s.turn) || finished) return
+        scene.pulling = false; scene.pullFrom = null; scene.pullTo = null; scene.aims.clear()
         val k = if (k0 == SiegeShot.BOMB && s.bombs[s.turn] <= 0 || k0 == SiegeShot.SPLIT && s.splits[s.turn] <= 0) SiegeShot.STONE else k0
         val w = SiegeWorld(s); scene.world = w; scene.angle = angle; scene.power = power; scene.trail.clear(); scene.quiet = 0f
         w.fire(s.turn, angle, power, k); scene.recoil = 1f; scene.flashAt = scene.clock
@@ -134,7 +145,7 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
         stage = SiegeStage.THINK; delay(700); val (a, p, k) = bot.aim(latest)
         val a0 = scene.angle; val p0 = scene.power; kind = k
         for (i in 1..30) { val t = glide(i / 30f, 0f, 1f); scene.angle = a0 + (a - a0) * t; scene.power = p0 + (p - p0) * t; delay(20) }
-        delay(250); fire(a, p, k)
+        delay(250); fire(a, p, k, true)
     }
 
     SportLoop(clock, !finished) { dt ->
@@ -176,6 +187,10 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
     LaunchedEffect(cheer) { if (cheer != null) { delay(1800); cheer = null } }
 
     val myTurn = stage == SiegeStage.AIM && human(now.turn) && !finished
+    // The touch handler runs for as long as the board is shown, so it reads these through updated states, never values from the first frame.
+    val canAim by rememberUpdatedState(myTurn)
+    val shoot by rememberUpdatedState { a: Float, p: Float -> fire(a, p, kind, false) }
+    val began by rememberUpdatedState { taught = taught + latest.turn }
     SportTable(
         top = { m, _ ->
             val start = remember(now.seed) { now.blocks.groupBy { it.side }.mapValues { it.value.count { b -> b.kind != 2 } } }
@@ -193,40 +208,47 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
                 if (ready) { store.playTap(); var k = kind
                     for (step in 0 until 3) { k = SiegeShot.entries[(k.ordinal + 1) % 3]; if (k == SiegeShot.STONE || k == SiegeShot.BOMB && now.bombs[side] > 0 || k == SiegeShot.SPLIT && now.splits[side] > 0) break }
                     kind = k } } }
+            val hintTile: @Composable (Modifier) -> Unit = { mm -> ToolTile(mm, Icons.Rounded.Lightbulb, "Hint", active = hint, ready = ready) { if (ready) { store.playTap(); hint = !hint } } }
             val idle = stage == SiegeStage.AIM && now.shots == 0
-            if (two || daily) PartyTools(m, wide, listOf("Computer", "Two players"), if (two) 1 else 0, { if (idle || two) onTwo(it == 1) }, shotTile, short = listOf("Computer", "Two"))
-            else PartyTools(m, wide, listOf("Computer", "Two players"), 0, { if (stage == SiegeStage.AIM) onTwo(it == 1) }, shotTile, { mm -> EndlessTool(mm, store, game.id, endless, !finished && idle) }, short = listOf("Computer", "Two"))
+            if (two || daily) PartyTools(m, wide, listOf("Computer", "Two players"), if (two) 1 else 0, { if (idle || two) onTwo(it == 1) }, shotTile, hintTile, short = listOf("Computer", "Two"))
+            else PartyTools(m, wide, listOf("Computer", "Two players"), 0, { if (stage == SiegeStage.AIM) onTwo(it == 1) }, shotTile, hintTile, { mm -> EndlessTool(mm, store, game.id, endless, !finished && idle) }, short = listOf("Computer", "Two"))
         }, slim = .62f, broad = 1.45f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
             val dark = Look.dark
             Spacer(Modifier.fillMaxSize().drawWithCache { val lay = SiegeLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawSiegeSky(lay, dark, now.seed) }; onDrawBehind { drawImage(pic) } })
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Castle siege. ${name(now.turn)} to fire. Your castle ${Siege.castleLeftOf(now, 0)} blocks, theirs ${Siege.castleLeftOf(now, 1)}. Drag back from anywhere to aim, let go to fire" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Castle siege. ${if (two) "${name(now.turn)} to fire" else if (now.turn == 0) "Your turn" else "Computer's turn"}. Your castle ${Siege.castleLeftOf(now, 0)} blocks, theirs ${Siege.castleLeftOf(now, 1)}. Drag back from your cannon to aim, let go to fire" }
                 .arcadeKeys { key, down ->
                     if (!down || !myTurn) return@arcadeKeys key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Spacebar, Key.Enter)
                     when (key) {
                         Key.DirectionUp -> scene.angle = (scene.angle + 1f).coerceIn(5f, 88f); Key.DirectionDown -> scene.angle = (scene.angle - 1f).coerceIn(5f, 88f)
                         Key.DirectionRight -> scene.power = (scene.power + .01f).coerceIn(.02f, 1f); Key.DirectionLeft -> scene.power = (scene.power - .01f).coerceIn(.02f, 1f)
-                        Key.Spacebar, Key.Enter -> fire(scene.angle, scene.power, kind)
+                        Key.Spacebar, Key.Enter -> fire(scene.angle, scene.power, kind, false)
                         else -> return@arcadeKeys false
                     }
                     true
                 }
-                .pointerInput(two) {
+                .pointerInput(two, now.seed) {
                     awaitPointerEventScope {
                         while (true) {
                             val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
-                            if (!myTurn) { scene.pullFrom = null; continue }
-                            val reach = min(size.width, size.height) * .38f
-                            if (ch.pressed && !ch.previousPressed) { scene.pullFrom = ch.position; scene.pullTo = ch.position; ch.consume() }
+                            if (!canAim) { if (scene.pullFrom != null) { scene.pullFrom = null; scene.pullTo = null; scene.pulling = false; scene.aims.clear() }; continue }
+                            // Like a slingshot: the pull from where the finger came down sets the aim; the cannon points the other way.
+                            val reach = min(size.width, size.height) * .32f; val dead = 12.dp.toPx()
+                            if (ch.pressed && !ch.previousPressed) { scene.pullFrom = ch.position; scene.pullTo = ch.position; scene.pulling = false; scene.aims.clear(); ch.consume() }
                             else if (ch.pressed && scene.pullFrom != null) {
                                 scene.pullTo = ch.position; val v = scene.pullFrom!! - ch.position; ch.consume()
-                                if (hypot(v.x, v.y) > 14.dp.toPx()) { val d = if (latest.turn == 0) 1f else -1f
-                                    scene.angle = (atan2(v.y, v.x * d) * 180f / SiegePi).let { -it }.let { if (it < 0f) (if (it < -90f) 88f else 5f) else it }.coerceIn(5f, 88f)
-                                    scene.power = (hypot(v.x, v.y) / reach).coerceIn(.02f, 1f) }
+                                if (hypot(v.x, v.y) > dead) { val d = if (latest.turn == 0) 1f else -1f
+                                    if (!scene.pulling) { scene.pulling = true; began() }
+                                    scene.angle = siegeAimAngle(v.x * d, -v.y); scene.power = ((hypot(v.x, v.y) - dead) / reach).coerceIn(.02f, 1f)
+                                    scene.aims += Triple(ch.uptimeMillis, scene.angle, scene.power)
+                                    while (scene.aims.size > 2 && ch.uptimeMillis - scene.aims[0].first > 1000L) scene.aims.removeAt(0) }
                             } else if (!ch.pressed && ch.previousPressed && scene.pullFrom != null) {
-                                val v = scene.pullFrom!! - ch.position; scene.pullFrom = null; scene.pullTo = null
-                                if (hypot(v.x, v.y) > 14.dp.toPx()) fire(scene.angle, scene.power, kind)
+                                // The lift's own movement is ignored: fire the aim held at least 90 ms before the finger came up.
+                                val pulled = scene.pullFrom!! - (scene.pullTo ?: scene.pullFrom!!); val kept = scene.pulling && hypot(pulled.x, pulled.y) > dead
+                                val pick = scene.aims.lastOrNull { it.first <= ch.uptimeMillis - 90L } ?: scene.aims.lastOrNull()
+                                scene.pullFrom = null; scene.pullTo = null; scene.pulling = false; scene.aims.clear(); ch.consume()
+                                if (kept && pick != null) { scene.angle = pick.second; scene.power = pick.third; shoot(pick.second, pick.third) }
                             }
                         }
                     }
@@ -242,13 +264,10 @@ private fun CastleSiegeBattle(game: VaultGame, store: TopGamesStore, now: SiegeS
                 scene.camView += (wantView - scene.camView) * ease; scene.camX += (wantX - scene.camX) * ease
                 val lay = SiegeLayout(size, scene.camX, scene.camView)
                 val sh = scene.shake; val jx = if (sh > 0f) sin(scene.clock * 70f) * sh * lay.u * .5f else 0f; val jy = if (sh > 0f) cos(scene.clock * 53f) * sh * lay.u * .4f else 0f
-                translate(jx, jy) { drawSiegePlay(lay, scene, latest, scene.world, stage, dark, kind, ink) { name(it) } }
-                if (myTurn && scene.pullFrom == null) {
-                    val tip = if (two) "${name(latest.turn)}, drag back to aim" else "Topple their crown: drag back, let go"
-                    boardWords(ink, tip, Offset(size.width / 2, size.height * .06f), min(15f, size.width / density / 27f), Color.White, shadow = true)
-                }
+                translate(jx, jy) { drawSiegePlay(lay, scene, latest, scene.world, stage, dark, kind, ink, hint = hint && myTurn) { name(it) } }
             }
             Cheer(cheer)
+            if (myTurn && now.turn !in taught && cheer == null) NotePill(if (two) "${name(now.turn)}: drag back from your cannon, let go to fire" else "Drag back from your cannon, let go to fire", Alignment.TopCenter, 10.dp)
         }
     }
 }
@@ -271,7 +290,32 @@ private fun DrawScope.drawSiegeSky(lay: SiegeLayout, dark: Boolean, seed: Int) {
         val col = if (dark) (if (row == 0) Color(0xFF2E3560) else Color(0xFF283052)) else (if (row == 0) Color(0xFF9FC4D8) else Color(0xFF86B49A)); drawPath(path, col) }
 }
 
-private fun DrawScope.drawSiegePlay(lay: SiegeLayout, c: SiegeScene, s: SiegeState, w: SiegeWorld?, stage: SiegeStage, dark: Boolean, kind: SiegeShot, ink: TextMeasurer, name: (Int) -> String) {
+/** The cannon's angle for a pull: [fx] forwards (towards the other castle), [up] upwards. Any pull fires; pulls that point backwards keep to the nearest sensible angle. */
+private fun siegeAimAngle(fx: Float, up: Float): Float {
+    val a = atan2(up, fx) * 180f / SiegePi
+    return if (a < 0f) (if (a < -90f) 88f else 5f) else a.coerceIn(5f, 88f)
+}
+
+/** Where the slingshot's handle is drawn for an aim: behind the cannon, further back for more power. */
+private fun siegeHandle(lay: SiegeLayout, g: Float, side: Int, angle: Float, power: Float): Pair<Offset, Offset> {
+    val d = if (side == 0) 1f else -1f; val a = angle * SiegePi / 180f; val pivot = lay.p(Siege.cannonX(side), g + .55f)
+    val dir = Offset(cos(a) * d, -sin(a)); return pivot to pivot - dir * (lay.u * (1.2f + 2.8f * power))
+}
+
+/** The first part of a ball's flight for an aim, with the wind, up to where it first hits: what Hint shows. */
+private fun siegeArc(s: SiegeState, ground: List<Float>, side: Int, angle: Float, power: Float): List<Offset> {
+    val (mx, my) = Siege.muzzle(s.copy(ground = ground), side, angle); val a = angle * SiegePi / 180f; val v = Siege.speed(power); val d = if (side == 0) 1f else -1f
+    var x = mx; var y = my; var vx = cos(a) * v * d; var vy = sin(a) * v; val out = ArrayList<Offset>(); val dt = 1f / 60f
+    for (i in 0 until 480) {
+        vx += s.wind * dt; vy -= Siege.G * dt; x += vx * dt; y += vy * dt
+        if (y <= Siege.groundAt(ground, x) || x < -2f || x > Siege.W + 2f) break
+        if (s.blocks.any { x >= it.x - .12f && x <= it.x + 1.12f && y >= it.y - .12f && y <= it.y + 1.12f }) { out += Offset(x, y); break }
+        if (i % 4 == 0) out += Offset(x, y)
+    }
+    return out
+}
+
+private fun DrawScope.drawSiegePlay(lay: SiegeLayout, c: SiegeScene, s: SiegeState, w: SiegeWorld?, stage: SiegeStage, dark: Boolean, kind: SiegeShot, ink: TextMeasurer, hint: Boolean = false, tags: Boolean = true, name: (Int) -> String) {
     val u = lay.u; val t = c.clock
     val ground = w?.ground?.toList() ?: s.ground
     // The ground: grass on top, layers of earth below, the scorch of old bursts.
@@ -307,21 +351,56 @@ private fun DrawScope.drawSiegePlay(lay: SiegeLayout, c: SiegeScene, s: SiegeSta
         } }
     // Muzzle flash.
     val fk = (t - c.flashAt) / .12f; if (fk in 0f..1f) { val (mx, my) = Siege.muzzle(s.copy(ground = ground), s.turn, c.angle); val p = lay.p(mx, my); drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF4C0), Color(0xAAFFA040), Color.Transparent), p, u * 1.6f), u * 1.6f * (1f - fk * .4f), p) }
-    // The finger's pull and the aim, while a person sets a shot.
-    val from = c.pullFrom; val to = c.pullTo
-    if (from != null && to != null && hypot(from.x - to.x, from.y - to.y) > 14 * density) {
-        drawLine(Color.White.copy(alpha = .5f), from, to, 3f * density, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(8f * density, 6f * density)))
-        drawCircle(Color.White.copy(alpha = .6f), 7f * density, from, style = Stroke(2f * density)); drawCircle(SiegeColours[s.turn].copy(alpha = .8f), 10f * density, to)
-    }
-    if (stage == SiegeStage.AIM || stage == SiegeStage.THINK) {
-        val side = s.turn; val cx = Siege.cannonX(side); val p = lay.p(cx, Siege.groundAt(ground, cx) + 3.4f)
-        val words = "${c.angle.roundToInt()}°  ·  ${(c.power * 100).roundToInt()}%"
-        val m = ink.measure(words, androidx.compose.ui.text.TextStyle(fontSize = (14f / fontScale).sp, fontWeight = FontWeight.Black))
-        val r = Rect(p - Offset(m.size.width / 2f + 9 * density, m.size.height / 2f + 4 * density), Size(m.size.width + 18 * density, m.size.height + 8 * density))
-        drawRoundRect(Color.Black.copy(alpha = .45f), r.topLeft, r.size, CornerRadius(r.height / 2)); drawRoundRect(SiegeColours[side], r.topLeft, Size(r.width * c.power, r.height), CornerRadius(r.height / 2), alpha = .55f)
-        drawText(m, Color.White, r.topLeft + Offset(9 * density, 4 * density))
+    val aiming = stage == SiegeStage.AIM || stage == SiegeStage.THINK
+    // Hint: the flight of the aim being set, as fading dots up to where it would first hit.
+    if (hint && stage == SiegeStage.AIM) { val arc = siegeArc(s, ground, s.turn, c.angle, c.power)
+        for ((i, q) in arc.withIndex()) { val k = 1f - i.toFloat() / max(1, arc.size); val p = lay.p(q.x, q.y); drawCircle(Color.Black.copy(alpha = .25f * k + .1f), u * .14f, p + Offset(0f, u * .04f)); drawCircle(Color(0xFFFFF4C8).copy(alpha = .55f + .4f * k), u * .1f, p) }
+        arc.lastOrNull()?.let { q -> val p = lay.p(q.x, q.y); drawCircle(Color(0xFFFFE27A), u * .42f, p, style = Stroke(u * .1f)) } }
+    // The slingshot band behind the cannon while a person pulls: it stretches with the power.
+    if (aiming && c.pulling) { val side = s.turn; val g = Siege.groundAt(ground, Siege.cannonX(side)); val (pivot, handle) = siegeHandle(lay, g, side, c.angle, c.power)
+        val dir = handle - pivot; val l = max(1f, hypot(dir.x, dir.y)); val n = Offset(-dir.y / l, dir.x / l) * (u * .38f)
+        for (sd in listOf(-1f, 1f)) drawLine(Color(0xFF3A2414), pivot + n * sd, handle, u * .13f, StrokeCap.Round)
+        drawCircle(Color.Black.copy(alpha = .3f), u * .36f, handle + Offset(u * .05f, u * .1f))
+        drawCircle(SafeBrush.radialGradient(listOf(SiegeColours[side].lit(.45f), SiegeColours[side], SiegeColours[side].lit(-.35f)), handle - Offset(u * .1f, u * .12f), u * .5f), u * .34f, handle)
+        drawCircle(Color.White, u * .34f, handle, style = Stroke(u * .07f))
+        // Where the finger came down, and the finger now: small marks, not a line.
+        c.pullFrom?.let { drawCircle(Color.White.copy(alpha = .55f), 7f * density, it, style = Stroke(2f * density)) }
+        c.pullTo?.let { drawCircle(SiegeColours[side].copy(alpha = .75f), 9f * density, it); drawCircle(Color.White.copy(alpha = .8f), 9f * density, it, style = Stroke(2f * density)) } }
+    // Each cannon's tag: whose it is, and whose turn it is. While a cannon is being aimed its tag becomes the power meter.
+    if (tags) for (side in 0..1) {
+        val d = if (side == 0) 1f else -1f; val cx = Siege.cannonX(side); val g = Siege.groundAt(ground, cx); val on = aiming && side == s.turn && s.winner < 0
+        val at = lay.p(cx + d * .3f, g + 2.6f)
+        if (on && (c.pulling || stage == SiegeStage.THINK)) drawSiegeMeter(ink, at, c.angle, c.power, SiegeColours[side])
+        else drawSiegeTag(ink, name(side), at, SiegeColours[side], on, t)
     }
     drawShout(ink, c.shout, t - c.shoutAt, Offset(size.width / 2, size.height * .3f), min(size.width, size.height) * .1f, c.shoutColour, 1.6f)
+}
+
+/** A flag-shaped tag over a cannon with its owner's name; the side whose turn it is glows and has an arrow bobbing down at its cannon. */
+private fun DrawScope.drawSiegeTag(ink: TextMeasurer, words: String, at: Offset, col: Color, on: Boolean, t: Float) {
+    val px = 14f * density; val m = ink.measure(words, androidx.compose.ui.text.TextStyle(fontSize = (px / density / fontScale).sp, fontWeight = FontWeight.Black), softWrap = false, maxLines = 1)
+    val w = m.size.width + 22f * density; val h = m.size.height + 10f * density; val r = Rect(at - Offset(w / 2, h / 2), Size(w, h)); val rad = CornerRadius(h / 2)
+    val a = if (on) 1f else .78f
+    if (on) { val glow = .5f + .5f * sin(t * 4f); drawRoundRect(Color.White.copy(alpha = .25f + .3f * glow), r.topLeft - Offset(4f * density, 4f * density), Size(w + 8f * density, h + 8f * density), CornerRadius(h / 2 + 4f * density)) }
+    drawRoundRect(Color.Black.copy(alpha = .3f * a), r.topLeft + Offset(0f, 3f * density), r.size, rad)
+    drawRoundRect(Brush.verticalGradient(listOf(col.lit(.25f), col, col.lit(-.25f)), r.top, r.bottom), r.topLeft, r.size, rad, alpha = a)
+    drawRoundRect(Color.White.copy(alpha = .85f * a), r.topLeft, r.size, rad, style = Stroke(2f * density))
+    drawReadable(m, Offset(at.x - m.size.width / 2f, at.y - m.size.height / 2f), Color.White, alpha = a)
+    if (on) { val y = r.bottom + 5f * density + (1f + sin(t * 6f)) * 3f * density; val s = 7f * density
+        val tri = Path().apply { moveTo(at.x - s, y); lineTo(at.x + s, y); lineTo(at.x, y + s * 1.1f); close() }
+        drawPath(tri, Color.Black.copy(alpha = .3f), style = Stroke(3f * density, join = StrokeJoin.Round)); drawPath(tri, Color.White) }
+}
+
+/** The power meter shown over a cannon while it is aimed: a bar that fills green to red, with the power and angle on it. */
+private fun DrawScope.drawSiegeMeter(ink: TextMeasurer, at: Offset, angle: Float, power: Float, col: Color) {
+    val w = 132f * density; val h = 28f * density; val r = Rect(at - Offset(w / 2, h / 2), Size(w, h)); val rad = CornerRadius(h / 2)
+    drawRoundRect(Color.Black.copy(alpha = .3f), r.topLeft + Offset(0f, 3f * density), r.size, rad)
+    drawRoundRect(Color(0xFF1E2230).copy(alpha = .88f), r.topLeft, r.size, rad)
+    val fill = Size(max(h, w * power.coerceIn(0f, 1f)), h)
+    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF4CC46A), Color(0xFFF2C335), Color(0xFFE8503A)), r.left, r.right), r.topLeft, fill, rad)
+    drawRoundRect(Color.White.copy(alpha = .22f), r.topLeft + Offset(3f * density, 2f * density), Size(fill.width - 6f * density, h * .35f), rad)
+    drawRoundRect(col.lit(.3f), r.topLeft, r.size, rad, style = Stroke(2.5f * density))
+    readableText(ink, "Power ${(power * 100).roundToInt()}%  ·  ${angle.roundToInt()}°", at, 13f * density)
 }
 
 private fun DrawScope.drawSiegeBlock(lay: SiegeLayout, b: SiegeBrick, dark: Boolean, t: Float) {
@@ -396,7 +475,7 @@ private fun DrawScope.drawSiegeBall(p: Offset, u: Float, kind: SiegeShot, t: Flo
 
 private fun DrawScope.siegeMoment(t: Float, ink: TextMeasurer, s: SiegeState, setUp: (SiegeScene) -> SiegeWorld?) {
     val lay = SiegeLayout(size); drawSiegeSky(lay, Look.dark, s.seed); val c = SiegeScene(); c.clock = t
-    val w = setUp(c); drawSiegePlay(lay, c, s, w, if (w == null) SiegeStage.AIM else SiegeStage.FLY, Look.dark, SiegeShot.STONE, ink) { listOf("Red", "Blue")[it] }
+    val w = setUp(c); drawSiegePlay(lay, c, s, w, if (w == null) SiegeStage.AIM else SiegeStage.FLY, Look.dark, SiegeShot.STONE, ink) { listOf("You", "Them")[it] }
 }
 
 /** A world after a shot, run up to [t] seconds, for the guide pages. */
@@ -412,14 +491,15 @@ private val siegeGuideState by lazy { Siege.start(2, false, true, 11).copy(wind 
 private val siegeGuideAim by lazy { val a = SiegeRules.bestAim(siegeGuideState, 0, 0f); a.first to a.second }
 
 internal val CastleSiegeGuide = listOf(
-    GuidePage("Pull back to aim", "Drag back from anywhere. Further back fires harder. Let go to fire.", 3f) { t, ink ->
-        val s = siegeGuideState; val (a, p) = siegeGuideAim; val k = glide(t, .2f, 1.4f)
-        siegeMoment(t, ink, s) { c -> c.angle = 30f + (a - 30f) * k; c.power = .3f + (p - .3f) * k
-            val from = Offset(size.width * .5f, size.height * .5f); val pull = from - Offset(cos(c.angle * SiegePi / 180f), -sin(c.angle * SiegePi / 180f)) * (min(size.width, size.height) * .38f * c.power)
-            if (t < 1.8f) { c.pullFrom = from; c.pullTo = pull }
-            if (t > 1.8f) siegeAfter(s, a, p, SiegeShot.STONE, t - 1.8f, c) else null }
-        val from = Offset(size.width * .5f, size.height * .5f); val ang = (30f + (siegeGuideAim.first - 30f) * k) * SiegePi / 180f; val pw = .3f + (siegeGuideAim.second - .3f) * k
-        if (t < 1.8f) drawFinger(from - Offset(cos(ang), -sin(ang)) * (min(size.width, size.height) * .38f * pw * if (t < .2f) t / .2f else 1f), min(size.width, size.height) * .12f, 1f, true)
+    GuidePage("Pull back to aim", "Drag back from your cannon, like a slingshot. Further back fires harder. Let go to fire.", 3.4f) { t, ink ->
+        val s = siegeGuideState; val (a, p) = siegeGuideAim; val k = glide(t, .3f, 1.6f); val lay = SiegeLayout(size)
+        val g = Siege.groundAt(s.ground, Siege.cannonX(0)); val ang = 30f + (a - 30f) * k; val pw = .25f + (p - .25f) * k
+        val from = lay.p(Siege.cannonX(0) + .6f, g + 1.4f); val dir = Offset(cos(ang * SiegePi / 180f), -sin(ang * SiegePi / 180f)); val reach = min(size.width, size.height) * .32f
+        val finger = from - dir * (reach * pw * glide(t, .05f, .3f))
+        siegeMoment(t, ink, s) { c -> c.angle = ang; c.power = pw
+            if (t in .3f..2f) { c.pulling = true; c.pullFrom = from; c.pullTo = finger }
+            if (t > 2f) siegeAfter(s, a, p, SiegeShot.STONE, t - 2f, c) else null }
+        if (t < 2f) drawFinger(finger, min(size.width, size.height) * .12f, 1f, true)
     },
     GuidePage("Mind the wind", "The flag shows the wind. It pushes every ball, so allow for it.", 3.2f) { t, ink ->
         val s = siegeGuideState.copy(wind = -2.6f); val (a, p) = siegeGuideAim

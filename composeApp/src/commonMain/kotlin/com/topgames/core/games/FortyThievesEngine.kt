@@ -74,11 +74,11 @@ object Forty {
         homeFor(s, c)?.let { return FortyMove(p, HOME + it) }
         return (0..9).map { FortyMove(p, COLUMN + it) }.filter { allowed(s, it) && !(isColumn(p) && s.columns[p - COLUMN].size == 1 && s.columns[it.to - COLUMN].isEmpty()) }.maxByOrNull { m -> if (s.columns[m.to - COLUMN].isEmpty()) 0 else 10 + s.columns[m.to - COLUMN].size }
     }
-    /** The moves that bring everything home with the pack used up, or null. */
+    /** The moves that bring everything home with the pack used up (the open cards and the columns), or null. */
     fun finishing(s: FortyState): List<FortyMove>? {
-        if (s.stock.isNotEmpty() || s.waste.isNotEmpty()) return null
+        if (s.stock.isNotEmpty()) return null
         var now = s.copy(past = emptyList()); val out = ArrayList<FortyMove>()
-        while (!won(now)) { val m = (COLUMN until WASTE).firstNotNullOfOrNull { p -> top(now, p)?.let { c -> homeFor(now, c)?.let { FortyMove(p, HOME + it) } } } ?: return null; now = step(now, m); out += m }
+        while (!won(now)) { val m = (COLUMN..WASTE).firstNotNullOfOrNull { p -> top(now, p)?.let { c -> homeFor(now, c)?.let { FortyMove(p, HOME + it) } } } ?: return null; now = step(now, m); out += m }
         return out
     }
     fun canFinish(s: FortyState) = !won(s) && finishing(s) != null

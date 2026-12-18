@@ -157,7 +157,8 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
         // Sticks: a finger, or keys on a computer.
         for (seat in 0 until n) { val car = r.cars[seat]; if (!human(seat)) continue
             val st = c.sticks[seat]
-            if (live && st.on) { val lay = c.padR; val v = (st.tip - st.base) / max(1f, lay); val l = hypot(v.x, v.y); val k = if (l > 1f) 1f / l else 1f; car.sx = v.x * k; car.sy = v.y * k }
+            // The finger's pull, as part of the stick's reach, with a dead zone in the middle and a smooth rise to full.
+            if (live && st.on) { val v = (st.tip - st.base) / max(1f, c.padR * BumperReach); val (sx, sy) = Bumper.stick(v.x, v.y); car.sx = sx; car.sy = sy }
             else { val keys = c.keys; val (l, rr, u, d) = if (two && seat == 1) bumperArrows else if (two) bumperWasd else bumperBoth
                 var x = 0f; var y = 0f; if (keys.any { it in l }) x -= 1f; if (keys.any { it in rr }) x += 1f; if (keys.any { it in u }) y -= 1f; if (keys.any { it in d }) y += 1f
                 val len = hypot(x, y); if (live && len > 0f && (seat == 0 || two && seat == 1)) { car.sx = x / len; car.sy = y / len } else { car.sx = 0f; car.sy = 0f } }
@@ -165,11 +166,12 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
         if (live) bots.forEach { it.drive(r, dt) } else for (car in r.cars) if (!human(car.seat) || !live) { car.sx = 0f; car.sy = 0f }
         if (stage == BumperStage.PLAY || stage == BumperStage.OVER) r.step(dt) { e, who, v ->
             when (e) {
-                BumperEvent.BUMP -> { store.playClip("bumper_bump.wav", Random.nextInt(-2, 3), min(.8f, .25f + v * .1f)); bumperSpark(c, r, who, v, false); if (human(who)) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                BumperEvent.BUMP -> { store.playClip("bumper_bump.wav", Random.nextInt(-2, 3), min(.85f, .35f + v * .1f)); bumperSpark(c, r, who, v, v > 2.5f); c.shake = max(c.shake, min(.5f, v * .1f)); if (human(who) || bumperNear(r, who).let { it >= 0 && human(it) }) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                 BumperEvent.WALLOP -> { store.playClip("bumper_wallop.wav", 0, min(.9f, .4f + v * .08f)); c.shake = min(1f, v * .16f); bumperSpark(c, r, who, v, true); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                 BumperEvent.PICK -> { val car = r.cars[who]; store.playClip("bumper_pick.wav", v.toInt() * 2, .55f); repeat(16) { val a = c.motes.rng.nextFloat() * 2 * BumperPi; c.motes.add(car.x, car.y, cos(a) * 2.2f, sin(a) * 2.2f, .07f, .5f, BumperPowerColours[v.toInt()].lit(.3f), kind = 2) }
                     c.flashes += Triple(Offset(car.x, car.y), c.clock, BumperPowerColours[v.toInt()]) }
-                BumperEvent.TEETER -> store.playClip("crowd_ooh.wav", gain = .22f)
+                BumperEvent.TEETER -> { store.playClip("pool_cushion_thud.wav", -2, min(.7f, .3f + v * .1f)); store.playClip("crowd_ooh.wav", gain = .22f); bumperRailPuff(c, r.cars[who]) }
+                BumperEvent.RAIL -> { store.playClip("pool_cushion_thud.wav", Random.nextInt(-1, 2), min(.55f, .18f + v * .09f)); if (v > 2f) bumperRailPuff(c, r.cars[who]) }
                 BumperEvent.FALL -> { val car = r.cars[who]; store.playClip("bumper_splash.wav", 0, .75f); bumperSplash(c, car.x, car.y); if (human(who)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (live && !two && who == 0 && r.alive > 1) { clock.pace = 2.2f; shout("Splash!", Color(0xFFBFE6FF)) } }
                 BumperEvent.SHRINK -> { store.playClip("bumper_count.wav", -5, .4f); shout("Lights going out!", Color(0xFFFFD27A)) }
@@ -188,6 +190,9 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
     }
 
     val idle = stage == BumperStage.READY
+    // The touch handler keeps running between frames, so it reads these through updated states.
+    val canStart by rememberUpdatedState(!finished && !over && now.winner < 0)
+    val startRound by rememberUpdatedState { newRound() }
     SportTable(
         top = { m, _ -> BumperCard(m, now, two, endless, scene.roundWinner, stage == BumperStage.OVER) },
         tools = { m, wide ->
@@ -207,7 +212,7 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
                 .arcadeKeys { key, down ->
                     val used = key in bumperBoth.toList().flatten() || key == Key.Spacebar || key == Key.Enter
                     if (!used) return@arcadeKeys false
-                    if (down) { if (key !in scene.keys && stage == BumperStage.READY && !finished && !over && latest.winner < 0) { store.playTap(); newRound() }; scene.keys += key } else scene.keys -= key
+                    if (down) { if (key !in scene.keys && stage == BumperStage.READY && canStart) { store.playTap(); startRound() }; scene.keys += key } else scene.keys -= key
                     true
                 }
                 .pointerInput(two, people, n) {
@@ -217,14 +222,14 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
                             for (ch in e.changes) {
                                 if (ch.pressed && !ch.previousPressed) {
                                     ch.consume()
-                                    if (stage == BumperStage.READY) { if (!finished && !over && latest.winner < 0) { store.playTap(); newRound() }; continue }
+                                    if (stage == BumperStage.READY) { if (canStart) { store.playTap(); startRound() }; continue }
                                     val seat = lay.owner(ch.position, people); val st = scene.sticks[seat]
                                     st.on = true; st.id = ch.id; st.base = ch.position; st.tip = ch.position
                                 } else {
                                     val st = scene.sticks.firstOrNull { it.id == ch.id } ?: continue
                                     if (!ch.pressed) { st.on = false; st.id = null } else { st.tip = ch.position
                                         // The base follows a finger that goes far, so a driver never has to come back to steer the other way.
-                                        val v = st.tip - st.base; val l = hypot(v.x, v.y); val most = lay.padR * 1.15f; if (l > most) st.base = st.tip - v * (most / l) }
+                                        val v = st.tip - st.base; val l = hypot(v.x, v.y); val most = lay.padR * BumperReach * 1.1f; if (l > most) st.base = st.tip - v * (most / l) }
                                     ch.consume()
                                 }
                             }
@@ -238,6 +243,19 @@ private fun BumperArena(game: VaultGame, store: TopGamesStore, now: BumperState,
             if (stage == BumperStage.READY && !finished && cheer == null) NotePill(if (now.round == 0) "Bump the others into the water. Touch to start" else "Touch to go on", BiasAlignment(0f, .18f))
         }
     }
+}
+
+/** How far a finger pulls for full speed, in stick radii. */
+private const val BumperReach = 1.25f
+
+/** The car nearest to car [who], or -1. */
+private fun bumperNear(r: BumperRink, who: Int): Int = r.cars.filter { it.seat != who && !it.out }.minByOrNull { hypot(it.x - r.cars[who].x, it.y - r.cars[who].y) }?.seat ?: -1
+
+/** A puff of rubber dust where a car meets the rail. */
+private fun bumperRailPuff(c: BumperScene, car: BumperCar) {
+    val d = max(.01f, hypot(car.x, car.y)); val x = car.x + car.x / d * Bumper.CAR; val y = car.y + car.y / d * Bumper.CAR; val rng = c.motes.rng
+    repeat(8) { val a = rng.nextFloat() * 2 * BumperPi; c.motes.add(x, y, cos(a) * 1.2f, sin(a) * 1.2f, .05f, .4f, if (it % 2 == 0) Color(0xFFFFE27A) else Color.White, kind = 1) }
+    c.flashes += Triple(Offset(x, y), c.clock, Color(0xFFFFE2B0))
 }
 
 private val bumperWasd = listOf(setOf(Key.A), setOf(Key.D), setOf(Key.W), setOf(Key.S))
@@ -270,7 +288,7 @@ private fun BumperCard(modifier: Modifier, s: BumperState, two: Boolean, endless
 private fun bumperSpark(c: BumperScene, r: BumperRink, who: Int, v: Float, big: Boolean) {
     val a = r.cars[who]; val b = r.cars.filter { it.seat != who && !it.out }.minByOrNull { hypot(it.x - a.x, it.y - a.y) } ?: return
     val m = Offset((a.x + b.x) / 2, (a.y + b.y) / 2); c.flashes += Triple(m, c.clock, Color(0xFFFFF2C4))
-    repeat(if (big) 18 else 8) { val ang = c.motes.rng.nextFloat() * 2 * BumperPi; val sp = (1.2f + c.motes.rng.nextFloat() * 2f) * (if (big) 1.5f else 1f); c.motes.add(m.x, m.y, cos(ang) * sp, sin(ang) * sp, .05f, .35f, if (it % 2 == 0) Color(0xFFFFE27A) else Color.White, kind = 1) }
+    repeat(if (big) 24 else 12) { val ang = c.motes.rng.nextFloat() * 2 * BumperPi; val sp = (1.6f + c.motes.rng.nextFloat() * 2.4f) * (if (big) 1.5f else 1f); c.motes.add(m.x, m.y, cos(ang) * sp, sin(ang) * sp, .05f, .3f + c.motes.rng.nextFloat() * .2f, if (it % 3 == 0) Color(0xFFFF9A3C) else if (it % 3 == 1) Color(0xFFFFE27A) else Color.White, kind = 1) }
 }
 
 private fun bumperSplash(c: BumperScene, x: Float, y: Float) {
@@ -340,6 +358,17 @@ private fun DrawScope.drawBumperFloor(lay: BumperLayout, dark: Boolean) {
     drawCircle(Color.White.copy(alpha = .25f), r, c, style = Stroke(1.5f * density))
 }
 
+/** The rubber rail round the rim, seen from above: a dark tyre with a light top and a yellow line. [dark] 0..1 sinks it. */
+private fun DrawScope.drawBumperRail(lay: BumperLayout, rimPx: Float, dark: Float) {
+    if (dark >= .999f) return
+    val k = 1f - .65f * dark; val w = lay.s * .34f * k; val rr = rimPx - w * .5f
+    drawCircle(Color.Black.copy(alpha = .35f * k), rr, lay.c + Offset(0f, lay.s * .06f), style = Stroke(w * 1.15f))
+    drawCircle(Color(0xFF22252C), rr, lay.c, style = Stroke(w))
+    drawCircle(Color(0xFF4A505C), rr - w * .12f, lay.c, style = Stroke(w * .42f))
+    drawCircle(Color(0xFFFFC83A).copy(alpha = .85f * k), rr + w * .18f, lay.c, style = Stroke(w * .12f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(lay.s * .45f, lay.s * .3f))))
+    drawArc(Color.White.copy(alpha = .28f * k), 195f, 80f, false, lay.c - Offset(rr, rr), Size(rr * 2, rr * 2), style = Stroke(w * .2f, cap = StrokeCap.Round))
+}
+
 /** Ring of bulbs, power-ups, cars, sparks, splashes, sticks and the shout. */
 private fun DrawScope.drawBumperPlay(lay: BumperLayout, c: BumperScene, blend: Float, people: Int, two: Boolean, stage: BumperStage, ink: TextMeasurer) {
     val r = c.rink; val t = c.clock; val rimPx = r.rim * lay.s
@@ -351,6 +380,8 @@ private fun DrawScope.drawBumperPlay(lay: BumperLayout, c: BumperScene, blend: F
             if (r.rim < Bumper.RINK - .01f) { drawCircle(Color.Black.copy(alpha = .25f), Bumper.RINK * lay.s, lay.c, style = Stroke(lay.s * .12f)); clipPath(Path().apply { addOval(Rect(lay.c, rimPx + lay.s * .5f)) }) { drawImage(floor) }; drawCircle(Color(0xFF2B3140), rimPx + lay.s * .25f, lay.c, style = Stroke(lay.s * .5f)) }
             else drawImage(floor)
         }
+        // The rubber rail round the rim: it bounces cars back. As the lights go out it sinks away, and with every light out it is gone.
+        drawBumperRail(lay, rimPx, r.dark)
         // The bulbs: a slow chase of warm light; they go out as the rink shrinks, and flicker near a car about to drop.
         val bulbs = 44; val lit = (bulbs * (1f - r.dark)).toInt()
         for (i in 0 until bulbs) { val a = i * 2 * BumperPi / bulbs - BumperPi / 2; val p = lay.c + Offset(cos(a), sin(a)) * (rimPx + lay.s * .05f); val on = i < lit || r.dark == 0f
@@ -364,11 +395,17 @@ private fun DrawScope.drawBumperPlay(lay: BumperLayout, c: BumperScene, blend: F
             drawBumperToken(p, lay.s * .42f * (pop + .25f * sin(pop * BumperPi)), tok.kind, t + tok.x, fade.coerceIn(0f, 1f)) }
         // Splash rings on the water and sinking cars, under the rest.
         c.motes.each { m -> if (m.kind == 4) drawCircle(m.color.copy(alpha = .6f * (1f - m.k)), m.r * lay.s, lay.at(m.x, m.y), style = Stroke(lay.s * .08f * (1f - m.k))) }
-        for (car in r.cars) if (car.out) { val k = ((r.time - car.outAt) / .9f).coerceIn(0f, 1f); if (k < 1f) { val p = lay.at(car.fallX + car.vx * .1f * k, car.fallY + car.vy * .1f * k)
+        for (car in r.cars) if (car.out) { val k = ((r.time - car.outAt) / .9f).coerceIn(0f, 1f); if (k < 1f) { val fd = max(.01f, hypot(car.fallX, car.fallY)); val p = lay.at(car.fallX + car.fallX / fd * Bumper.CAR * 1.7f * glide(k, 0f, .5f), car.fallY + car.fallY / fd * Bumper.CAR * 1.7f * glide(k, 0f, .5f))
             scale(1f - .45f * k, 1f - .45f * k, p) { drawBumperCar(p, lay.s, car, BumperColours[car.seat], t, sink = k, cheer = false) } } }
         // Cars, the lower ones last.
         val order = r.cars.filter { !it.out }.sortedBy { it.py + (it.y - it.py) * blend }
-        for (car in order) { val p = lay.at(car.px + (car.x - car.px) * blend, car.py + (car.y - car.py) * blend); drawBumperCar(p, lay.s, car, BumperColours[car.seat], t, sink = 0f, cheer = stage == BumperStage.OVER && c.roundWinner == car.seat) }
+        for (car in order) { val p = lay.at(car.px + (car.x - car.px) * blend, car.py + (car.y - car.py) * blend)
+            // Each driver's own car wears a ring in their colour on the floor.
+            if (car.seat < people) { drawCircle(Color.White.copy(alpha = .55f), Bumper.CAR * lay.s * 1.32f, p, style = Stroke(lay.s * .07f)); drawCircle(BumperColours[car.seat].lit(.2f).copy(alpha = .8f), Bumper.CAR * lay.s * 1.32f, p, style = Stroke(lay.s * .035f)) }
+            drawBumperCar(p, lay.s, car, BumperColours[car.seat], t, sink = 0f, cheer = stage == BumperStage.OVER && c.roundWinner == car.seat) }
+        // Names over the drivers' cars while a round gets going.
+        if (stage == BumperStage.COUNT || stage == BumperStage.PLAY && r.time < 3f) for (car in r.cars) if (car.seat < people && !car.out) {
+            val p = lay.at(car.x, car.y) - Offset(0f, Bumper.CAR * lay.s * 1.9f); readableText(ink, if (two) BumperFriendNames[car.seat] else "You", p, 15f * density, Color.White) }
         // Flashes where bumpers met.
         for ((at, from, col) in c.flashes) { val k = ((t - from) / .6f).coerceIn(0f, 1f); val p = lay.at(at.x, at.y); val rr = lay.s * (.4f + 1.2f * k)
             drawCircle(SafeBrush.radialGradient(listOf(col.copy(alpha = .8f * (1f - k)), Color.Transparent), p, rr), rr, p) }
@@ -381,7 +418,7 @@ private fun DrawScope.drawBumperPlay(lay: BumperLayout, c: BumperScene, blend: F
     // The sticks: a soft dish in each driver's corner; a held stick shows where the finger went down and its knob.
     for (seat in 0 until people) { val st = c.sticks[seat]; val col = BumperColours[seat]
         val base = if (st.on) st.base else lay.corner(seat); val tip = if (st.on) st.tip else base
-        val v = tip - base; val l = hypot(v.x, v.y); val knob = if (l > lay.padR) base + v * (lay.padR / l) else tip
+        val v = (tip - base) / BumperReach; val l = hypot(v.x, v.y); val knob = if (l > lay.padR) base + v * (lay.padR / l) else base + v
         drawCircle(Color.Black.copy(alpha = .22f), lay.padR * 1.02f, base + Offset(0f, 3 * density))
         drawCircle(SafeBrush.radialGradient(listOf(col.copy(alpha = .30f), col.copy(alpha = .55f)), base, lay.padR), lay.padR, base)
         drawCircle(Color.White.copy(alpha = if (st.on) .8f else .55f), lay.padR, base, style = Stroke(2.5f * density))
@@ -472,13 +509,13 @@ private fun DrawScope.bumperMoment(t: Float, ink: TextMeasurer, cars: Int, peopl
 private fun bumperPut(car: BumperCar, x: Float, y: Float, face: Float, vx: Float = 0f, vy: Float = 0f) { car.x = x; car.y = y; car.px = x; car.py = y; car.face = face; car.vx = vx; car.vy = vy }
 
 internal val BumperGuide = listOf(
-    GuidePage("Steer with your pad", "Drag on your side of the board. Your car speeds the way you pull.", 3f) { t, ink ->
+    GuidePage("Steer with your pad", "Put a finger down on your side and push the way to go. Let go to brake.", 3f) { t, ink ->
         val k = glide(t, .5f, 2.4f)
         bumperMoment(t, ink, 2, 1) { c, lay -> val car = c.rink.cars[0]; bumperPut(car, -2.6f + 3.2f * k, 2.2f - 2.6f * k, -.68f, 2f, -2f); bumperPut(c.rink.cars[1], 2.6f, -2.4f, 2.4f)
             val st = c.sticks[0]; st.on = t > .4f; st.base = lay.corner(0); st.tip = st.base + Offset(lay.padR * .75f, -lay.padR * .7f) * glide(t, .3f, .7f) }
         if (t > .3f) { val lay = BumperLayout(size, 2); drawFinger(lay.corner(0) + Offset(lay.padR * .75f, -lay.padR * .7f) * glide(t, .3f, .7f), size.height * .08f, 1f, t in .3f..2.6f) }
     },
-    GuidePage("Bump them off", "Hit a car near the lights and it drops into the water. Last car on the rink wins.", 3.2f) { t, ink ->
+    GuidePage("Bump them off", "The rail bounces cars back, but a hard bump near it sends a car into the water. Last car left wins.", 3.2f) { t, ink ->
         bumperMoment(t, ink, 2, 1) { c, _ -> val hit = 1.1f
             val a = c.rink.cars[0]; val b = c.rink.cars[1]
             if (t < hit) { bumperPut(a, -1.6f + 2.4f * (t / hit), .3f, 0f, 3f); bumperPut(b, 2.9f, .3f, BumperPi) }
@@ -492,7 +529,7 @@ internal val BumperGuide = listOf(
             val k = glide(t, .2f, 1.4f); val a = c.rink.cars[0]; bumperPut(a, -1.8f + 3f * k, 1.4f - 1.8f * k, -.54f, 2f, -1f); if (t > 1.4f) a.turbo = 2f; bumperPut(c.rink.cars[1], 2.8f, -2.6f, 2.4f)
             if (t in 1.4f..2f) c.flashes += Triple(Offset(1.2f, -.4f), 1.4f, BumperPowerColours[0]) }
     },
-    GuidePage("The lights go out", "Late in a round the rink shrinks. Play the computer or up to four friends.", 3f) { t, ink ->
+    GuidePage("The lights go out", "Late in a round the rink shrinks and the rail sinks. Play the computer or up to four friends.", 3f) { t, ink ->
         bumperMoment(t, ink, 4, 4) { c, _ -> val r = c.rink; r.time = Bumper.SHRINK_AT + t * 8f; r.rim = Bumper.RINK - (Bumper.RINK - 3.2f) * glide(t, .2f, 2.6f)
             bumperPut(r.cars[0], -1.2f, 1.1f, -.7f); bumperPut(r.cars[1], 1.3f, -1f, 2.3f); bumperPut(r.cars[2], 1.2f, 1.3f, -2.4f); bumperPut(r.cars[3], -1.3f, -1.1f, .8f) }
     }

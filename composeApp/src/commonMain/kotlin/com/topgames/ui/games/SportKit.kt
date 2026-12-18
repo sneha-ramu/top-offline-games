@@ -316,6 +316,34 @@ internal object Moves {
         .27f to bat(v(-.50f, 1.20f, .02f), v(-.82f, .20f, -.50f), v(.0f, .83f, .0f), v(-.02f, .48f, .06f), v(-.10f, .14f, -.30f), v(.16f, .07f, .06f), turn = -1.3f, hipTurn = -.9f, head = -.5f, lt = -.3f),
         .45f to bat(v(-.26f, 1.50f, -.26f), v(.40f, .34f, -.84f), v(.0f, .85f, .0f), v(-.02f, .50f, .0f), v(-.06f, .10f, -.34f), v(.14f, .08f, .06f), turn = -1.8f, hipTurn = -1.3f, head = -.2f, nod = .15f),
         .90f to bat(v(-.24f, 1.48f, -.28f), v(.46f, .30f, -.84f), v(.0f, .86f, .0f), v(-.02f, .50f, .0f), v(-.06f, .07f, -.34f), v(.14f, .07f, .06f), turn = -1.8f, hipTurn = -1.3f, head = -.2f, nod = .2f))
+    /** Front foot out towards the off side and the bat through the line, finishing high: through the covers. */
+    val coverDrive = stroke(0f to lifted,
+        .08f to bat(v(.16f, .98f, .36f), v(.66f, -.66f, .20f), v(-.06f, .80f, -.02f), v(-.06f, .42f, .24f), v(-.38f, .16f, .16f), rf0, turn = .15f),
+        HIT to bat(v(-.16f, .84f, .50f), v(.02f, -.96f, .34f), v(-.14f, .78f, .04f), v(-.10f, .41f, .26f), v(-.42f, .07f, .24f), rf0, turn = -.05f),
+        .26f to bat(v(-.36f, 1.10f, .66f), v(-.62f, -.06f, .72f), v(-.18f, .80f, .06f), v(-.08f, .45f, .22f), v(-.42f, .07f, .24f), v(.18f, .12f, 0f), turn = -.35f, hipTurn = -.15f, rt = -.5f),
+        .42f to bat(v(-.30f, 1.52f, .30f), v(-.30f, .86f, -.30f), v(-.18f, .82f, .06f), v(-.04f, .49f, .10f), v(-.42f, .07f, .24f), v(.14f, .16f, .02f), turn = -.75f, hipTurn = -.35f, head = -.9f, nod = .05f, rt = -.7f),
+        .90f to bat(v(-.28f, 1.50f, .26f), v(-.20f, .86f, -.40f), v(-.16f, .84f, .06f), v(-.02f, .50f, .08f), v(-.42f, .07f, .24f), v(.14f, .14f, .02f), turn = -.75f, hipTurn = -.35f, head = -.8f, nod = .1f, rt = -.7f))
+    /** Wrists rolled over at the last moment to send it to the leg side, off the pads. */
+    val flick = stroke(0f to lifted,
+        .08f to bat(v(.14f, .96f, .32f), v(.66f, -.70f, 0f), v(-.06f, .80f, -.04f), v(-.06f, .42f, .22f), v(-.40f, .14f, 0f), rf0, turn = .12f),
+        HIT to bat(v(-.18f, .84f, .34f), v(.10f, -.99f, .02f), v(-.14f, .78f, -.02f), v(-.10f, .41f, .22f), v(-.44f, .07f, -.02f), rf0, turn = -.2f, hipTurn = -.1f),
+        .24f to bat(v(-.34f, .96f, .10f), v(-.40f, -.62f, -.66f), v(-.16f, .80f, -.02f), v(-.08f, .44f, .16f), v(-.44f, .07f, -.02f), v(.18f, .12f, 0f), turn = -.8f, hipTurn = -.45f, head = -.6f, rt = -.5f),
+        .42f to bat(v(-.24f, 1.34f, -.16f), v(.20f, .50f, -.84f), v(-.14f, .82f, -.02f), v(-.04f, .48f, .06f), v(-.44f, .07f, -.02f), v(.14f, .14f, .02f), turn = -1.2f, hipTurn = -.7f, head = -.4f, nod = .1f, rt = -.7f),
+        .90f to bat(v(-.22f, 1.32f, -.18f), v(.26f, .46f, -.84f), v(-.12f, .84f, -.02f), v(-.02f, .49f, .04f), v(-.44f, .07f, -.02f), v(.14f, .12f, .02f), turn = -1.2f, hipTurn = -.7f, head = -.3f, nod = .15f, rt = -.7f))
+    /** Down on one knee, the bat swept flat across the line to the leg side: for slow balls and spin. */
+    val sweep = stroke(0f to lifted,
+        .08f to bat(v(-.10f, .74f, .52f), v(-.20f, -.30f, .93f), v(-.08f, .60f, .04f), v(-.08f, .40f, .30f), v(-.60f, .07f, .12f), v(.22f, .07f, -.06f), turn = .1f, nod = -.3f),
+        HIT to bat(v(-.46f, .52f, .34f), v(-.66f, -.70f, .20f), v(-.10f, .52f, .06f), v(-.10f, .38f, .32f), v(-.64f, .07f, .12f), v(.22f, .07f, -.06f), turn = -.35f, hipTurn = -.2f, nod = -.35f),
+        .26f to bat(v(-.40f, .56f, -.12f), v(-.32f, -.46f, -.83f), v(-.10f, .52f, .06f), v(-.10f, .38f, .32f), v(-.64f, .07f, .12f), v(.22f, .07f, -.06f), turn = -.9f, hipTurn = -.45f, head = -.6f, nod = -.25f),
+        .44f to bat(v(-.20f, .92f, -.30f), v(.20f, .36f, -.91f), v(-.10f, .56f, .06f), v(-.06f, .42f, .22f), v(-.64f, .07f, .12f), v(.22f, .07f, -.06f), turn = -1.2f, hipTurn = -.6f, head = -.4f),
+        .90f to bat(v(-.18f, .94f, -.30f), v(.24f, .34f, -.91f), v(-.10f, .58f, .06f), v(-.06f, .43f, .20f), v(-.64f, .07f, .12f), v(.22f, .07f, -.06f), turn = -1.2f, hipTurn = -.6f, head = -.3f))
+    /** The pull played high, over the shoulder, at a short ball that climbs: it goes up and over. */
+    val hook = stroke(0f to lifted,
+        .08f to bat(v(.24f, 1.30f, .30f), v(.80f, .30f, .40f), v(.04f, .84f, -.08f), v(.02f, .48f, .12f), v(-.16f, .10f, -.08f), rf0, turn = .2f),
+        HIT to bat(v(-.30f, 1.36f, .44f), v(-.42f, .18f, .88f), v(.02f, .84f, -.04f), v(0f, .48f, .10f), v(-.16f, .12f, -.20f), v(.18f, .07f, .06f), turn = -.5f, hipTurn = -.4f, nod = .15f),
+        .27f to bat(v(-.50f, 1.56f, 0f), v(-.80f, .40f, -.44f), v(0f, .85f, 0f), v(-.02f, .50f, .02f), v(-.08f, .14f, -.30f), v(.16f, .07f, .06f), turn = -1.4f, hipTurn = -1.0f, head = -.4f, nod = .25f, lt = -.3f),
+        .45f to bat(v(-.20f, 1.78f, -.24f), v(.42f, .56f, -.72f), v(0f, .86f, 0f), v(-.02f, .50f, 0f), v(-.06f, .10f, -.34f), v(.14f, .08f, .06f), turn = -1.9f, hipTurn = -1.35f, head = -.2f, nod = .35f),
+        .90f to bat(v(-.18f, 1.76f, -.26f), v(.46f, .52f, -.72f), v(0f, .86f, 0f), v(-.02f, .50f, 0f), v(-.06f, .07f, -.34f), v(.14f, .07f, .06f), turn = -1.9f, hipTurn = -1.35f, head = -.2f, nod = .4f))
     /** A soft turn of the wrists to send it fine. */
     val glance = stroke(0f to lifted,
         .08f to bat(v(.06f, .94f, .38f), v(.50f, -.80f, .10f), v(-.02f, .80f, -.06f), v(-.02f, .42f, .24f), lf0, rf0),
