@@ -175,6 +175,12 @@ object PlayStoreExpansion1000 {
     const val ID_TANGRAM = "tangram_shapes"
     const val ID_MARBLE_MAZE = "marble_maze_tilt"
     const val ID_ONE_LINE = "one_line_draw"
+    const val ID_MOLE_BOP = "mole_bop_garden"
+    const val ID_BLOCK_DROP = "block_drop_fall"
+    const val ID_SKY_HOPPER = "sky_hopper_jump"
+    const val ID_SWING_HERO = "swing_hero_rope"
+    const val ID_PAPER_PLANE = "paper_plane_glide"
+    const val ID_SNOWBALL_FIGHT = "snowball_fight_2p"
     const val ID_THREE_TILES = "three_tiles_zen_match"
     const val ID_ROYAL_KINGDOM = "royal_kingdom_castle"
     const val ID_TOWNSHIP_FARM = "township_farm_city"
@@ -2087,6 +2093,78 @@ object PlayStoreExpansion1000 {
                 howToPlay = listOf(
                     "Trace every line once, from dot to dot.",
                     "You can't go over a line twice."
+                )
+            ),
+            VaultGame(
+                id = ID_MOLE_BOP, number = n++, title = "Mole Bop",
+                subtitle = "Bop the moles, not the bunny",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF84CC16, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "MOLE_BOP",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tap moles as they pop up.",
+                    "Don't bop the bunny; reach the score before time runs out."
+                )
+            ),
+            VaultGame(
+                id = ID_BLOCK_DROP, number = n++, title = "Block Drop",
+                subtitle = "Fill rows of glass gems",
+                category = GameCategory.LOGIC_GRID, accentHex = 0xFF6366F1, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LOGIC_NUMBERS,
+                engineFamily = EngineFamily.GRID_DEDUCTION, variantTag = "BLOCK_DROP",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Slide and turn the falling blocks.",
+                    "Fill a whole row to clear it; don't reach the top."
+                )
+            ),
+            VaultGame(
+                id = ID_SKY_HOPPER, number = n++, title = "Sky Hopper",
+                subtitle = "Bounce up the clouds",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF38BDF8, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.CUBE_JUMP_DASH, variantTag = "SKY_HOPPER",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Tilt or drag to steer as you bounce.",
+                    "Climb cloud to cloud and reach the goal height."
+                )
+            ),
+            VaultGame(
+                id = ID_SWING_HERO, number = n++, title = "Swing Hero",
+                subtitle = "Swing, let go, fly",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFFF97316, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.LANE_RUNNER,
+                engineFamily = EngineFamily.LANE_RUNNER, variantTag = "SWING_HERO",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to grab the nearest hook and swing.",
+                    "Let go at the right moment to fly to the next one."
+                )
+            ),
+            VaultGame(
+                id = ID_PAPER_PLANE, number = n++, title = "Paper Plane",
+                subtitle = "Glide through the house",
+                category = GameCategory.ACTION_ARCADE, accentHex = 0xFF0EA5E9, badge = "ARCADE",
+                musicProfile = GameMusicProfile.ZEN_SPA, artworkKind = GameArtworkKind.LANE_RUNNER,
+                engineFamily = EngineFamily.LANE_RUNNER, variantTag = "PAPER_PLANE",
+                isQuick2Min = true, isKidsSafe = true,
+                howToPlay = listOf(
+                    "Hold to lift, let go to glide down.",
+                    "Ride warm air and avoid the lamps and shelves."
+                )
+            ),
+            VaultGame(
+                id = ID_SNOWBALL_FIGHT, number = n++, title = "Snowball Fight",
+                subtitle = "Topple their snowmen",
+                category = GameCategory.PARTY_PHYSICS, accentHex = 0xFF60A5FA, badge = "2 PLAYER",
+                musicProfile = GameMusicProfile.ARCADE_PULSE, artworkKind = GameArtworkKind.BALLZ_BOUNCE,
+                engineFamily = EngineFamily.PHYSICS_LAUNCH, variantTag = "SNOWBALL_FIGHT",
+                isQuick2Min = true, isKidsSafe = true, isTwoPlayer = true,
+                howToPlay = listOf(
+                    "Drag back to aim and throw.",
+                    "Knock over all their snowmen first; play the computer or a friend."
                 )
             ),
             VaultGame(

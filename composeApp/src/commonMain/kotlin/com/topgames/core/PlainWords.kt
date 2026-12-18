@@ -191,6 +191,12 @@ cube_twist_3d=Cube Twist|Twist the faces until every side is one colour
 tangram_shapes=Tangram|Lay seven pieces into the shadow
 marble_maze_tilt=Marble Maze|Tilt the tray and roll the marble home
 one_line_draw=One Line|Draw the whole picture without lifting your pen
+mole_bop_garden=Mole Bop|Bop the moles, not the bunny
+block_drop_fall=Block Drop|Fill rows of glass gems
+sky_hopper_jump=Sky Hopper|Bounce up the clouds
+swing_hero_rope=Swing Hero|Swing, let go, fly
+paper_plane_glide=Paper Plane|Glide through the house
+snowball_fight_2p=Snowball Fight|Topple their snowmen
 """.trim().lines().associate { it.substringBefore('=') to it.substringAfter('=') }
 
 internal fun VaultGame.inPlainWords(): VaultGame {

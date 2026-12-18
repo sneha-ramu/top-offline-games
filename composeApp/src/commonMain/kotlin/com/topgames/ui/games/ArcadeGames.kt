@@ -39,4 +39,10 @@ internal val ArcadeGames: Map<String, Rebuilt> = mapOf(
     "bridge_draw_car" to Rebuilt(BridgeCarGuide, BridgeCarCover) { g, s, st -> BridgeCarGame(g, s, st) },
     "paper_territory" to Rebuilt(PaperLandGuide, PaperLandCover) { g, s, st -> PaperLandGame(g, s, st) },
     "mahjong_3d_triple" to Rebuilt(TilePileGuide, TilePileCover) { g, s, st -> TilePileGame(g, s, st) },
+    "mole_bop_garden" to Rebuilt(MoleBopGuide, MoleBopCover) { g, s, st -> MoleBopGame(g, s, st) },
+    "block_drop_fall" to Rebuilt(BlockDropGuide, BlockDropCover) { g, s, st -> BlockDropGame(g, s, st) },
+    "sky_hopper_jump" to Rebuilt(SkyHopperGuide, SkyHopperCover) { g, s, st -> SkyHopperGame(g, s, st) },
+    "swing_hero_rope" to Rebuilt(SwingHeroGuide, SwingHeroCover) { g, s, st -> SwingHeroGame(g, s, st) },
+    "paper_plane_glide" to Rebuilt(PaperPlaneGuide, PaperPlaneCover) { g, s, st -> PaperPlaneGame(g, s, st) },
+    "snowball_fight_2p" to Rebuilt(SnowballFightGuide, SnowballFightCover) { g, s, st -> SnowballFightGame(g, s, st) },
 )
