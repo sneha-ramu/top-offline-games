@@ -202,9 +202,20 @@ private fun ColourCannonBoard(game: VaultGame, state: TopGamesUiState, store: To
                 val f = field(d.position)
                 if (hypot(f.x - CannonNextAt.x, f.y - CannonNextAt.y) < 1.15f) { swap(); return@awaitEachGesture }
                 view.aim = f; view.keyAim = false
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break
-                    if (!c.pressed) { val a = view.aim; view.aim = null; if (a != null) run.aim(a.x, a.y)?.let { fire(it) }; break }
-                    view.aim = field(c.position); c.consume() }
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        c.consume()
+                        val point = field(c.position)
+                        if (!c.pressed) {
+                            run.aim(point.x, point.y)?.let { fire(it) }
+                            break
+                        }
+                        view.aim = point
+                    }
+                } finally {
+                    view.aim = null
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawCannonField(run, view, sprites, dark, clock.waiting) }

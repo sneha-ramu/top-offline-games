@@ -21,6 +21,19 @@ class GardenTest {
         for (grade in 0..3) { var worst = 0L; var sum = 0L; for (seed in 1..15) { val s = Garden.new(1, seed, true, grade, lying = seed % 2 == 0); val (_, t) = measureTimedValue { Garden.plant(s, seed * 5) }; worst = maxOf(worst, t.inWholeMilliseconds); sum += t.inWholeMilliseconds; solve(s, seed * 5) }; println("    ${Garden.Grades[grade]}: ${sum / 15} ms, worst $worst") }
     }
 
+    @Test fun beginnerGardenLeavesAChoiceAfterTheOpeningFlood() {
+        val empty = Garden.new(1, 1193)
+        val centre = empty.w * (empty.h / 2) + empty.w / 2
+        val planted = Garden.plant(empty, centre)
+        assertEquals(planted, Garden.plant(empty, centre))
+        assertEquals(planted, Garden.plant(planted, 0))
+        assertEquals(0, Garden.number(planted, centre))
+        val first = Garden.tap(planted, centre)
+        assertNull(first.slip)
+        assertFalse(Garden.won(first.state))
+        assertTrue(Garden.won(solve(empty, centre)))
+    }
+
     @Test fun tapsMarksAndMistakes() {
         val s = GardenState(1, 0, false, 4, 4, 2, 1, listOf(0, 3)); val a = Garden.tap(s, 12); assertTrue(a.opened.size > 8); assertNull(a.slip)
         val m = Garden.mark(a.state, 0); assertEquals(GardenState.MARKED, m.cells[0]); assertTrue(Garden.tap(m, 0).opened.isEmpty(), "a marked square is safe from taps")

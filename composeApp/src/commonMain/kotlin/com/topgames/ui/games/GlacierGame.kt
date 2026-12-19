@@ -170,7 +170,9 @@ private fun GlacierTable(game: VaultGame, state: TopGamesUiState, store: TopGame
             top = { m, _ ->
                 val stars = Glacier.stars(now)
                 PuzzleTop(m, if (endless) "${Glacier.Grades[now.grade]}" + (if (now.done > 0) "  ·  ${now.done} fish" else "") else if (state.dailyModeActive) "Today's lake" else "Level ${now.level}  ·  ${Glacier.Grades[now.grade]}",
-                    if (finished) "Fish caught in ${now.moves}!" else "Slides ${now.moves}  ·  par ${now.par}", null, { options = true; store.playTap() }) { GlacierStars(stars) }
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) {
+                        if (finished) "Caught in ${now.moves}" else "${now.moves} / ${now.par} par"
+                    } else if (finished) "Fish caught in ${now.moves}!" else "Slides ${now.moves}  ·  par ${now.par}", null, { options = true; store.playTap() }) { GlacierStars(stars) }
             },
             tools = { m, wide ->
                 HintOver(hint?.words, if (hint?.wrong == true) "Undo" else "Slide", ::follow, { hint = null }, m) {
@@ -200,7 +202,7 @@ private fun GlacierTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                                 val o = g.centre(p); val q = down.position - o; if (abs(q.x) > abs(q.y)) (if (q.x > 0) 1 else 3) else (if (q.y > 0) 2 else 0)
                             }
                         }
-                        if (d >= 0) slideNow(d)
+                        if (d >= 0) slideNow(d) else store.showToast("Swipe or tap an arrow to slide")
                     }
                 })
             SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
@@ -394,7 +396,14 @@ private fun GlacierBoard(v: GlacierView, modifier: Modifier) {
         val g = GlacierGeo(size.width, s.w, s.h); val u = g.u; val rise = v.rise(); val t = life.value; val h = v.hint
         if (rise < .02f) return@Canvas
         // Where each slide would stop, as faint marks, so the next move is easy to read.
-        if (!v.busy && !Glacier.won(s)) for (d in 0..3) { val r = Glacier.slide(s, d); if (r.path.isEmpty() || r.how == Glacier.SPLASH) continue; val e = g.centre(r.end); drawCircle(Color.White.copy(alpha = .28f * rise), u * .14f, e); drawCircle(Color.White.copy(alpha = .5f * rise), u * .14f, e, style = Stroke(u * .025f)) }
+        if (!v.busy && !Glacier.won(s)) for (d in 0..3) { val r = Glacier.slide(s, d); if (r.path.isEmpty() || r.how == Glacier.SPLASH) continue; val e = g.centre(r.end); val p = g.centre(Glacier.at(s))
+            val dir = (e - p) / (e - p).getDistance().coerceAtLeast(1f)
+            val across = Offset(-dir.y, dir.x)
+            val tint = Color(0xFF2074AF).copy(alpha = .84f * rise)
+            val tip = e + dir * (u * .10f)
+            drawLine(tint, p + dir * (u * .52f), e, u * .044f, StrokeCap.Round)
+            drawCircle(Color.White.copy(alpha = .88f * rise), u * .26f, e)
+            for (side in listOf(-1f, 1f)) drawLine(tint, tip, tip - dir * (u * .17f) + across * (side * u * .13f), u * .081f, StrokeCap.Round) }
         if (h != null && !h.wrong) {
             val pts = listOf(Glacier.at(s)) + h.because.toList().sortedBy { val p = Glacier.at(s); abs(it % s.w - p % s.w) + abs(it / s.w - p / s.w) }
             for (k in 1 until pts.size) { val a = g.centre(pts[k - 1]); val b = g.centre(pts[k]); drawLine(Color(0xFFFFE08A).copy(alpha = .45f + .4f * v.glow()), a, b, u * .12f, StrokeCap.Round) }

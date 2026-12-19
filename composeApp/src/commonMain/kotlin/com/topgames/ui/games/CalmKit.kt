@@ -131,7 +131,7 @@ internal class CalmShelf<T>(private val store: TopGamesStore, private val slot: 
 @Composable
 internal fun <T> CalmGallery(title: String, items: List<T>, empty: String, onClose: () -> Unit, onDelete: (Int) -> Unit, onOpen: (Int) -> Unit, paint: DrawScope.(T) -> Unit) {
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+        Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).then(com.topgames.ui.SwallowTaps),
         contentAlignment = Alignment.Center
     ) {
         Surface(Modifier.safeDrawingPadding().padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = 640.dp), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {

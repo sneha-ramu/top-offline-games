@@ -5,6 +5,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +59,12 @@ import kotlin.random.Random
 
 /** Stars to spend and every style chosen so far, six to a room, kept between levels. */
 @Serializable
-data class RoomKeep(val stars: Int = 0, val picks: List<Int> = emptyList())
+data class RoomKeep(
+    val stars: Int = 0,
+    val picks: List<Int> = emptyList(),
+    val shelfLevel: Long = 1,
+    val shelves: List<List<Int>> = emptyList()
+)
 
 internal object RoomParts {
     const val PER = 6
@@ -321,7 +328,7 @@ private fun DrawScope.drawRoomCard(room: Int, picks: List<Int>, fresh: Int, reve
 
 /** The room page: the room as it is, and when a star is ready, three styles to choose from for the next part. */
 @Composable
-private fun RoomPage(keep: RoomKeep, level: Int, endless: Boolean, onPick: (Int) -> Unit, onClose: () -> Unit) {
+private fun RoomPage(keep: RoomKeep, level: Int, endless: Boolean, onSort: (() -> Unit)?, onPick: (Int) -> Unit, onClose: () -> Unit) {
     var t by remember { mutableFloatStateOf(0f) }; val reveal = remember { Animatable(1f) }; var fresh by remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) { var last = 0L; while (true) withFrameNanos { n -> if (last != 0L) t += (n - last) / 1e9f; last = n } }
     val room = keep.picks.size / RoomParts.PER; val part = keep.picks.size % RoomParts.PER; val inRoom = keep.picks.drop(room * RoomParts.PER)
@@ -332,7 +339,7 @@ private fun RoomPage(keep: RoomKeep, level: Int, endless: Boolean, onPick: (Int)
     // The dim backdrop takes touches only after the cards had theirs, so nothing behind it moves.
     Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .6f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
         Surface(Modifier.padding(14.dp).widthIn(max = 520.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(when { fresh >= 0 -> "A new ${RoomParts.name(shownRoom, fresh)}!"; canPick -> "Choose the ${RoomParts.name(room, part)}"; else -> RoomParts.roomName(room) }, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 Text(when { canPick -> "${RoomParts.roomName(room)}  ·  you have ${keep.stars} star${if (keep.stars == 1) "" else "s"}. Tap a style to spend one."; fresh >= 0 && shownPicks.size == RoomParts.PER -> "${RoomParts.roomName(shownRoom)} is finished! A new room is next."; else -> "${RoomParts.roomName(shownRoom)}  ·  ${shownPicks.size} of ${RoomParts.PER} done. Win a level to earn a star." }, color = Look.InkSoft, fontSize = 14.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
                 // The whole room, as it is now: the new part arrives with a shimmer.
@@ -350,6 +357,9 @@ private fun RoomPage(keep: RoomKeep, level: Int, endless: Boolean, onPick: (Int)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (i in 0 until RoomParts.PER) Canvas(Modifier.size(22.dp)) { drawTotStar(center, size.minDimension * .48f, if (i < (if (canPick) inRoom.size else shownPicks.size)) 1f else 0f) } }
+                if (onSort != null && fresh == -1) {
+                    LookButton("Shelf sort", Modifier.fillMaxWidth(), quiet = canPick) { onSort() }
+                }
                 if (!canPick) LookButton(if (endless) "Back to the game" else "Play level $level", Modifier.fillMaxWidth()) { onClose() }
                 else LookButton("Later", Modifier.fillMaxWidth(), quiet = true) { onClose() }
             }
@@ -369,11 +379,21 @@ internal fun RoomMakeoverGame(game: VaultGame, state: TopGamesUiState, store: To
         var keep by remember(session) { mutableStateOf(kept.read()?.let { decodeSavedGame(it, RoomKeep.serializer()) } ?: RoomKeep()) }
         fun put(k: RoomKeep) { keep = k; kept.put(GameSaveJson.encodeToString(RoomKeep.serializer(), k)) }
         var page by remember(session) { mutableStateOf(keep.stars > 0 && !endless) }
+        var sorting by remember(session) { mutableStateOf(false) }
         BloomPlay(game, state, store, RoomSkin, 1, RoomWords, endless,
             backdrop = { t, dark -> drawRoomBackdrop(t, dark) },
             ownTool = { m -> ToolTile(m, Icons.Rounded.Weekend, "Room", active = keep.stars > 0) { store.playTap(); page = true } },
             onWon = { put(keep.copy(stars = keep.stars + 1)) },
-            page = { if (page) RoomPage(keep, level, endless, onPick = { i -> store.playClip("garden_reveal.wav", 2, .7f); put(keep.copy(stars = keep.stars - 1, picks = keep.picks + i)) }) { store.playTap(); page = false } })
+            page = {
+                if (page) RoomPage(keep, level, endless,
+                    onSort = if (state.dailyModeActive) null else ({ store.playTap(); sorting = true }),
+                    onPick = { i ->
+                        store.playClip("garden_reveal.wav", 2, .7f)
+                        put(keep.copy(stars = keep.stars - 1, picks = keep.picks + i))
+                    }
+                ) { store.playTap(); page = false }
+                if (page && sorting) ShelfSortGame(keep, store, state.config.reduceMotion, ::put) { sorting = false }
+            })
     }
 }
 
@@ -403,7 +423,7 @@ internal val RoomMakeoverGuide = arcadeGuide(
         withTransform({ scale(pulse, pulse, Offset(s * 2.25f, y)) }) { drawRoomTile(4, Offset(s * 2.25f, y), s); drawRoomPower(BloomSwap.BURST, Offset(s * 2.25f, y), s, t) }
         withTransform({ rotate(sin(t * 3f) * 12f, Offset(s * 3.6f, y)) }) { drawRoomTile(BloomSwap.BLOOM, Offset(s * 3.6f, y), s) }
     },
-    GuidePage("Make the room yours", "Each level you win earns a star. Spend it to pick a style: wallpaper, rug, sofa and more.", 3.4f) { t, _ ->
+    GuidePage("Make the room yours", "Win a level or open Room and try Shelf sort. Spend a star on wallpaper, a rug, a sofa and more.", 3.4f) { t, _ ->
         drawRoomScene(0, listOf(1, 0, 1), 2, soft(t, .5f, 2.4f), t, false)
     }
 )

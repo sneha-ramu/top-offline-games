@@ -118,8 +118,7 @@ private fun StarWingBoard(game: VaultGame, state: TopGamesUiState, store: TopGam
                 in UpKeys -> { clock.go(); view.keyY = if (d) -1 else if (view.keyY < 0) 0 else view.keyY; true }; in DownKeys -> { clock.go(); view.keyY = if (d) 1 else if (view.keyY > 0) 0 else view.keyY; true }; else -> false } }
             .semantics { contentDescription = "Your ship in space, firing by itself. Drag anywhere to steer it, away from the round pink shots" }
             .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false); d.consume(); val u = size.width / Wing.W; if (!finished) clock.go(); var last = d.position
-                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break
-                    val p = c.position; if (!finished) run.move((p.x - last.x) / u * 1.15f, (p.y - last.y) / u * 1.15f); last = p; c.consume() } } }
+                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; val p = c.position; if (!finished) run.move((p.x - last.x) / u * 1.15f, (p.y - last.y) / u * 1.15f); last = p; c.consume(); if (!c.pressed) break } } }
         ) {
             Canvas(Modifier.fillMaxSize()) { run.h = size.height / (size.width / Wing.W); clock.frame; drawWingField(run, view, clock, dark) }
             StartCard(clock, "Drag to fly", "It fires by itself", show = !finished, at = BiasAlignment(0f, .1f))
@@ -144,7 +143,13 @@ private fun DrawScope.drawWingField(r: WingRun, v: WingView, clock: GameClock, d
             else { val p = .85f + .15f * sin(t * 14f + s.x); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFF5FB8).copy(alpha = .5f), Color.Transparent), c, u * .55f), u * .55f, c); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White, Color(0xFFFF8AD0), Color(0xFFD62A8A)), c - Offset(u * .06f, u * .06f), u * .28f), u * .22f * p, c); drawCircle(Color.White, u * .3f * p, c, style = Stroke(u * .035f), alpha = .6f) } }
         v.dust.each { m -> val c = Offset(m.x * u, m.y * u); when (m.kind) { 1 -> rotate(m.turn, c) { drawRect(m.color, c - Offset(m.r * u, m.r * u * .5f), Size(m.r * 2 * u, m.r * u), alpha = 1f - m.k) }; 2 -> drawCircle(m.color, m.r * u, c, style = Stroke(u * .12f * (1 - m.k)), alpha = 1f - m.k); else -> drawCircle(m.color, m.r * u, c, alpha = 1f - m.k) } }
         if (!r.over) { val c = Offset((r.px + (r.x - r.px) * k) * u, (r.py + (r.y - r.py) * k) * u); val blink = (r.safe > 0f && (t * 12f).toInt() % 2 == 0) || r.dazed > 0f && (t * 8f).toInt() % 2 == 0
-            drawWingShip(c, u, r.bank, t, r.shield, r.power, if (blink) .45f else 1f, r.dazed > 0f) }
+            // A stable centre mark stays visible through invulnerability flashes.
+            drawWingShip(c, u, r.bank, t, r.shield, r.power, if (blink) .67f else 1f, r.dazed > 0f)
+            if (r.safe > 0f || r.dazed > 0f) {
+                drawCircle(Color(0xFF93F8FF), .68f * u, c, style = Stroke(.045f * u))
+                drawCircle(Color.White, .075f * u, c)
+            }
+        }
     }
     r.boss?.let { b -> val w = size.width * .7f; val x = (size.width - w) / 2; val y = u * .45f; drawRoundRect(Color.Black, Offset(x, y), Size(w, u * .32f), CornerRadius(u * .16f), alpha = .45f); drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFFF7AC8), Color(0xFFFFB35C))), Offset(x, y), Size(w * b.hp / b.most.toFloat(), u * .32f), CornerRadius(u * .16f)); drawRoundRect(Color.White, Offset(x, y), Size(w, u * .32f), CornerRadius(u * .16f), style = Stroke(u * .04f), alpha = .7f) }
     if (v.flash > 0f) drawRect(Color.White, alpha = v.flash * .35f)

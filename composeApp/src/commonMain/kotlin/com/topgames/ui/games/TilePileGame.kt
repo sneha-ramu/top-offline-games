@@ -131,12 +131,12 @@ private fun TilePileBoard(game: VaultGame, state: TopGamesUiState, store: TopGam
     }
 
     ArcadeTable(tall = .62f..0.8f, wide = .62f..1.0f,
-        top = { m, _ -> GoalCard(m, if (endless) "Pile ${st.piles + 1}  ·  Best ${max(best, st.piles)}" else "Level $level  ·  ${st.score} points", "${st.tiles.size} " + (if (st.tiles.size == 1) "tile" else "tiles") + " on the pile", 1f - (st.tiles.size + rack.size).toFloat() / st.total, "${rack.size}/7", "tray", low = rack.size >= 5) },
+        top = { m, _ -> GoalCard(m, if (endless) "Pile ${st.piles + 1}  ·  Best ${max(best, st.piles)}" else "Level $level  ·  ${st.score} points", "${st.tiles.size} " + (if (st.tiles.size == 1) "tile" else "tiles") + (if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) " left" else " on the pile"), 1f - (st.tiles.size + rack.size).toFloat() / st.total, "${rack.size}/7", "tray", low = rack.size >= 5) },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", left = st.undos, ready = !finished && busy == 0 && st.undos > 0 && st.past.isNotEmpty()) { TilePile.undo(st)?.let { n -> val back = st.past.last(); rack.removeAll { it.id == back }; view.arriving.remove(back); view.appear[back] = view.now; st = n; store.playClip("tile_lift.wav", -3, .4f) } } },
             { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", left = st.hints, ready = !finished && busy == 0 && st.hints > 0) { TilePile.hint(st)?.let { id -> view.hintId = id; st = st.copy(hints = st.hints - 1, helps = st.helps + 1); store.playClip("bead_note.wav", 4, .4f)
                 } } },
-            { ToolTile(it, Icons.Rounded.Shuffle, "Shuffle", left = st.shuffles, ready = !finished && busy == 0 && st.shuffles > 0) { TilePile.shuffle(st, Random.nextInt())?.let { n -> st = n; view.hintId = -1; store.playClip("paper_swipe_brush.wav", 0, .4f); for (t in n.tiles) view.appear[t.id] = view.now + Random.nextFloat() * .2f - .25f } } },
+            { ToolTile(it, Icons.Rounded.Shuffle, if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) "Mix" else "Shuffle", left = st.shuffles, ready = !finished && busy == 0 && st.shuffles > 0) { TilePile.shuffle(st, Random.nextInt())?.let { n -> st = n; view.hintId = -1; store.playClip("paper_swipe_brush.wav", 0, .4f); for (t in n.tiles) view.appear[t.id] = view.now + Random.nextFloat() * .2f - .25f } } },
             { ToolTile(it, Icons.Rounded.Autorenew, "Turn", ready = !finished) { view.turnTo = (view.turnTo ?: view.yaw) + PI.toFloat() / 2; store.playClip("board_slide.wav", 2, .3f) } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->

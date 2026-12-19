@@ -201,7 +201,7 @@ private fun CallBreakTable(game: VaultGame, state: TopGamesUiState, store: TopGa
                     Key.H -> { help(); true }
                     Key.DirectionLeft, Key.DirectionRight -> { val cs = latest.hands.getOrNull(viewerLatest) ?: emptyList(); if (cs.isNotEmpty() && openLatest) { val i = cs.indexOf(sel); sel = cs[((if (i < 0) 0 else i + if (e.key == Key.DirectionLeft) -1 else 1) + cs.size) % cs.size]; store.playCardSlide() }; true }
                     Key.Enter, Key.Spacebar -> { sel?.let { play(it) }; true }; else -> false } }.focusable()
-                    .pointerInput(here) {
+                    .pointerInput(here, session, viewer, yours) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); val s = latest; if (s.hands.isEmpty() || !openLatest || s.phase != CallBreakPhase.PLAY && s.phase != CallBreakPhase.BID) return@awaitEachGesture
                             val h = s.hands[viewerLatest]; val xs = here.hand(h.size)

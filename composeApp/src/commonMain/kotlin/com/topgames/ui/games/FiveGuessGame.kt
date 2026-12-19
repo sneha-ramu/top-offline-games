@@ -193,7 +193,9 @@ private fun FiveTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             ratio = { _ -> FIVE_RATIO }, side = if (low) 330.dp else 380.dp,
             top = { m, _ ->
                 val title = (if (endless) "Endless  ·  ${FiveGuess.Grades[now.grade]}" else if (now.daily) "Today's word" else "Level ${now.level}") + (if (now.hard) "  ·  Hard" else "") + (if (endless && now.streak > 0) "  ·  ${now.streak} in a row" else "")
-                val value = when { FiveGuess.won(now) && !flipping -> "Found in ${now.guesses.size}!"; FiveGuess.lost(now) && !flipping -> "It was ${now.answer.uppercase()}"; else -> "Try ${(now.guesses.size + 1).coerceAtMost(6)} of 6" }
+                val value = when { FiveGuess.won(now) && !flipping -> "Found in ${now.guesses.size}!"; FiveGuess.lost(now) && !flipping -> "It was ${now.answer.uppercase()}"; now.typed.length == 5 && !flipping -> "Press Enter"
+                    now.guesses.isEmpty() && now.typed.isEmpty() -> "Type 5 letters"
+                    else -> "Try ${(now.guesses.size + 1).coerceAtMost(6)} of 6" }
                 PuzzleTop(m, title, value, null, { options = true; store.playTap() })
             },
             tools = { m, wide ->

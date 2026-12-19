@@ -83,6 +83,29 @@ class HomeHubTest {
         assertEquals(listOf("klondike_solitaire", "spider_solitaire"), cards.take(2), "each row starts with its top games")
     }
 
+    @Test fun partialTitlesOutrankScatteredLetters() {
+        val grid = GameCatalog500.byId("memory_matrix")!!
+        val duel = GameCatalog500.byId("memory_duel_2p")!!
+        val tiles = GameCatalog500.byId("mahjong_pairs")!!
+        val lite = GameCatalog500.byId("mahjong_riichi_lite")!!
+        val shelf = listOf(grid, duel, tiles, lite)
+        val words = shelf.associate { it.id to searchText(it) }
+        assertEquals(listOf(duel, grid), findGames(shelf, words, " memory  D "))
+        assertEquals(listOf(lite, tiles), findGames(shelf, words, "mahjong l"))
+        assertEquals(listOf(grid), findGames(listOf(grid), words, "memory d"))
+    }
+
+    @Test fun titleMatchesComeBeforeSubtitleAndCategoryMatches() {
+        val flow = GameCatalog500.byId("color_flow")!!
+        val dots = GameCatalog500.byId("dots_and_boxes")!!
+        val shelf = listOf(flow, dots)
+        val words = shelf.associate { it.id to searchText(it) }
+        assertEquals(listOf(dots, flow), findGames(shelf, words, " DOTS "))
+        assertEquals(listOf(dots), findGames(shelf, words, "boxes  dots"))
+        assertEquals(listOf(flow), findGames(listOf(flow), words, "dots"))
+        assertSame(shelf, findGames(shelf, words, "  "))
+    }
+
     @Test fun searchFindsByNameAndByKind() {
         fun find(q: String) = GameCatalog500.uniqueGames.filter { matches(searchText(it), q) }.map { it.id }
         assertTrue("chess_bot" in find("chess"))
@@ -212,7 +235,7 @@ class HomeHubTest {
         assertTrue(Section.CASINO !in off.kinds && Section.CASINO !in Section.kinds(false, casino = false), "no Casino row or chip")
         assertTrue(everywhere(off).all { list -> list.none { isBettingGame(it) } }, "no betting game in any list, row, chip or saved/favourite/continue")
         assertTrue(off.all.none { matches(searchText(it), "roulette") || matches(searchText(it), "poker") || matches(searchText(it), "slots") }, "nor in search")
-        assertEquals(GameCatalog500.uniqueGames.count { !isBettingGame(it) }, off.all.size, "every other game still shows")
+        assertEquals(GameCatalog500.uniqueGames.count { !isBettingGame(it) && it.id !in GameCatalog500.rummyIds }, off.all.size, "every other game still shows")
         assertTrue(off.kinds.values.all { it.isNotEmpty() })
         for (id in listOf("european_roulette", "club_21_blackjack", "teen_patti_classic")) assertTrue(isBettingGame(GameCatalog500.fromId(id)), "$id counts as betting")
         for (id in listOf("klondike_solitaire", "indian_rummy_13", "ludo_race", "chess_bot")) assertFalse(isBettingGame(GameCatalog500.fromId(id)), "$id is not betting")

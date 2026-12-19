@@ -61,10 +61,14 @@ internal fun BadmintonGame(game: VaultGame, state: TopGamesUiState, store: TopGa
 @Composable
 private fun BadmintonHall(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<DuoSave<BadmintonState>>(store, game.id, session) { d -> d.solo == null || d.solo.endless == endless && (endless || d.solo.level == level) }
-    var solo by remember(session) { mutableStateOf(saved?.solo ?: BadmintonState(level, endless, short = !endless, seed = Random.nextInt(1, 1_000_000))) }
-    var duo by remember(session) { mutableStateOf(saved?.duo ?: BadmintonState(1, true, true, seed = Random.nextInt(1, 1_000_000))) }
-    var two by remember(session) { mutableStateOf(saved?.two ?: false) }; var finished by remember(session) { mutableStateOf(false) }
+    val saved = rememberSavedGame<DuoSave<BadmintonState>>(store, game.id, session)
+    val soloSave = saved?.solo?.takeIf { !it.two && it.endless == endless && (endless || it.level == level) }
+    var solo by remember(session) { mutableStateOf(soloSave ?: BadmintonState(level, endless, short = !endless, seed = Random.nextInt(1, 1_000_000))) }
+    var duo by rememberLocalMatch(store, game.id, session, saved?.duo, BadmintonState.serializer(),
+        isLocal = { it.two }, hasScore = { it.mine + it.theirs + it.won + it.lost > 0 }
+    ) { BadmintonState(1, true, true, seed = Random.nextInt(1, 1_000_000)) }
+    var two by remember(session) { mutableStateOf(saved?.two ?: false) }
+    var finished by remember(session) { mutableStateOf(false) }
     AutoSaveGame(store, game.id, session, inProgress = !finished) { DuoSave(solo, duo, two) }
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     key(two) {
@@ -87,8 +91,11 @@ private fun BadmintonCourt(game: VaultGame, store: TopGamesStore, now: Badminton
     LaunchedEffect(Unit) { if (now.winner >= 0) { delay(300); onEnd(now) } }
     fun name(who: Int) = if (two) (if (who == 0) "Blue" else "Red") else if (who == 0) "You" else "The computer"
 
-    fun newRally() { scene.rally = BadmintonRally(latest.server, Random.nextInt(), speeds); stage = BadmintonStage.PLAY
-        scene.shout = if (two) "${name(latest.server)} to serve" else if (latest.server == 0) "Your serve" else ""; scene.shoutAt = scene.clock; scene.shoutColour = Color.White }
+    fun newRally() {
+        scene.rally = BadmintonRally(latest.server, Random.nextInt(), speeds)
+        stage = BadmintonStage.PLAY
+        scene.shout = ""
+    }
 
     fun rallyOver(r: BadmintonRally) {
         val by = r.winner; val s = Badminton.point(latest, by); set(s); stage = BadmintonStage.POINT
@@ -157,7 +164,7 @@ private fun BadmintonCourt(game: VaultGame, store: TopGamesStore, now: Badminton
             else if (daily) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && stage != BadmintonStage.POINT) }) }, slim = .56f, broad = 1.9f
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Canvas(Modifier.fillMaxSize().sportFrame().semantics { contentDescription = "Badminton. ${now.mine} to ${now.theirs}. Swipe up to clear, sideways to drop, down to smash" }
+            Canvas(Modifier.fillMaxSize().sportFrame().semantics { contentDescription = "Badminton. ${now.mine} to ${now.theirs}. Tap to serve. Swipe up to clear, sideways to drop, down to smash" }
                 .arcadeKeys { key, down ->
                     val map = mapOf(Key.DirectionUp to (0 to 0), Key.DirectionRight to (0 to 1), Key.DirectionDown to (0 to 2), Key.W to (0 to 0), Key.D to (0 to 1), Key.S to (0 to 2), Key.I to (1 to 0), Key.J to (1 to 1), Key.K to (1 to 2), Key.Spacebar to (0 to 3))
                     val (who, kind) = map[key] ?: return@arcadeKeys false
@@ -172,7 +179,7 @@ private fun BadmintonCourt(game: VaultGame, store: TopGamesStore, now: Badminton
                             val e = awaitPointerEvent()
                             for (ch in e.changes) {
                                 if (ch.pressed && !ch.previousPressed) { owner[ch.id] = if (two && ch.position.x > size.width / 2) 1 else 0; scene.swipes[ch.id] = mutableListOf(ch.position)
-                                    if (stage == BadmintonStage.READY && !finished && latest.winner < 0) { newRally(); store.playTap(); owner.remove(ch.id) } }
+                                    if (stage == BadmintonStage.READY && !finished && latest.winner < 0) { newRally(); store.playTap() } }
                                 val who = owner[ch.id]
                                 if (who != null) {
                                     val pts = scene.swipes[ch.id]; if (pts != null && ch.pressed) { pts += ch.position; if (pts.size > 24) pts.removeAt(0) }
@@ -189,7 +196,11 @@ private fun BadmintonCourt(game: VaultGame, store: TopGamesStore, now: Badminton
                 for (pts in scene.swipes.values) for (i in 1 until pts.size) drawLine(Color.White.copy(alpha = .5f * i / pts.size), pts[i - 1], pts[i], 6.dp.toPx() * i / pts.size, StrokeCap.Round)
             }
             Cheer(cheer)
-            if (stage == BadmintonStage.READY && !finished && cheer == null) NotePill(if (now.mine + now.theirs == 0 && now.games == 0) "Touch to walk on court" else "Touch to go on", BiasAlignment(0f, .3f))
+            if (stage == BadmintonStage.READY && !finished && cheer == null) NotePill(when {
+                two -> (if (now.server == 0) "Blue left" else "Red right") + " · Tap to serve"
+                now.server == 0 -> "Tap to serve high · Swipe right for short"
+                else -> "Tap to receive"
+            }, BiasAlignment(0f, -.6f))
         }
     }
 }
@@ -215,16 +226,56 @@ private fun DrawScope.drawBadmintonHall(c: BadmintonScene, blend: Float, ink: Te
     // Upright, the camera frames both players (leaning a little towards the shuttle) and zooms to fit them, so neither is ever cut off.
     val pa = r.players[0].x; val pb = r.players[1].x; val mid = ((pa + pb) * .5f * .7f + sx * .15f).coerceIn(-1.6f, 1.6f)
     val aimX = if (tall) mid else (sx * .4f).coerceIn(-2.6f, 2.6f) * .5f
-    val need = max(abs(pa - mid), abs(pb - mid)) + 1.5f
+    val need = maxOf(abs(pa - mid), abs(pb - mid), abs(sx - mid)) + 1.25f
     val zoom = if (tall) (6.2f * size.width / size.height / need).coerceIn(.4f, 1f) else (size.width / size.height * .82f).coerceIn(.9f, 1.4f)
-    c.man.follow(V3(aimX * (if (tall) 1f else .6f), 4.2f, -12.5f), V3(aimX, 1.7f, 0f), zoom, dtStep.coerceAtMost(.05f), 2.2f); cam.mid = if (tall) .52f else .5f; c.man.set(cam, size)
+    val eye = V3(aimX * (if (tall) 1f else .6f) + .9f, 4.2f, -12.5f)
+    val target = V3(aimX, 1.7f, 0f)
+    if (c.clock == 0f) c.man.jump(eye, target, zoom)
+    else c.man.follow(eye, target, zoom, dtStep.coerceAtMost(.05f), 3.6f)
+    cam.mid = if (tall) .52f else .5f
+    c.man.set(cam, size)
+    val shuttle = cam.at(V3(sx, sy, 0f))
+    val extent = maxOf(abs(shuttle.x - size.width * .5f) + 15f * density,
+        abs(cam.at(V3(pa, 1.6f, 0f)).x - size.width * .5f) + 14f * density,
+        abs(cam.at(V3(pb, 1.6f, 0f)).x - size.width * .5f) + 14f * density)
+    val fitX = size.width * .49f / extent
+    val fitY = (size.height * cam.mid - 15f * density) / (size.height * cam.mid - shuttle.y).coerceAtLeast(1f)
+    if (min(fitX, fitY) < 1f) {
+        c.man.zoom *= min(fitX, fitY).coerceAtLeast(.1f)
+        c.man.set(cam, size)
+    }
     val hz = cam.horizon
     // The hall: back wall with high windows, a lit ceiling band, banners.
-    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF151A2E), Color(0xFF242B45)) else listOf(Color(0xFFDCE6F0), Color(0xFFB9C9D8)), 0f, hz.coerceAtLeast(1f)), Offset.Zero, Size(size.width, hz.coerceIn(0f, size.height) + 1f))
+    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF151A2E), Color(0xFF242B45)) else listOf(Color(0xFF213551), Color(0xFFB9C9D8)), 0f, hz.coerceAtLeast(1f)), Offset.Zero, Size(size.width, hz.coerceIn(0f, size.height) + 1f))
     val wallTop = cam.at(V3(0f, 9f, 16f)).y; val wallBase = cam.at(V3(0f, 0f, 16f)).y
     drawRect(if (dark) Color(0xFF2B3250) else Color(0xFFE8E2D4), Offset(0f, wallTop), Size(size.width, wallBase - wallTop))
     for (i in -6..6) { val a = cam.at(V3(i * 4.2f - 1.2f, 7.8f, 16f)); val b = cam.at(V3(i * 4.2f + 1.2f, 5.6f, 16f)); drawRect(if (dark) Color(0xFF0E1426) else Color(0xFFBFE0F6), a, Size(b.x - a.x, b.y - a.y)); drawLine((if (dark) Color(0xFF3A4366) else Color.White).copy(alpha = .6f), Offset((a.x + b.x) / 2, a.y), Offset((a.x + b.x) / 2, b.y), density) }
     for ((i, col) in listOf(BadmintonBlue, Color(0xFFFFC93C), BadmintonRed, Color(0xFF3FBF7F)).withIndex()) { val a = cam.at(V3(-9f + i * 6f, 4.6f, 15.9f)); val b = cam.at(V3(-6.6f + i * 6f, 3.2f, 15.9f)); drawRect(col.copy(alpha = .85f), a, Size(b.x - a.x, b.y - a.y)) }
+    // Roof trusses, diffused floodlights and the far stand, behind the shuttle.
+    val roof = wallTop.coerceIn(0f, size.height * .52f)
+    if (roof > 1f) {
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0D192F), Color(0xFF283C5D), Color(0xFF496381)), 0f, roof), size = Size(size.width, roof))
+        for (i in -3..3) {
+            val x = size.width * (.5f + i * .19f)
+            drawLine(Color(0xFF15233B), Offset(x, roof), Offset(x + (x - size.width / 2) * .5f, 0f), size.width * .017f)
+            val lamp = Offset(x, roof * .76f)
+            val r = size.width * .123f
+            drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0x94E9FAFF), Color.Transparent), lamp, r), r, lamp)
+            drawLine(Color(0xFFFFFCE9), lamp - Offset(r * .32f, 0f), lamp + Offset(r * .32f, 0f), r * .12f, StrokeCap.Round)
+        }
+    }
+    val seat = size.width / 38f
+    for (row in 0..2) for (i in 0..38) {
+        val fan = Offset(seat * (i + (row % 2) * .5f), wallBase - seat * (3 - row))
+        val shirt = when ((i * 5 + row * 3) % 7) {
+            1, 3 -> BadmintonBlue
+            2 -> BadmintonRed
+            6 -> Color(0xFFF4BB51)
+            else -> Color(0xFF20344C)
+        }
+        drawCircle(shirt, seat * .47f, fan)
+        drawCircle(if ((i + row) % 3 == 0) Color(0xFF985638) else Color(0xFFE5A479), seat * .27f, fan - Offset(0f, seat * .43f))
+    }
     // Wooden floor and the green court with its lines.
     cam.ground(BadmintonFloor, badmintonPath)?.let { drawPath(it, Brush.verticalGradient(listOf(Color(0xFFB07A48), Color(0xFFD09A62)), hz, size.height)) }
     for (k in -30..30) cam.ground(listOf(V3(k * .6f, 0f, -14f), V3(k * .6f + .02f, 0f, -14f), V3(k * .6f + .02f, 0f, 16f), V3(k * .6f, 0f, 16f)), badmintonPath)?.let { drawPath(it, Color.Black.copy(alpha = .05f)) }
@@ -236,7 +287,7 @@ private fun DrawScope.drawBadmintonHall(c: BadmintonScene, blend: Float, ink: Te
     if (dark) cam.ground(BadmintonCourtMat, badmintonPath)?.let { drawPath(it, com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .14f), Color.Transparent), cam.at(V3(0f, 0f, 0f)), cam.scale(V3(0f, 0f, 0f)) * 7f)) }
     // Shuttle shadow and where it last fell.
     if (sy > 0f) { val g = cam.at(V3(sx, 0f, 0f)); val s = cam.scale(V3(sx, 0f, 0f)); drawOval(Color.Black.copy(alpha = .25f), g - Offset(s * .06f, s * .02f), Size(s * .12f, s * .04f)) }
-    if (c.clock - (r.landAt + 0f) < 2f && r.landAt > 0f) { val g = cam.at(V3(r.landX, .01f, 0f)); val s = cam.scale(V3(r.landX, 0f, 0f)); drawOval(Color.White.copy(alpha = .5f), g - Offset(s * .3f, s * .08f), Size(s * .6f, s * .16f), style = Stroke(s * .03f)) }
+    if (r.time - r.landAt < 2f && r.landAt > 0f) { val g = cam.at(V3(r.landX, .01f, 0f)); val s = cam.scale(V3(r.landX, 0f, 0f)); drawOval(Color.White.copy(alpha = .5f), g - Offset(s * .3f, s * .08f), Size(s * .6f, s * .16f), style = Stroke(s * .03f)) }
     // Far post, net, near post; players either side.
     val items = ArrayList<Pair<Float, () -> Unit>>()
     for ((i, p) in r.players.withIndex()) {
@@ -251,11 +302,11 @@ private fun DrawScope.drawBadmintonHall(c: BadmintonScene, blend: Float, ink: Te
         for (k in 0..4) { val t = k / 4f; drawLine(Color.White.copy(alpha = .14f), a + (a0 - a) * t, b + (b0 - b) * t, density * .8f) }
         drawLine(Color.White, a, b, cam.scale(V3(0f, 1.55f, 0f)) * .04f)
     }
-    items += cam.far(V3(sx, sy, 0f)) - .05f to { if (sy > -.01f) drawBadmintonShuttle(cam, V3(sx, max(sy, .02f), 0f), r.angle, c.clock) }
+    items += cam.far(V3(sx, sy, 0f)) - .05f to { if (sy > -.01f) drawBadmintonShuttle(cam, V3(sx, max(sy, .02f), 0f), r.angle) }
     for ((_, d) in items.sortedByDescending { it.first }) d()
     c.motes.each { m -> drawCircle(m.color.copy(alpha = 1f - m.k), cam.scale(V3(m.x, m.y, 0f)) * m.r, cam.at(V3(m.x, m.y, 0f))) }
     // Shot calls over the players, and a legend of the three swipes.
-    for (i in 0..1) { val t = c.clock - c.callAt[i]; if (t in 0f..1.1f && c.call[i].isNotEmpty()) { val p = r.players[i]; val o = cam.at(V3(p.x, 2.6f + p.jump + t * .4f, 0f)); boardWords(ink, c.call[i], o, 15f, if (i == 0) BadmintonBlue.lit(.55f) else BadmintonRed.lit(.45f), shadow = true, alpha = 1f - glide(t, .7f, 1.1f)) } }
+    for (i in 0..1) { val t = c.clock - c.callAt[i]; if (t in 0f..1.1f && c.call[i].isNotEmpty()) { val p = r.players[i]; val raw = cam.at(V3(p.x, 3.5f + p.jump + t * .4f, 0f)); val pad = min(62.dp.toPx(), size.width * .48f); val o = raw.copy(x = raw.x.coerceIn(pad, size.width - pad)); boardWords(ink, c.call[i], o, 15f, if (i == 0) BadmintonBlue.lit(.55f) else BadmintonRed.lit(.45f), shadow = true, alpha = 1f - glide(t, .7f, 1.1f)) } }
     // The timing ring: it closes on the player as the shuttle comes; a swipe while it is small hits cleanest.
     for (i in 0..1) { if (i == 1 && !two) continue; val p = r.players[i]
         if (r.served && r.winner < 0 && r.last != i && p.queued == null && r.meetIn < 1.1f) { val o = cam.at(V3(p.x, 2.35f + p.jump, 0f)); val k = (r.meetIn / 1.1f).coerceIn(0f, 1f); val now = r.meetIn < .55f
@@ -271,6 +322,10 @@ private fun DrawScope.drawBadmintonHall(c: BadmintonScene, blend: Float, ink: Te
             if (up > hr * .08f) { drawLine(shirt, Offset(x - hr, y + hr), Offset(x - hr * 1.3f, y - hr * .7f), hr * .4f, StrokeCap.Round); drawLine(shirt, Offset(x + hr, y + hr), Offset(x + hr * 1.3f, y - hr * .7f), hr * .4f, StrokeCap.Round) } }
         drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF1C2340), Color(0xFF121830)) else listOf(Color(0xFF2E5FAF), Color(0xFF244C8C)), boardY, size.height), Offset(0f, boardY), Size(size.width, size.height - boardY))
         drawLine(Color.White.copy(alpha = .35f), Offset(0f, boardY), Offset(size.width, boardY), 2f * density) }
+    if (!r.served && r.time > 0f && (two || r.server == 0)) {
+        val instruction = if (!two) "Tap to serve" else if (r.server == 0) "Left · Tap to serve" else "Right · Tap to serve"
+        boardWords(ink, instruction, Offset(size.width * .5f, size.height * .22f), 16f, Color.White, shadow = true)
+    }
     val ly = size.height - 18.dp.toPx(); val legend = listOf("Up: clear", "Across: drop", "Down: smash")
     for ((i, t) in legend.withIndex()) boardWords(ink, t, Offset(size.width * (i + .5f) / 3f, ly), 13f, Color.White.copy(alpha = .8f), shadow = true)
     val big = min(size.width * .12f, size.height * .09f)
@@ -300,27 +355,44 @@ private fun DrawScope.drawBadmintonRacket(cam: SportCamera, place: V3, facing: F
     val hand = pose.v(11); val d = pose.v(22).let { if (it.length < .01f) V3(0f, 1f, 0f) else it.unit() }
     val grip = world(hand); val neck = world(hand + d * .38f); val tip = world(hand + d * .64f); if (!cam.sees(grip, .3f)) return
     val g = cam.at(grip); val n = cam.at(neck); val t = cam.at(tip); val s = cam.scale(grip)
-    drawLine(Color(0xFF2B2E36), g, cam.at(world(hand + d * .12f)), s * .03f, StrokeCap.Round); drawLine(Color(0xFFD0D4DA), g, n, s * .012f, StrokeCap.Round)
+    drawLine(Color(0xFF2B2E36), g, cam.at(world(hand + d * .12f)), s * .03f, StrokeCap.Round); drawLine(Color(0xFF273759), g, n, max(density, s * .012f), StrokeCap.Round)
     val mid = (n + t) / 2f; val len = (t - n).getDistance().coerceAtLeast(1f); val ang = kotlin.math.atan2(t.y - n.y, t.x - n.x) * 57.2958f
     rotate(ang, mid) {
         val w = s * .19f; drawOval(Color.White.copy(alpha = .14f), mid - Offset(len / 2, w / 2), Size(len, w))
         for (k in 1..4) { val x = mid.x - len / 2 + len * k / 5f; drawLine(Color.White.copy(alpha = .35f), Offset(x, mid.y - w * .45f), Offset(x, mid.y + w * .45f), density * .6f) }
         drawLine(Color.White.copy(alpha = .35f), Offset(mid.x - len * .48f, mid.y), Offset(mid.x + len * .48f, mid.y), density * .6f)
-        drawOval(if (who == 0) BadmintonBlue.lit(-.2f) else BadmintonRed.lit(-.15f), mid - Offset(len / 2, w / 2), Size(len, w), style = Stroke(s * .016f))
+        drawOval(if (who == 0) BadmintonBlue.lit(-.2f) else BadmintonRed.lit(-.15f), mid - Offset(len / 2, w / 2), Size(len, w), style = Stroke(max(density, s * .016f)))
     }
 }
 
 /** The shuttle: a round cork nose and a skirt of feathers that trails behind it. */
-private fun DrawScope.drawBadmintonShuttle(cam: SportCamera, at: V3, angle: Float, time: Float) {
+private fun DrawScope.drawBadmintonShuttle(cam: SportCamera, at: V3, angle: Float) {
     if (!cam.sees(at, .3f)) return
-    val back = V3(-cos(angle), -sin(angle), 0f); val o = cam.at(at); val tail = cam.at(at + back * .075f); val s = max(cam.scale(at), 50f)
-    val side = Offset(-(tail.y - o.y), tail.x - o.x).let { val l = it.getDistance().coerceAtLeast(1f); it / l }
-    val r0 = s * .013f; val r1 = s * .032f
-    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .5f), Color.Transparent), o, s * .09f), s * .09f, o)
-    drawPath(Path().apply { moveTo(o.x + side.x * r0, o.y + side.y * r0); lineTo(tail.x + side.x * r1, tail.y + side.y * r1); lineTo(tail.x - side.x * r1, tail.y - side.y * r1); lineTo(o.x - side.x * r0, o.y - side.y * r0); close() }, Color(0xFFF8F8F4))
-    for (k in -2..2) { val e = tail + side * (r1 * k / 2.2f); drawLine(Color(0xFFB9BCC4), o + side * (r0 * k / 2.5f), e, max(1f, s * .002f)) }
-    drawLine(Color(0xFF2F6FE0).copy(alpha = .8f), o + (tail - o) * .35f + side * r0 * 1.5f, o + (tail - o) * .35f - side * r0 * 1.5f, max(1.2f, s * .004f))
-    drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF6E6), Color(0xFFE0C9A0)), o - Offset(r0 * .3f, r0 * .3f), r0 * 2f), max(r0 * 1.1f, 2.6f * density), o)
+    val o = cam.at(at)
+    val back = V3(-cos(angle), -sin(angle), 0f)
+    val delta = cam.at(at + back * .1f) - o
+    val dir = delta / delta.getDistance().coerceAtLeast(.001f)
+    val side = Offset(-dir.y, dir.x)
+    val unit = max(density, cam.scale(at) * .009f)
+    val tail = o + dir * (10f * unit)
+    val edge = Color(0xFF152A48)
+    val skirt = Path().apply {
+        val a = o + side * (1.6f * unit)
+        val b = tail + side * (4.6f * unit)
+        val d = tail - side * (4.6f * unit)
+        val e = o - side * (1.6f * unit)
+        moveTo(a.x, a.y)
+        lineTo(b.x, b.y)
+        lineTo(d.x, d.y)
+        lineTo(e.x, e.y)
+        close()
+    }
+    drawPath(skirt, Color.White)
+    drawPath(skirt, edge, style = Stroke(1.5f * unit, join = StrokeJoin.Round))
+    for (k in -1..1) drawLine(Color(0xFF86A4BA), o, tail + side * (k * 2.4f * unit), .75f * unit)
+    drawCircle(edge, 4f * unit, o)
+    drawCircle(Color(0xFFFFD445), 2.65f * unit, o)
+    drawCircle(Color.White, .95f * unit, o - Offset(unit, unit))
 }
 
 // ==================== HOW TO PLAY AND COVER ====================

@@ -19,7 +19,7 @@ import kotlinx.serialization.Transient
     var phase: Int = 0, var wait: Float = 1.2f, var time: Float = 0f, var raider: Int = 0, var grip: Float = 0f, var tags: Int = 0, var bonus: Boolean = false, var bonusOn: Boolean = false, var deep: Boolean = false, var entered: Boolean = false,
     var men: MutableList<KabaddiMan> = mutableListOf(), var tx: Float = 0f, var ty: Float = 0f, var steer: Float = 0f, var active: Int = -1, var over: Boolean = false, var wins: Int = 0, var extra: Int = 0, var said: String = "", var ai: Float = 0f, var idle: Float = 0f, var held: Boolean = false, var dodge: Float = 0f, var scored: Int = -1,
     /** Two people on one screen: Player 2 has the top side and steers with [tx2], [ty2], [steer2]; [p1] and [p2] count the matches each has won. */
-    var two: Boolean = false, var tx2: Float = 0f, var ty2: Float = 0f, var steer2: Float = 0f, var p1: Int = 0, var p2: Int = 0
+    var two: Boolean = false, var tx2: Float = 0f, var ty2: Float = 0f, var steer2: Float = 0f, var p1: Int = 0, var p2: Int = 0, val openingTeam: Int = turn
 ) { @Transient val events = ArrayList<KabaddiEvent>(); @Transient var dice = Random(seed * 7 + level) }
 class KabaddiEvent(val kind: String, val x: Float, val y: Float, val n: Int = 0)
 
@@ -30,7 +30,7 @@ object Kabaddi {
     private val Home = listOf(.07f to .30f, .93f to .30f, .22f to .21f, .78f to .21f, .38f to .15f, .62f to .15f, .5f to .25f)
 
     /** A match for two on one screen; [from] carries over the matches each has won, and the other side raids first. */
-    fun duel(seed: Int, from: KabaddiState? = null) = KabaddiState(1, false, seed, MATES, 5, turn = from?.let { (it.p1 + it.p2) % 2 } ?: 0, two = true, p1 = from?.p1 ?: 0, p2 = from?.p2 ?: 0).also { setup(it) }
+    fun duel(seed: Int, from: KabaddiState? = null) = KabaddiState(1, false, seed, MATES, 5, turn = from?.let { 1 - it.openingTeam } ?: 0, two = true, p1 = from?.p1 ?: 0, p2 = from?.p2 ?: 0).also { setup(it) }
     /** The winner of a finished match for two: 0 Player 1, 1 Player 2, -1 a draw. */
     fun duelWinner(s: KabaddiState) = if (s.us > s.them) 0 else if (s.them > s.us) 1 else -1
     /** True while [team]'s stick is held. */
@@ -66,8 +66,13 @@ object Kabaddi {
     /** Drag: on your raid it moves the raider; on defence it moves your ringed defender. */
     fun steer(s: KabaddiState, dx: Float, dy: Float, team: Int = 0) { if (team == 0) { s.tx = dx; s.ty = dy; s.steer = .15f } else { s.tx2 = dx; s.ty2 = dy; s.steer2 = .15f } }
     /** Tap on defence: your defenders near the raider dive to hold him. [team] 1 is Player 2 in a match for two. */
-    fun tackle(s: KabaddiState, team: Int = 0): Boolean { if (s.phase != 1 || s.turn == team || !s.two && team != 0) return false; val r = raider(s); var any = false
-        for (m in s.men) if (m.team == team && !m.out && m.lunge <= 0f && d(m, r) < .26f) { m.lunge = .45f; any = true }; if (any) { s.events += KabaddiEvent("dive", r.x, r.y); slip(s) }; return any }
+    private fun inRange(m: KabaddiMan, r: KabaddiMan, team: Int) =
+        m.team == team && !m.out && m.lunge <= 0f && d(m, r) < .26f
+    fun canTackle(s: KabaddiState, team: Int) = s.phase == 1 && s.turn != team && (s.two || team == 0) &&
+        s.men.any { inRange(it, raider(s), team) }
+
+    fun tackle(s: KabaddiState, team: Int = 0): Boolean { if (!canTackle(s, team)) return false; val r = raider(s); var any = false
+        for (m in s.men) if (inRange(m, r, team)) { m.lunge = .45f; any = true }; if (any) { s.events += KabaddiEvent("dive", r.x, r.y); slip(s) }; return any }
     /** A strong computer raider sometimes twists out of a dive and sprints for home. */
     private fun slip(s: KabaddiState) { if (!s.two && s.grip < .6f && s.dice.nextFloat() < .55f * s.skill) { s.dodge = .5f; s.grip = 0f } }
 
@@ -104,7 +109,8 @@ object Kabaddi {
         if ((att == 1 || s.two) && s.ai <= 0f) { s.ai = .25f; val near = s.men.filter { it.team == 1 - att && !it.out && d(it, r) < .12f }; if (near.size >= 3 && s.dice.nextFloat() < .12f) { for (m in near) m.lunge = .35f; s.events += KabaddiEvent("dive", r.x, r.y); slip(s) } }
         // Held, home, or out of time.
         val k = s.men.count { it.team != att && !it.out && d(it, r) < ME * 2.1f }; val firm = if (s.two) 1f else if (att == 0) .8f + 1.1f * s.skill else 1.1f - .6f * s.skill; s.grip = (s.grip + dt * when { s.dodge > 0f -> -1.6f; k >= 2 -> 2.6f * firm; k == 1 -> .55f * firm; else -> -1.6f }).coerceIn(0f, 1f)
-        if (k > 0 && s.dodge <= 0f) for (m in s.men) if (m.team != att && !m.out && d(m, r) < ME * 2.1f) m.hold = true
+        // A hold lasts only while the defender is in contact. A dodge breaks every grip.
+        for (m in s.men) m.hold = s.dodge <= 0f && m.team != att && !m.out && d(m, r) < ME * 2.1f
         if (s.grip >= 1f) { result(s, false); return }
         if ((r.y - MID) * up < -.01f && s.entered) { result(s, true); return }
         if (s.time >= RAID) { s.events += KabaddiEvent("time", r.x, r.y); result(s, false) } }
@@ -122,11 +128,13 @@ object Kabaddi {
         for (f in foes) if (f.lunge > 0f && f.lunge < .42f - (1f - sk) * .3f && d(f, r) < .2f) { gx = r.x + (r.x - f.x) * 2f; gy = r.y - up * .1f }
         val dx = gx - r.x; val dy = gy - r.y; val l = sqrt(dx * dx + dy * dy).coerceAtLeast(.001f); want(r, dx / l * pace, dy / l * pace, dt) }
 
-    private fun defend(s: KabaddiState, i: Int, m: KabaddiMan, r: KabaddiMan, dt: Float) { val up = up(r.team); val idx = s.men.filter { it.team == m.team && !it.out && s.men.indexOf(it) != s.raider }.indexOf(m); val (hx, hy) = home(m, idx)
+    private fun defend(s: KabaddiState, i: Int, m: KabaddiMan, r: KabaddiMan, dt: Float) { val up = up(r.team); var idx = 0
+        for (j in 0 until i) if (s.men[j].team == m.team && !s.men[j].out && j != s.raider) idx++
+        val (hx, hy) = home(m, idx)
         val sk = if (m.team == 0 || s.two) MATES else s.skill; val depth = (r.y - MID) * up
         // The chain slides with the raider, closes the gap behind him and keeps an arm's length in front.
         var gx = hx + (r.x - .5f) * (.35f + .25f * sk); var gy = hy + (if (depth > BAULK) (r.y - hy) * .25f else 0f)
-        val dd = d(m, r); if (dd < .14f && m.team != r.team) { gx = m.x + (m.x - r.x) / dd * .05f * (1f - sk); gy = m.y + (m.y - r.y) / dd * .05f * (1f - sk) }
+        val dd = d(m, r).coerceAtLeast(.001f); if (dd < .14f && m.team != r.team) { gx = m.x + (m.x - r.x) / dd * .05f * (1f - sk); gy = m.y + (m.y - r.y) / dd * .05f * (1f - sk) }
         if (s.tags > 0 && depth > .05f) { val cut = MID + up * .06f; if (abs(m.y - cut) > .05f && idx % 2 == 0) { gy = m.y + (cut - m.y) * .4f * sk } }
         val dx = gx - m.x; val dy = gy - m.y; val l = sqrt(dx * dx + dy * dy); val v = (.24f + .08f * sk) * minOf(1f, l / .04f); if (l > .003f) want(m, dx / l * v, dy / l * v, dt) else want(m, 0f, 0f, dt) }
 
@@ -139,7 +147,8 @@ object Kabaddi {
         if (to == 0) s.us += pts else s.them += pts
         // All out: two more points and everybody back.
         for (t in 0..1) if (onCourt(s, t) == 0) { if (t == 1) s.us += 2 else s.them += 2; for (m in s.men) if (m.team == t) m.out = false; s.said += " · All out!"; s.events += KabaddiEvent("allout", .5f, MID, t) }
-        s.held = !home; s.scored = to; s.events += KabaddiEvent(if (home) "home" else "caught", r.x, r.y, to); s.phase = 2; s.wait = 1.8f; s.done++ }
+        s.held = !home; s.scored = if (pts == 0) -1 else to
+        s.events += KabaddiEvent(if (home) "home" else "caught", r.x, r.y, s.scored); s.phase = 2; s.wait = 1.8f; s.done++ }
     private fun revive(s: KabaddiState, team: Int, n: Int) { repeat(n) { s.men.firstOrNull { it.team == team && it.out && s.men.indexOf(it) != s.raider }?.out = false } }
     private fun endTurn(s: KabaddiState) { if (s.done >= s.raids * 2 + s.extra * 2 && s.done % 2 == 0) { if (s.us == s.them && s.extra < 3) { s.extra++; s.events += KabaddiEvent("extra", .5f, MID) } else { s.over = true; s.events += KabaddiEvent("end", .5f, MID, if (s.us > s.them) 0 else if (s.us < s.them) 1 else 2); return } }
         s.turn = 1 - s.turn; next(s) }

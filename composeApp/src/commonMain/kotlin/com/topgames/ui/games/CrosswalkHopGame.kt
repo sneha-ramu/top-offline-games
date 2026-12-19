@@ -52,23 +52,33 @@ internal fun CrosswalkHopGame(game: VaultGame, state: TopGamesUiState, store: To
     key(endless) { CrosswalkHopScreen(game, state, store, endless) }
 }
 
+private fun rowCount(rows: Int) = if (rows == 1) "1 row" else "$rows rows"
+
 @Composable
 private fun CrosswalkHopScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<HopState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && !it.over }
+    val saved = rememberSavedGame<HopState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && !it.over && !(it.endless && it.down > 0f) }
     val s = remember(session) { saved?.copy(taken = saved.taken.toMutableList()) ?: CrosswalkHop.new(level, Random.nextInt(1, 1_000_000), endless) }
     val kept = rememberKeepsake(store, game.id, session); var purse by remember(session) { mutableStateOf(kept.read()?.let { decodeSavedGame(it, HopPurse.serializer()) } ?: HopPurse()) }
     var still by remember(session) { mutableStateOf(s.copy(taken = s.taken.toMutableList())) }; var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }; var zoo by remember(session) { mutableStateOf(false) }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { still }
+    // Save the actual landing, including sideways movement and elapsed traffic time.
+    AutoSaveGame(store, game.id, session, inProgress = !finished) { s.copy(taken = s.taken.toMutableList()) }
 
     val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(32); val sparks = remember(session) { Sparks() }; val book = rememberSpriteBook(session, Look.dark); val clock = rememberWorldClock(session); val keys = remember(session) { WorldKeys() }; val night = Look.dark
     val cam = remember(session) { floatArrayOf(s.x, s.row + 0f, 0f, -9f) }; var unit by remember { mutableFloatStateOf(1f) }; var room by remember { mutableStateOf(Size(1f, 1f)) }
     fun skew() = Skew(unit, hopOrigin(room, unit, cam))
     fun keep(p: HopPurse) { purse = p; kept.put(GameSaveJson.encodeToString(HopPurse.serializer(), p)) }
-    fun go(way: Int) { if (finished || clock.paused || zoo) return; CrosswalkHop.press(s, way) }
+    // Legacy scores are unambiguously rows only before the first level win.
+    LaunchedEffect(session) {
+        val stats = store.statsFor(game)
+        if (stats.winsCount == 0 && stats.bestScore > purse.bestRows) {
+            keep(purse.copy(bestRows = stats.bestScore))
+        }
+    }
+    fun go(way: Int) { if (finished || zoo) return; if (clock.paused) clock.paused = false; CrosswalkHop.press(s, way) }
 
     fun tell(e: String) { val at = skew().p(s.x, s.row + 0f, .4f); when (e) {
-        "hop" -> store.playClip("hop_${1 + s.row % 3}.wav", gain = .7f); "no" -> { store.playEffect(FoleyEffect.SOFT_TICK) }; "log" -> store.playEffect(FoleyEffect.WOOD_THUD)
+        "hop" -> store.playClip("hop_${1 + s.row % 3}.wav", gain = .7f); "no" -> { store.playEffect(FoleyEffect.SOFT_TICK); sparks.say("Try a side swipe", at - Offset(0f, unit), Color.White) }; "log" -> store.playEffect(FoleyEffect.WOOD_THUD)
         "coin" -> { keep(purse.copy(coins = purse.coins + 1)); store.playClip("coins_in.wav", 3); sparks.burst(at, Color(0xFFFFE27A), unit, 8); sparks.fly(at, Offset(room.width - 40f, -24f), .6f, 0f, .18f) { p, _ -> drawCoin(p, unit * .24f) }; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         "home" -> { store.playEffect(FoleyEffect.SUGAR_POP, 4); sparks.say("Safe place!", at - Offset(0f, unit), Color.White) }
         "bump" -> { store.playEffect(FoleyEffect.CUSHION_THUD); cam[2] = 1f; haptic.performHapticFeedback(HapticFeedbackType.LongPress); sparks.burst(at, Color.White, unit * 1.4f, 14); for (k in 0..2) sparks.burst(at, Color(0xFFFFE27A), unit, 4) }
@@ -86,12 +96,16 @@ private fun CrosswalkHopScreen(game: VaultGame, state: TopGamesUiState, store: T
     }
     LaunchedEffect(finished) { if (!finished) return@LaunchedEffect
         if (s.row >= s.goal) { delay(1000); store.recordVaultWin(game, s.goal * 10 + s.coins * 20 + CrosswalkHop.stars(s) * 50, "Safely across!", CrosswalkHop.stars(s)) }
-        else { store.updateVaultBestScore(game, s.best); delay(700); store.recordVaultLoss(game, "${s.best} rows", if (s.how == 1) "Look both ways and wait for a gap. You will get further!" else "Wait for the next log to float by. You will get further!") } }
+        else {
+            if (s.best > purse.bestRows) keep(purse.copy(bestRows = s.best))
+            store.updateVaultBestScore(game, s.best)
+            delay(700)
+            store.recordVaultLoss(game, rowCount(s.best), if (s.how == 1) "Look both ways and wait for a gap. You will get further!" else "Wait for the next log to float by. You will get further!") } }
 
     WorldTable(
         top = { m, _ -> Surface(m, shape = RoundedCornerShape(24.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) { Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Canvas(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFFBFE6A0))) { drawHopIcon(center + Offset(size.width * .02f, size.width * .04f), size.width * 1.12f, purse.animal) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { if (endless) { Text("${still.best} rows", fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black); Text("Best ${maxOf(store.statsFor(game).bestScore, still.best)}", fontSize = 14.sp, lineHeight = 17.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold) } else { Text(if (still.best >= s.goal) "You are across!" else if (s.goal - still.best == 1) "1 row to go" else "${s.goal - still.best} to go", fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Black, maxLines = 1); Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(Look.CreamDeep)) { Box(Modifier.fillMaxHeight().fillMaxWidth((still.best.toFloat() / s.goal).coerceIn(.04f, 1f)).clip(CircleShape).background(Look.Accent)) } } }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) { if (endless) { Text(rowCount(still.best), fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black); Text("Best ${maxOf(purse.bestRows, still.best)}", fontSize = 14.sp, lineHeight = 17.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold) } else { Text(if (still.best >= s.goal) "You are across!" else if (s.goal - still.best == 1) "1 row to go" else "${s.goal - still.best} to go", fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Black, maxLines = 1); Box(Modifier.fillMaxWidth().height(12.dp).clip(CircleShape).background(Look.CreamDeep)) { Box(Modifier.fillMaxHeight().fillMaxWidth((still.best.toFloat() / s.goal).coerceIn(.04f, 1f)).clip(CircleShape).background(Look.Accent)) } } }
             Row(Modifier.clip(RoundedCornerShape(18.dp)).background(Look.Plum).padding(horizontal = 12.dp, vertical = 12.dp).semantics(mergeDescendants = true) { contentDescription = "${purse.coins} coins" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Canvas(Modifier.size(22.dp)) { drawCoin(center, size.width * .48f) }; Text("${purse.coins}", color = Color.White, fontSize = 19.sp, lineHeight = 22.sp, fontWeight = FontWeight.Black) }
         } } },
         tools = { m, wide -> ToolGrid(m, wide, { ToolTile(it, Icons.Rounded.Pets, "Animals", active = zoo) { store.playTap(); zoo = !zoo } }, { ToolTile(it, Icons.Rounded.Pause, "Pause", ready = !finished) { store.playTap(); clock.paused = true } }, { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }) }
@@ -105,10 +119,10 @@ private fun CrosswalkHopScreen(game: VaultGame, state: TopGamesUiState, store: T
                     if (!c.pressed) { if (!sent) go(CrosswalkHop.UP); break } } } }
         ) {
             clock.frame; room = size; unit = minOf(size.width / 9.6f, size.height / 8.2f).coerceAtMost(92.dp.toPx())
-            val shake = cam[2] * unit * .10f * sin(clock.time * 70f); drawHop(Skew(unit, hopOrigin(size, unit, cam) + Offset(shake, 0f)), s, purse.animal, book, ink, clock.time, night)
+            val shake = (if (state.config.reduceMotion) 0f else cam[2]) * unit * .10f * sin(clock.time * 70f); drawHop(Skew(unit, hopOrigin(size, unit, cam) + Offset(shake, 0f)), s, purse.animal, book, ink, clock.time, night)
         }
         SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
-        if (!endless && level == 1 && still.best <= 1 && !zoo) WorldHint("Tap to hop, swipe to turn", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+        if ((endless || level == 1) && still.best <= 1 && !zoo) WorldHint("Tap to hop, swipe to turn", Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
         if (zoo) HopZooCard(purse, { zoo = false; store.playTap() }) { k -> when { k in purse.owned -> { keep(purse.copy(animal = k)); store.playEffect(FoleyEffect.SUGAR_POP, k % 6) }; purse.coins >= CrosswalkHop.cost(k) -> { keep(purse.copy(coins = purse.coins - CrosswalkHop.cost(k), animal = k, owned = purse.owned + k)); store.playEffect(FoleyEffect.SUGAR_SPECIAL) }; else -> { store.playEffect(FoleyEffect.SUGAR_NO); store.showToast("${CrosswalkHop.cost(k) - purse.coins} more coins for the ${CrosswalkHop.Animals[k].lowercase()}") } } }
         WorldPauseCard(clock)
     }

@@ -170,8 +170,13 @@ private fun SearchTable(game: VaultGame, state: TopGamesUiState, store: TopGames
                             if (finished) return@awaitEachGesture
                             drag = listOf(start); store.playClip("word_key.wav", gain = .35f); var path = drag
                             while (true) {
-                                val e = awaitPointerEvent(); val p = e.changes.firstOrNull() ?: break
-                                if (!p.pressed) break
+                                val e = awaitPointerEvent()
+                                val p = e.changes.firstOrNull { it.id == down.id } ?: break
+                                // A fast swipe can arrive with its final letter only in the up event.
+                                if (!p.pressed) {
+                                    path = searchSnap(area, now.size, start, p.position)
+                                    break
+                                }
                                 if (p.positionChange() != Offset.Zero) { val nw = searchSnap(area, now.size, start, p.position); if (nw != path) { path = nw; drag = nw; if (nw.size > 1) store.playClip("word_key.wav", nw.size.coerceAtMost(12), .22f) } }
                                 p.consume()
                             }

@@ -72,6 +72,23 @@ class ThreeTilesTest {
         assertEquals(s, GameSaveJson.decodeFromString(ThreeTilesState.serializer(), GameSaveJson.encodeToString(ThreeTilesState.serializer(), s)))
     }
 
+    @Test fun openingPileIsVisibleBeforeFirstTouch() {
+        // The first layout can change size while the entrance animation is in progress.
+        // A settled spring once left the tiles almost transparent until the first tap.
+        SportScreen("threeOpen", GameCatalog500.byId(id)!!, w = 360, h = 760, density = 1f).use { screen ->
+            screen.wait(1800)
+            screen.inspectFrame { frame ->
+                var ink = 0
+                // Exclude the header, tools and rack. Count coloured motifs and their shadows.
+                for (y in 230 until 510 step 2) for (x in 54 until 306 step 2) {
+                    val c = frame.getColor(x, y)
+                    if (minOf((c ushr 16) and 255, (c ushr 8) and 255, c and 255) < 130) ink++
+                }
+                assertTrue(ink > 350, "The opening pile lacks contrast ($ink visible samples)")
+            }
+        }
+    }
+
     @Test fun onScreen() {
         val g = GameCatalog500.byId(id)!!
         GameScreen("three", g, level = 1).use { s -> s.wait(300); s.shot("rain"); s.wait(1200); s.shot("start"); s.tap(.5f, .42f); s.shot("tap"); s.wait(500); s.shot("laid") }

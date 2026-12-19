@@ -121,8 +121,13 @@ private fun TargetRangeBoard(game: VaultGame, state: TopGamesUiState, store: Top
         } else if (TargetRange.lost(now)) {
             finished = true; val s = now
             if (endless) store.updateVaultBestScore(game, s.score)
+            val tip = when {
+                s.wind != 0f -> "Aim a little into the wind."
+                s.laneSpeed.any { it != 0f } -> "Aim just ahead of moving targets."
+                else -> "Hold on a target, then lift to shoot."
+            }
             scope.launch { delay(1100); store.recordVaultLoss(game, if (endless) (if (s.score > best && best > 0) "A new best!" else "Out of corks") else "Out of corks",
-                if (endless) "You scored ${grouped(s.score)} over ${s.wave} ${if (s.wave == 1) "round" else "rounds"}." else "${TargetRange.left(s)} ${if (TargetRange.left(s) == 1) "target was" else "targets were"} left. Aim a little into the wind.") }
+                if (endless) "You scored ${grouped(s.score)} over ${s.wave} ${if (s.wave == 1) "round" else "rounds"}." else "${TargetRange.left(s)} ${if (TargetRange.left(s) == 1) "target was" else "targets were"} left. $tip") }
         }
     }
 
@@ -202,7 +207,11 @@ private fun TargetRangeBoard(game: VaultGame, state: TopGamesUiState, store: Top
                 awaitEachGesture {
                     val down = awaitFirstDown(); down.consume(); if (finished) return@awaitEachGesture
                     clock.go(); val l = lay ?: return@awaitEachGesture
-                    if (view.zoom < .05f) { val (x, y) = l.world(down.position); view.ax = x.coerceIn(.3f, RW - .3f); view.ay = y.coerceIn(.6f, RH - .4f) }
+                    // A new press always chooses a new target. Residual zoom from
+                    // the last cork should only affect the animation, never the aim.
+                    val (x, y) = l.world(down.position)
+                    view.ax = x.coerceIn(.3f, RW - .3f)
+                    view.ay = y.coerceIn(.6f, RH - .4f)
                     view.aiming = true; view.hold = 0f; store.playClip("range_zoom.wav", 0, .5f); var last = down.position
                     while (true) {
                         val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume()

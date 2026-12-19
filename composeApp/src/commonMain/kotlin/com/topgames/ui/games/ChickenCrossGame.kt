@@ -54,11 +54,13 @@ private val ChickenCrossTint = listOf(Color(0xFF3E8BFF), Color(0xFFFFB020))
 /** Both runs side by side in one save, so switching between solo and a race never loses either. */
 @Serializable internal data class ChickenCrossSave(val solo: ChickenCrossState? = null, val race: ChickenCrossState? = null, val mode: Int = 0)
 
-private class ChickenCrossScene(var run: ChickenCrossRun) {
+private class ChickenCrossScene(initial: ChickenCrossRun) {
+    var run by mutableStateOf(initial)
     val cam = FloatArray(2) { run.birds.getOrNull(it)?.cam ?: 0f }; val land = FloatArray(2) { -9f }; val motes = Motes(220)
     var bot: ChickenCrossBot? = null; var countFrom = -1f; var gate = run.mode != 0; var shake = 0f; var lastCoin = -9f
+    var blockedAt = -10f
     val keys = HashSet<Key>(); val popups = ArrayList<Triple<Offset, Float, String>>()
-    fun reset(r: ChickenCrossRun) { run = r; for (i in 0 until 2) { cam[i] = r.birds.getOrNull(i)?.cam ?: 0f; land[i] = -9f }; motes.clear(); countFrom = -1f; gate = r.mode != 0; popups.clear() }
+    fun reset(r: ChickenCrossRun) { run = r; for (i in 0 until 2) { cam[i] = r.birds.getOrNull(i)?.cam ?: 0f; land[i] = -9f }; motes.clear(); countFrom = -1f; gate = r.mode != 0; blockedAt = -10f; popups.clear() }
 }
 
 @Composable
@@ -83,10 +85,18 @@ private fun ChickenCrossField(game: VaultGame, state: TopGamesUiState, store: To
     var raceOver by remember(session) { mutableIntStateOf(-1) }; var hud by remember(session) { mutableIntStateOf(0) }
     val skill = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     fun keep() { val s = scene.run.state(); if (scene.run.mode == 0) solo = s else race = s }
-    AutoSaveGame(store, game.id, session, inProgress = !finished) { keep(); ChickenCrossSave(solo, race, mode) }
+    // snapshotFlow evaluates this in a read-only snapshot. Observe the score for
+    // periodic saves, then sample the active run without mutating either mode.
+    AutoSaveGame(store, game.id, session, inProgress = !finished) {
+        hud.let {
+            val active = scene.run.state()
+            if (active.mode == 0) ChickenCrossSave(active, race, mode)
+            else ChickenCrossSave(solo, active, mode)
+        }
+    }
     fun shout(s: String, ms: Long = 1100) { scope.launch { cheer = s; chickenCrossWait(ms); if (cheer == s) cheer = null } }
     fun begin(s: ChickenCrossState) {
-        val r = ChickenCrossRun(s); scene.reset(r); finished = false; raceOver = -1; cheer = null; clock.pause()
+        val r = ChickenCrossRun(s); scene.reset(r); finished = false; raceOver = -1; cheer = null; clock.pause(); clock.ran = s.started
         scene.bot = if (s.mode == 1) ChickenCrossBot(1, (.45f + .12f * skill + min(.25f, s.level * .02f)).coerceIn(.3f, .95f), s.seed) else null
         if (s.mode == 0) solo = s else race = s
     }
@@ -98,7 +108,7 @@ private fun ChickenCrossField(game: VaultGame, state: TopGamesUiState, store: To
         val r = scene.run; val t = r.time
         for (e in out) when (e.event) {
             ChickenCrossEvent.HOP -> { store.playClip("chick_hop.wav", e.who * 2 + (e.row % 3), .38f) }
-            ChickenCrossEvent.BUMP -> { store.playClip("chick_bump.wav", 0, .4f) }
+            ChickenCrossEvent.BUMP -> { if (r.mode == 0) scene.blockedAt = t; store.playClip("chick_bump.wav", 0, .4f) }
             ChickenCrossEvent.COIN -> { store.playClip("chick_coin.wav", 0, .55f); scene.popups += Triple(Offset(e.x, e.row.toFloat()), t, "+1"); repeat(10) { val a = it * .628f; scene.motes.add(e.x, e.row + .5f, cos(a) * 2f, sin(a) * 2f, .07f, .5f, Color(0xFFFFD84A), 0f, 0f, 1) } }
             ChickenCrossEvent.SQUASH, ChickenCrossEvent.TRAIN -> { store.playClip(if (e.event == ChickenCrossEvent.TRAIN) "chick_train.wav" else "chick_honk.wav", 0, .6f); store.playClip("chick_squawk.wav", 0, .5f); scene.shake = .35f
                 repeat(16) { val a = it * .39f; scene.motes.add(e.x, e.row + .4f, cos(a) * (2f + it % 3), sin(a) * 2.5f + 1.5f, .09f, .9f, if (e.who == 0) Color.White else Color(0xFFFFD27A), -5f, 0f, 2, 400f) }; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
@@ -108,11 +118,11 @@ private fun ChickenCrossField(game: VaultGame, state: TopGamesUiState, store: To
             ChickenCrossEvent.FINISH -> {}
             ChickenCrossEvent.BELL -> {}
             ChickenCrossEvent.WON -> {
-                if (r.mode == 0) scope.launch { store.playClip("chick_win.wav", 0, .7f); shout("Made it across!", 1500); chickenCrossWait(1500); finished = true; store.recordVaultWin(game, r.points, "Made it across!", ChickenCrossRules.stars(r.birds[0].coins, r.offered())) }
+                if (r.mode == 0) scope.launch { store.playClip("chick_win.wav", 0, .7f); shout("Made it across!", 1500); chickenCrossWait(1500); if (scene.run !== r) return@launch; finished = true; store.recordVaultWin(game, r.points, "Made it across!", ChickenCrossRules.stars(r.birds[0].coins, r.offered())) }
                 else { raceOver = e.who; store.playClip("chick_win.wav", 0, .7f); shout(if (r.mode == 1) (if (e.who == 0) "You win the race!" else "The computer wins") else "${ChickenCrossWho[e.who]} wins!", 2200) } }
-            ChickenCrossEvent.LOST -> { scope.launch { chickenCrossWait(1100); store.playClip("chick_lose.wav", 0, .6f); chickenCrossWait(700); finished = true
+            ChickenCrossEvent.LOST -> { scope.launch { chickenCrossWait(690); if (scene.run !== r) return@launch; store.playClip("chick_lose.wav", 0, .6f); chickenCrossWait(450); if (scene.run !== r) return@launch; finished = true
                 store.recordVaultLoss(game, chickenCrossWhy(r.birds[0].why), "Wait for a gap, ride the logs, and keep moving so the hawk stays away.") } }
-            ChickenCrossEvent.OVER -> { scope.launch { chickenCrossWait(1100); store.playClip("chick_lose.wav", 0, .6f); store.updateVaultBestScore(game, r.points); chickenCrossWait(700); finished = true
+            ChickenCrossEvent.OVER -> { scope.launch { chickenCrossWait(690); if (scene.run !== r) return@launch; store.playClip("chick_lose.wav", 0, .6f); store.updateVaultBestScore(game, r.points); chickenCrossWait(450); if (scene.run !== r) return@launch; finished = true
                 store.recordVaultLoss(game, if (r.points > best && best > 0) "A new best!" else chickenCrossWhy(r.birds[0].why), "You hopped ${r.birds[0].best} rows and took ${r.birds[0].coins} coins for ${r.points} points.") } }
         }
     }
@@ -165,7 +175,7 @@ private fun ChickenCrossField(game: VaultGame, state: TopGamesUiState, store: To
                             val sideBySide = size.width > size.height
                             val who = if (!split) 0 else if (sideBySide) (if (s0.x < size.width / 2) 0 else 1) else (if (s0.y > size.height / 2) 0 else 1)
                             var dir = if (d.getDistance() < 22.dp.toPx()) 0 else if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y < 0) 0 else 2)
-                            if (split && !sideBySide && who == 1) dir = (dir + 2) % 4
+                            if (split && !sideBySide && who == 1 && d.getDistance() >= 22.dp.toPx()) dir = (dir + 2) % 4
                             hop(who, dir) }
                         c.consume() } }
             } }
@@ -178,6 +188,10 @@ private fun ChickenCrossField(game: VaultGame, state: TopGamesUiState, store: To
                         chickenCrossDivider(Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), 10.dp.toPx()) }
                     else { drawChickenCrossView(scene, 0, Rect(0f, size.height / 2, size.width, size.height), false, sprites, ink, dark); drawChickenCrossView(scene, 1, Rect(0f, 0f, size.width, size.height / 2), true, sprites, ink, dark)
                         chickenCrossDivider(Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 10.dp.toPx()) }
+                }
+                if (!split && r.time - scene.blockedAt < 1.15f && !r.over) {
+                    readableText(ink, "Swipe sideways to go around", Offset(size.width / 2, size.height * .14f),
+                        min(16f * density, size.width * .048f), Color.White)
                 }
                 if (scene.gate && scene.countFrom >= 0f) { val k = r.time - scene.countFrom; val n = 3 - floor(k).toInt(); val f = k - floor(k)
                     val word = if (n > 0) "$n" else "Go!"; val big = min(size.width, size.height) * .17f / density * (1.3f - .3f * f)

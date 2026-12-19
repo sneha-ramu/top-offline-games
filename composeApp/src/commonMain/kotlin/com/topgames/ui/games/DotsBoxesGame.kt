@@ -130,7 +130,9 @@ private fun DotsBoxesTable(game: VaultGame, state: TopGamesUiState, store: TopGa
     val strength = if (endless) now.strength else level
     DuelTable(game, state, store, mode, strength, DotsBoxesNames, true, if (over) null else bottomMoves,
         line = { first -> val side = if (first) 0 else 1
-            duelLine(when { over -> if (winner == null) "A draw" else if (winner == first) "Wins ${board.score[side]} to ${board.score[1 - side]}" else "Good game"; again && board.turn == side -> if (!friends && side == 1) "Another turn" else "Box! Go again"; else -> null }, mode, first, first == bottomMoves, looking,
+            duelLine(when { over -> if (winner == null) "A draw" else if (winner == first) "Wins ${board.score[side]} to ${board.score[1 - side]}" else "Good game"; again && board.turn == side -> if (!friends && side == 1) "Another turn" else "Box! Go again"
+                free && board.turn == side && !looking && hint == null && now.moves.isEmpty() -> "Join two dots"
+                else -> null }, mode, first, first == bottomMoves, looking,
                 if (now.moves.isEmpty() && !friends) (if (now.youFirst) "You start" else "The computer starts") else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),
         canUndo = DotsBoxes.canUndo(now) && !thinking && !closed && !busy && (!over || !ready), onUndo = { now = DotsBoxes.undo(now); hint = null; store.playClip("eraser_swish.wav", 3, .45f) },

@@ -13,6 +13,17 @@ class SugarPopEngineTest {
 
     private val quiet = arrayOf("0123401", "1234012", "2340123", "3401234", "4012340", "0123401", "1234012", "2340123")
 
+    @Test fun hintsFollowTheOrderAndStopWhenDone() {
+        var game = E.newGame(2, 2)
+        while (!E.isWon(game) && !E.isLost(game)) {
+            val (a, b) = assertNotNull(E.hint(game))
+            game = assertNotNull(E.play(game, a, b)).end
+        }
+        assertTrue(E.isWon(game))
+        assertNull(E.hint(game))
+        assertNull(E.hint(E.newGame(2).copy(movesLeft = 0)))
+    }
+
     @Test fun newBoardsAreNeverPreMatchedAndAlwaysPlayable() {
         for (lv in 1..60) {
             val s = E.newGame(lv)

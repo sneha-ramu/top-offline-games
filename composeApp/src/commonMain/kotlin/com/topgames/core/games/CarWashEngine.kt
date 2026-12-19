@@ -56,7 +56,7 @@ object CarWash {
     fun onBody(vehicle: Int, i: Int): Boolean { val x = (i % COLS + .5f) / COLS; val y = (i / COLS + .5f) / ROWS; return Shapes[vehicle].any { x >= it[0] && x <= it[2] && y >= it[1] && y <= it[3] } }
     fun body(vehicle: Int): List<Int> = (0 until CELLS).filter { onBody(vehicle, it) }
 
-    fun vehicleFor(level: Int) = (level - 1) % VEHICLES
+    fun vehicleFor(level: Int) = practiceIndex(level, VEHICLES, 89)
     /** How much of the body starts muddy: a little at first, most of it later. */
     fun muddy(level: Int) = (.3f + .06f * (level - 1)).coerceAtMost(.85f)
 

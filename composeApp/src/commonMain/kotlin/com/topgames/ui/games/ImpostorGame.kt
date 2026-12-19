@@ -70,7 +70,9 @@ internal fun ImpostorGame(game: VaultGame, state: TopGamesUiState, store: TopGam
         val saved = rememberSavedGame<ImpostorState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && it.players in Impostor.MIN..Impostor.MAX && it.scores.size == it.players && !(it.phase != Impostor.SETUP && it.word.isEmpty()) }
         PreparePuzzle(session, saved, {
             val cats = Impostor.categories()
-            Impostor.party(level, endless, prefs.number("players", 4), prefs.number("impostors", 1), cats.getOrNull(prefs.number("category", -1))?.name ?: "Any", Impostor.Timers.getOrElse(prefs.number("timer", 0)) { 0 }, Random.nextInt(1, Int.MAX_VALUE))
+            Impostor.party(level, endless, prefs.number("players", 4), prefs.number("impostors", 1), cats.getOrNull(prefs.number("category", -1))?.name ?: "Any", Impostor.Timers.getOrElse(prefs.number("timer", 0)) { 0 }, Random.nextInt(1, Int.MAX_VALUE)).let { party ->
+                if (endless) party else party.copy(rounds = prefs.number("rounds", party.rounds).coerceIn(1, 7))
+            }
         }) { first -> ImpostorTable(game, state, store, prefs, endless, first) }
     }
 }
@@ -85,10 +87,21 @@ private fun ImpostorTable(game: VaultGame, state: TopGamesUiState, store: TopGam
     var peek by remember(session) { mutableStateOf(false) }; var peeked by remember(session) { mutableStateOf(false) }
     var pick by remember(session) { mutableStateOf(-1) }; var left by remember(session) { mutableStateOf(0) }
     var finished by remember(session) { mutableStateOf(false) }
-    val flip = remember(session) { Animatable(0f) }; val glow = remember(session) { Animatable(0f) }; val enter = remember(session) { Animatable(0f) }
+    val flip = remember(session, now.round, now.viewer, now.phase) { Animatable(0f) }; val glow = remember(session) { Animatable(0f) }; val enter = remember(session) { Animatable(0f) }
     LaunchedEffect(session) { while (true) { glow.animateTo(1f, tween(900)); glow.animateTo(0f, tween(900)) } }
     LaunchedEffect(now.phase, now.viewer, now.round) { enter.snapTo(0f); enter.animateTo(1f, spring(dampingRatio = .7f, stiffness = 300f)) }
-    LaunchedEffect(peek) { if (peek) { peeked = true; store.playClip("impostor_peek.wav", gain = .6f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }; flip.animateTo(if (peek) 1f else 0f, tween(240)) }
+    LaunchedEffect(peek, flip) {
+        if (!peek) {
+            flip.snapTo(0f)
+            return@LaunchedEffect
+        }
+        store.playClip("impostor_peek.wav", gain = .6f)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        flip.animateTo(1f, tween(240))
+        // Do not enable passing on a tap that never exposed a legible card.
+        delay(80)
+        if (peek) peeked = true
+    }
     // The clue round's clock, when the party uses one.
     LaunchedEffect(now.phase, now.round) {
         if (now.phase != Impostor.CLUES || now.timer <= 0) { left = 0; return@LaunchedEffect }
@@ -125,7 +138,7 @@ private fun ImpostorTable(game: VaultGame, state: TopGamesUiState, store: TopGam
             Impostor.TALLY -> if (Impostor.done(s)) finish() else { if (endless) store.updateVaultBestScore(game, s.round); deal() }
         }
     }
-    fun newParty() { change(Impostor.party(now.level, endless, now.players, now.impostors, now.pick, now.timer, Random.nextInt(1, Int.MAX_VALUE))); store.playTap() }
+    fun newParty() { change(Impostor.party(now.level, endless, now.players, now.impostors, now.pick, now.timer, Random.nextInt(1, Int.MAX_VALUE)).copy(rounds = now.rounds)); store.playTap() }
     fun setPlayers(n: Int) { if (n !in Impostor.MIN..Impostor.MAX || n == now.players) return; now = Impostor.settings(now, players = n); prefs.set("players", n); store.playClip("sugar_pop_${(n % 8) + 1}.wav", gain = .45f) }
 
     PuzzleRoom({ k, _ ->
@@ -166,7 +179,7 @@ private fun ImpostorTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                 Box(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp).graphicsLayer { alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 24f }) {
                     when (s.phase) {
                         Impostor.SETUP -> ImpostorSeats(s, Modifier.fillMaxSize(), glow.value, title = if (endless) "Endless party" else "Party ${s.level}", note = "Pass the phone round. Everyone sees the secret word, except the impostor.")
-                        Impostor.PASS -> ImpostorPass(s, flip.value, peeked, Modifier.fillMaxSize()) { peek = it }
+                        Impostor.PASS -> ImpostorPass(s, if (peek && !options) flip.value else 0f, peeked, Modifier.fillMaxSize()) { peek = it }
                         Impostor.CLUES -> ImpostorClues(s, left, glow.value, Modifier.fillMaxSize())
                         Impostor.VOTE -> ImpostorVote(s, pick, Modifier.fillMaxSize()) { pick = it; store.playClip("word_card_pick.wav", gain = .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                         Impostor.GUESS -> ImpostorGuess(s, Modifier.fillMaxSize()) { w -> reveal(Impostor.guess(s, w)) }
@@ -179,6 +192,14 @@ private fun ImpostorTable(game: VaultGame, state: TopGamesUiState, store: TopGam
         }
         OptionsSheet(options, "Party options", { options = false }) {
             val cats = Impostor.categories(); val names = listOf("Any") + cats.map { it.name }
+            if (!endless && now.phase == Impostor.SETUP) {
+                val lengths = listOf(1, 3, 4, 5, 7)
+                ChoiceRow("Rounds", "Choose the length before dealing", lengths.map(Int::toString),
+                    lengths.indexOf(now.rounds).coerceAtLeast(0)) { index ->
+                    now = now.copy(rounds = lengths[index])
+                    prefs.set("rounds", lengths[index])
+                }
+            }
             ChoiceRow("Words from", "Used from the next round", names, names.indexOf(now.pick).coerceAtLeast(0)) { i ->
                 now = Impostor.settings(now, pick = names[i]); prefs.set("category", cats.indexOfFirst { it.name == names[i] })
             }
@@ -207,7 +228,7 @@ private fun ImpostorTools(m: Modifier, wide: Boolean, low: Boolean, s: ImpostorS
             }
         }
         val label = when (s.phase) {
-            Impostor.SETUP -> "Deal the cards"
+            Impostor.SETUP -> if (endless) "Deal the cards" else "Deal cards  ·  ${s.rounds} " + if (s.rounds == 1) "round" else "rounds"
             Impostor.PASS -> if (s.viewer + 1 < s.players) "Done, pass to ${Impostor.name(s.viewer + 1)}" else "Everyone has looked"
             Impostor.CLUES -> "Ready to vote"
             Impostor.VOTE -> if (pick >= 0) "Reveal ${Impostor.name(pick)}" else "Tap who you pick"
@@ -283,7 +304,7 @@ private fun ImpostorPass(s: ImpostorState, flip: Float, peeked: Boolean, m: Modi
             Canvas(Modifier.size(64.dp)) { drawImpostorAnimal(center, size.minDimension * .4f, who, pose = if (peeked) 1 else 0, bob = 0f) }
             Column {
                 Text("${Impostor.name(who)}'s turn", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text(if (peeked) "Got it? Pass the phone on." else "Everyone else, look away!", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFE6B0))
+                Text(if (flip > 0f) "Hide the card before passing." else if (peeked) "Got it? Pass the phone on." else "Everyone else, look away!", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFE6B0))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -291,7 +312,7 @@ private fun ImpostorPass(s: ImpostorState, flip: Float, peeked: Boolean, m: Modi
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(Modifier.size(cardW, cardW / .72f).graphicsLayer { rotationY = flip * 180f; cameraDistance = 14f * density }
                 .semantics { contentDescription = if (flip > .5f) (if (bad) "You are the impostor. The category is ${s.category}." else "The secret word is ${s.word}. The category is ${s.category}.") else "Card face down. Press and hold to look." }
-                .pointerInput(s.viewer, s.round) { awaitEachGesture { awaitFirstDown().consume(); onPeek(true); waitForUpOrCancellation(); onPeek(false) } }) {
+                .pointerInput(s.viewer, s.round) { awaitEachGesture { awaitFirstDown().consume(); onPeek(true); try { waitForUpOrCancellation() } finally { onPeek(false) } } }) {
                 if (flip < .5f) ImpostorCardBack(Modifier.fillMaxSize(), peeked)
                 else Box(Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }) { ImpostorCardFace(s, bad, Modifier.fillMaxSize()) }
             }

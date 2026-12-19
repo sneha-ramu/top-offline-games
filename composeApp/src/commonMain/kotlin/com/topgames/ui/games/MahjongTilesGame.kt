@@ -197,7 +197,14 @@ private fun MahjongTable(game: VaultGame, state: TopGamesUiState, store: TopGame
         tools = { m, wide ->
             ToolGrid(m, wide,
                 { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", ready = MahjongTiles.canUndo(now) && fly == null && !closed) { now = MahjongTiles.undo(now); chosen = null; hint = null; store.playClip("tile_lift.wav", 0, .6f) } },
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = !done && !stuck && fly == null) { store.playTap(); hint = MahjongTiles.hint(now); chosen = null; if (!friends) now = now.copy(helps = now.helps + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null, ready = !done && !stuck && fly == null) {
+                    if (hint == null) {
+                        store.playTap()
+                        hint = MahjongTiles.hint(now)
+                        chosen = null
+                        if (hint != null && !friends) now = now.copy(helps = now.helps + 1)
+                    }
+                } },
                 { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode) },
                 { if (friends) ToolTile(it, Icons.Rounded.Shuffle, "New", ready = now.steps.isNotEmpty()) { store.playTap(); start(MahjongTiles.new(level, Random.nextInt(1, 1_000_000), false, true)) } else if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless) })
         }
@@ -213,7 +220,9 @@ private fun MahjongTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                 awaitEachGesture {
                     val down = awaitFirstDown(); if (busy) return@awaitEachGesture; down.consume()
                     val i = sp.at(down.position - dim0, liveOn) ?: run { chosen = null; return@awaitEachGesture }
-                    if (!liveFree[i]) { nudged = i; store.playClip("tile_lift.wav", -6, .25f); scope.launch { nudge.snapTo(1f); nudge.animateTo(0f, tween(320)) }; return@awaitEachGesture }
+                    if (!liveFree[i]) {
+                        if (level <= 2) store.showToast("Choose an uncovered tile with a free left or right edge.")
+                        nudged = i; store.playClip("tile_lift.wav", -6, .25f); scope.launch { nudge.snapTo(1f); nudge.animateTo(0f, tween(320)) }; return@awaitEachGesture }
                     val was = chosen
                     when {
                         was == null || was == i -> { chosen = if (was == i) null else i; hint = null; store.playClip("tile_lift.wav", 0, .7f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }

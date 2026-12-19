@@ -104,9 +104,19 @@ private fun KiteScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesS
             { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }, people) }
     ) { _ ->
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) "Festival sky. ${duel2pName(0)} flies from the left roof and ${duel2pName(1)} from the right. Each holds their own side of the screen; a tight string crossing the other cuts it." else "Festival sky. ${calm.cuts} kites cut${if (endless) "" else " of ${calm.goal}"}, ${calm.spares} spare kites. Hold and drag to fly your kite; cross a rival string while holding to cut it." }
-            .pointerInput(session, two) { if (two) kiteDuoTouch(feel) else awaitEachGesture { val d = awaitFirstDown(); d.consume(); val (x, y) = KiteView(room).sky(d.position)
+            .pointerInput(session, two) { if (two) try { kiteDuoTouch(feel) } finally { feel.hands.clear() } else awaitEachGesture { val d = awaitFirstDown(); d.consume(); val (x, y) = KiteView(room).sky(d.position)
                 if (Kite.catch(s, x, y)) { while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break }; return@awaitEachGesture }
-                feel.finger = d.position; while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break; feel.finger = c.position }; feel.finger = null } }
+                feel.finger = d.position
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        c.consume()
+                        if (!c.pressed) break
+                        feel.finger = c.position
+                    }
+                } finally {
+                    feel.finger = null
+                } } }
         ) { clock.frame; room = size; drawKiteSky(KiteView(size), s, feel, book, clock.time, night) }
         SparkLayer(sparks, Modifier.fillMaxSize()); Duel2pSayLayer(words, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
         if (two) { val w = Kite.duelWinner(calm).coerceAtLeast(0)

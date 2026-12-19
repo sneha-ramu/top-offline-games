@@ -271,7 +271,8 @@ private fun MjTable(game: VaultGame, state: TopGamesUiState, store: TopGamesStor
             val latest by rememberUpdatedState(now); val handNow by rememberUpdatedState(hand)
             CroupierFelt(MjCloth, Modifier.fillMaxSize(), print = { r -> mjEmblem(here.c, here.box * .42f, if (Look.dark) Color.White.copy(alpha = .05f) else Color(0xFF00281C).copy(alpha = .12f)) })
             MjSheen(Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().semantics { contentDescription = mjWords(now, me, hand, ::nameOf) }.pointerInput(here, me) {
+            // A deal and a call can both transfer control without resizing the table.
+            Box(Modifier.fillMaxSize().semantics { contentDescription = mjWords(now, me, hand, ::nameOf) }.pointerInput(here, session, me, mineTurn) {
                 detectTapGestures { at -> val h = handNow; val xs = here.hand(h.size, latest.drawn in h && latest.turn == me)
                     val i = h.indices.firstOrNull { at.x >= xs[it] && at.x <= xs[it] + here.tw && at.y >= here.handY - 16 * here.dp && at.y <= here.handY + here.th }
                     if (i != null) tapTile(h[i]) else if (sel >= 0) sel = -1 }

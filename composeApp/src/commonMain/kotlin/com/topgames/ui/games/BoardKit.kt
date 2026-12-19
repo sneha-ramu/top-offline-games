@@ -5,8 +5,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Group
@@ -205,6 +207,14 @@ private val across = floatArrayOf(-1f, -.86f, -.64f, -.40f, -.15f, .15f, .45f, .
 
 /** Draws a turned thing ring by ring, each ring lit for real, standing on [foot] and [unit] pixels per unit high. [tilt]: how much from above. */
 internal fun DrawScope.drawTurned(foot: Offset, unit: Float, shape: TurnedShape, m: Turned, tilt: Float = .24f, upTo: Float = 9f) {
+    if (upTo > .12f && unit > 0f) {
+        // Contact shadow and a soft penumbra below the lathed foot.
+        val width = unit * shape.r.maxOrNull().let { it ?: 0f }
+        if (width > 0f) {
+            drawOval(Color.Black.copy(alpha = .09f), foot - Offset(.84f * width, .24f * width), Size(2.05f * width, .64f * width))
+            drawOval(Color.Black.copy(alpha = .19f), foot - Offset(.77f * width, .18f * width), Size(1.54f * width, .39f * width))
+        }
+    }
     val n = shape.r.size; val up = sqrt(1 - tilt * tilt); val step = max(1f, .55f / (unit * .006f)); var f = 0f
     // Where something wider sits above, less light gets in.
     while (f < n) {
@@ -443,20 +453,25 @@ internal fun SeatCard(
     modifier: Modifier, who: Int, name: String, line: String, turn: Boolean, mood: Mood = Mood.CALM, thinking: Boolean = false,
     swatch: (DrawScope.() -> Unit)? = null, face: androidx.compose.ui.unit.Dp = 44.dp, right: @Composable RowScope.() -> Unit = {}
 ) {
+    // Reserve room for the name and turn instruction when two seats share a row.
+    val textScale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val compact = face <= 40.dp
+    val avatar = if (compact && textScale > 1.2f) 32.dp else face
+    val labelScale = if (compact) (textScale / 1.12f).coerceAtLeast(1f) else 1f
     val glow by animateFloatAsState(if (turn) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow)); var blink by remember { mutableStateOf(0f) }
     LaunchedEffect(who) { val rng = Random(who * 31 + name.length); while (true) { delay(2600L + rng.nextInt(3800)); blink = 1f; delay(130); blink = 0f } }
     Surface(modifier, shape = RoundedCornerShape(20.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = if (turn) 9.dp else 4.dp, border = BorderStroke((1.2f + 1.6f * glow).dp, lerp(Look.Edge, Look.Honey, glow))) {
         Row(Modifier.padding(start = 8.dp, end = if (face < 44.dp) 9.dp else 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (face < 44.dp) 8.dp else 10.dp)) {
-            Box(Modifier.size(face), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(avatar), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     if (glow > .01f) drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Look.Honey.copy(alpha = .85f * glow), Look.Honey.copy(alpha = 0f)), center, size.width * .66f), size.width * .66f)
                     drawFace(who, center, size.width * .47f, if (thinking) Mood.THINK else mood, blink)
                 }
-                if (swatch != null) Canvas(Modifier.align(Alignment.BottomEnd).size(face * .42f).offset(3.dp, 2.dp)) { swatch() }
+                if (swatch != null) Canvas(Modifier.align(Alignment.BottomEnd).size(avatar * .42f).offset(3.dp, 2.dp)) { swatch() }
             }
             Column(Modifier.weight(1f)) {
-                Text(name, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically) { Text(line, Modifier.weight(1f, fill = false), color = if (turn) Look.Accent else Look.InkSoft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); if (thinking) ThinkingDots() }
+                Text(name, fontSize = 15.sp / labelScale, lineHeight = 18.sp / labelScale, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(line, Modifier.weight(1f, fill = false), color = if (turn) Look.Accent else Look.InkSoft, fontSize = 13.sp / labelScale, lineHeight = 17.sp / labelScale, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); if (thinking) ThinkingDots() }
             }
             right()
         }
@@ -513,7 +528,7 @@ internal fun AskCard(title: String, line: String?, answers: List<Pair<String, ()
     val k = remember { Animatable(0f) }; LaunchedEffect(Unit) { k.animateTo(1f, spring(dampingRatio = .7f, stiffness = 420f)) }
     androidx.compose.ui.window.Popup(alignment = Alignment.Center, onDismissRequest = onClose, properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
         Surface(Modifier.padding(20.dp).widthIn(max = 330.dp).graphicsLayer { scaleX = .85f + .15f * k.value; scaleY = scaleX; alpha = k.value.coerceIn(0f, 1f) }, shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 18.dp, border = BorderStroke(1.dp, Look.Edge)) {
-            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, fontSize = 20.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                 if (line != null) Text(line, fontSize = 14.sp, lineHeight = 20.sp, color = Look.InkSoft, textAlign = TextAlign.Center)
                 answers.forEachIndexed { i, (words, act) -> LookButton(words, Modifier.fillMaxWidth().semantics { contentDescription = words }, quiet = i > 0, height = 48.dp, onClick = act) }

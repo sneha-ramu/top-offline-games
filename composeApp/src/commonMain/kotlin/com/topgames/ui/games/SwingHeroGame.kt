@@ -46,7 +46,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
-private class SwingView { val motes = Motes(260); var time = 0f; var camX = -999f; var shootAt = -9f; var bounceAt = -9f; var bounceX = 0f; var flash = 0f
+private class SwingView(var camX: Float) { val motes = Motes(260); var time = 0f; var shootAt = -9f; var bounceAt = -9f; var bounceX = 0f; var flash = 0f
     fun step(dt: Float) { time += dt; motes.step(dt); flash = max(0f, flash - dt * 3f) } }
 
 @Composable
@@ -60,7 +60,7 @@ private fun SwingHeroBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }; val best = remember(session) { store.statsFor(game).bestScore }
     val saved = rememberSavedGame<SwingState>(store, game.id, session) { it.isUsable && it.endless == endless && (endless || it.level == level) }
     var run by remember(session) { mutableStateOf(SwingRun(saved ?: SwingRules.new(level, endless, Random.nextInt(1, 1_000_000)))) }
-    val clock = remember(session) { GameClock() }; val view = remember(session) { SwingView() }; val sparks = remember(session) { Sparks() }
+    val clock = remember(session) { GameClock() }; val view = remember(session) { SwingView(run.state.x) }; val sparks = remember(session) { Sparks() }
     val ink = rememberTextMeasurer(); val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val dark = Look.dark
     var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
     var metres by remember(session) { mutableIntStateOf(run.state.x.toInt()) }; var stars by remember(session) { mutableIntStateOf(run.state.stars) }; var round by remember(session) { mutableIntStateOf(0) }
@@ -90,6 +90,7 @@ private fun SwingHeroBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     fun lift() { run.release(); if (run.events.isNotEmpty()) react() }
 
     RunClock(clock, alive = state.activeOutcome == null && !finished, onFrame = { dt -> view.step(dt); val s = run.state
+        view.camX = followArcadeCamera(view.camX, s.x, dt, 8f)
         if (hypot(s.vx, s.vy) > 15f && run.state.hook < 0) { val rng = view.motes.rng; view.motes.add(s.x - .3f, s.y + (rng.nextFloat() - .5f) * .8f, -2f, 0f, .05f, .3f, Color.White, kind = 2) }
         if (s.x.toInt() != metres) metres = s.x.toInt(); if (s.stars != stars) stars = s.stars }) { run.step(1f / clock.hz); if (run.events.isNotEmpty()) react() }
     LaunchedEffect(finished) { if (finished) { var last = withFrameNanos { it }; val t0 = view.time; while (view.time - t0 < 1.6f) withFrameNanos { now -> view.step(((now - last) / 1e9f).coerceIn(0f, .05f)); last = now; clock.frame = now } } }
@@ -98,7 +99,7 @@ private fun SwingHeroBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
         top = { m, _ -> if (endless) GoalCard(m, "Endless  ·  Best ${max(best, metres)} m", "$metres m", if (best > 0) min(1f, metres / best.toFloat()) else null, "$stars", "stars")
             else GoalCard(m, "Level $level  ·  Swing $goal m", "$metres m", min(1f, metres / goal.toFloat()), "$stars", "stars") },
         tools = { m, wide -> ToolGrid(m, wide,
-            { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); run = SwingRun(SwingRules.new(level, endless, Random.nextInt(1, 1_000_000))); metres = 0; stars = 0; round++; view.camX = -999f; view.motes.clear(); clock.pause() } },
+            { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); run = SwingRun(SwingRules.new(level, endless, Random.nextInt(1, 1_000_000))); metres = 0; stars = 0; round++; view.camX = run.state.x; view.motes.clear(); clock.pause() } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->
         val shape = RoundedCornerShape(28.dp)
@@ -124,8 +125,7 @@ private fun SwingHeroBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
 
 private fun DrawScope.drawSwingScene(r: SwingRun, v: SwingView, dark: Boolean, ink: TextMeasurer, endless: Boolean, goal: Float, best: Float) {
     val s = r.state; val u = size.height / 18.6f; val wideM = size.width / u
-    val want = s.x - wideM * .32f; v.camX = if (v.camX < -900f) want else v.camX + (want - v.camX) * .12f
-    val cam = v.camX
+    val cam = v.camX - wideM * .32f
     fun at(x: Float, y: Float) = Offset((x - cam) * u, size.height - (y + 1.3f) * u)
     val jungle = SwingRules.jungle(s.level, s.endless, s.x)
     drawSwingWorld(jungle, dark, cam, u, v.time)
@@ -149,13 +149,11 @@ private fun DrawScope.drawSwingScene(r: SwingRun, v: SwingView, dark: Boolean, i
     // The rope, shooting out first, then taut from hand to hook.
     val hero = at(s.x, s.y)
     val h = if (s.hook >= 0) r.hookAt(s.hook) else null
-    val hand = Offset(0f, -u * .55f).let { if (h != null) { val hp = at(h.xAt(s.time), h.y); val dir = hp - hero; val l = dir.getDistance().coerceAtLeast(1f); dir / l * u * .55f } else it }
-    if (h != null) { val hp = at(h.xAt(s.time), h.y); val k = ((v.time - v.shootAt) / .08f).coerceIn(0f, 1f); val end = hero + hand + (hp - hero - hand) * k
-        drawLine(Color(0xFF3F1B45), hero + hand, end, u * .12f, StrokeCap.Round, alpha = .5f); drawLine(Color(0xFFFFF4DE), hero + hand, end, u * .07f, StrokeCap.Round) }
+    val extension = ((v.time - v.shootAt) / .08f).coerceIn(0f, 1f)
     v.motes.each { mo -> val p = at(mo.x, mo.y); when (mo.kind) {
         1 -> drawCircle(mo.color, mo.r * u * (1f - mo.k * .5f), p, alpha = 1f - mo.k)
         else -> drawLine(Color.White, p, p - Offset(u * .9f, 0f), u * .05f, alpha = (1f - mo.k) * .5f) } }
-    drawSwingHero(hero, u, s, h?.let { at(it.xAt(s.time), it.y) }, v.time, if (s.safe > 0f && sin(v.time * 30f) < 0f) .5f else 1f)
+    drawSwingHero(hero, u, s, h?.let { at(it.xAt(s.time), it.y) }, extension, v.time, if (s.safe > 0f && sin(v.time * 30f) < 0f) .5f else 1f)
     if (v.flash > 0f) drawRect(Color(0xFF9DE7FF), alpha = v.flash * .25f)
 }
 
@@ -244,7 +242,7 @@ private fun DrawScope.drawSwingFinish(p: Offset, u: Float, t: Float, ink: TextMe
 }
 
 /** The hero: a kid in a blue suit, a red cape and goggles. Hangs from the rope, stretches out in flight, flails on the way down. */
-private fun DrawScope.drawSwingHero(c: Offset, u: Float, s: SwingState, hook: Offset?, t: Float, alpha: Float) {
+private fun DrawScope.drawSwingHero(c: Offset, u: Float, s: SwingState, hook: Offset?, extension: Float, t: Float, alpha: Float) {
     val r = u * .5f
     val ang = if (hook != null) atan2(hook.y - c.y, hook.x - c.x) * 180f / PI.toFloat() + 90f else (atan2(-s.vy, s.vx) * 180f / PI.toFloat()).let { (it * .45f).coerceIn(-50f, 50f) }
     val falling = hook == null && s.vy < -9f
@@ -252,16 +250,47 @@ private fun DrawScope.drawSwingHero(c: Offset, u: Float, s: SwingState, hook: Of
         // Cape flutters behind.
         val flap = sin(t * 18f) * r * .2f
         drawPath(Path().apply { moveTo(c.x - r * .45f, c.y - r * .5f); quadraticTo(c.x - r * 1.6f, c.y + flap, c.x - r * 1.9f, c.y + r * .7f + flap); lineTo(c.x - r * .7f, c.y + r * .6f); close() }, Brush.horizontalGradient(listOf(Color(0xFFB71C1C), Color(0xFFE53935)), c.x - r * 1.9f, c.x), alpha = alpha)
-        // Legs.
-        val kick = if (hook != null) sin(t * 6f) * .3f else .4f
-        for (k in listOf(-1f, 1f)) drawLine(Color(0xFF2E5AAC), c + Offset(k * r * .2f, r * .5f), c + Offset(k * r * .25f + kick * r * k, r * 1.15f), r * .3f, StrokeCap.Round, alpha = alpha)
-        for (k in listOf(-1f, 1f)) drawCircle(Color(0xFFFFC21A), r * .17f, c + Offset(k * r * .25f + kick * r * k, r * 1.2f), alpha = alpha)
+        // Use the same local coordinates for the glove and the line. Rotation places
+        // the hook straight above the hero, while the wrist stays clear of the face.
+        val grip = c + Offset(.86f, -1.48f) * r
+        if (hook != null) {
+            val anchor = c - Offset(0f, (hook - c).getDistance())
+            val end = grip + (anchor - grip) * extension
+            drawLine(Color(0xFF3F1B45), grip, end, r * .25f, StrokeCap.Round, alpha = .8f * alpha)
+            drawLine(Color(0xFFFFF4DE), grip, end, r * .13f, StrokeCap.Round, alpha = alpha)
+        }
+        val blue = Color(0xFF2E5AAC)
+        val boot = Color(0xFFFFC21A)
+        val tuck = (abs(s.vx) / 19f).coerceIn(0f, 1f)
+        for (side in -1..1 step 2) {
+            val k = side.toFloat()
+            val bend = if (hook != null) .12f + tuck * .25f else .16f + .12f * sin(t * 7f + k)
+            val hip = c + Offset(.2f * k, .38f) * r
+            val knee = hip + Offset(.12f * k + bend, .46f) * r
+            val foot = knee + Offset(.1f * k - bend * 1.5f, .44f - bend * .56f) * r
+            drawLine(blue, hip, knee, r * .32f, StrokeCap.Round, alpha = alpha)
+            drawLine(blue, knee, foot, r * .26f, StrokeCap.Round, alpha = alpha)
+            drawLine(boot, foot, foot + Offset(.17f, .03f) * r, r * .31f, StrokeCap.Round, alpha = alpha)
+        }
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF5A8CE8), Color(0xFF2E5AAC)), c.y - r * .6f, c.y + r * .6f), c - Offset(r * .5f, r * .6f), Size(r, r * 1.2f), CornerRadius(r * .4f), alpha = alpha)
         drawCircle(Color(0xFFFFC21A), r * .18f, c + Offset(0f, -r * .1f), alpha = alpha)
-        // Arms: one up to the rope, or both forward in flight, or waving when falling.
-        if (hook != null) { drawLine(Color(0xFF2E5AAC), c + Offset(r * .3f, -r * .45f), c + Offset(r * .05f, -r * 1.35f), r * .26f, StrokeCap.Round, alpha = alpha); drawLine(Color(0xFF2E5AAC), c + Offset(-r * .35f, -r * .3f), c + Offset(-r * .8f, r * .1f), r * .24f, StrokeCap.Round, alpha = alpha) }
-        else if (falling) for (k in listOf(-1f, 1f)) drawLine(Color(0xFF2E5AAC), c + Offset(k * r * .4f, -r * .4f), c + Offset(k * r * .9f + sin(t * 20f) * r * .2f, -r * 1.1f), r * .24f, StrokeCap.Round, alpha = alpha)
-        else drawLine(Color(0xFF2E5AAC), c + Offset(r * .3f, -r * .35f), c + Offset(r * 1.2f, -r * .5f), r * .26f, StrokeCap.Round, alpha = alpha)
+        for (side in -1..1 step 2) {
+            val k = side.toFloat()
+            val shoulder = c + Offset(.36f * k, -.36f) * r
+            val wrist = when {
+                hook != null && side == 1 -> grip
+                hook != null -> c + Offset(-1.13f, .16f + .18f * sin(t * 6f)) * r
+                falling -> c + Offset(k * (1f + .16f * sin(t * 16f)), -1.1f) * r
+                side == 1 -> c + Offset(1.33f, -.52f + .09f * sin(t * 7f)) * r
+                else -> c + Offset(-1.1f, .2f) * r
+            }
+            val elbow = if (hook != null && side == 1) c + Offset(.87f, -.81f) * r
+                else (shoulder + wrist) * .5f + Offset(k * .12f, .16f) * r
+            drawLine(blue, shoulder, elbow, r * .32f, StrokeCap.Round, alpha = alpha)
+            drawLine(blue, elbow, wrist, r * .25f, StrokeCap.Round, alpha = alpha)
+            drawCircle(Color(0xFF502D47), r * .23f, wrist, alpha)
+            drawCircle(boot, r * .17f, wrist, alpha)
+        }
         // Head with goggles.
         val hc = c - Offset(0f, r * 1.05f)
         drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFE3C8), Color(0xFFF2B58A)), hc - Offset(r * .15f, r * .15f), r * .7f), r * .55f, hc, alpha = alpha)
@@ -279,7 +308,7 @@ private fun DrawScope.drawSwingDemo(ink: TextMeasurer, t: Float, x: Float, y: Fl
     val st = SwingRules.new(if (jungle) 2 else 1, false, 1).copy(x = x, y = y, vx = vx, vy = vy)
     val r = SwingRun(st)
     val s2 = if (hook) r.target()?.let { st.copy(hook = it.id, rope = hypot(it.x - x, it.y - y)) } ?: st else st
-    val v = SwingView().also { it.time = t; it.shootAt = -1f }
+    val v = SwingView(s2.x).also { it.time = t; it.shootAt = -1f }
     drawSwingScene(SwingRun(s2), v, Look.dark, ink, false, 999f, 0f)
 }
 

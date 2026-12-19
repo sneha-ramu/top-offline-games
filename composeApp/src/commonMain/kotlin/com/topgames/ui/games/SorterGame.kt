@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -274,7 +275,13 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Sorter.won(now)) { store.playTap(); hint = Sorter.hint(now); if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Sorter.won(now) && hint == null) {
+                    if (hint == null) {
+                        store.playTap()
+                        hint = Sorter.hint(now)
+                        if (!endless && hint != null) now = now.copy(hints = now.hints + 1)
+                    }
+                } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { wide ->
@@ -282,35 +289,47 @@ private fun SorterBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
             Canvas(
                 Modifier.fillMaxSize().semantics { contentDescription = "A toy truck with ${now.holes.size} holes: " + now.holes.joinToString { Sorter.describe(it, now.colours) } + ". Drag each block into its hole." }
                     .pointerInput(session, wide) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
-                                val s = current; val lay = SorterLay(Size(size.width.toFloat(), size.height.toFloat()), s, wide)
-                                if (ch.changedToDown()) {
-                                    if (leaving || held >= 0) continue
-                                    var best = -1; var bd = Float.MAX_VALUE
-                                    for (i in s.blocks.indices) { if (s.inHole[i] >= 0 || flights.any { it.block == i }) continue; val d = (ch.position - lay.slot(i)).getDistance() / max(lay.blockR(s.blocks[i]) * 1.5f, lay.hole * .9f); if (d < 1f && d < bd) { bd = d; best = i } }
-                                    if (best >= 0) { held = best; grab = lay.slot(best) - ch.position; heldAt = ch.position; store.playClip("tot_lift.wav", rng.nextInt(-1, 3), .7f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (hint?.first != best) hint = null }
-                                    ch.consume()
-                                } else if (ch.pressed && held >= 0) { heldAt = ch.position; ch.consume() }
-                                else if (!ch.pressed && held >= 0) {
-                                    val i = held; held = -1; val c = ch.position + grab
-                                    // The hole it is let go over decides, as with the real toy: in it goes, or back it hops.
-                                    val near = s.holes.indices.filter { !s.inHole.contains(it) }.minByOrNull { (lay.holeAt(it) - c).getDistance() }
-                                    val close = near != null && (lay.holeAt(near) - c).getDistance() < lay.hole * 1.25f
-                                    val target = if (close) near!! else -1
-                                    if (target >= 0 && Sorter.fits(s, i, target)) {
-                                        now = Sorter.put(s, i, target) ?: s; flights += SorterFlight(i, c, true); hint = null
-                                        scope.launch { delay(230); store.playClip("tot_plonk_${rng.nextInt(1, 4)}.wav", Sorter.filled(now) - 1, .85f); sparks.burst(lay.holeAt(target), SorterColours[s.blocks[i].colour % 6], lay.hole * .4f, 9, .8f); if (target < filledAt.size) filledAt[target] = frame; dipAt = frame }
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (Sorter.won(now)) full(lay)
-                                    } else {
-                                        flights += SorterFlight(i, c, false)
-                                        store.playClip(if (target >= 0) "tot_boing.wav" else "tot_pat.wav", 0, .7f)
+                        var owner: PointerId? = null
+                        try {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val changes = awaitPointerEvent().changes
+                                    val ch = if (owner == null) changes.firstOrNull { it.changedToDown() }
+                                             else changes.firstOrNull { it.id == owner }
+                                    if (ch == null || ch.isConsumed) {
+                                        owner = null
+                                        held = -1
+                                        continue
                                     }
-                                    ch.consume()
+                                    val s = current; val lay = SorterLay(Size(size.width.toFloat(), size.height.toFloat()), s, wide)
+                                    if (ch.changedToDown()) {
+                                        if (leaving || held >= 0) continue
+                                        var best = -1; var bd = Float.MAX_VALUE
+                                        for (i in s.blocks.indices) { if (s.inHole[i] >= 0 || flights.any { it.block == i }) continue; val d = (ch.position - lay.slot(i)).getDistance() / max(lay.blockR(s.blocks[i]) * 1.5f, lay.hole * .9f); if (d < 1f && d < bd) { bd = d; best = i } }
+                                        if (best >= 0) { owner = ch.id; held = best; grab = lay.slot(best) - ch.position; heldAt = ch.position; store.playClip("tot_lift.wav", rng.nextInt(-1, 3), .7f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (hint?.first != best) hint = null }
+                                        ch.consume()
+                                    } else if (ch.pressed && held >= 0) { heldAt = ch.position; ch.consume() }
+                                    else if (!ch.pressed && held >= 0) {
+                                        val i = held; owner = null; held = -1; val c = ch.position + grab
+                                        // The hole it is let go over decides, as with the real toy: in it goes, or back it hops.
+                                        val near = s.holes.indices.filter { !s.inHole.contains(it) }.minByOrNull { (lay.holeAt(it) - c).getDistance() }
+                                        val close = near != null && (lay.holeAt(near) - c).getDistance() < lay.hole * 1.25f
+                                        val target = if (close) near!! else -1
+                                        if (target >= 0 && Sorter.fits(s, i, target)) {
+                                            now = Sorter.put(s, i, target) ?: s; flights += SorterFlight(i, c, true); hint = null
+                                            scope.launch { delay(230); store.playClip("tot_plonk_${rng.nextInt(1, 4)}.wav", Sorter.filled(now) - 1, .85f); sparks.burst(lay.holeAt(target), SorterColours[s.blocks[i].colour % 6], lay.hole * .4f, 9, .8f); if (target < filledAt.size) filledAt[target] = frame; dipAt = frame }
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (Sorter.won(now)) full(lay)
+                                        } else {
+                                            flights += SorterFlight(i, c, false)
+                                            store.playClip(if (target >= 0) "tot_boing.wav" else "tot_pat.wav", 0, .7f)
+                                        }
+                                        ch.consume()
+                                    }
                                 }
                             }
+                        } finally {
+                            held = -1
                         }
                     }
             ) {

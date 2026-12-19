@@ -226,7 +226,10 @@ private fun ColourMatchTable(game: VaultGame, state: TopGamesUiState, store: Top
                 for (p in 1..3) NameTag(MatchNames[p], here.faces[p] + Offset(0f, here.r * 1.12f), density)
                 for (p in 1..3) CountTag("${now.hands[p].size}", here.faces[p] + Offset(here.r * .78f, -here.r * .78f), density, now.hands[p].size == 1)
             }
-            val line = when { over || dealing -> null; now.owes == 0 -> "Say last card!"; now.turn != 0 -> "${MatchNames[now.turn]} is playing"; now.phase == ColourPhase.CHOOSE -> null; now.phase == ColourPhase.DREW -> "Play it or keep it"; legal.isEmpty() -> "No card fits. Take one."; else -> "Your turn" }
+            val line = when { over || dealing -> null; now.owes == 0 -> "Say last card!"; now.turn != 0 -> "${MatchNames[now.turn]} is playing"; now.phase == ColourPhase.CHOOSE -> null; now.phase == ColourPhase.DREW -> "Play it or keep it"; legal.isEmpty() -> "No match. Take one."
+                now.hands[0].size == 2 && ColourMatch.mayCall(now, 0) -> "Call last card first"
+                now.step == 0 -> "Match colour or symbol"
+                else -> "Your turn" }
             if (line != null) with(density) { val tight = wide && here.handTop(1) - 48.dp.toPx() < here.mid.y + here.ch * .70f; Box(if (tight) Modifier.align(Alignment.TopStart).offset(BaizeRim + 10.dp, BaizeRim + 8.dp) else Modifier.align(Alignment.TopCenter).offset(y = (here.handTop(now.hands[0].size) - here.ch * .06f).toDp() - 38.dp)) { Surface(shape = CircleShape, color = Look.Cream, contentColor = Look.Ink, shadowElevation = 5.dp) { Text(line, Modifier.padding(horizontal = 14.dp, vertical = 5.dp), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) } } }
             for (b in bubbles) key(b.id) { Speech(b, here, density) }
             SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }

@@ -5,6 +5,10 @@ package com.topgames.ui
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -36,9 +40,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -59,6 +65,9 @@ import kotlin.math.roundToInt
 /** Lives above the screens, so coming back from a game lands exactly where you left: the tab, the search, every row's scroll and the page in My games. */
 @Stable
 internal class HomePlace {
+    var lesson by mutableStateOf<Lesson?>(null)
+    var playTable by mutableStateOf<PlayTable?>(null)
+    val learningGrid = LazyGridState()
     var tab by mutableStateOf(HomeTab.HOME)
     var search by mutableStateOf("")
     /** The kind picked in All games; null shows every game. */
@@ -76,10 +85,24 @@ internal class HomePlace {
     internal var homeKey = ""
     internal var allKey = ""
 
+    fun back(): Boolean {
+        when {
+            gate != null -> gate = null
+            lesson != null -> lesson = null
+            playTable != null -> playTable = null
+            tab == HomeTab.LEARN -> tab = HomeTab.HOME
+            search.isNotEmpty() -> search = ""
+            tab == HomeTab.ALL && section != null -> section = null
+            tab != HomeTab.HOME -> tab = HomeTab.HOME
+            else -> return false
+        }
+        return true
+    }
+
     /** Opens All games on one kind (or on everything). */
     fun browse(s: Section?) { section = s; tab = HomeTab.ALL }
     fun openMine(page: Int) { minePage = page; tab = HomeTab.MINE }
-    val grid: LazyGridState get() = when (tab) { HomeTab.HOME -> home; HomeTab.ALL -> all; HomeTab.MINE -> mine[minePage] }
+    val grid: LazyGridState get() = when (tab) { HomeTab.HOME -> home; HomeTab.ALL -> all; HomeTab.LEARN -> learningGrid; HomeTab.MINE -> mine[minePage] }
 }
 
 /** Lets a sideways-scrolling row run to the very edge of the screen. */
@@ -91,6 +114,9 @@ private fun Modifier.bleed(by: Dp) = layout { m, limits ->
 
 /** Who you play with, in words anyone understands. */
 internal fun playersLabel(g: VaultGame): String = when {
+    g.id == "impostor_party" -> "3–10 players"
+    g.id == "ludo_race" -> "1–4 players"
+    g.localMatch -> "1 or 2 players"
     g.isTwoPlayer && g.supportsThinkingBot -> "1 or 2 players"
     g.isTwoPlayer -> "2 players"
     g.supportsThinkingBot -> "You vs computer"
@@ -117,13 +143,13 @@ internal class HomeLists(
 internal fun homeLists(state: TopGamesUiState, casino: Boolean = SHOW_CASINO_GAMES): HomeLists {
     val cfg = state.config
     val kids = cfg.kidsSafeModeEnabled
-    val all = rankGames(if (kids) kidsGames(cfg.kidsOffGameIds) else GameCatalog500.uniqueGames.filter { casino || !isBettingGame(it) }, cfg.statsByGame)
+    val all = rankGames(if (kids) kidsGames(cfg.kidsOffGameIds) else availableGames(casino), cfg.statsByGame)
     val kinds = Section.kinds(kids, casino).associateWith { s -> all.filter { s.has(it) } }.filterValues { it.isNotEmpty() }
     val saved = all.filter { state.isWaiting(it.id) }.sortedBy { cfg.recentGameIds.indexOf(it.id).let { i -> if (i < 0) 99 else i } }
     val loved = all.filter { it.id in cfg.favoriteGameIds }
     val featured = saved.firstOrNull() ?: all.firstOrNull()
     val byId = all.associateBy { it.id }
-    val recent = (saved + cfg.recentGameIds.mapNotNull { byId[it] }).distinctBy { it.id }.filterNot { it.id == featured?.id }
+    val recent = cfg.recentGameIds.mapNotNull { byId[it] }.distinctBy { it.id }.filterNot { it in saved }
     return HomeLists(all, kinds, saved, loved, recent, featured)
 }
 
@@ -138,7 +164,7 @@ private class Hub(
     val wide: Boolean, val roomy: Boolean, val side: Dp, val cell: Dp, val tileW: Dp, val top: Dp, val bottom: Dp
 ) {
     val cells get() = GridCells.Adaptive(cell)
-    fun find(list: List<VaultGame>, q: String) = if (q.isEmpty()) list else list.filter { matches(words[it.id] ?: it.title.lowercase(), q) }
+    fun find(list: List<VaultGame>, q: String) = findGames(list, words, q)
 
     @Composable
     fun Tile(g: VaultGame, modifier: Modifier = Modifier) = GameTile(
@@ -148,10 +174,18 @@ private class Hub(
 
 @Composable
 internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: HomePlace) {
+    DisposableEffect(store, place) {
+        store.homeBack = place::back
+        onDispose { store.homeBack = null }
+    }
     val sky = Sky.now()
     val cfg = state.config
     val kids = cfg.kidsSafeModeEnabled
     val lists = remember(kids, cfg.kidsOffGameIds, cfg.statsByGame, cfg.favoriteGameIds, cfg.recentGameIds, cfg.endlessGames, state.savedGameIds) { homeLists(state) }
+    if (place.tab == HomeTab.LEARN && (place.lesson != null || place.playTable != null)) {
+        LearnerShelf(state, store, place)
+        return
+    }
     val words = remember(kids, cfg.kidsOffGameIds) { lists.all.associate { it.id to searchText(it) } }
     val all = lists.all; val kinds = lists.kinds; val saved = lists.saved; val loved = lists.loved; val featured = lists.featured; val recent = lists.recent
     LaunchedEffect(kinds) { if (place.section != null && place.section !in kinds) place.section = null }
@@ -163,7 +197,7 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
 
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         val g = place.grid
-        val shift = ((g.firstVisibleItemIndex * 160 + g.firstVisibleItemScrollOffset) / 9000f).coerceIn(0f, 1f)
+        val shift = if (cfg.reduceMotion) 0f else (g.firstVisibleItemIndex * .018f).coerceAtMost(1f)
         drawSky(sky, shift, if (size.width < size.height) Offset(.83f, .105f) else Offset(.84f, .13f))
     }) {
         val wide = maxWidth >= 840.dp
@@ -190,7 +224,7 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
         LaunchedEffect(density, fonts, onHome) { if (onHome) { withFrameNanos { }; CoverPainter.run(density, fonts) } }
         LaunchedEffect(lists, dark, coverW) {
             withFrameNanos { }
-            val rows = listOf(recent, kinds[Section.TOP].orEmpty(), loved) + kinds.filterKeys { it != Section.TOP }.values
+            val rows = listOf(saved, recent, kinds[Section.TOP].orEmpty(), loved) + kinds.filterKeys { it != Section.TOP }.values
             val shelves = rows.filter { it.isNotEmpty() }.map { it.take(InRow).filter(::canKeepCover) }
             val today = if (kids) emptyList() else store.todaysDailyLineup().map { GameCatalog500.fromLegacy(it) }.filter(::canKeepCover)
             CoverPainter.want(
@@ -203,9 +237,12 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
         Row(Modifier.fillMaxSize()) {
             if (wide) SidePanel(hub)
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                val scrolling = remember(place) { { place.grid.isScrollInProgress } }
+                CompositionLocalProvider(LocalCoverScrolling provides scrolling) {
                 AnimatedContent(
                     targetState = place.tab, modifier = Modifier.fillMaxSize(), label = "tab",
                     transitionSpec = {
+                        if (cfg.reduceMotion) return@AnimatedContent EnterTransition.None togetherWith ExitTransition.None
                         val way = if (targetState.ordinal > initialState.ordinal) 1 else -1
                         (fadeIn(tween(240)) + slideInHorizontally(tween(280)) { it / 10 * way }) togetherWith
                             (fadeOut(tween(160)) + slideOutHorizontally(tween(280)) { -it / 14 * way })
@@ -214,18 +251,21 @@ internal fun HomeScreen(state: TopGamesUiState, store: TopGamesStore, place: Hom
                     when (tab) {
                         HomeTab.HOME -> HomePage(hub)
                         HomeTab.ALL -> AllPage(hub)
+                        HomeTab.LEARN -> LearnerShelf(state, store, place, hub.bottom)
                         HomeTab.MINE -> MinePage(hub)
                     }
                 }
+                }
+                if (place.tab != HomeTab.LEARN) GameScrollHandle(place.grid, Modifier.align(Alignment.CenterEnd).padding(top = top + 40.dp, bottom = hub.bottom))
                 if (!wide) BottomBar(hub, Modifier.align(Alignment.BottomCenter))
             }
         }
-        TopShade(place, sky, Modifier.align(Alignment.TopCenter))
-        if (!kids) SettingsCorner(place, wide, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = hub.side)) { CoverPainter.stop(); store.openSettings() }
+        if (place.tab != HomeTab.LEARN) TopShade(place, sky, Modifier.align(Alignment.TopCenter))
+        if (!kids && place.tab != HomeTab.LEARN) SettingsCorner(place, wide, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 16.dp, end = hub.side)) { CoverPainter.stop(); store.openSettings() }
     }
     when (place.gate) {
-        "leave" -> GrownUpGate({ place.gate = null }) { place.gate = null; store.setKidsSafeMode(false) }
-        "parent" -> GrownUpGate({ place.gate = null }, "Open") { place.gate = null; CoverPainter.stop(); store.openParentControls() }
+        "leave" -> ParentGate(store, { place.gate = null }) { place.gate = null; store.setKidsSafeMode(false) }
+        "parent" -> ParentGate(store, { place.gate = null }, "Open") { place.gate = null; CoverPainter.stop(); store.openParentControls() }
     }
 }
 
@@ -274,9 +314,10 @@ private fun HomePage(hub: Hub) {
             val f = hub.featured
             if (f == null) full("nothing") {
                 Empty(Icons.Rounded.Shield, 0xFF1E9FD8, "No games turned on", "A grown-up can choose games for kids mode in parent controls.", "Parent controls", Icons.Rounded.Shield) { place.gate = "parent" }
-            } else full("feature") { Feature(hub.store, f, hub.saved.isNotEmpty(), f.id in hub.state.config.endlessGames, hub.roomy) }
+            } else full("feature") { Spotlight(hub, f) }
+            if (hub.saved.isNotEmpty()) full("row_saved", "row") { ShelfRow(hub, Section.CONTINUE, hub.saved) { place.openMine(0) } }
             if (!hub.kids) full("today") { TodayRow(hub.store, hub.sky, hub.state.config.dailyStreak, hub.side) }
-            if (hub.recent.isNotEmpty()) full("row_recent", "row") { ShelfRow(hub, Section.RECENT, hub.recent) { place.openMine(0) } }
+            if (hub.recent.isNotEmpty()) full("row_recent", "row") { ShelfRow(hub, Section.RECENT, hub.recent) }
             hub.kinds[Section.TOP]?.let { top -> full("row_top", "row") { ShelfRow(hub, Section.TOP, top) { place.browse(Section.TOP) } } }
             if (hub.loved.isNotEmpty()) full("row_loved", "row") { ShelfRow(hub, Section.FAVOURITES, hub.loved) { place.openMine(1) } }
             for ((s, list) in hub.kinds) if (s != Section.TOP) full("row_${s.name}", "row") { ShelfRow(hub, s, list) { place.browse(s) } }
@@ -328,6 +369,13 @@ private fun MinePage(hub: Hub) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = hub.side, end = hub.side, top = hub.top), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PageTitle(hub.sky, "My games", "Saved and loved, in one place", hub.wide || hub.kids)
+            if (!hub.kids) {
+                val stats = hub.state.config.statsByGame
+                LookButton("${stats.values.sumOf { it.winsCount }} wins  ·  View trophies", Modifier.fillMaxWidth(), Icons.Rounded.EmojiEvents, quiet = true, height = 48.dp) {
+                    CoverPainter.stop()
+                    hub.store.openTrophyVault()
+                }
+            }
             MineSwitch(pager, hub.saved.size, hub.loved.size) { scope.launch { pager.animateScrollToPage(it) } }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { it }) { page ->
@@ -394,23 +442,73 @@ private fun SearchBox(value: String, count: Int, onChange: (String) -> Unit) {
 
 /** The one big card. If a game is waiting it offers exactly that, otherwise it suggests one. */
 @Composable
-private fun Feature(store: TopGamesStore, game: VaultGame, waiting: Boolean, endless: Boolean, wide: Boolean) {
-    val level = store.statsFor(game).currentLevel
-    Surface(onClick = { CoverPainter.stop(); store.openVaultGame(game) }, shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 6.dp) {
-        val words: @Composable (Modifier) -> Unit = { m ->
-            Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(if (waiting) "Waiting for you" else if (game.id in TopGameIds) "Most loved" else "Try this one", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Look.Berry)
-                Text(game.title, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Black)
-                Text(if (waiting) (if (endless) "Endless" else "Level $level") + ", right where you stopped" else game.subtitle, fontSize = 15.sp, lineHeight = 20.sp, color = Look.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun Spotlight(hub: Hub, first: VaultGame) {
+    val games = remember(first.id, hub.all) { (listOf(first) + hub.all.filter { it.id in SpotlightIds }).distinctBy { it.id } }
+    val cfg = hub.state.config
+    key(first.id, hub.kids) {
+        val pager = rememberPagerState { games.size }
+        val scope = rememberCoroutineScope()
+        HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 12.dp, key = { games[it].id }) { index ->
+            val game = games[index]
+            val waiting = game in hub.saved
+            val wide = hub.roomy && LocalDensity.current.fontScale <= 1.25f
+            val scene = remember(game.id, Look.dark) { Scene.forGame(game.id, "own", Look.dark) }
+            val ink = rememberTextMeasurer()
+            val preview = remember(game.id) { if (game.id in SpotlightIds) guideFor(game.id)?.firstOrNull() else null }
+            val playing = !cfg.reduceMotion && preview != null && pager.settledPage == index &&
+                !pager.isScrollInProgress && !hub.place.home.isScrollInProgress && hub.state.currentScreen == VaultScreen.HOME
+            val open = { CoverPainter.stop(); hub.store.openVaultGame(game) }
+            fun step(by: Int) {
+                scope.launch {
+                    val to = (index + by + games.size) % games.size
+                    if (cfg.reduceMotion || kotlin.math.abs(to - index) > 1) pager.scrollToPage(to) else pager.animateScrollToPage(to)
+                }
             }
-        }
-        val go: @Composable (Modifier) -> Unit = { m -> LookButton(if (waiting) "Carry on" else "Play", m, Icons.Rounded.PlayArrow) { CoverPainter.stop(); store.openVaultGame(game) } }
-        if (wide) Row(Modifier.height(196.dp), verticalAlignment = Alignment.CenterVertically) {
-            GameCover(game, Modifier.weight(1.1f).fillMaxHeight())
-            Column(Modifier.weight(1f).padding(28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { words(Modifier); go(Modifier.widthIn(min = 170.dp)) }
-        } else Column {
-            GameCover(game, Modifier.fillMaxWidth().height(158.dp))
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { words(Modifier); go(Modifier.fillMaxWidth()) }
+            val picture: @Composable (Modifier) -> Unit = { m ->
+                Box(m.clipToBounds(), contentAlignment = Alignment.Center) {
+                    if (playing && preview != null) {
+                        var seconds by remember { mutableFloatStateOf(0f) }
+                        LaunchedEffect(preview) {
+                            val start = withFrameNanos { it }
+                            var last = start
+                            while (true) withFrameNanos {
+                                if (it - last >= 30_000_000L) {
+                                    seconds = ((it - start) / 1e9f) % preview.loop
+                                    last = it
+                                }
+                            }
+                        }
+                        Canvas(Modifier.fillMaxSize().worldPicture(scene)) {
+                            val w = minOf(size.width, size.height * 1.28f)
+                            val left = (size.width - w) / 2
+                            inset(left, 0f, left, 0f) { CoverPainter.drawing { preview.draw(this, seconds, ink) } }
+                        }
+                    } else KeptCover(game, Modifier.fillMaxSize())
+                    if (games.size > 1) {
+                        Box(Modifier.align(Alignment.CenterStart).padding(start = 6.dp)) { LookIcon(Icons.Rounded.ChevronLeft, "Previous featured game", onClick = { step(-1) }) }
+                        Box(Modifier.align(Alignment.CenterEnd).padding(end = 6.dp)) { LookIcon(Icons.Rounded.ChevronRight, "Next featured game", onClick = { step(1) }) }
+                    }
+                }
+            }
+            val details: @Composable (Modifier) -> Unit = { m ->
+                Column(m.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text((if (waiting) "Continue playing" else "Featured") + if (games.size > 1) "  ·  ${index + 1} of ${games.size}" else "",
+                        color = Look.Berry, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(game.title, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Black)
+                    Text(if (waiting) (if (game.id in cfg.endlessGames) "Endless" else "Level ${hub.store.statsFor(game).currentLevel}") + "  ·  Saved on this device"
+                        else game.subtitle, fontSize = 15.sp, lineHeight = 19.sp, color = Look.InkSoft)
+                    LookButton(if (waiting) "Carry on" else "Play", Modifier.fillMaxWidth().padding(top = 6.dp), Icons.Rounded.PlayArrow, height = 48.dp, onClick = open)
+                }
+            }
+            Surface(onClick = open, shape = RoundedCornerShape(26.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 4.dp) {
+                if (wide) Row(verticalAlignment = Alignment.CenterVertically) {
+                    picture(Modifier.weight(1.1f).height(222.dp))
+                    details(Modifier.weight(1f))
+                } else Column {
+                    picture(Modifier.fillMaxWidth().height(164.dp))
+                    details(Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }
@@ -457,7 +555,7 @@ internal fun Badge(icon: ImageVector, tint: Long, size: Dp = 34.dp) {
 
 /** One kind of game on Home: its name, how many, "See all", and a row of games that swipes sideways and settles on a whole card. */
 @Composable
-private fun ShelfRow(hub: Hub, section: Section, games: List<VaultGame>, onSeeAll: () -> Unit) {
+private fun ShelfRow(hub: Hub, section: Section, games: List<VaultGame>, onSeeAll: (() -> Unit)? = null) {
     val rowState = hub.place.row(section)
     val shown = remember(games) { games.take(InRow) }
     // As the row is swiped sideways, the next covers along are asked for ahead of the finger.
@@ -477,7 +575,7 @@ private fun ShelfRow(hub: Hub, section: Section, games: List<VaultGame>, onSeeAl
                 Text("${games.size} ${if (games.size == 1) "game" else "games"}", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, color = hub.sky.onSky.copy(alpha = .72f), maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
-            Surface(
+            if (onSeeAll != null) Surface(
                 onClick = onSeeAll, shape = CircleShape, color = Look.Cream, contentColor = Look.Ink, shadowElevation = 2.dp,
                 modifier = Modifier.height(36.dp).semantics { contentDescription = "See all ${section.title}" }
             ) {
@@ -492,7 +590,7 @@ private fun ShelfRow(hub: Hub, section: Section, games: List<VaultGame>, onSeeAl
             horizontalArrangement = Arrangement.spacedBy(12.dp), flingBehavior = rememberSnapFlingBehavior(rowState, SnapPosition.Start)
         ) {
             items(shown, key = { it.id }, contentType = { "game" }) { g -> hub.Tile(g, Modifier.width(hub.tileW)) }
-            if (games.size > shown.size) item(key = "more", contentType = "more") { MoreTile(section, games.size, hub.tileW, onSeeAll) }
+            if (onSeeAll != null && games.size > shown.size) item(key = "more", contentType = "more") { MoreTile(section, games.size, hub.tileW, onSeeAll) }
         }
     }
 }
@@ -608,7 +706,7 @@ internal fun GameTile(game: VaultGame, stats: GameStats, loved: Boolean, saved: 
         Column {
             Box {
                 KeptCover(game, Modifier.fillMaxWidth().height(112.dp).clipToBounds())
-                if (saved) Tag("Saved", Look.Leaf, Modifier.align(Alignment.BottomStart)) else if (game.id in RebuiltGames) Tag("New look", Look.Berry, Modifier.align(Alignment.BottomStart))
+                if (saved) Tag("Saved", Look.Leaf, Modifier.align(Alignment.BottomStart))
             }
             Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -648,7 +746,8 @@ private fun NoMatch(q: String, pick: Section?, onFix: () -> Unit) =
 private fun BottomBar(hub: Hub, modifier: Modifier) {
     val place = hub.place
     val scope = rememberCoroutineScope()
-    Surface(modifier.navigationBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp).widthIn(max = 460.dp), shape = RoundedCornerShape(32.dp), color = Look.Cream, shadowElevation = 12.dp) {
+    val size = LocalDensity.current.fontScale
+    Surface(modifier.navigationBarsPadding().padding(horizontal = 10.dp, vertical = 10.dp).widthIn(max = 520.dp), shape = RoundedCornerShape(32.dp), color = Look.Cream, shadowElevation = 12.dp) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             HomeTab.entries.forEach { t ->
                 val on = place.tab == t
@@ -658,7 +757,7 @@ private fun BottomBar(hub: Hub, modifier: Modifier) {
                         if (on) scope.launch { place.grid.animateScrollToItem(0); if (t == HomeTab.HOME) place.search = "" }
                         place.tab = t
                     },
-                    modifier = Modifier.weight(1f).height(56.dp).semantics { contentDescription = t.label },
+                    modifier = Modifier.weight(1f).height(66.dp).semantics { contentDescription = t.label; selected = on },
                     shape = RoundedCornerShape(26.dp), color = if (on) Look.Plum else Color.Transparent, contentColor = if (on) Color.White else Look.InkSoft
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -669,7 +768,10 @@ private fun BottomBar(hub: Hub, modifier: Modifier) {
                                 color = Color.White, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold
                             )
                         }
-                        Text(t.label, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        val label = if (t == HomeTab.LEARN) "Little\nLearners" else t.label
+                        val font = minOf(12f, 13f / size)
+                        Text(label, fontSize = font.sp, lineHeight = (font * 1.14f).sp, fontWeight = FontWeight.Bold,
+                            maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
@@ -683,11 +785,12 @@ private fun SidePanel(hub: Hub) {
     Surface(Modifier.width(272.dp).fillMaxHeight().padding(16.dp), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) {
         Column(Modifier.padding(14.dp)) {
             Text("Top Offline Games", Modifier.padding(start = 10.dp, top = 6.dp, bottom = 14.dp), fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
-            Surface(shape = CircleShape, color = Look.CreamDeep) { SearchBoxPlain(place.search) { place.search = it; if (place.tab == HomeTab.MINE) place.tab = HomeTab.ALL } }
+            Surface(shape = CircleShape, color = Look.CreamDeep) { SearchBoxPlain(place.search) { place.search = it; if (place.tab == HomeTab.MINE || place.tab == HomeTab.LEARN) place.tab = HomeTab.ALL } }
             Spacer(Modifier.height(10.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 PanelLine(Icons.Rounded.Home, null, "Home", null, place.tab == HomeTab.HOME) { place.tab = HomeTab.HOME }
                 PanelLine(Icons.Rounded.GridView, null, "All games", hub.all.size, place.tab == HomeTab.ALL && place.section == null) { place.browse(null) }
+                PanelLine(Icons.Rounded.School, null, "Little Learners", null, place.tab == HomeTab.LEARN) { place.tab = HomeTab.LEARN }
                 PanelLine(Icons.Rounded.Bookmark, null, "My games", hub.saved.size + hub.loved.size, place.tab == HomeTab.MINE) { place.tab = HomeTab.MINE }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp, horizontal = 10.dp), color = Look.CreamDeep)
                 Text("Kinds of game", Modifier.padding(start = 12.dp, bottom = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Look.InkSoft)
@@ -744,4 +847,51 @@ internal fun GrownUpGate(onDismiss: () -> Unit, action: String = "Leave kids mod
         confirmButton = { LookButton(action, height = 46.dp) { if (typed.toIntOrNull() == a * b) onPass() else wrong = true } },
         dismissButton = { TextButton(onDismiss) { Text("Stay here", fontSize = 15.sp, fontWeight = FontWeight.Bold) } }
     )
+}
+
+
+/** Drag the scroll thumb to cross a large collection without a long series of swipes. */
+@Composable
+private fun GameScrollHandle(grid: LazyGridState, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    var visible by remember(grid) { mutableStateOf(false) }
+    var dragging by remember(grid) { mutableStateOf(false) }
+    LaunchedEffect(grid, grid.isScrollInProgress, dragging) {
+        if (grid.isScrollInProgress || dragging) visible = true
+        else { kotlinx.coroutines.delay(1250); visible = false }
+    }
+    if (!visible || (!grid.canScrollBackward && !grid.canScrollForward)) return
+    BoxWithConstraints(modifier.width(26.dp).fillMaxHeight()) {
+        val track = constraints.maxHeight.toFloat()
+        val height = with(LocalDensity.current) { 54.dp.toPx() }
+        val distance = (track - height).coerceAtLeast(1f)
+        val last by remember(grid) { derivedStateOf {
+            val layout = grid.layoutInfo
+            (layout.totalItemsCount - layout.visibleItemsInfo.size + 1).coerceAtLeast(1)
+        } }
+        fun fraction() = if (!grid.canScrollForward) 1f else (grid.firstVisibleItemIndex.toFloat() / last).coerceIn(0f, 1f)
+        Canvas(Modifier.offset { androidx.compose.ui.unit.IntOffset(0, (fraction() * distance).roundToInt()) }
+            .fillMaxWidth().height(54.dp).pointerInput(grid, track) {
+                var pos = 0f
+                var pending: kotlinx.coroutines.Job? = null
+                detectVerticalDragGestures(
+                    onDragStart = { pos = fraction() * distance; dragging = true },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false }
+                ) { change, dy ->
+                    change.consume()
+                    pos = (pos + dy).coerceIn(0f, distance)
+                    val count = grid.layoutInfo.totalItemsCount
+                    if (count > 0) {
+                        val index = if (pos >= distance) count - 1 else (pos * last / distance).roundToInt().coerceIn(0, count - 1)
+                        pending?.cancel()
+                        pending = scope.launch { grid.scrollToItem(index) }
+                    }
+                }
+            }) {
+            val width = (if (dragging) 10.dp else 6.dp).toPx()
+            drawRoundRect(Color(0xDB603D87), Offset(size.width - width - 3.dp.toPx(), 0f),
+                Size(width, size.height), CornerRadius(width / 2))
+        }
+    }
 }

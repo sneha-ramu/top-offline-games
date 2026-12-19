@@ -47,7 +47,7 @@ object GlowMandala {
     fun uy(p: Int) = (p and 4095) / 4095f * 2f - 1f
 
     fun segmentsFor(level: Int) = Segments[((level - 1) / 2) % Segments.size]
-    fun patternFor(level: Int) = (level - 1) % PatternNames.size
+    fun patternFor(level: Int) = practiceIndex(level, PatternNames.size, 127)
     fun patternForPace(pace: Int, rng: Random) = when (pace) { 0 -> listOf(0, 1, 2, 4)[rng.nextInt(4)]; 1 -> listOf(2, 3, 5, 6, 8)[rng.nextInt(5)]; else -> listOf(3, 6, 7, 9)[rng.nextInt(4)] }
 
     fun new(level: Int, endless: Boolean = false, seed: Int = 1, pace: Int = 1, segments: Int = -1): GlowState {

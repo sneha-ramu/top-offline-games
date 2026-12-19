@@ -144,7 +144,7 @@ private fun SlideTileTable(game: VaultGame, state: TopGamesUiState, store: TopGa
     }
     fun change(to: SlideTileState) { if (finished || to == now) return; now = to; hint = null; store.playClip("sand_brush_soft.wav", gain = .4f); if (SlideTile.solved(now)) finish() }
     fun askHint() {
-        if (finished || thinking) return; thinking = true
+        if (finished || thinking || hint != null) return; thinking = true
         val at = now; scope.launch { val h = withContext(Dispatchers.Default) { SlideTile.hint(at) }; thinking = false; if (now != at || h == null) return@launch; hint = h; now = now.copy(hints = now.hints + 1); store.playClip("marimba_win_note.wav", -5, .5f) }
     }
     fun follow() { val h = hint ?: return; hint = null; press(h.at.first()) }
@@ -177,7 +177,7 @@ private fun SlideTileTable(game: VaultGame, state: TopGamesUiState, store: TopGa
                         SlideTileStrip(now.moves, now.par, best, if (low) 46.dp else 54.dp)
                         PuzzleTools(Modifier.fillMaxWidth(), wide, low, if (now.log.canUndo && !finished) ({ change(SlideTile.undo(now)) }) else null, if (now.log.canRedo && !finished) ({ change(SlideTile.redo(now)) }) else null, buildList {
                             add(PuzzleTool(Icons.Rounded.RestartAlt, "Restart", ready = !finished && now.cells != now.start) { change(SlideTile.restart(now)) })
-                            add(PuzzleTool(Icons.Rounded.Lightbulb, if (thinking) "Thinking" else "Hint", ready = !finished && !thinking) { askHint() }); if (!state.dailyModeActive) add(endlessTool(store, game.id, endless, !finished))
+                            add(PuzzleTool(Icons.Rounded.Lightbulb, if (thinking) "Thinking" else "Hint", ready = !finished && !thinking && hint == null) { askHint() }); if (!state.dailyModeActive) add(endlessTool(store, game.id, endless, !finished))
                         })
                     }
                 }
@@ -195,8 +195,9 @@ private fun SlideTileTable(game: VaultGame, state: TopGamesUiState, store: TopGa
                             down.consume(); val gp = SlideTile.gap(s); val way = (gp % n - cell % n).coerceIn(-1, 1) to (gp / n - cell / n).coerceIn(-1, 1)
                             dragRun = run.map { s.cells[it] }; dragWay = way; drag = 0f; var moved = 0f; var travel = 0f
                             while (true) {
-                                val e = awaitPointerEvent(); val c = e.changes.first(); if (!c.pressed) break
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 val d = c.positionChange(); travel += abs(d.x) + abs(d.y); moved += (d.x * way.first + d.y * way.second) / g.u; drag = moved.coerceIn(0f, 1f); c.consume()
+                                if (!c.pressed) break
                             }
                             val go = travel < g.u * .12f || drag > .35f
                             if (go) {

@@ -86,7 +86,9 @@ private fun BridgeCarBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
                 else { shout(why); scope.launch { delay(1800); fresh(progress.copy(tries = progress.tries + 1)) } } }
         }
         run.events.clear()
-        way = ((run.cx[0] - run.level.carX) / (run.level.flagX - run.level.carX)).coerceIn(0f, 1f)
+        // Match the axle midpoint used by BridgeRun for the finish line.
+        val carCentre = (run.cx[0] + run.cx[1]) * .5f
+        way = ((carCentre - run.level.carX) / (run.level.flagX - run.level.carX)).coerceIn(0f, 1f)
         if (run.driving && !run.over && view.motor <= 0f) { view.motor = .95f; store.playClip("car_motor.wav", 0, .3f) }
     }
     RunClock(clock, alive = state.activeOutcome == null, onFrame = { dt -> react(); view.step(dt) }) { run.step(1f / BridgeCar.HZ) }
@@ -98,7 +100,7 @@ private fun BridgeCarBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
             if (phase == 0) ink else way, if (phase == 0) "${(ink * 100).toInt()}%" else "${(way * 100).toInt()}%", if (phase == 0) "ink" else "there", low = phase == 0 && ink < .2f) },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Replay, "Draw again", ready = !finished && phase != 3 && phase != 4) { store.playTap(); fresh(progress) } },
-            { if (!endless) ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint) { store.playTap(); hint = !hint; if (hint) usedHint = true } },
+            { if (!endless) ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint, ready = phase == 0 && !finished) { store.playTap(); hint = !hint; if (hint) usedHint = true } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished && phase == 0) }) }
     ) { _ ->
         val box = RoundedCornerShape(28.dp)
@@ -106,16 +108,29 @@ private fun BridgeCarBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
             .semantics { contentDescription = "A little car on one side of a gap and a flag on the other. Draw one line to make a bridge; the car drives off when it settles" }
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); if (finished || run.drawn) return@awaitEachGesture
+                val drawing = run
                 val u = min(size.width / BridgeCar.W, size.height / BridgeCar.H); val ox = (size.width - u * BridgeCar.W) / 2; val oy = (size.height - u * BridgeCar.H) / 2
                 fun put(p: Offset) { if (run.draw((p.x - ox) / u, (p.y - oy) / u)) { ink = run.inkLeft / run.inkMax; if (Random.nextInt(4) == 0) store.playClip("doggy_pen.wav", Random.nextInt(4), .18f) } }
                 clock.go(); put(d.position); d.consume()
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break; put(c.position); c.consume() }
-                if (!run.finish()) run.ink.clear()
+                while (true) {
+                    val e = awaitPointerEvent()
+                    if (drawing !== run) return@awaitEachGesture
+                    val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                    put(c.position)
+                    c.consume()
+                    if (!c.pressed) break
+                }
+                if (run.ink.size < 2 || run.length < .36f) {
+                    // A single tap is not a bridge. Leave the car waiting for a usable stroke.
+                    run = BridgeRun(run.level)
+                    ink = 1f
+                    store.showToast("Drag from one ring to the other")
+                } else run.finish()
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { board = size; clock.frame; drawBridgeScene(run, view, clock, dark, hint) }
             SparkLayer(sparks, Modifier.fillMaxSize())
-            LevelGoalRibbon(if (endless) "Gap ${progress.crossed + 1}: draw a bridge to the flag" else "Draw a bridge so the car reaches the flag", "$level/$endless/${progress.crossed}", gone = run.ink.isNotEmpty(), icon = Icons.Rounded.DirectionsCar)
+            LevelGoalRibbon(if (endless) "Gap ${progress.crossed + 1}: draw a bridge to the flag" else "Join the two rings to cross", "$level/$endless/${progress.crossed}", gone = run.ink.isNotEmpty(), icon = Icons.Rounded.DirectionsCar)
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
         }
     }
@@ -131,6 +146,17 @@ private fun DrawScope.drawBridgeScene(r: BridgeRun, v: BridgeView, clock: GameCl
     drawBridgeRiver(dark, u, oy, t)
     for (land in r.level.lands) drawBridgeLand(land, ::at, u, dark, v.path)
     val lv = r.level
+    if (!r.drawn && lv.known.size >= 2) {
+        val radius = u * (.32f + .045f * sin(t * 4f))
+        for (end in listOf(lv.known.first(), lv.known.last())) {
+            val pin = at(end.first, end.second)
+            val joined = r.ink.any { (x, y) -> (at(x, y) - pin).getDistance() <= radius }
+            if (joined) drawCircle(Color(0x6611A183), radius * 1.6f, pin)
+            drawCircle(if (joined) Color(0xFF087262) else Color(0x963B2855), radius, pin)
+            drawCircle(Color(0xFFFFE995), radius * .77f, pin, style = Stroke(.08f * u))
+            drawCircle(Color.White, .10f * u, pin)
+        }
+    }
     drawBridgeFlag(at(lv.flagX, lv.groundAt(lv.flagX)), u, t, dark, v.joy)
     if (hint && !r.drawn) { val p = lv.known; for (j in 1 until p.size) drawLine(Color.White, at(p[j - 1].first, p[j - 1].second), at(p[j].first, p[j].second), u * .12f, StrokeCap.Round, alpha = .45f + .2f * sin(t * 4f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(u * .28f, u * .2f))) }
     // The beam: a pencil line while drawing, then a wooden plank.

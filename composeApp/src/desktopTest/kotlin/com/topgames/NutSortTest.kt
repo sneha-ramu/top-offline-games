@@ -44,6 +44,24 @@ class NutSortTest {
 
     @Test fun saveCarriesOn() { val s = NutSort.move(NutSort.new(8, 0), 0, NutSort.new(8, 0).bolts.size - 1) ?: NutSort.new(8, 0); assertEquals(s, GameSaveJson.decodeFromString(NutSortState.serializer(), GameSaveJson.encodeToString(NutSortState.serializer(), s))) }
 
+    @Test fun tapDuringFinalFlightStillAwardsTheLevel() {
+        val game = GameCatalog500.byId("nuts_bolts_sort")!!
+        SportScreen("nut-fast-finish", game, w = 360, h = 760, density = 1f).use { screen ->
+            screen.wait(1600)
+            val b = NutSort.new(1, 0)
+            val moves = assertNotNull(NutSort.solve(b.bolts, b.cap, 200_000))
+            fun tapBolt(i: Int) = screen.tap((84 + i * 96) / 360f, 440f / 760f)
+            for (m in moves) {
+                tapBolt(m.from)
+                tapBolt(m.to)
+            }
+            tapBolt(moves.last().to)
+            screen.wait(1808)
+            assertEquals(OutcomeKind.WIN, screen.store.state.value.activeOutcome?.kind)
+            assertEquals(2, screen.store.statsFor(game).currentLevel)
+        }
+    }
+
     @Test fun playOnScreen() {
         val g = game
         fun json(s: NutSortState) = GameSaveJson.encodeToString(NutSortState.serializer(), s)

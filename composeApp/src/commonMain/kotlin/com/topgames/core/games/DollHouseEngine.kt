@@ -79,9 +79,9 @@ object DollHouse {
     }
 
     /** Touches a level asks for before a new room opens: quick at first, a little more each time. */
-    fun need(level: Int) = (18 + level * 8).coerceAtMost(70)
+    fun need(level: Int) = (18 + level.coerceIn(1, 7) * 8).coerceAtMost(70)
     /** Rooms open at this level. */
-    fun open(s: DollHouseState) = if (s.endless) ROOMS else (s.level + 1).coerceIn(2, ROOMS)
+    fun open(s: DollHouseState) = if (s.endless) ROOMS else s.level.coerceIn(1, ROOMS - 1) + 1
 
     fun new(level: Int, endless: Boolean): DollHouseState {
         var id = 1
@@ -97,12 +97,21 @@ object DollHouse {
         return DollHouseState(things, level = level, nextId = id, endless = endless, on = setOf("1/lamp", "0/curtain", "1/curtain"))
     }
 
+    fun nearbySeat(s: DollHouseState, g: DollThing, x: Float, y: Float, room: Int = s.room): DollSeat? {
+        if (!alive(g.kind)) return null
+        return seats(room).filter { st ->
+            abs(st.x - x) < st.reach && abs(st.y - y) < st.reach * 1.3f &&
+                (st.pose != SWING && st.pose != SLIDE || isPerson(g.kind)) &&
+                s.things.none { it.id != g.id && it.room == room && it.seat == st.id }
+        }.minByOrNull { abs(it.x - x) + abs(it.y - y) }
+    }
+
     /** Where something comes to rest when let go at ([x], [y]): a free seat close by, else the surface below. */
     fun drop(s: DollHouseState, id: Int, x: Float, y: Float, room: Int = s.room): DollHouseState {
         val g = s.things.firstOrNull { it.id == id } ?: return s
-        val cx = x.coerceIn(.5f, W - .5f)
-        val seat = if (alive(g.kind)) seats(room).filter { st -> s.things.none { it.id != id && it.room == room && it.seat == st.id } && (st.pose != SWING && st.pose != SLIDE || isPerson(g.kind)) }
-            .minByOrNull { abs(it.x - cx) + abs(it.y - y) }?.takeIf { abs(it.x - cx) < it.reach && abs(it.y - y) < it.reach * 1.3f } else null
+        val edge = maxOf(.5f, width(g.kind) * .5f + .06f)
+        val cx = x.coerceIn(edge, W - edge)
+        val seat = nearbySeat(s, g, cx, y, room)
         val moved = if (seat != null) g.copy(room = room, x = seat.x, y = seat.y, seat = seat.id, pose = seat.pose)
         else g.copy(room = room, x = cx, y = restY(room, cx, y), seat = -1, pose = STAND, flip = if (abs(cx - g.x) > .3f) cx < g.x else g.flip)
         return s.copy(things = s.things.map { if (it.id == id) moved else it })
@@ -134,10 +143,26 @@ object DollHouse {
         if (s.endless || level <= s.level) return s.copy(level = maxOf(level, s.level))
         var next = s.copy(level = level, playAtLevel = s.play)
         val giftsDue = (level - (ROOMS - 1)).coerceAtLeast(0)
-        while (next.gifts < giftsDue) {
-            val kind = Gifts[next.gifts % Gifts.size]; val room = next.gifts % ROOMS
-            next = next.copy(things = next.things + DollThing(next.nextId, kind, room, 6f + (next.gifts % 3 - 1) * 1.6f, FLOOR), gifts = next.gifts + 1, nextId = next.nextId + 1)
+        // Two rotating surprise spaces per room. Keep old saves and toys that
+        // children moved, and bound the work even when many levels are skipped.
+        if (giftsDue <= next.gifts) return next
+        val slots = ROOMS * 2
+        val existing = minOf(slots, next.gifts)
+        val firstId = next.nextId - existing
+        val toys = next.things.toMutableList()
+        var nextId = next.nextId
+        for (slot in 0 until minOf(slots, giftsDue)) {
+            val ordinal = slot + (giftsDue - 1 - slot) / slots * slots
+            if (ordinal < next.gifts) continue
+            val kind = Gifts[ordinal % Gifts.size]
+            if (slot < existing) {
+                val at = toys.indexOfFirst { it.id == firstId + slot }
+                if (at >= 0) toys[at] = toys[at].copy(kind = kind)
+            } else {
+                toys += DollThing(nextId++, kind, slot % ROOMS, if (slot < ROOMS) 4.4f else 7.6f, FLOOR)
+            }
         }
+        next = next.copy(things = toys, gifts = giftsDue, nextId = nextId)
         return next
     }
 

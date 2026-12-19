@@ -117,7 +117,17 @@ private fun CubeJumpBoard(game: VaultGame, state: TopGamesUiState, store: TopGam
         Box(Modifier.fillMaxSize().clip(shape).border(3.dp, Look.Cream, shape)
             .arcadeKeys { k, d -> if (k == Key.Spacebar || k in UpKeys || k in RightKeys || k == Key.Enter) { if (d) { if (!hold) down() } else up(); true } else false }
             .semantics { contentDescription = "A cube running by itself. Tap to jump over the spikes" }
-            .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); down(); while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break }; up() } }
+            .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); down()
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        change.consume()
+                        if (!change.pressed) break
+                    }
+                } finally {
+                    up()
+                }
+            } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawCubeRun(run, view, clock, CubeSkins[own.skin], dark, wide, hold, path) }
             StartCard(clock, "Tap to start", "Tap to jump over the spikes", show = !finished, at = Alignment.TopCenter)

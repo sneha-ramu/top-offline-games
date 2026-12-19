@@ -16,6 +16,28 @@ import com.topgames.ui.games.drawPetRoom
 import kotlin.test.*
 
 class PetTest {
+    @Test fun fullPetCanFinishTheNextFeedingGoal() {
+        val s = Pet.new(7, 0L)
+        Pet.plan(s, 2, false)
+        s.hunger = 100f
+        s.asleep = true
+        assertFalse(Pet.fetch(s))
+        s.asleep = false
+        repeat(2) { n ->
+            val coins = s.coins
+            assertFalse(Pet.feed(s, 0))
+            assertTrue(Pet.fetch(s))
+            assertFalse(Pet.fetch(s))
+            assertEquals(coins, s.coins)
+            assertEquals(n, s.tasks.single { it.kind == Pet.FEED }.have)
+            assertTrue(Pet.feed(s, 0))
+        }
+        assertFalse(Pet.canFetch(s))
+        assertTrue(Pet.scrub(s, 4f))
+        assertTrue(Pet.rinse(s))
+        assertTrue(Pet.done(s))
+    }
+
     private val hour = 3_600_000L
     /** A kind carer: looks at the goals and does the next one, playing games well enough, otherwise keeps the rings green. Returns seconds taken, or null. */
     internal fun care(s: PetState, most: Float, until: (PetState) -> Boolean): Float? { val dt = 1f / 10f; var t = 0f; var now = s.seen; var think = 0f

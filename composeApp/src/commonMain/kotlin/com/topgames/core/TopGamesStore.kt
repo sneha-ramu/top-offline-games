@@ -154,6 +154,7 @@ class TopGamesStore(
 
     fun setBrightness(id: String) = persist(_state.value.config.copy(brightnessId = id))
     fun setWorld(id: String) = persist(_state.value.config.copy(worldId = id))
+    fun toggleReduceMotion() = persist(_state.value.config.copy(reduceMotion = !_state.value.config.reduceMotion))
     fun toggleMovingWorlds() = persist(_state.value.config.copy(movingWorlds = !_state.value.config.movingWorlds))
 
     // ==================== SAVE & RESUME (UNFINISHED GAMES) ====================
@@ -217,13 +218,20 @@ class TopGamesStore(
 
     /** Immediately silences any active game audio when the app is minimized, locked, or destroyed. */
     fun onAppBackgrounded() {
+        appInBackground = true
+        if (_state.value.currentScreen == VaultScreen.PARENT) openHome()
         flushActiveGame?.invoke()
         stopGameMusicCleanly()
     }
 
     /** Restores optional game music only if returning directly into an active game with music enabled. */
     fun onAppForegrounded() {
+        appInBackground = false
         val s = _state.value
+        if (s.currentScreen == VaultScreen.HOME && learningAudioId != null) {
+            learningAudio(learningAudioId)
+            return
+        }
         if (s.currentScreen == VaultScreen.GAME && isMusicOn(s.activeVaultGame.id)) {
             syncActiveGameMusic(s.activeVaultGame)
         } else {
@@ -270,6 +278,8 @@ class TopGamesStore(
         stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.HOME, activeTab = tab, activeOutcome = null)
     }
+
+    internal var homeBack: (() -> Boolean)? = null
 
     fun openHome() {
         stopGameMusicCleanly()
@@ -356,6 +366,7 @@ class TopGamesStore(
     }
 
     fun challengeFriendSeed(game: VaultGame = _state.value.activeVaultGame): String {
+        if (_state.value.config.kidsSafeModeEnabled) return ""
         val outcome = _state.value.activeOutcome
         val clearedLevel = outcome?.levelCleared ?: statsFor(game).currentLevel
         val score = outcome?.scoreEarned ?: statsFor(game).bestScore.coerceAtLeast(250)
@@ -375,6 +386,8 @@ class TopGamesStore(
 
     fun openVaultGame(game: VaultGame, dailyChallenge: Boolean = false) {
         val cfg = _state.value.config
+        if (cfg.kidsSafeModeEnabled && game !in com.topgames.ui.kidsGames(cfg.kidsOffGameIds)) return
+        if (!com.topgames.ui.SHOW_CASINO_GAMES && (game.id in GameCatalog500.rummyIds || com.topgames.ui.isBettingGame(game))) return
         val updatedRecents = (listOf(game.id) + cfg.recentGameIds.filterNot { it == game.id }).take(12)
         val prev = cfg.statsByGame[game.id] ?: GameStats()
         val updatedStats = cfg.statsByGame + (game.id to prev.copy(playedCount = prev.playedCount + 1))
@@ -444,7 +457,7 @@ class TopGamesStore(
                 title = title,
                 subtitle = "Lv.${updatedGame.currentLevel} • +$score pts • ${dna.winCelebration.label}",
                 winCelebration = dna.winCelebration,
-                scoreEarned = score.coerceAtLeast(100),
+                scoreEarned = score,
                 levelCleared = (updatedGame.currentLevel - 1).coerceAtLeast(1),
                 coinsEarned = (score.coerceAtLeast(100) / 2).coerceIn(100, 500)
             )
@@ -508,7 +521,7 @@ class TopGamesStore(
             GameId.FIVE_LETTER_GUESS, GameId.WORD_LINKS_4X4, GameId.MINI_SUDOKU_6X6,
             GameId.CHESS_BOT, GameId.BLOCK_CLEAR, GameId.NONOGRAM_PICROSS, GameId.MINESWEEPER
         )
-        return List(4) { i -> dailyPool[(day + i * 3) % dailyPool.size] }.distinct()
+        return listOf(GameId.SUDOKU_CLASSIC) + List(3) { i -> dailyPool[(day + i * 3) % dailyPool.size] }.distinct()
     }
 
     fun isDailyCompletedToday(game: GameId): Boolean =
@@ -598,6 +611,34 @@ class TopGamesStore(
         persist(_state.value.config.copy(hapticsEnabled = next))
     }
 
+    internal suspend fun verifyParent(pin: String): Boolean {
+        val config = _state.value.config
+        val hash = config.parentPinHash ?: return false
+        if (currentEpochMillis() < config.parentRetryAfter) return false
+        val correct = ParentPin.matches(pin, hash)
+        val latest = _state.value.config
+        if (latest.parentPinHash != hash || latest.parentRetryAfter > currentEpochMillis()) return false
+        val failures = if (correct) 0 else latest.parentFailures + 1
+        persist(latest.copy(parentFailures = failures % 5, parentRetryAfter = if (failures >= 5) currentEpochMillis() + 30_000 else 0L))
+        return correct
+    }
+
+    /** Recheck the old PIN on change/removal, even if a parent left the controls open. */
+    internal suspend fun changeParentPin(old: String, new: String?): Boolean {
+        if (new != null && !ParentPin.valid(new)) return false
+        val previous = _state.value.config.parentPinHash
+        if (previous != null && !verifyParent(old)) return false
+        val encoded = new?.let { ParentPin.encode(it) }
+        val cfg = _state.value.config
+        if (cfg.parentPinHash != previous) return false
+        val changed = cfg.copy(parentPinHash = encoded, parentFailures = 0, parentRetryAfter = 0)
+        // Confirm persistence before announcing success.
+        val data = json.encodeToString(changed)
+        if (!runCatching { storage.saveConfigJson(data); storage.loadConfigJson() == data }.getOrDefault(false)) return false
+        _state.value = _state.value.copy(config = changed)
+        return true
+    }
+
     fun setKidsSafeMode(enabled: Boolean, goHome: Boolean = true) {
         stopGameMusicCleanly()
         persist(_state.value.config.copy(kidsSafeModeEnabled = enabled))
@@ -609,7 +650,7 @@ class TopGamesStore(
         showToast(if (enabled) "Kids mode is on" else "All games are back")
     }
 
-    /** The page where a grown-up picks which games a child may play. Open it only after the grown-up sum. */
+    /** The page where a grown-up picks which games a child may play. Open it only after the family gate. */
     fun openParentControls() {
         stopGameMusicCleanly()
         _state.value = _state.value.copy(currentScreen = VaultScreen.PARENT, activeOutcome = null)
@@ -620,6 +661,63 @@ class TopGamesStore(
         val cfg = _state.value.config
         val off = if (allowed) cfg.kidsOffGameIds - ids.toSet() else (cfg.kidsOffGameIds + ids).distinct()
         persist(cfg.copy(kidsOffGameIds = off))
+    }
+
+    fun selectLearnerBand(band: LearnerBand) {
+        persist(_state.value.config.copy(learnerBand = band.name))
+    }
+
+    fun setLearnerActivities(enabled: Boolean) {
+        persist(_state.value.config.copy(learnerActivitiesEnabled = enabled))
+    }
+
+    private var learningAudioId: String? = null
+    private var appInBackground = false
+
+    internal fun learningAudio(id: String?) {
+        learningAudioId = id
+        if (_state.value.currentScreen != VaultScreen.HOME) return
+        if (id != null && !appInBackground && isMusicOn(id)) sound.startAmbientMusic()
+        else stopGameMusicCleanly()
+    }
+
+    internal fun toggleLearningAudio(id: String, music: Boolean) {
+        if (id != learningAudioId) return
+        val cfg = _state.value.config
+        if (music) {
+            val enabled = !isMusicOn(id)
+            persist(cfg.copy(musicByGame = if (enabled == cfg.musicEnabled) cfg.musicByGame - id else cfg.musicByGame + (id to enabled)))
+            learningAudio(id)
+        } else {
+            val enabled = !isSoundOn(id)
+            persist(cfg.copy(soundByGame = if (enabled == cfg.soundEnabled) cfg.soundByGame - id else cfg.soundByGame + (id to enabled)))
+        }
+    }
+
+    internal fun advanceLesson(lesson: Lesson, completed: Long, practice: Boolean = false) =
+        advanceLearning(lesson.name, completed, practice)
+
+    internal fun advanceEcho(level: Long, practice: Boolean = false) =
+        advanceLearning(PlayTable.ECHO.name, level, practice)
+
+    private fun advanceLearning(activity: String, completed: Long, practice: Boolean) {
+        val cfg = _state.value.config
+        val key = if (practice) practiceKey(activity) else activity
+        if (!cfg.learnerActivitiesEnabled || completed == Long.MAX_VALUE ||
+            completed != (cfg.learnerSteps[key] ?: 0L).coerceAtLeast(0L)) return
+        persist(cfg.copy(learnerSteps = cfg.learnerSteps + (key to completed + 1L)))
+    }
+
+    internal fun restartPractice(activity: String) {
+        val cfg = _state.value.config
+        if (cfg.learnerActivitiesEnabled) persist(cfg.copy(learnerSteps = cfg.learnerSteps - practiceKey(activity)))
+    }
+
+    internal fun rewardLearner(step: Int) {
+        val state = _state.value
+        val activity = learningAudioId ?: return
+        if (appInBackground || state.currentScreen != VaultScreen.HOME || !isSoundOn(activity) || !state.config.learnerActivitiesEnabled) return
+        sound.playTone(listOf(392.0, 440.0, 523.25, 659.25, 784.0, 880.0, 987.77, 1046.5, 1174.66, 1318.51)[step.coerceIn(0, 9)], 140)
     }
 
     // Pre-synthesized zero-latency acoustic foley cache

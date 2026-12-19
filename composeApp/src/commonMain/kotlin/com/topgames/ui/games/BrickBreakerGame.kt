@@ -110,7 +110,13 @@ private fun BrickBreakerBoard(game: VaultGame, state: TopGamesUiState, store: To
             .arcadeKeys { k, d -> when (k) { in LeftKeys -> { clock.go(); view.key = if (d) -1 else if (view.key < 0) 0 else view.key; true }; in RightKeys -> { clock.go(); view.key = if (d) 1 else if (view.key > 0) 0 else view.key; true }; Key.Spacebar, Key.Enter, Key.DirectionUp -> { if (d && !over) { clock.go(); run.launch(); react() }; true }; else -> false } }
             .semantics { contentDescription = "$name, a picture of bricks with $left left. Drag to move the bat, let go to throw the ball" }
             .pointerInput(session) { awaitPointerEventScope { while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: continue; val u = size.width / Bricks.W
-                if (c.changedToDown()) { clock.go(); c.consume() } else if (c.pressed) { run.move(run.bat + c.positionChange().x / u); c.consume() } else if (c.previousPressed) { if (!over) { clock.go(); run.launch(); react() } } else if (e.type == PointerEventType.Move && !clock.waiting) run.move(c.position.x / u) } } }
+                if (c.changedToDown()) { clock.go(); c.consume() } else if (c.pressed) { run.move(run.bat + c.positionChange().x / u); c.consume() } else if (c.previousPressed) { if (!over) {
+                    clock.go()
+                    val last = c.positionChange().x
+                    if (last != 0f) run.move(run.bat + last / u)
+                    run.launch()
+                    react()
+                } } else if (e.type == PointerEventType.Move && !clock.waiting) run.move(c.position.x / u) } } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawBrickBoard(run, view, clock, dark) }
             StartCard(clock, "Drag to aim", "Let go to throw the ball", show = !over, at = androidx.compose.ui.BiasAlignment(0f, .42f))

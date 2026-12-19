@@ -52,11 +52,15 @@ class WrestleBout(val goAt: Float = 3f, seed: Int = 1) {
     private val rng = Random(seed)
     val going get() = t >= goAt && winner < 0
 
+    /** Shared by the ring highlight and scoring, including the grace period just after the beat. */
+    fun onBeat(who: Int): Boolean = beat[who] > 1f - Wrestle.WINDOW / Wrestle.BEAT ||
+        beat[who] < Wrestle.WINDOW * .5f / Wrestle.BEAT
+
     /** A tap by [who]: 2 for a power tap, 1 for a plain one, 0 when it does nothing. */
     fun tap(who: Int): Int {
         if (!going) return 0
         if (t - lastTap[who] < .05f) return 0
-        val ring = beat[who]; val on = ring > 1f - Wrestle.WINDOW / Wrestle.BEAT || ring < Wrestle.WINDOW * .5f / Wrestle.BEAT
+        val on = onBeat(who)
         val k = (if (on) 2.1f else 1f) * (.30f + .70f * stamina[who])
         push[who] += k
         stamina[who] = max(0f, stamina[who] - if (on) .012f else .02f)

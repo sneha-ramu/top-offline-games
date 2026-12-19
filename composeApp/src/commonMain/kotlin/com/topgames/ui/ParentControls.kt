@@ -32,7 +32,7 @@ import com.topgames.core.*
 
 /**
  * Parent controls: kids mode on or off, and a switch for every game a child could play, grouped by kind.
- * Reached only through the grown-up sum. Turned-off games never show in kids mode.
+ * Reached through the family gate. Turned-off games never show in kids mode.
  */
 @Composable
 internal fun ParentScreen(state: TopGamesUiState, store: TopGamesStore) {
@@ -58,6 +58,7 @@ internal fun ParentScreen(state: TopGamesUiState, store: TopGamesStore) {
                     }
                 }
             }
+            item(key = "pin") { PinSettings(store, cfg.parentPinHash != null) }
             item(key = "mode") {
                 val allowed = safe.count { it.id !in off }
                 LookCard(Modifier.fillMaxWidth()) {
@@ -69,7 +70,7 @@ internal fun ParentScreen(state: TopGamesUiState, store: TopGamesStore) {
                             Badge(Icons.Rounded.ChildCare, Section.KIDS.tint, 40.dp)
                             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                                 Text("Kids mode", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text("Only the games you allow below. Leaving it takes a grown-up sum.", fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
+                                Text("Only the games you allow below. A grown-up must unlock the full collection.", fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
                             }
                             Switch(cfg.kidsSafeModeEnabled, null)
                         }
@@ -82,6 +83,21 @@ internal fun ParentScreen(state: TopGamesUiState, store: TopGamesStore) {
                             Icon(Icons.Rounded.Block, null, tint = Look.InkSoft, modifier = Modifier.padding(top = 1.dp).size(18.dp))
                             Text("Betting games, like casino, slots, poker, bingo and scratch cards, are never shown in kids mode.", Modifier.padding(start = 8.dp), fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
                         }
+                    }
+                }
+            }
+            item(key = "learners") {
+                LookCard(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(cfg.learnerActivitiesEnabled, role = Role.Switch) {
+                            store.setLearnerActivities(it)
+                        }.padding(18.dp), verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text("Little Learners activities", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Practise pictures, letters and numbers. Individual games use the switches below.", color = Look.InkSoft, fontSize = 14.sp)
+                        }
+                        Switch(cfg.learnerActivitiesEnabled, null)
                     }
                 }
             }

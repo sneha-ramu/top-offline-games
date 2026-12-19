@@ -58,7 +58,7 @@ internal fun guideFor(gameId: String): List<GuidePage>? = when (gameId) {
 internal fun GameGuide(game: VaultGame, firstTime: Boolean, onClose: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color(0xFF1C0F26).copy(alpha = .62f))
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+            .then(com.topgames.ui.SwallowTaps),
         contentAlignment = Alignment.Center
     ) {
         val pages = guideFor(game.id)

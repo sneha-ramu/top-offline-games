@@ -18,6 +18,33 @@ class LudoTest {
         val firsts = IntArray(7); for (s in 1..12000) firsts[FairDice.roll(s).face]++; assertTrue((1..6).all { firsts[it] in 1820..2180 }, "${firsts.toList()}")
     }
     private fun at(a: List<Int>, b: List<Int>, die: Int, turn: Int = 0, quick: Boolean = false) = LudoState(1, listOf(1, 0, 2, 0), quick, listOf(a, emptyList(), b, emptyList()), turn, die)
+    @Test fun allPawnsWaitForASix() {
+        for (quick in listOf(true, false)) for (friends in listOf(true, false)) {
+            val game = Ludo.new(4, 15, listOf(1, 1, 2, 2), quick, friend = friends)
+            for (seat in 0..3) {
+                assertEquals(List(4) { -1 }, game.pawns[seat])
+                val start = game.copy(turn = seat)
+                for (die in 1..5) assertTrue(Ludo.legal(start.copy(die = die)).isEmpty())
+                assertFailsWith<IllegalArgumentException> { Ludo.move(start.copy(die = 1), 0) }
+                val six = start.copy(die = 6)
+                assertEquals(listOf(0, 1, 2, 3), Ludo.legal(six))
+                val out = Ludo.move(six, 2).state
+                assertEquals(listOf(-1, -1, 0, -1), out.pawns[seat])
+                assertEquals(listOf(2), Ludo.legal(out.copy(die = 1)))
+            }
+        }
+    }
+
+    @Test fun forfeitedSixAndFinishedRaceCannotMovePawns() {
+        val start = Ludo.new(1, 32, Ludo.rivals(1), quick = true)
+        val third = start.copy(die = 6, sixes = 3)
+        assertTrue(Ludo.choices(third).isEmpty())
+        assertTrue(Ludo.legal(third).isEmpty())
+        assertFailsWith<IllegalArgumentException> { Ludo.move(third, 0) }
+        assertTrue(Ludo.pass(third).pawns.all { row -> row.all { it == -1 } })
+        assertFalse(Ludo.canMove(start.copy(die = 6, winner = 0), 0))
+    }
+
     @Test fun rules() {
         assertEquals(emptyList(), Ludo.legal(at(listOf(-1, -1, -1, -1), listOf(-1, -1, -1, -1), 5))); assertEquals(4, Ludo.legal(at(listOf(-1, -1, -1, -1), listOf(-1, -1, -1, -1), 6)).size)
         // Catching: seat 2 at its 5 stands on ring 31; seat 0 comes from 28 with a 3.

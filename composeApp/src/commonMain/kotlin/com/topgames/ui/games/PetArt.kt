@@ -38,15 +38,20 @@ internal fun DrawScope.drawPet(f: Offset, s: Float, t: Float, l: PetLook) {
         val armUp = if (l.cheer) -s * .18f else if (l.munch) -s * .08f else 0f
         for (m in intArrayOf(-1, 1)) drawOval(PetFur.dim(.06f), body + Offset(m * s * .22f - s * .06f, -s * .02f + armUp), Size(s * .12f, s * .17f))
         // Head: big and round, ears up.
-        val head = base - Offset(0f, s * .64f) + Offset(l.look.x * s * .02f, 0f); val droop = if (l.asleep || l.tired) .4f else if (l.mood < 45f) .25f else 0f
-        for (m in intArrayOf(-1, 1)) { val tip = head + Offset(m * s * (.28f + droop * .1f), -s * (.36f - droop * .2f)); val e = Path().apply { moveTo(head.x + m * s * .08f, head.y - s * .2f); quadraticTo(tip.x - m * s * .02f, tip.y - s * .02f, tip.x, tip.y); quadraticTo(head.x + m * s * .32f, head.y - s * .12f, head.x + m * s * .27f, head.y - s * .02f); close() }
+        val chew = if (l.munch) .027f * abs(sin(t * 14f)) else 0f
+        val bob = if (l.asleep) .035f else if (l.giggle) .019f * sin(t * 18f) else .008f * sin(t * 2.6f)
+        val head = base - Offset(0f, s * .64f) + Offset(l.look.x * s * .037f, s * (bob + chew + l.look.y * .024f))
+        val droop = if (l.asleep || l.tired) .4f else if (l.mood < 45f) .25f else 0f
+        for (m in intArrayOf(-1, 1)) { val ear = if (l.asleep) 0f else (.5f + .5f * sin(t * 1.91f + m)).let { it * it * it * it * .049f * sin(t * 14f) }
+            val tip = head + Offset(m * s * (.28f + droop * .1f + ear), -s * (.36f - droop * .2f - abs(ear))); val e = Path().apply { moveTo(head.x + m * s * .08f, head.y - s * .2f); quadraticTo(tip.x - m * s * .02f, tip.y - s * .02f, tip.x, tip.y); quadraticTo(head.x + m * s * .32f, head.y - s * .12f, head.x + m * s * .27f, head.y - s * .02f); close() }
             drawPath(e, PetFur.dim(.05f)); val inner = Path().apply { moveTo(head.x + m * s * .12f, head.y - s * .18f); quadraticTo(tip.x - m * s * .03f, tip.y + s * .03f, tip.x - m * s * .015f, tip.y + s * .05f); quadraticTo(head.x + m * s * .26f, head.y - s * .1f, head.x + m * s * .23f, head.y - s * .05f); close() }; drawPath(inner, Color(0xFFFFC4C4))
             drawLine(PetInk, tip, tip + Offset(-m * s * .02f, s * .05f), s * .03f, StrokeCap.Round, alpha = .7f) }
         drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(PetFur.warm(.35f), PetFur, PetFur.dim(.2f)), head - Offset(s * .1f, s * .12f), s * .42f), head - Offset(s * .31f, s * .26f), Size(s * .62f, s * .5f))
         val muzzle = head + Offset(0f, s * .08f); drawOval(PetBelly, muzzle - Offset(s * .2f, s * .1f), Size(s * .4f, s * .21f))
         for (m in intArrayOf(-1, 1)) drawOval(Color(0xFFFF9AAE), head + Offset(m * s * .2f - s * .05f, s * .04f), Size(s * .1f, s * .05f), alpha = if (l.giggle || l.cheer) .8f else .45f)
         // Eyes: open and shiny, squeezed with giggles, shut when asleep, heavy when tired.
-        val blink = (t % 4.3f) < .12f
+        val blinkCycle = (t + .8f) % 7.6f
+        val blink = blinkCycle < .11f || blinkCycle in 4.1f..4.21f || blinkCycle in 4.36f..4.44f
         for (m in intArrayOf(-1, 1)) { val e = head + Offset(m * s * .12f, -s * .04f)
             when { l.asleep -> drawArc(PetInk, 20f, 140f, false, e - Offset(s * .055f, s * .04f), Size(s * .11f, s * .06f), style = Stroke(s * .022f, cap = StrokeCap.Round))
                 l.giggle || l.cheer -> drawArc(PetInk, 200f, 140f, false, e - Offset(s * .055f, s * .02f), Size(s * .11f, s * .07f), style = Stroke(s * .025f, cap = StrokeCap.Round))

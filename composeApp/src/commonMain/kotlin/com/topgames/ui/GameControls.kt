@@ -33,8 +33,8 @@ internal fun B5ModePills(options: List<String>, selected: Int, onSelect: (Int) -
         Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEachIndexed { i, label ->
                 val on = i == selected; val fill by animateColorAsState(if (on) Look.Plum else Look.Cream)
-                Surface(onClick = { onSelect(i) }, modifier = Modifier.weight(1f).height(36.dp), shape = CircleShape, color = fill, contentColor = if (on) Color.White else Look.Ink) {
-                    Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                Surface(onClick = { onSelect(i) }, modifier = Modifier.weight(1f).height(42.dp), shape = CircleShape, color = fill, contentColor = if (on) Color.White else Look.Ink) {
+                    Box(Modifier.padding(horizontal = 3.dp), contentAlignment = Alignment.Center) { ToolLabel(if (label == "Two players") "2 players" else label, if (on) Color.White else Look.Ink) }
                 }
             }
         }

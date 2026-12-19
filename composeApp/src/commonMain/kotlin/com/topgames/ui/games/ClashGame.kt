@@ -102,9 +102,15 @@ private fun ClashTable(game: VaultGame, store: TopGamesStore, session: Long, end
         if (Clash.over(now)) finish()
     }) {}
 
+    fun startSprint() {
+        if (endless || now.settled || !clock.waiting) return
+        clock.go()
+        store.playClip("clash_go.wav", gain = .5f)
+    }
+
     fun tap(i: Int) {
         if (now.settled) return
-        if (!endless && clock.waiting) { clock.go(); store.playClip("clash_go.wav", gain = .5f); return }
+        if (!endless && clock.waiting) { startSprint(); return }
         val before = now; now = Clash.tap(now, i); val ok = now.right > before.right
         if (ok) {
             val paint = when (card.kind) { 0 -> ClashPaints[card.ink]; 1 -> ClashPaints[card.word]; else -> Look.Leaf }
@@ -122,7 +128,7 @@ private fun ClashTable(game: VaultGame, store: TopGamesStore, session: Long, end
     }
 
     PuzzleRoom({ k, _ ->
-        val d = digitOf(k); if (d != null && d in 1..4) { tap(d - 1); true } else if (k == Key.Spacebar || k == Key.Enter) { if (clock.waiting && !endless) { clock.go(); true } else false } else false
+        val d = digitOf(k); if (d != null && d in 1..4) { tap(d - 1); true } else if (k == Key.Spacebar || k == Key.Enter) { if (clock.waiting && !endless) { startSprint(); true } else false } else false
     }) { low ->
         ArcadeTable(tall = .56f..1.0f, wide = 1.15f..1.8f, topHeight = 84.dp,
             top = { m, _ ->
@@ -159,7 +165,11 @@ private fun ClashTable(game: VaultGame, store: TopGamesStore, session: Long, end
                     pots(Modifier.fillMaxWidth())
                 }
                 SparkLayer(sparks, Modifier.fillMaxSize())
-                if (!endless) StartCard(clock, "Tap to start", "Sixty seconds. Say the ink, not the word.", show = !now.settled)
+                if (!endless) StartCard(
+                    clock, "Tap to start", "Sixty seconds. Say the ink, not the word.",
+                    show = !now.settled,
+                    modifier = Modifier.clickable(onClick = ::startSprint)
+                )
             }
         }
     }

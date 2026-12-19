@@ -303,15 +303,19 @@ private fun AnimalPianoBoard(game: VaultGame, state: TopGamesUiState, store: Top
             Canvas(
                 Modifier.fillMaxSize().semantics { contentDescription = if (now.free) "A piano with eight animal keys. Tap any key." else "A piano with eight animal keys. Playing ${song.name}: tap the glowing key." }
                     .pointerInput(session) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                val e = awaitPointerEvent(); val lay = AnimalPianoLay(Size(size.width.toFloat(), size.height.toFloat()))
-                                for (ch in e.changes) {
-                                    if (ch.changedToDown()) { val k = lay.keyAt(ch.position); if (k >= 0) { down[ch.id] = k; play(k, lay); ch.consume() } }
-                                    else if (ch.pressed && down.containsKey(ch.id)) { val k = lay.keyAt(ch.position); if (k >= 0 && k != down[ch.id]) { down[ch.id] = k; play(k, lay) }; ch.consume() }
-                                    else if (!ch.pressed) down.remove(ch.id)
+                        try {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(); val lay = AnimalPianoLay(Size(size.width.toFloat(), size.height.toFloat()))
+                                    for (ch in e.changes) {
+                                        if (ch.changedToDown()) { val k = lay.keyAt(ch.position); if (k >= 0) { down[ch.id] = k; play(k, lay); ch.consume() } }
+                                        else if (ch.pressed && down.containsKey(ch.id)) { val k = lay.keyAt(ch.position); if (k >= 0 && k != down[ch.id]) { down[ch.id] = k; play(k, lay) }; ch.consume() }
+                                        else if (!ch.pressed) down.remove(ch.id)
+                                    }
                                 }
                             }
+                        } finally {
+                            down.clear()
                         }
                     }
             ) {

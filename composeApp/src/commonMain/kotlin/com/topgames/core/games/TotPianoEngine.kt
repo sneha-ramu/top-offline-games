@@ -54,7 +54,7 @@ object TotPiano {
         song("Ode to joy", PIC_SUN, "E E F G G F E D", "C C D E E D D", "E E F G G F E D", "C C D E D C C")
     )
 
-    fun songFor(level: Int) = (level - 1).mod(Songs.size)
+    fun songFor(level: Int) = practiceIndex(level, Songs.size, 101)
     /** Songs for each pace in Endless: short ones, any, or the long ones. */
     fun songsFor(pace: Int) = when (pace) { 0 -> listOf(0, 1, 3, 4); 1 -> Songs.indices.toList(); else -> listOf(2, 5, 6, 7) }
 

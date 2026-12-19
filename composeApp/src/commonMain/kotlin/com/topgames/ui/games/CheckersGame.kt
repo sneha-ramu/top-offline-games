@@ -127,7 +127,10 @@ private fun CheckersTable(game: VaultGame, state: TopGamesUiState, store: TopGam
     val strength = if (endless) now.strength else level; val winner: Boolean? = if (end == CheckersEnd.WON) !darkMoves else null
 
     DuelTable(game, state, store, mode, strength, CheckersNames, bottomDark, if (end == null) darkMoves else null,
-        line = { first -> duelLine(if (winner != null) (if (winner == first) "Wins!" else "No move left") else if (end != null) "A draw" else if (must && first == darkMoves && mine) "You must jump" else null, mode, first == bottomDark, first == darkMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.dark) "red" else "white"}" else null, level, strength) },
+        line = { first -> duelLine(if (winner != null) (if (winner == first) "Wins!" else "No move left") else if (end != null) "A draw" else if (must && first == darkMoves && mine) "You must jump"
+            else if (free && first == darkMoves && !looking && hint == null && way.isNotEmpty()) "Pick a square"
+            else if (free && first == darkMoves && !looking && hint == null && now.moves.isEmpty()) "Tap or drag"
+            else null, mode, first == bottomDark, first == darkMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.dark) "red" else "white"}" else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),
         canUndo = Checkers.canUndo(now) && !thinking && !closed && show == null && (end == null || !ready), onUndo = { now = Checkers.undo(now); way = emptyList(); hint = null; store.playClip("board_slide.wav") },
         canHint = free, hinting = hint != null || looking, onHint = { store.playTap(); looking = true }, onTurn = { turnedByHand = !turnedByHand; store.playClip("board_slide.wav") },

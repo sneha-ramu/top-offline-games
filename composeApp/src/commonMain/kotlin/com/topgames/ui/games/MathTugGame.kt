@@ -243,12 +243,12 @@ private fun DrawScope.drawMathTugYard(lay: MathTugLayout, dark: Boolean) {
 /** The kids, the rope, the flag, splashes and both boards: every frame. */
 private fun DrawScope.drawMathTugPlay(lay: MathTugLayout, c: MathTugScene, s: MathTugState, stage: MathTugStage, two: Boolean, ink: TextMeasurer) {
     val y = lay.yard; val t = c.clock; val p = lay.pool; val reach = lay.reach; val kt = lay.kidTall
-    val rope = c.shown; val off = -rope * reach * .62f
+    val rope = c.shown; val off = -rope * reach * .24f
     val k = t - c.stageAt; val splash = if (stage == MathTugStage.SPLASH) c.splashBy else -1
     val ropeY = p.y - kt * .55f
     clipRect(y.left, y.top, y.right, y.bottom) {
         // The rope and its flag.
-        val ends = listOf(p.x - reach * 1.2f + off, p.x + reach * 1.2f + off)
+        val ends = listOf(p.x - reach * 1.26f + off, p.x + reach * 1.26f + off)
         drawLine(Color.Black.copy(alpha = .2f), Offset(ends[0], ropeY + kt * .5f), Offset(ends[1], ropeY + kt * .5f), 6 * density)
         val sag = if (splash >= 0) 0f else kt * .05f * (1f - MathTug.strain(s))
         val rp = Path().apply { moveTo(ends[0], ropeY); quadraticTo(p.x + off, ropeY + sag, ends[1], ropeY) }
@@ -259,12 +259,29 @@ private fun DrawScope.drawMathTugPlay(lay: MathTugLayout, c: MathTugScene, s: Ma
         // Two kids a side, leaning back; the losers tumble into the pool.
         for (who in 0..1) {
             val face = if (who == 0) 1f else -1f; val team = if (who == 0) MathTugBlue else MathTugRed
-            val pulling = t - c.rightAt[who] < .35f; val slipping = t - c.wrongAt[who] < .45f
+            val pullAge = t - c.rightAt[who]
+            val slipAge = t - c.wrongAt[who]
+            val pulling = pullAge < .35f
+            val slipping = slipAge < .45f
+            val effort = sin(MathTugPi * (pullAge / .35f).coerceIn(0f, 1f))
+            val slip = sin(MathTugPi * (slipAge / .45f).coerceIn(0f, 1f))
             for (i in 0..1) {
-                var x = p.x - face * (reach * (.82f + .3f * i)) + off; var footY = p.y + kt * .25f + i * kt * .04f; var lean = 18f + 10f * MathTug.strain(s) + (if (pulling) 8f else 0f) - (if (slipping) 14f else 0f); var mood = if (pulling) 1 else if (slipping) 3 else 0
+                var x = p.x - face * reach * (.57f + .38f * i) + off
+                var footY = p.y + kt * .16f + i * kt * .025f
+                var lean = 10f + 5f * abs(rope) + 5f * effort - 11f * slip
+                var mood = if (pulling) 1 else if (slipping) 3 else 0
                 if (splash >= 0) {
-                    if (who == splash) { mood = 2; lean = 0f; footY -= abs(sin(k * 7f)) * kt * .15f * (1f - glide(k, 1.2f, 2f)) }
-                    else { val g = glide(k, 0f, .55f); x += face * reach * .45f * g; mood = 3; lean = -30f * g; if (k > .55f) { footY += kt * .1f; lean = -70f } }
+                    if (who == splash) {
+                        mood = 2
+                        lean *= 1f - glide(k, 0f, .2f)
+                        footY -= abs(sin(k * 7f)) * kt * .12f * (1f - glide(k, 1.2f, 2f))
+                    } else {
+                        val fall = glide(k, i * .09f, .62f + i * .09f)
+                        x += face * reach * (.23f + .12f * i) * fall
+                        mood = 3
+                        footY += kt * (.1f * fall - .12f * sin(MathTugPi * fall))
+                        lean += (-64f - lean) * fall
+                    }
                 }
                 drawMathTugKid(Offset(x, footY), kt * (1f - .08f * i), face, team, who * 2 + i, lean, t + i * .7f, mood, ropeY)
             }
@@ -278,8 +295,8 @@ private fun DrawScope.drawMathTugPlay(lay: MathTugLayout, c: MathTugScene, s: Ma
             drawMathTugBoard(lay, c, s, who, f, full, stage, two, ink)
         }
     }
-    val big = min(y.width, y.height) * .26f
-    drawShout(ink, c.shout, t - c.shoutAt, Offset(y.center.x, y.top + y.height * .3f), big, c.shoutColour, 1.2f)
+    val big = min(y.width, y.height) * .156f
+    drawShout(ink, c.shout, t - c.shoutAt, Offset(y.center.x, y.top + y.height * .152f), big, c.shoutColour, 1.2f)
 }
 
 /** One player's chalkboard: the sum, the level chip and four wooden answer tiles. */
@@ -336,18 +353,35 @@ private fun DrawScope.drawMathTugBoard(lay: MathTugLayout, c: MathTugScene, s: M
 private fun DrawScope.drawMathTugKid(foot: Offset, h: Float, face: Float, team: Color, n: Int, lean: Float, t: Float, mood: Int, ropeY: Float) {
     val skin = listOf(Color(0xFFF2C7A0), Color(0xFFC98B5E), Color(0xFF8A5A3A), Color(0xFFF0C8A8))[n % 4]; val hair = listOf(Color(0xFF5A3A1E), Color(0xFF1E1410), Color(0xFFE0B050), Color(0xFF8A3A1E))[n % 4]
     drawOval(Color.Black.copy(alpha = .2f), Offset(foot.x - h * .2f, foot.y - h * .03f), Size(h * .4f, h * .06f))
-    val a = -face * lean * MathTugPi / 180f
+    val a = face * lean * MathTugPi / 180f
     fun up(d: Float, side: Float = 0f) = Offset(foot.x + sin(a) * d * h * -1f + face * side * h, foot.y - cos(a) * d * h)
     val hip = up(.42f); val neck = up(.78f); val head = up(.92f)
     // Legs braced: front foot forwards.
     val front = Offset(foot.x + face * h * .14f, foot.y); val back = Offset(foot.x - face * h * .06f, foot.y)
-    for (q in listOf(back, front)) { drawLine(Color(0xFF3A4A6A), hip, q, h * .1f, StrokeCap.Round); drawOval(Color(0xFF2A2A2A), Offset(q.x - h * .06f + face * h * .02f, q.y - h * .035f), Size(h * .12f, h * .06f)) }
+    for (q in listOf(back, front)) {
+        val denim = if (q == front) Color(0xFF385278) else Color(0xFF243453)
+        val knee = (hip + q) * .5f + Offset(face * h * (if (q == front) .09f else .04f), 0f)
+        drawLine(denim, hip, knee, h * .1f, StrokeCap.Round)
+        drawLine(denim, knee, q, h * .075f, StrokeCap.Round)
+        drawLine(Color(0xFF242739), q - Offset(face * h * .025f, 0f), q + Offset(face * h * .09f, 0f), h * .064f, StrokeCap.Round)
+    }
     // Body.
     drawLine(team, hip, neck, h * .2f, StrokeCap.Round); drawLine(Color.White.copy(alpha = .6f), Offset((hip.x + neck.x) / 2 - h * .06f, (hip.y + neck.y) / 2), Offset((hip.x + neck.x) / 2 + h * .06f, (hip.y + neck.y) / 2), h * .03f)
     // Arms: on the rope, or up in the air to cheer.
     val sh = up(.72f)
-    if (mood == 2) { val wave = sin(t * 12f) * h * .05f; drawLine(skin, sh, sh + Offset(face * h * .12f + wave, -h * .3f), h * .07f, StrokeCap.Round); drawLine(skin, sh, sh + Offset(-face * h * .1f - wave, -h * .3f), h * .07f, StrokeCap.Round) }
-    else { val hand = Offset(sh.x + face * h * .34f, ropeY); drawLine(skin, sh, hand, h * .07f, StrokeCap.Round); drawCircle(skin.lit(-.05f), h * .05f, hand) }
+    // The grip travels with the rope while the shoulders rock back on each pull.
+    for (side in listOf(-1f, 1f)) {
+        val hand = when {
+            mood == 2 -> sh + Offset(side * h * (.21f + sin(t * 12f) * .04f), -h * .25f)
+            lean < -6f -> sh + Offset(face * h * .26f, side * h * .18f)
+            else -> Offset(foot.x + face * h * (.15f + side * .065f), ropeY)
+        }
+        val elbow = (sh + hand) * .5f + Offset(-face * h * .026f, h * (.09f + side * .032f))
+        drawLine(team.lit(side * .12f), sh, elbow, h * .087f, StrokeCap.Round)
+        drawLine(skin.lit(side * .1f), elbow, hand, h * .066f, StrokeCap.Round)
+        drawCircle(skin.lit(-.14f), h * .058f, hand)
+        drawCircle(skin, h * .047f, hand - Offset(0f, h * .01f))
+    }
     // Head with hair, eye and mouth.
     val hr = h * .13f
     drawCircle(SafeBrush.radialGradient(listOf(skin.lit(.15f), skin, skin.lit(-.15f)), head - Offset(hr * .3f, hr * .3f), hr * 1.4f), hr, head)

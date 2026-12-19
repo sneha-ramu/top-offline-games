@@ -190,7 +190,7 @@ private fun GoFishTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             Box(
                 Modifier.fillMaxSize().semantics { contentDescription = goFishWords(now, viewer, ::nameOf) }.focusRequester(focus).onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) {
                     Key.H -> { help(); true }; Key.Enter, Key.Spacebar -> { GoFish.targets(now).firstOrNull()?.let { ask(it) }; true }; else -> false } }.focusable()
-                    .pointerInput(here) {
+                    .pointerInput(here, session, viewer, yours) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); val s = latest; if (s.hands.isEmpty() || !openLatest || s.phase != GoFishPhase.PLAY) return@awaitEachGesture
                             // Tapping someone's seat asks them, once a rank is chosen.

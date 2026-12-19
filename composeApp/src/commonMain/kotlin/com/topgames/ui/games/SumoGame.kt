@@ -221,14 +221,34 @@ private fun DrawScope.drawSumoHall(lay: SumoLayout, c: SumoScene, blend: Float, 
     // The hall: warm wood and a hanging roof over the ring.
     drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF120E16), Color(0xFF2A1F22)) else listOf(Color(0xFF6E4A33), Color(0xFFA77A55)), r.top, r.bottom), r.topLeft, r.size)
     for (k in 0 until 9) { val y = r.top + r.height * (.05f + k * .055f); drawLine(Color.Black.copy(alpha = .10f), Offset(r.left, y), Offset(r.right, y), 1.5f * density) }
-    // Rows of people round the ring, just shapes in the dim.
-    for (row in 0 until 3) { val y = lay.at(0f, -Sumo.RING - 1.1f - row * .55f, 0f).y - row * s * .25f; val n = 16 + row * 2
-        for (i in 0 until n) { val x = r.left + (i + .5f + (row % 2) * .5f) * r.width / n; val hc = scatter(i * 7 + row, 3); val col = (if (dark) Color(0xFF2C2430) else Color(0xFF55392A)).lit(hc * .2f - .1f)
-            drawCircle(col, s * .16f, Offset(x, y - s * .34f)); drawRoundRect(col, Offset(x - s * .2f, y - s * .2f), Size(s * .4f, s * .4f), CornerRadius(s * .12f)) } }
+    // Stagger the rows so the faces remain separate from the sleeves in front.
+    for (row in 2 downTo 0) {
+        val y = lay.at(0f, -Sumo.RING - 1.1f - row * .55f, 0f).y - row * s * .19f
+        val n = 13 + row * 2
+        for (i in 0 until n) {
+            val x = r.left + (i + .5f) * r.width / n
+            val hue = scatter(i * 7 + row, 3)
+            val cloth = when ((i + row) % 4) {
+                0 -> Color(0xFF45466A)
+                1 -> Color(0xFF7F3C35)
+                2 -> Color(0xFF345759)
+                else -> Color(0xFF995A31)
+            }.lit(if (dark) -.32f else -.07f * row)
+            val head = Offset(x, y - s * (.29f + .055f * hue))
+            drawRoundRect(cloth, Offset(x - s * .16f, y - s * .21f), Size(s * .32f, s * .29f), CornerRadius(s * .1f))
+            drawCircle(Color(0xFF211923), .134f * s, head)
+            drawCircle(Color(0xFFBB865E).lit(hue * .28f - if (dark) .48f else .14f), .108f * s, head + Offset(0f, s * .045f))
+        }
+    }
     // Light pooled on the ring.
     drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(Color(0xFFFFF1CF).copy(alpha = if (dark) .35f else .22f), Color.Transparent), lay.c, s * 4.2f), lay.c - Offset(s * 4.2f, s * 2.6f), Size(s * 8.4f, s * 5.2f))
     val sh = if (c.shake > 0f) Offset(sin(c.clock * 63f) * c.shake * s * .05f, cos(c.clock * 51f) * c.shake * s * .04f) else Offset.Zero
-    translate(sh.x, sh.y) {
+    // Follow a ring-out without moving the controls or the roof. In the centre the camera stays still.
+    val left = min(c.bout.w[0].x, c.bout.w[1].x)
+    val right = max(c.bout.w[0].x, c.bout.w[1].x)
+    val margin = r.width / (2f * s) - .74f
+    val pan = max(0f, right - margin) + min(0f, left + margin)
+    translate(sh.x - pan * s, sh.y) {
         // The raised clay square: a top face and two visible sides.
         val h = .55f; val e = Sumo.RING + .55f
         val tl = lay.at(-e, -e, h); val tr = lay.at(e, -e, h); val br = lay.at(e, e, h); val bl = lay.at(-e, e, h); val br0 = lay.at(e, e, 0f); val bl0 = lay.at(-e, e, 0f)
@@ -261,7 +281,7 @@ private fun DrawScope.drawSumoHall(lay: SumoLayout, c: SumoScene, blend: Float, 
     for (k in 0 until 8) { val x = lay.c.x - rw / 2 + rw * (k + .5f) / 8; drawOval(Color(0xFF4A2266), Offset(x - rw / 16, roofY + s * .6f), Size(rw / 8, s * .22f)) }
     for ((i, col) in listOf(Color(0xFF2E9E5B), Color(0xFFD23C3C), Color(0xFFF2F2F2), Color(0xFF1A1A22)).withIndex()) { val x = lay.c.x + (if (i % 2 == 0) -1 else 1) * rw * (if (i < 2) .48f else .44f); val y = roofY + s * .72f
         drawLine(col.lit(-.2f), Offset(x, y), Offset(x, y + s * .5f), s * .05f); drawPath(Path().apply { moveTo(x, y + s * .4f); lineTo(x - s * .14f, y + s * .95f); lineTo(x + s * .14f, y + s * .95f); close() }, col) }
-    val since = c.clock - c.shoutAt; drawShout(ink, c.shout, since, Offset(lay.c.x, r.top + r.height * .26f), min(r.width * .11f, s * .8f), c.shoutColour, 1.5f)
+    val since = c.clock - c.shoutAt; drawShout(ink, c.shout, since, Offset(lay.c.x, r.top + r.height * .105f), min(r.width * .087f, s * .64f), c.shoutColour, 1.5f)
 }
 
 private fun DrawScope.sumoMote(lay: SumoLayout, m: Motes.Mote, h: Float) {
@@ -277,18 +297,55 @@ private fun DrawScope.sumoMote(lay: SumoLayout, m: Motes.Mote, h: Float) {
 private fun DrawScope.drawSumoWrestler(lay: SumoLayout, x: Float, y: Float, h: Float, w: SumoBody, who: Int, time: Float, winner: Int) {
     val s = lay.s; val dirX = cos(w.face); val dirY = sin(w.face)
     val skin = if (who == 0) Color(0xFFE7B48E) else Color(0xFFC98B5E); val belt = if (who == 0) SumoEast else SumoWest
-    val crouch = when (w.move) { SumoMove.GATHER -> .18f + .12f * w.gather; SumoMove.CHARGE -> .14f; SumoMove.REEL -> .02f; else -> .04f + .015f * sin(time * 2.2f + who) }
-    val lean = when (w.move) { SumoMove.CHARGE -> .30f; SumoMove.GATHER -> .14f + .1f * w.gather; SumoMove.REEL -> -.22f; SumoMove.STEP -> .06f; else -> .05f } + w.teeter * -.12f * sin(time * 14f)
+    val gait = sin(w.travel * 7.7f + who * SumoPi)
+    val crouch = w.stance + .014f * sin(time * 2.2f + who) + abs(gait) * w.stride * .032f
+    val lean = .085f + .23f * w.reach + .25f * w.stance - .32f * w.recoil -
+        w.teeter * .12f * sin(time * 14f)
+    val forward = Offset(dirX, dirY * lay.k)
+    val side = Offset(-dirY, dirX * lay.k)
+    val near = if (dirX >= 0f) 1f else -1f
     val out = w.teeter > .9f && winner >= 0 && winner != who
     val sq = w.squash
     val foot = lay.at(x, y, h); val hip = lay.at(x - dirX * lean * .2f, y - dirY * lean * .2f, h + .62f - crouch); val chest = lay.at(x + dirX * lean * .45f, y + dirY * lean * .45f, h + 1.15f - crouch * 1.1f)
     val headP = lay.at(x + dirX * lean * .7f, y + dirY * lean * .7f, h + 1.62f - crouch * 1.2f)
     drawOval(Color.Black.copy(alpha = .28f), foot - Offset(s * .55f, s * .14f), Size(s * 1.1f, s * .28f))
-    // Legs: thick and bent, feet wide apart.
-    val side = Offset(-dirY, dirX).let { Offset(it.x, it.y * .5f) }
-    for (k in listOf(-1f, 1f)) { val f = foot + Offset(k * s * .34f, 0f) + Offset(side.x * s * .05f * k, 0f); val knee = Offset((f.x + hip.x) / 2 + k * s * (.18f + crouch * .7f), (f.y + hip.y) / 2)
-        drawLine(skin.lit(-.18f), f, knee, s * .30f, StrokeCap.Round); drawLine(skin.lit(-.1f), knee, hip + Offset(k * s * .2f, 0f), s * .36f, StrokeCap.Round)
-        drawOval(skin.lit(-.25f), f - Offset(s * .16f, s * .06f), Size(s * .32f, s * .13f)) }
+    // Alternate the feet in the direction of travel. Pivot the stance with the opponent.
+    val drift = Offset(w.vx, w.vy * lay.k) / max(.25f, hypot(w.vx, w.vy))
+    fun leg(k: Float) {
+        val swing = k * gait * w.stride
+        val lift = max(0f, k * cos(w.travel * 7.7f + who * SumoPi)) * w.stride
+        val ground = foot + side * (s * k * .31f) + forward * (s * k * .18f) + drift * (s * .16f * swing)
+        val ankle = ground - Offset(0f, s * (.04f + .12f * lift))
+        val root = hip + side * (s * k * .17f)
+        val knee = (ankle + root) * .5f + side * (s * k * .10f) + forward * (s * (.13f + crouch * .48f))
+        val shade = if (k == near) skin else skin.lit(-.22f)
+        drawLine(shade.lit(-.13f), ankle, knee, s * .24f, StrokeCap.Round)
+        drawLine(shade, knee, root, s * .315f, StrokeCap.Round)
+        drawLine(shade.lit(-.2f), ankle, ankle + forward * (s * .2f), s * .14f, StrokeCap.Round)
+    }
+    leg(-near)
+    leg(near)
+    // Draw the far arm first so that the chest occludes it in profile.
+    fun arm(k: Float) {
+        val nearArm = k == near
+        val shade = if (nearArm) skin else skin.lit(-.22f)
+        val shoulder = chest + side * (k * s * .33f) - Offset(0f, s * .08f)
+        val guard = chest + side * (k * s * .24f) + forward * (s * (.49f + .16f * w.reach)) +
+            Offset(0f, s * (.05f - .09f * w.reach + .04f * gait * k * w.stride))
+        val raised = chest + Offset(k * s * .5f, -s * (.68f + .06f * sin(time * 6f)))
+        val hand = if (winner == who) raised else guard + (raised - guard) * (.65f * w.recoil)
+        val elbow = (shoulder + hand) * .5f + side * (k * s * .16f) +
+            Offset(0f, s * (.24f - .17f * w.reach - .18f * w.recoil))
+        drawLine(shade.lit(-.30f), shoulder, elbow, s * .275f, StrokeCap.Round)
+        drawLine(shade, shoulder, elbow, s * .235f, StrokeCap.Round)
+        drawLine(shade.lit(-.26f), elbow, hand, s * .22f, StrokeCap.Round)
+        drawLine(shade.lit(.06f), elbow, hand, s * .182f, StrokeCap.Round)
+        val wrist = hand + (elbow - hand) * .3f
+        drawLine(belt.lit(.15f), wrist, wrist + (elbow - hand) * .12f, s * .19f, StrokeCap.Round)
+        drawOval(shade, hand - Offset(.095f * s, .135f * s), Size(.19f * s, .27f * s))
+        drawCircle(shade.lit(.13f), s * .055f, hand - forward * (.08f * s))
+    }
+    arm(-near)
     // Belly and chest, squashed a moment by a hit.
     val bw = s * (1.02f + sq * .1f); val bh = s * (.95f - sq * .08f); val mid = Offset((hip.x + chest.x) / 2, (hip.y + chest.y) / 2 + s * .04f)
     drawOval(com.topgames.ui.SafeBrush.radialGradient(listOf(skin.lit(.22f), skin, skin.lit(-.25f)), mid - Offset(bw * .18f, bh * .22f), bw * .75f), mid - Offset(bw / 2, bh / 2), Size(bw, bh))
@@ -297,17 +354,17 @@ private fun DrawScope.drawSumoWrestler(lay: SumoLayout, x: Float, y: Float, h: F
     val bt = hip.y - s * .06f
     drawRoundRect(belt.lit(-.1f), Offset(hip.x - bw * .5f, bt - s * .14f), Size(bw, s * .24f), CornerRadius(s * .1f))
     drawRoundRect(belt.lit(.18f), Offset(hip.x - bw * .5f, bt - s * .14f), Size(bw, s * .06f), CornerRadius(s * .03f))
-    val front = dirY > -.2f
+    val front = dirY > -.5f
     if (front) for (k in -3..3) { val cx = hip.x + k * s * .07f + dirX * s * .1f; val sway = sin(time * 5f + k) * s * .02f + w.vx * s * -.012f
         drawLine(belt.lit(-.25f), Offset(cx, bt + s * .08f), Offset(cx + sway, bt + s * .42f), s * .035f, StrokeCap.Round) }
     else drawRoundRect(belt.lit(-.2f), Offset(hip.x - s * .12f, bt - s * .2f), Size(s * .24f, s * .34f), CornerRadius(s * .06f))
     // Head, face and topknot.
-    val hr = s * .2f
+    val hr = s * .254f
     drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(skin.lit(.18f), skin.lit(-.12f)), headP - Offset(hr * .3f, hr * .35f), hr * 1.4f), hr, headP)
     drawOval(Color(0xFF15110F), headP - Offset(hr * 1.02f, hr * 1.05f), Size(hr * 2.04f, hr * 1.0f))
     val bun = headP + Offset(-dirX * hr * .25f, -hr * 1.0f); drawOval(Color(0xFF15110F), bun - Offset(hr * .38f, hr * .22f), Size(hr * .76f, hr * .44f)); drawOval(Color.White.copy(alpha = .25f), bun - Offset(hr * .2f, hr * .2f), Size(hr * .3f, hr * .1f))
     if (front) {
-        val fx = dirX * hr * .45f; val eyeY = headP.y + hr * .05f; val eye = Color(0xFF2A1A12)
+        val fx = dirX * hr * .48f; val eyeY = headP.y + hr * .15f; val eye = Color(0xFF2A1A12)
         val angry = w.move == SumoMove.GATHER || w.move == SumoMove.CHARGE
         for (k in listOf(-1f, 1f)) { val ex = headP.x + fx + k * hr * .32f; if (abs(fx + k * hr * .32f) < hr * .95f) {
             if (out) drawLine(eye, Offset(ex - hr * .08f, eyeY - hr * .08f), Offset(ex + hr * .08f, eyeY + hr * .08f), hr * .08f) else drawCircle(eye, hr * .09f, Offset(ex, eyeY))
@@ -316,19 +373,7 @@ private fun DrawScope.drawSumoWrestler(lay: SumoLayout, x: Float, y: Float, h: F
         when { out -> drawOval(eye, Offset(mx - hr * .1f, my - hr * .08f), Size(hr * .2f, hr * .2f)); angry -> drawLine(eye, Offset(mx - hr * .16f, my), Offset(mx + hr * .16f, my), hr * .07f, StrokeCap.Round); winner == who -> drawArc(eye, 0f, 180f, false, Offset(mx - hr * .18f, my - hr * .14f), Size(hr * .36f, hr * .24f), style = Stroke(hr * .07f)); else -> drawLine(eye, Offset(mx - hr * .1f, my), Offset(mx + hr * .1f, my), hr * .06f, StrokeCap.Round) }
         drawCircle(Color(0xFFFF8A80).copy(alpha = .25f), hr * .18f, Offset(headP.x + fx - hr * .55f, headP.y + hr * .3f)); drawCircle(Color(0xFFFF8A80).copy(alpha = .25f), hr * .18f, Offset(headP.x + fx + hr * .55f, headP.y + hr * .3f))
     }
-    // Arms: from the shoulders to where the hands are wanted.
-    for (k in listOf(-1f, 1f)) {
-        val sh = chest + Offset(k * s * .42f, -s * .05f)
-        val hand = when {
-            winner == who -> chest + Offset(k * s * .55f, -s * (.75f + .08f * sin(time * 6f)))
-            w.move == SumoMove.CHARGE || w.move == SumoMove.GATHER && w.gather > .5f -> lay.at(x + dirX * (.75f + .1f * k * dirY) + -dirY * k * .22f, y + dirY * .75f + dirX * k * .22f, h + 1.1f - crouch)
-            w.move == SumoMove.GATHER -> lay.at(x + dirX * .35f + k * .28f, y + dirY * .35f, h + .15f)
-            w.move == SumoMove.REEL -> chest + Offset(k * s * .7f, -s * .55f)
-            else -> hip + Offset(k * s * .52f, s * .02f)
-        }
-        val elbow = Offset((sh.x + hand.x) / 2 + k * s * .12f, (sh.y + hand.y) / 2 + s * .08f)
-        drawLine(skin.lit(-.06f), sh, elbow, s * .24f, StrokeCap.Round); drawLine(skin.lit(-.1f), elbow, hand, s * .21f, StrokeCap.Round); drawCircle(skin.lit(-.15f), s * .12f, hand)
-    }
+    arm(near)
     // Gathering strength: a ring that fills under him.
     if (w.move == SumoMove.GATHER) { val g = foot; drawArc(belt.lit(.4f).copy(alpha = .85f), -90f, 360f * w.gather, false, g - Offset(s * .62f, s * .2f), Size(s * 1.24f, s * .4f), style = Stroke(s * .07f, cap = StrokeCap.Round)) }
 }
@@ -346,7 +391,7 @@ private fun DrawScope.drawSumoPad(lay: SumoLayout, who: Int, c: SumoScene, two: 
         val mid = Offset(top.x + b.width / 2, top.y + b.height / 2)
         rotate(if (flip) 180f else 0f, mid) { boardWords(ink, label, mid - Offset(0f, 7.dp.toPx()), if (big) 19f else 16f, Color.White, shadow = true); boardWords(ink, sub, mid + Offset(0f, 13.dp.toPx()), 12f, Color.White.copy(alpha = .75f)) }
     }
-    button(lay.push(who), "Push", if (w.move == SumoMove.GATHER) "let go to charge" else "hold", c.holding[who], if (w.move == SumoMove.GATHER) w.gather else 0f, true)
+    button(lay.push(who), "Push", if (w.move == SumoMove.GATHER) "Release" else "Hold", c.holding[who], if (w.move == SumoMove.GATHER) w.gather else 0f, true)
     button(lay.step(who), "Step", "aside", w.move == SumoMove.STEP, 0f, false)
 }
 

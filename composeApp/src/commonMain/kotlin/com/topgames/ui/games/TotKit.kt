@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -310,7 +311,7 @@ internal fun TotLockTile(modifier: Modifier, onOpen: () -> Unit) {
                     val w = wiggle.value
                     Icon(Icons.Rounded.Lock, null, Modifier.size(20.dp).graphicsLayer { rotationZ = sin(w * 3 * PI.toFloat()) * 14f * w }, tint = Look.Accent)
                 }
-                Text("Grown-ups", color = Look.Ink, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+                com.topgames.ui.ToolLabel(if (LocalDensity.current.fontScale > 1.1f) "Adults" else "Grown-ups", Look.Ink)
             }
         }
     }
@@ -320,7 +321,7 @@ internal fun TotLockTile(modifier: Modifier, onOpen: () -> Unit) {
 @Composable
 internal fun TotGrownUps(open: Boolean, store: TopGamesStore, game: VaultGame, endless: Boolean, daily: Boolean, pace: Int, onPace: (Int) -> Unit, onClose: () -> Unit, extra: @Composable ColumnScope.() -> Unit = {}) {
     if (!open) return
-    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).then(com.topgames.ui.SwallowTaps), contentAlignment = Alignment.Center) {
         Surface(Modifier.safeDrawingPadding().padding(18.dp).widthIn(max = 460.dp).fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

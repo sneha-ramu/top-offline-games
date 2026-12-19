@@ -49,10 +49,43 @@ class SumoBody(var x: Float, var y: Float, val mass: Float) {
     var face = 0f; var squash = 0f; var teeter = 0f
     /** What the player or the computer asks for this step. */
     var hold = false; var step = false
+
+    // Pose values are visual only. They never drive collision, input or scoring.
+    var reach = 0f
+        private set
+    var stance = 0f
+        private set
+    var recoil = 0f
+        private set
+    var stride = 0f
+        private set
+    var travel = 0f
+        private set
+
+    internal fun updatePose(dt: Float) {
+        val speed = hypot(vx, vy)
+        val blend = 1f - exp(-18f * dt)
+        val extension = when (move) {
+            SumoMove.CHARGE -> 1f
+            SumoMove.GATHER -> gather * .45f
+            else -> 0f
+        }
+        reach += (extension - reach) * blend
+        val squat = when (move) {
+            SumoMove.GATHER -> .12f + .15f * gather
+            SumoMove.CHARGE -> .11f
+            SumoMove.REEL -> -.04f
+            else -> .035f
+        }
+        stance += (squat - stance) * blend
+        recoil += ((if (move == SumoMove.REEL) 1f else 0f) - recoil) * blend
+        stride += ((speed * 1.4f).coerceAtMost(1f) - stride) * blend
+        travel += min(2.8f, speed) * dt
+    }
 }
 
 class SumoBout(val masses: FloatArray = floatArrayOf(1f, 1f)) {
-    val w = arrayOf(SumoBody(-.95f, 0f, masses[0]), SumoBody(.95f, 0f, masses[1]))
+    val w = arrayOf(SumoBody(-.95f, 0f, masses[0]), SumoBody(.95f, 0f, masses[1]).apply { face = kotlin.math.PI.toFloat() })
     var time = 0f; var loser = -1; var outAt = 0f
     private var wasTeeter = BooleanArray(2)
 
@@ -120,6 +153,7 @@ class SumoBout(val masses: FloatArray = floatArrayOf(1f, 1f)) {
             val over = (touch - d) / 2; a.x -= nx * over; a.y -= ny * over; b.x += nx * over; b.y += ny * over
         }
         for ((i, s) in w.withIndex()) {
+            s.updatePose(dt)
             val r = hypot(s.x, s.y); s.teeter = ((r - (Sumo.RING - .45f)) / .45f).coerceIn(0f, 1f)
             if (s.teeter > .5f && !wasTeeter[i]) on(SumoEvent.TEETER, i, s.teeter); wasTeeter[i] = s.teeter > .5f
             if (loser < 0 && r > Sumo.RING) { loser = i; outAt = time; on(SumoEvent.OUT, i, r) }

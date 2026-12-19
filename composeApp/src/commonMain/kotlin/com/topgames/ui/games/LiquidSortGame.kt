@@ -3,7 +3,6 @@ package com.topgames.ui.games
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
@@ -142,12 +141,29 @@ private fun LiquidSortBoard(game: VaultGame, state: TopGamesUiState, store: TopG
         wake()
     }
     val tapNow by rememberUpdatedState(::tap)
+    val dragNow by rememberUpdatedState({ from: Int, to: Int ->
+        if (!finished && !leave && enter >= .7f && LiquidSort.fits(now.tubes, from, to) > 0) {
+            unhint()
+            if (picked >= 0) vials[picked].up = false
+            picked = -1
+            pour(LiquidPour(from, to, 0))
+        } else if (!finished && !leave && enter >= .7f) {
+            vials[to].shake = 1f
+            store.playClip("tube_set.wav", 4, .4f)
+            wake()
+        }
+    })
 
     MatchTable(
         slim = .70f, stout = 1.02f, wide = 1.50f,
         top = { m, _ -> val done = now.tubes.count { LiquidSort.full(it) }
             if (endless) GoalCard(m, "Endless  ·  Puzzle ${now.solved + 1}", grouped(now.score), done / now.colours.toFloat(), grouped(maxOf(store.statsFor(game).bestScore, now.score)), "best")
-            else GoalCard(m, "Level $level  ·  Sort by colour", "$done of ${now.colours} sorted", done / now.colours.toFloat(), "${now.moves}", if (now.moves == 1) "pour" else "pours") },
+            else GoalCard(m, when {
+                hint != null -> "Pour ${hint!!.from + 1} into ${hint!!.to + 1}"
+                picked >= 0 -> "Pick a tube"
+                level <= 2 && now.moves == 0 -> "Tap or drag"
+                else -> "Level $level  ·  Sort by colour"
+            }, "$done of ${now.colours} sorted", done / now.colours.toFloat(), "${now.moves}", if (now.moves == 1) "pour" else "pours") },
         tools = { m, wide ->
             ToolGrid(m, wide,
                 { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", null, ready = now.past.isNotEmpty() && !finished && !leave) { if (acts.isNotEmpty()) return@ToolTile; LiquidSort.undo(now)?.let { b -> val p = now.past.last(); val c = now.tubes[p.to].last(); unhint(); if (picked >= 0) { vials[picked].up = false; picked = -1 }; vials[p.to].corked = false; now = b; acts += LiquidAct(LiquidPour(p.to, p.from, p.count), c, true); store.playClip("tube_lift.wav", -2); wake() } } },
@@ -160,7 +176,24 @@ private fun LiquidSortBoard(game: VaultGame, state: TopGamesUiState, store: TopG
     ) { _ ->
         Canvas(Modifier.fillMaxSize().onSizeChanged { area = Size(it.width.toFloat(), it.height.toFloat()); wake() }
             .semantics { contentDescription = "Tubes from the bottom up: " + now.tubes.mapIndexed { i, t -> "${i + 1} " + if (t.isEmpty()) "empty" else t.joinToString(" ") { LiquidNames[it] } }.joinToString(", ") }
-            .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); LiquidLayout(Size(size.width.toFloat(), size.height.toFloat()), now.tubes.size).hit(d.position)?.let { tapNow(it) }; waitForUpOrCancellation() } }
+            .pointerInput(session, now.tubes.size) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    val layout = LiquidLayout(Size(size.width.toFloat(), size.height.toFloat()), now.tubes.size)
+                    val from = layout.hit(down.position) ?: return@awaitEachGesture
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        change.consume()
+                        if (!change.pressed) {
+                            val to = layout.hit(change.position)
+                            if (to == from) tapNow(from)
+                            else if (to != null) dragNow(from, to)
+                            break
+                        }
+                    }
+                }
+            }
         ) {
             tick; val l = lay ?: return@Canvas; val w = l.w; val time = (tick % 1_000_000_000_000L) / 1e9f; with(l) { shelves() }
             fun part(i: Int) = ((enter * 1.7f - i * .05f).coerceIn(0f, 1f)).let { it * it * (3 - 2 * it) }

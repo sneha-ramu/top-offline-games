@@ -65,7 +65,7 @@ private class BusJamLayout(s: BusJamState) {
     val lotX = (w - s.w) / 2f
     val lotY = BusJamQueueH + BusJamBayH + 1f
     val h = lotY + s.h + 1.35f
-    val bays = s.bays.size
+    val bays = max(5, s.bays.size)
     val bayW = min(1.55f, (w - .5f) / bays)
     fun bayX(b: Int) = w / 2 + (b - (bays - 1) / 2f) * bayW
     val bayY = BusJamQueueH + BusJamBayH * .52f
@@ -90,6 +90,7 @@ private class BusJamBoarding(val person: Int, val car: Int, val colour: Int, var
 
 private class BusJamView(n: Int) {
     var time = 0f
+    var queueTime = 0f
     /** 0 in the car park, 1 on its way, 2 parked, 3 leaving, 4 gone. */
     val where = IntArray(n); val drive = arrayOfNulls<BusJamDrive>(n); val bayOf = IntArray(n) { -1 }; val seats = IntArray(n)
     val bumpAt = FloatArray(n) { -9f }; val bumpBy = FloatArray(n); val shakeAt = FloatArray(n) { -9f }; val tapAt = FloatArray(n) { -9f }; val popAt = FloatArray(n) { -9f }
@@ -100,10 +101,26 @@ private class BusJamView(n: Int) {
     var hint = -1; var hintAt = -9f
     val dust = Motes(120)
     var u = 1f; var ox = 0f; var oy = 0f
+    // Publish scalar counts on the game clock. Snapshot observers must never
+    // iterate the mutable animation lists while a frame is being drawn.
+    var pending by mutableIntStateOf(0)
+        private set
+    var available by mutableIntStateOf(0)
+        private set
+
+    fun updateCounts(s: BusJamState) {
+        pending = boardings.count { !it.done }
+        available = s.bays.indices.count(::bayOpen)
+    }
+
     fun reset(s: BusJamState) {
         for (i in 0 until where.size) { where[i] = if (i < s.place.size) when (s.place[i]) { 0 -> 0; 1 -> 2; else -> 4 } else 4; drive[i] = null; bayOf[i] = if (i < s.cars.size) s.bays.indexOf(i) else -1; seats[i] = if (i < s.aboard.size) s.aboard[i] else 0
             bumpAt[i] = -9f; shakeAt[i] = -9f; tapAt[i] = -9f; popAt[i] = -9f; leaveAt[i] = -1f }
-        boardings.clear(); shownServed = s.served.toFloat(); hint = -1; bayFree.fill(0f); dust.clear()
+        lastBoard = time; queueTime = time; arrive.fill(time); boardings.clear(); shownServed = s.served.toFloat(); hint = -1; bayFree.fill(0f); dust.clear()
+        updateCounts(s)
+    }
+    fun bayOpen(b: Int) = where.indices.none {
+        bayOf[it] == b && (where[it] == 1 || where[it] == 2 || (where[it] == 3 && time < leaveAt[it] + .5f))
     }
     val busy get() = boardings.any { !it.done } || where.any { it == 1 || it == 3 }
 }
@@ -120,19 +137,33 @@ private fun BusJamBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
     val saved = rememberSavedGame<BusJamState>(store, game.id, session) { it.isUsable && it.endless == endless && (endless || it.level == level) }
     var st by remember(session) { mutableStateOf((saved ?: BusJamRules.new(level, endless, kotlin.random.Random.nextInt(1, 1_000_000))).let { if (it.endless && it.served >= it.queue.size) BusJamRules.nextRound(it) else it }) }
     val view = remember(session) { BusJamView(32).also { it.reset(st) } }
-    val history = remember(session) { ArrayList<BusJamState>() }
+    val history = remember(session) { BusJamRules.undoHistory(st).toMutableStateList() }
     val sparks = remember(session) { Sparks() }; val sprites = remember { MatchSprites() }; val ink = rememberTextMeasurer()
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val dark = Look.dark
     var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
-    var frame by remember(session) { mutableLongStateOf(0L) }; var undoCount by remember(session) { mutableIntStateOf(0) }
+    var frame by remember(session) { mutableLongStateOf(0L) }
     AutoSaveGame(store, game.id, session, inProgress = !finished) { st }
     fun shout(s: String, ms: Long = 1100) { scope.launch { cheer = s; busJamWait(ms); if (cheer == s) cheer = null } }
-    fun restart(s: BusJamState) { st = s; history.clear(); undoCount = 0; view.reset(s); finished = false; cheer = null }
+    fun restart(s: BusJamState) { st = s; history.clear(); view.reset(s); finished = false; cheer = null }
 
-    // The screen's own clock: runs while anything moves.
-    LaunchedEffect(session) { var last = withFrameNanos { it }; while (true) withFrameNanos { now -> val dt = ((now - last) / 1e9f).coerceIn(0f, .05f); last = now; view.time += dt; view.dust.step(dt); frame = now } }
-
-    fun layout() = BusJamLayout(st)
+    // Speed up a long convoy smoothly so quick taps do not leave a long
+    // wait for the last passenger. Individual moves play at normal speed.
+    LaunchedEffect(session) {
+        var last = withFrameNanos { it }
+        var speed = 1f
+        while (true) withFrameNanos { now ->
+            val elapsed = ((now - last) / 1e9f).coerceIn(0f, .15f)
+            last = now
+            val backlog = (view.lastBoard - view.time - 2f).coerceAtLeast(0f)
+            val target = 1f + (backlog * .28f).coerceAtMost(1.25f)
+            speed += (target - speed) * min(1f, elapsed * 4f)
+            val dt = (elapsed * speed).coerceAtMost(.16f)
+            view.time += dt
+            view.dust.step(dt)
+            view.updateCounts(st)
+            frame = now
+        }
+    }
 
     /** Plans the moves on screen for what the rules just did. */
     fun react(before: BusJamState, after: BusJamState, events: List<BusJamHappening>) {
@@ -142,22 +173,35 @@ private fun BusJamBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
             BusJamEvent.BUMP -> { view.bumpAt[e.car] = now; view.bumpBy[e.car] = e.at + .18f; view.shakeAt[e.count] = now + .12f + e.at * .05f; store.playClip("bus_bump.wav", 0, .6f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
             BusJamEvent.MOVE -> { val c = after.cars[e.car]; val path = busJamPath(lay, after, c, e.bay)
                 val len = path.first.let { xs -> var d = 0f; for (i in 1 until xs.size) d += hypot(xs[i] - xs[i - 1], path.second[i] - path.second[i - 1]); d }
-                val dur = .35f + len / 10f; val start = max(now, view.bayFree[e.bay] - dur + .1f)
+                val dur = .32f + len / 12f
+                // Space successive departures so a following bus cannot arrive first.
+                val previousArrival = view.arrive.maxOrNull() ?: now
+                val start = maxOf(now, view.bayFree[e.bay] - dur + .35f, previousArrival + .45f - dur)
                 view.drive[e.car] = BusJamDrive(path.first, path.second, start, dur); view.where[e.car] = 1; view.bayOf[e.car] = e.bay; view.arrive[e.car] = start + dur; view.tapAt[e.car] = now
                 store.playClip("bus_go.wav", 0, .55f) }
-            BusJamEvent.BOARD -> { val at = max(view.lastBoard + .1f, max(now, view.arrive[e.car] + .05f)); view.lastBoard = at; view.boardings += BusJamBoarding(e.at, e.car, after.cars[e.car].colour, at) }
-            BusJamEvent.LEAVE -> { val at = max(now, view.lastBoard + .45f); view.leaveAt[e.car] = at; view.bayFree[e.bay] = at + .55f }
+            BusJamEvent.BOARD -> { val at = max(view.lastBoard + .125f, max(now, view.arrive[e.car] + .05f)); view.lastBoard = at; view.boardings += BusJamBoarding(e.at, e.car, after.cars[e.car].colour, at) }
+            BusJamEvent.LEAVE -> { val at = max(now, view.lastBoard + .45f); view.leaveAt[e.car] = at; view.bayFree[e.bay] = at + .97f }
             BusJamEvent.WON -> won = true
             BusJamEvent.LOST -> lost = true
             BusJamEvent.ROUND -> roundOver = true
         }
-        val settle = max(view.lastBoard + .5f, (0 until after.cars.size).maxOfOrNull { if (view.leaveAt[it] > 0f) view.leaveAt[it] + 1f else 0f } ?: 0f) - now
-        val wait = (settle * 1000).toLong().coerceIn(300, 6000)
-        if (won) { finished = true; scope.launch { busJamWait(wait); store.playClip("bus_win.wav", 0, .7f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("Everyone is on board!", 1500); busJamWait(1300); store.recordVaultWin(game, after.points, "Car park clear!", BusJamRules.stars(after)) } }
-        if (lost) { finished = true; scope.launch { busJamWait(min(wait, 1400)); store.playClip("bus_lose.wav", 0, .65f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("No room at the stop", 1500); busJamWait(1300)
+        view.updateCounts(after)
+        val settle = max(view.lastBoard + .5f, (0 until after.cars.size).maxOfOrNull { if (view.leaveAt[it] > 0f) view.leaveAt[it] + 1.5f else 0f } ?: 0f) - now
+        // The scene may run slower than wall time. Never cover the final bus
+        // with the result while passengers are still walking towards it.
+        val settledAt = now + settle.coerceAtLeast(.3f)
+        suspend fun awaitDepartures() {
+            while (view.time < settledAt || view.busy) withFrameNanos { }
+        }
+        if (won) { finished = true; scope.launch { awaitDepartures(); store.playClip("bus_win.wav", 0, .7f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("Everyone is on board!", 1500); busJamWait(1300); store.recordVaultWin(game, after.points, "Car park clear!", BusJamRules.stars(after)) } }
+        if (lost) { finished = true; scope.launch { awaitDepartures(); store.playClip("bus_lose.wav", 0, .65f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("No room at the stop", 1500); busJamWait(1300)
             if (after.endless) { store.updateVaultBestScore(game, after.points); store.recordVaultLoss(game, if (after.points > best && best > 0) "A new best!" else "No room at the stop", "You cleared ${after.round - 1} car parks for ${after.points} points.") }
-            else store.recordVaultLoss(game, "No room at the stop", "Every bay was full and nobody could get on. Think about which vehicle goes first.") } }
-        if (roundOver) scope.launch { busJamWait(wait); store.playClip("bus_win.wav", 0, .6f); shout("Car park ${after.round} clear!", 1300); busJamWait(900); val n = BusJamRules.nextRound(st); st = n; history.clear(); view.reset(n) }
+            else {
+                val needed = after.queue[after.served] - 1
+                store.recordVaultLoss(game, "No room at the stop",
+                    "All bays filled up. Leave room for the ${BusJamNames[needed]} bus with the ${BusJamSigns[needed]}.")
+            } } }
+        if (roundOver) { finished = true; scope.launch { awaitDepartures(); store.playClip("bus_win.wav", 0, .6f); shout("Car park ${after.round} clear!", 1300); busJamWait(900); restart(BusJamRules.nextRound(st)) } }
     }
 
     fun tap(id: Int) {
@@ -168,29 +212,36 @@ private fun BusJamBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
         react(before, after, out)
     }
     fun undo() {
-        if (finished || history.isEmpty() || view.busy) return
-        val prev = history.removeAt(history.size - 1); undoCount++
-        st = prev.copy(undos = st.undos + 1); view.reset(st); store.playClip("bus_undo.wav", 0, .5f)
+        if (finished || history.isEmpty()) return
+        val prev = history.removeAt(history.size - 1)
+        st = prev.copy(undos = st.undos + 1, hints = st.hints); view.reset(st); store.playClip("bus_undo.wav", 0, .5f)
     }
     fun hint() {
-        if (finished || view.busy) return
+        if (finished) return
         val h = BusJamRules.hint(st) ?: return
         st = st.copy(hints = st.hints + 1); view.hint = h; view.hintAt = view.time; store.playTap()
     }
 
-    val free = st.bays.count { it < 0 }; val waiting = frame.let { _ -> st.queue.size - st.served + view.boardings.count { !it.done } }
+    val waiting = st.queue.size - st.served + view.pending
+    val nextColour = st.queue.getOrNull(st.served)?.let { BusJamNames.getOrNull(it - 1) }
+    val line = when {
+        nextColour == null -> if (waiting > 0) "Level $level  ·  Boarding" else "Level $level"
+        waiting > st.queue.size - st.served -> "Level $level  ·  $nextColour next"
+        else -> "Level $level  ·  $nextColour first"
+    }
+    val free = view.available
     ArcadeTable(tall = .52f..0.66f, wide = .55f..0.72f,
         top = { m, wide -> if (endless) GoalCard(m, if (wide) "Car park ${st.round}" else "Car park ${st.round}  ·  Best ${max(best, st.points)}", "${st.points}", if (best > 0) min(1f, st.points / best.toFloat()) else null, "$free", if (free == 1) "bay free" else "bays free", low = free <= 1)
-            else GoalCard(m, "Level $level", if (waiting == 1) "1 person waiting" else "$waiting people waiting", st.served / st.queue.size.toFloat(), "$free", if (free == 1) "bay free" else "bays free", low = free <= 1) },
+            else GoalCard(m, line, if (waiting == 1) "1 person waiting" else "$waiting people waiting", (st.queue.size - waiting) / st.queue.size.toFloat(), "$free", if (free == 1) "bay free" else "bays free", low = free <= 1) },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Undo, "Undo", ready = !finished && history.isNotEmpty()) { undo() } },
             { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !finished) { hint() } },
-            { ToolTile(it, Icons.Rounded.Replay, "New game") { store.playTap(); restart(if (endless) BusJamRules.new(1, true, kotlin.random.Random.nextInt(1, 1_000_000)) else BusJamRules.new(level, false, 0)) } },
-            { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, true) }) }
+            { ToolTile(it, Icons.Rounded.Replay, "New game", ready = !finished) { store.playTap(); restart(if (endless) BusJamRules.new(1, true, kotlin.random.Random.nextInt(1, 1_000_000)) else BusJamRules.new(level, false, 0)) } },
+            { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->
         val shape = RoundedCornerShape(28.dp)
         Box(Modifier.fillMaxSize().clip(shape).border(3.dp, Look.Cream, shape)
-            .semantics { contentDescription = "Bus jam car park. $waiting people waiting, next wants ${BusJamNames.getOrElse(st.queue.getOrElse(st.served) { 1 } - 1) { "" }}. $free bays free. Tap a vehicle to drive it out." }
+            .semantics { contentDescription = "Bus jam car park. $waiting people waiting, ${nextColour?.let { "Next bus is $it." } ?: "All rides assigned."} $free bays free. Tap a vehicle to drive it out." }
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); d.consume()
                 val lay = BusJamLayout(st); val u = min(size.width / lay.w, size.height / lay.h); val ox = (size.width - u * lay.w) / 2; val oy = (size.height - u * lay.h) / 2
@@ -198,6 +249,10 @@ private fun BusJamBoard(game: VaultGame, state: TopGamesUiState, store: TopGames
                 var pick = -1; var bestD = .75f
                 for (c in st.cars) if (st.place[c.id] == 0 && view.where[c.id] == 0) for (k in 0 until c.len) { val dd = hypot(c.x + c.dx * k + .5f - gx, c.y + c.dy * k + .5f - gy); if (dd < bestD) { bestD = dd; pick = c.id } }
                 if (pick >= 0) tap(pick)
+                else if (abs(gy + lay.lotY - lay.bayY) < BusJamBayH / 2) {
+                    val b = (0 until lay.bays).minByOrNull { abs(gx + lay.lotX - lay.bayX(it)) }
+                    if (b != null && b >= st.bays.size) store.showToast("Opens at " + (if (endless) "car park " else "level ") + if (b == 3) "3" else "6")
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { frame; drawBusJam(st, view, sprites, ink, dark, store) }
@@ -221,7 +276,24 @@ private fun busJamPath(lay: BusJamLayout, s: BusJamState, c: BusJamCar, bay: Int
         else -> { go(cx, b); if (abs(l - cx) + abs(l - bx) < abs(r - cx) + abs(r - bx)) { go(l, b); go(l, t) } else { go(r, b); go(r, t) } }
     }
     go(bx, t); go(bx, lay.bayY)
-    return xs.toFloatArray() to ys.toFloatArray()
+    // Round the street corners, leaving the starting point and parking bay exact.
+    val path = ArrayList<Offset>()
+    path += Offset(xs.first(), ys.first())
+    for (i in 1 until xs.lastIndex) {
+        val at = Offset(xs[i], ys[i])
+        val incoming = Offset(xs[i - 1], ys[i - 1]) - at
+        val outgoing = Offset(xs[i + 1], ys[i + 1]) - at
+        val radius = minOf(.68f, incoming.getDistance() * .44f, outgoing.getDistance() * .44f)
+        if (radius < .001f) { path += at; continue }
+        val start = at + incoming * (radius / incoming.getDistance())
+        val end = at + outgoing * (radius / outgoing.getDistance())
+        for (j in 0..6) {
+            val t = j / 6f
+            path += start * ((1 - t) * (1 - t)) + at * (2 * t * (1 - t)) + end * (t * t)
+        }
+    }
+    path += Offset(xs.last(), ys.last())
+    return FloatArray(path.size) { path[it].x } to FloatArray(path.size) { path[it].y }
 }
 
 // ==================== DRAWING ====================
@@ -233,7 +305,19 @@ private fun DrawScope.drawBusJam(s: BusJamState, v: BusJamView, sprites: MatchSp
     drawBusJamGround(lay, s, sprites, dark, u, ox, oy, t)
     // Bays: painted frames, a glow on the free ones.
     for (b in 0 until lay.bays) { val c = at(lay.bayX(b), lay.bayY); val bw = lay.bayW * u * .86f; val bh = BusJamBayH * u * .86f; val tl = c - Offset(bw / 2, bh / 2)
-        val freeNow = v.where.indices.none { v.bayOf[it] == b && (v.where[it] == 2 || v.where[it] == 1 || (v.where[it] == 3 && t < v.leaveAt[it] + .5f)) }
+        if (b >= s.bays.size) {
+            val gold = Color(0xFFFFD277)
+            drawRoundRect(Color(0xFF333D55), tl, Size(bw, bh), CornerRadius(u * .16f))
+            val shackle = c - Offset(0f, u * .30f)
+            drawArc(gold, 180f, 180f, false, shackle - Offset(.15f * u, .21f * u),
+                Size(.3f * u, .43f * u), style = Stroke(.08f * u))
+            drawRoundRect(gold, shackle - Offset(.26f * u, .02f * u), Size(.52f * u, .4f * u), CornerRadius(.08f * u))
+            drawCircle(Color(0xFF59452D), .05f * u, shackle + Offset(0f, .16f * u))
+            boardWords(ink, (if (s.endless) "R" else "L") + if (b == 3) "3" else "6",
+                c + Offset(0f, .53f * u), .43f * u / density, Color.White)
+            continue
+        }
+        val freeNow = v.bayOpen(b)
         drawRoundRect(if (dark) Color(0xFF23283A) else Color(0xFF5B6274), tl, Size(bw, bh), CornerRadius(u * .16f))
         if (freeNow) drawRoundRect(Color(0xFF7CF0B8), tl, Size(bw, bh), CornerRadius(u * .16f), alpha = .12f + .08f * sin(t * 3f + b))
         val line = Path().apply { moveTo(tl.x, tl.y + bh); lineTo(tl.x, tl.y); lineTo(tl.x + bw, tl.y); lineTo(tl.x + bw, tl.y + bh) }
@@ -246,6 +330,13 @@ private fun DrawScope.drawBusJam(s: BusJamState, v: BusJamView, sprites: MatchSp
         val sh = t - v.shakeAt[id]; val wob = if (sh in 0f..0.4f) sin(sh * 40f) * (1f - sh / .4f) * 4f else 0f
         val pop = t - v.tapAt[id]; val sq = if (pop in 0f..0.15f) 1f - .08f * sin(pop / .15f * PI.toFloat()) else 1f
         val hinted = v.hint == id && t - v.hintAt < 4f
+        if (s.queue.getOrNull(s.served) == c.colour && BusJamRules.canGo(s, id)) {
+            val p = at(cx, cy)
+            val dx = u * (if (c.dx == 0) .54f else c.len * .5f)
+            val dy = u * (if (c.dy == 0) .54f else c.len * .5f)
+            drawRoundRect(Color(0xFFFFE586), p - Offset(dx, dy), Size(dx * 2, dy * 2), CornerRadius(u * .28f),
+                style = Stroke(u * .095f))
+        }
         if (hinted) { val p = at(cx, cy); drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFF0A0).copy(alpha = .6f), Color.Transparent), p, u * c.len * .8f), u * c.len * .8f, p, alpha = .6f + .4f * sin(t * 6f)) }
         drawBusJamVehicle(sprites, c, at(cx, cy), c.dir * 90f - 90f + wob, u, sq, 0, dark, false)
         if (hinted) { val tip = at(cx, cy) - Offset(0f, u * (.9f + .2f * sin(t * 6f))); drawBusJamArrow(tip, u) } }
@@ -253,7 +344,7 @@ private fun DrawScope.drawBusJam(s: BusJamState, v: BusJamView, sprites: MatchSp
     for (id in s.cars.indices) { val w = v.where[id]; if (w == 0 || w == 4) continue; val c = s.cars[id]
         var pos: Offset; var ang: Float; var fill = v.seats[id]
         if (w == 1) { val d = v.drive[id]!!; val k = ((t - d.start) / d.dur).coerceIn(0f, 1f); val e = busJamEase(k) * d.total; pos = d.at(e); val a = d.at(e - .3f); val b = d.at(e + .3f); ang = atan2(b.y - a.y, b.x - a.x) * 180f / PI.toFloat()
-            if (k <= 0f) { val first = d.at(.01f); ang = c.dir * 90f - 90f; pos = Offset(d.xs[0], d.ys[0]); if (first == pos) Unit }
+            if (k <= 0f) { ang = c.dir * 90f - 90f; pos = Offset(d.xs[0], d.ys[0]) }
             if (k >= 1f) { v.where[id] = 2; store.playClip("bus_park.wav", 0, .45f); v.popAt[id] = t; pos = Offset(lay.bayX(v.bayOf[id]), lay.bayY); ang = -90f } }
         else if (w == 2) { pos = Offset(lay.bayX(v.bayOf[id]), lay.bayY); ang = -90f
             if (v.leaveAt[id] in 0f..t) { v.where[id] = 3; store.playClip("bus_full.wav", 0, .6f); val bx = lay.bayX(v.bayOf[id])
@@ -263,10 +354,24 @@ private fun DrawScope.drawBusJam(s: BusJamState, v: BusJamView, sprites: MatchSp
             if (k >= 1f) v.where[id] = 4
             if (t < d.start) { val honk = (d.start - t) / .25f; pos = Offset(pos.x, pos.y - .06f * sin(honk * PI.toFloat())) } }
         val pk = t - v.popAt[id]; val sq = if (pk in 0f..0.25f) 1f + .07f * sin(pk / .25f * PI.toFloat()) else 1f
-        drawBusJamVehicle(sprites, c, at(pos.x, pos.y), ang, u, sq, fill, dark, w == 1 || w == 3) }
+        drawBusJamVehicle(sprites, c, at(pos.x, pos.y), ang, u, sq, fill, dark, w == 1 || w == 3)
+        if (w == 1 && t < v.drive[id]!!.start) {
+            // Mark accepted taps even when a bus is still waiting for its bay.
+            val badge = at(pos.x, pos.y)
+            drawCircle(Color.White, u * .27f, badge)
+            drawCircle(Color(0xFF126657), u * .225f, badge)
+            val tick = badge + Offset(-.035f, .085f) * u
+            drawLine(Color.White, badge + Offset(-.12f, 0f) * u, tick, u * .055f, StrokeCap.Round)
+            drawLine(Color.White, tick, badge + Offset(.13f, -.09f) * u, u * .055f, StrokeCap.Round)
+        }
+    }
     // The queue.
     val served = s.served
-    run { val todo = v.boardings.filter { !it.done }; val target = (todo.minOfOrNull { it.person } ?: served).toFloat(); v.shownServed += (target - v.shownServed) * min(1f, .05f / .016f * .016f * 9f) }
+    // A person vacates the front spot as soon as they start walking.
+    // Advance the line in board time, independent of the display refresh rate.
+    val target = (v.boardings.firstOrNull { it.at > t }?.person ?: served).toFloat()
+    v.shownServed += (target - v.shownServed).coerceIn(0f, (t - v.queueTime) * 10f)
+    v.queueTime = t
     val first = floor(v.shownServed).toInt(); val visible = lay.perRow * 2 - 2
     for (i in (first + visible - 1).coerceAtMost(s.queue.size - 1) downTo max(first, 0)) {
         if (v.boardings.any { it.person == i && (it.done || t >= it.at) }) continue

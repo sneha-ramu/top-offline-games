@@ -306,8 +306,8 @@ private fun DrawScope.drawNoonPlay(lay: NoonLayout, c: NoonScene, stage: NoonSta
         val bell = c.bellAt > 0f && stage == NoonStage.WAIT
         val (label, sub) = when (stage) { NoonStage.READY -> "Start" to "touch to begin the duel"; NoonStage.STEADY, NoonStage.WAIT -> if (bell) "Draw!" to "tap now!" else "Wait…" to "tap only at the bell"; NoonStage.SHOW -> (if (c.verdict?.winner == who) "Round won" else "Round lost") to "" }
         drawPartyPad(p, if (bell) Color(0xFFE8A11E) else col, ink, label, sub, lay.turn(who), c.press[who], if (bell) .5f + .5f * sin(t * 18f) else 0f, dim = stage == NoonStage.WAIT && !bell) }
-    val big = min(r.width, r.height) * .2f
-    drawShout(ink, c.shout, t - c.shoutAt, Offset(r.center.x, r.top + r.height * .3f), big, c.shoutColour, if (c.shout == "Steady…") 1.2f else 1.5f)
+    val big = min(r.width, r.height) * .156f
+    drawShout(ink, c.shout, t - c.shoutAt, Offset(r.center.x, r.top + r.height * .18f), big, c.shoutColour, if (c.shout == "Steady…") 1.2f else 1.5f)
     val nk = t - c.noteAt
     if (nk in 0f..2.4f && c.note.isNotEmpty()) { val a = 1f - glide(nk, 2f, 2.4f); val at = Offset(r.center.x, r.bottom - r.height * .08f); val w = min(r.width * .9f, (c.note.length * 8.5f + 30f) * density); val h = 28.dp.toPx()
         drawRoundRect(Color(0xFF2A1A10).copy(alpha = .6f * a), at - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2)); boardWords(ink, c.note, at, 14f, Color.White.copy(alpha = a)) }
@@ -322,11 +322,14 @@ private fun DrawScope.drawNoonCowboy(f: Offset, tall: Float, face: Float, who: I
     val h = tall; val team = if (who == 0) NoonBlue else NoonRed; val skin = if (who == 0) Color(0xFFF0C39B) else Color(0xFFB97A52)
     val hatCol = if (who == 0) Color(0xFFD8B07A) else Color(0xFF2A2228); val jeans = if (who == 0) Color(0xFF3A5A8A) else Color(0xFF4A4458); val leather = Color(0xFF7A4A2A)
     fun p(x: Float, y: Float) = Offset(f.x + x * h * face, f.y - y * h)
-    val breathe = sin(t * 2.2f) * .004f; val crouch = tense * .02f; val shock = hat in 0f..1.5f; val sad = fumble >= 0f
+    val breathe = sin(t * 2.2f) * .004f; val recoil = if (fire in 0f..0.32f) sin(NoonPi * fire / .32f) else 0f
+    val crouch = tense * .034f + recoil * .018f; val shock = hat in 0f..1.5f; val sad = fumble >= 0f
     drawOval(Color.Black.copy(alpha = .22f), Offset(f.x - h * .17f, f.y - h * .025f), Size(h * .34f, h * .05f))
     // Legs and boots, a wide stance.
     for ((x0, x1) in listOf(-.04f to -.1f, .04f to .09f)) {
-        drawLine(jeans.lit(-.1f), p(x0, .48f - crouch), p(x1, .1f), h * .085f, StrokeCap.Round)
+        val knee = p(x1 + .018f + crouch, .29f - crouch * .5f)
+        drawLine(jeans, p(x0, .48f - crouch), knee, h * .09f, StrokeCap.Round)
+        drawLine(jeans.lit(-.1f), knee, p(x1, .1f), h * .076f, StrokeCap.Round)
         val boot = Path().apply { val a = p(x1 - .045f, .13f); val b2 = p(x1 + .045f, .13f); val c2 = p(x1 + .1f, .0f); val d = p(x1 - .05f, 0f); moveTo(a.x, a.y); lineTo(b2.x, b2.y); lineTo(c2.x, c2.y); lineTo(d.x, d.y); close() }
         drawPath(boot, Color(0xFF4A2A18)); drawLine(Color(0xFFC0C8D0), p(x1 - .06f, .03f), p(x1 - .09f, .03f), h * .012f)
     }
@@ -369,7 +372,7 @@ private fun DrawScope.drawNoonCowboy(f: Offset, tall: Float, face: Float, who: I
     }
     // Gun arm: hovering by the holster, then up and level.
     val sh = p(.03f, .77f + y0); val k = draw; val twitch = if (draw == 0f && tense > 0f) sin(t * 13f) * .006f * tense else 0f
-    val elbow = p(.07f + .08f * k, .64f + .11f * k + y0); val hand = p(.1f + .17f * k + twitch, .53f + .22f * k + y0)
+    val elbow = p(.07f + .08f * k, .64f + .11f * k + y0); val hand = p(.1f + .17f * k + twitch - recoil * .025f, .53f + .22f * k + y0 + recoil * .038f)
     drawLine(team, sh, elbow, h * .06f, StrokeCap.Round); drawLine(team, elbow, hand, h * .055f, StrokeCap.Round)
     if (fumble >= 0f) {
         // The gun slips out and lands in the dust.

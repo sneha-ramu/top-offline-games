@@ -24,7 +24,8 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -129,9 +130,27 @@ private fun MazeMuncherBoard(game: VaultGame, state: TopGamesUiState, store: Top
         Box(Modifier.fillMaxSize().clip(shape).border(3.dp, Look.Cream, shape)
             .arcadeKeys { k, d -> val t = when (k) { in UpKeys -> 0; in RightKeys -> 1; in DownKeys -> 2; in LeftKeys -> 3; else -> -1 }; if (t >= 0) { if (d) steer(t); true } else if (k == Key.Spacebar) { if (d) { if (clock.waiting) clock.go() else clock.pause() }; true } else false }
             .semantics { contentDescription = "A maze with your muncher and four puffs. $left dots left. Swipe to steer" }
-            .pointerInput(session) { awaitPointerEventScope { var from = Offset.Zero; val far = 14.dp.toPx(); while (true) { val c = awaitPointerEvent().changes.firstOrNull() ?: continue
-                if (c.changedToDown()) { from = c.position; if (!finished) clock.go(); c.consume() }
-                else if (c.pressed) { val d = c.position - from; if (max(abs(d.x), abs(d.y)) > far) { from = c.position; steer(if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0)) }; c.consume() } } } }
+            .pointerInput(session) {
+                val threshold = 14.dp.toPx()
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var from = down.position
+                    if (!finished) clock.go()
+                    down.consume()
+                    // A second finger must not redirect a turn queued for the next junction.
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        val d = change.position - from
+                        if (max(abs(d.x), abs(d.y)) > threshold) {
+                            from = change.position
+                            val horizontal = abs(d.x) > abs(d.y)
+                            steer(if (horizontal) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0))
+                        }
+                        change.consume()
+                        if (!change.pressed) break
+                    }
+                }
+            }
         ) {
             val seed = maze; val theme = MunchThemes[(if (endless) run.maze - 1 else level - 1).mod(MunchThemes.size)]
             Canvas(Modifier.fillMaxSize().graphicsLayer {}) { val u = size.width / (Munch.COLS + MUNCH_RIM * 2); drawMunchBoard(Munch.walls(seed), theme, dark, u, Offset(MUNCH_RIM * u, MUNCH_RIM * u), view.path) }

@@ -100,8 +100,25 @@ private fun PocketHotelScreen(game: VaultGame, state: TopGamesUiState, store: To
             .worldKeys(keys) { x, y -> if (x == 0 && y == 0) goWish() }
             .pointerInput(session) { awaitEachGesture {
                 val down = awaitFirstDown(); var from = down.position; var far = false; val slop = 10.dp.toPx(); val reach = 46.dp.toPx(); push[4] = 1f; push[2] = from.x; push[3] = from.y
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break; if (!c.pressed) break; c.consume(); val d = c.position - from; val l = d.getDistance(); if (l > slop) far = true; if (far) { if (l > reach) { from = c.position - d * (reach / l); push[2] = from.x; push[3] = from.y }; push[0] = d.x / reach; push[1] = d.y / reach } }
-                push[0] = 0f; push[1] = 0f; push[4] = 0f
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        c.consume()
+                        val delta = c.position - from
+                        val length = delta.getDistance()
+                        if (length > slop) far = true
+                        if (!c.pressed) break
+                        if (!far) continue
+                        val stick = delta * (reach / length.coerceAtLeast(reach))
+                        if (length > reach) {
+                            from = c.position - stick
+                            push[2] = from.x; push[3] = from.y
+                        }
+                        push[0] = stick.x / reach; push[1] = stick.y / reach
+                    }
+                } finally {
+                    push[0] = 0f; push[1] = 0f; push[4] = 0f
+                }
                 if (!far && !finished) { store.playEffect(FoleyEffect.SOFT_TICK); val i = iso(); val g = i.ground(down.position)
                     // Forgiving: a tap on something to do goes to the right spot for it.
                     val pad = s.pads.map { PocketHotel.padAt(it.what) }.firstOrNull { (x, y) -> abs(x - g.x) < .95f && abs(y - g.y) < .95f }; val r = PocketHotel.roomAt(g.x, g.y)

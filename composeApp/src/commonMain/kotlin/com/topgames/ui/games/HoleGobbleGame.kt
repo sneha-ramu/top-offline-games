@@ -121,11 +121,25 @@ private fun HoleGobbleBoard(game: VaultGame, state: TopGamesUiState, store: TopG
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); d.consume(); clock.go(); view.stick = d.position; view.stickNow = d.position
                 val reach = size.width * .14f
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break
-                    view.stickNow = c.position; val dx = c.position.x - d.position.x; val dy = c.position.y - d.position.y; val len = hypot(dx, dy)
-                    if (len > 4f) { val k = min(1f, len / reach); run.dirX = dx / len * k; run.dirY = dy / len * k }
-                    c.consume() }
-                view.stick = null; view.stickNow = null; run.dirX = 0f; run.dirY = 0f
+                val deadZone = 4.dp.toPx()
+                try {
+                    while (true) {
+                        val finger = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        if (!finger.pressed || finger.isConsumed) break
+                        view.stickNow = finger.position
+                        val delta = finger.position - d.position
+                        val length = delta.getDistance()
+                        // Returning to the centre must stop the hole even before lift.
+                        val gain = if (length > deadZone) 1f / max(reach, length) else 0f
+                        run.dirX = delta.x * gain
+                        run.dirY = delta.y * gain
+                        finger.consume()
+                    }
+                } finally {
+                    view.stick = null
+                    view.stickNow = null
+                    keyDir()
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawHoleScene(run, view, dark, ink, endless) }

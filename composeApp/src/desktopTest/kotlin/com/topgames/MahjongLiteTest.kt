@@ -6,6 +6,27 @@ import com.topgames.ui.GameSaveJson
 import kotlin.test.*
 
 class MahjongLiteTest {
+    @Test fun canDiscardAfterDealingFromSetup() {
+        val game = assertNotNull(GameCatalog500.byId("mahjong_riichi_lite"))
+        val setup = json(Mahjong.new(1, luck = 31L))
+        SportScreen("mahjongFresh", game, w = 360, h = 760, density = 1f, save = setup).use { screen ->
+            val deal = assertNotNull(screen.textCentre("Deal"))
+            screen.tap(deal.x / 360f, deal.y / 760f)
+            screen.wait(4000)
+            screen.shot("dealt")
+            screen.tap(.46f, .864f)
+            screen.wait(240)
+            screen.shot("selected")
+            screen.tap(.46f, .864f)
+            screen.wait(416)
+            screen.shot("discarded")
+            screen.store.onAppBackgrounded()
+            val save = assertNotNull(screen.store.loadGameJson(screen.store.saveSlotFor(game.id)))
+            val hand = GameSaveJson.decodeFromString(MjState.serializer(), save)
+            assertEquals(1, hand.pond.first().size)
+        }
+    }
+
     /** Tiles by kind, taking the next free copy each time. */
     private fun tiles(vararg kinds: Int): List<Int> { val used = IntArray(34); return kinds.map { k -> k * 4 + used[k]++ } }
     private fun total(s: MjState) = s.hands.sumOf { it.size } + s.wall.size + s.pond.sumOf { it.size } - s.taken.size + s.melds.sumOf { m -> m.sumOf { it.tiles.size } }

@@ -47,6 +47,23 @@ class DollHouseTest {
         val back = GameSaveJson.decodeFromString(DollHouseState.serializer(), GameSaveJson.encodeToString(DollHouseState.serializer(), messy)); assertEquals(messy, back)
     }
 
+    @Test fun longPlayKeepsSurpriseSlotsBounded() {
+        val start = DollHouse.new(1, false)
+        val later = DollHouse.atLevel(start, 1_000_000)
+        assertEquals(999_995, later.gifts)
+        assertEquals(start.things.size + 2 * DollHouse.ROOMS, later.things.size)
+        assertEquals(later.things.size, later.things.map { it.id }.distinct().size)
+        assertEquals(start.things, later.things.take(start.things.size))
+        val again = DollHouse.atLevel(later, 1_000_001)
+        assertEquals(later.things.size, again.things.size)
+        assertEquals(1, again.things.zip(later.things).count { it.first.kind != it.second.kind })
+        assertEquals(70, DollHouse.need(Int.MAX_VALUE))
+        assertEquals(DollHouse.ROOMS, DollHouse.open(again.copy(level = Int.MAX_VALUE)))
+        val mum = start.things.first { it.kind == DollHouse.MUM }
+        val edge = DollHouse.drop(start, mum.id, -.5f, 9f).things.first { it.id == mum.id }
+        assertTrue(edge.x >= DollHouse.width(mum.kind) / 2)
+    }
+
     @Test fun playOnScreen() {
         // Where things are on a 1080 x 2340 phone, with the roof above the room.
         GameScreen("doll", game, false).use { s ->

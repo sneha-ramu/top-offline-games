@@ -170,7 +170,9 @@ private fun OldMaidTable(game: VaultGame, state: TopGamesUiState, store: TopGame
             Box(
                 Modifier.fillMaxSize().semantics { contentDescription = oldMaidWords(now, viewer, ::nameOf) }.focusRequester(focus).onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) {
                     Key.H -> { help(); true }; Key.Enter, Key.Spacebar -> { if (yours) pick(Random.nextInt(now.hands[OldMaid.source(now)].size)); true }; else -> false } }.focusable()
-                    .pointerInput(here) {
+                    // A fresh deal starts with yours=false. Rebind pick when control
+                    // passes to a player, including after a shared-phone handoff.
+                    .pointerInput(here, session, viewer, yours) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); val s = latest; if (!yoursLatest) return@awaitEachGesture
                             val from = OldMaid.source(s); val xs = oldMaidFan(here, s.hands[from].size); val top = oldMaidFanY(here)

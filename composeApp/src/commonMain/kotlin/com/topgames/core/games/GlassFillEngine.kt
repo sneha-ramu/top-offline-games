@@ -141,6 +141,7 @@ class GlassRun(val level: GlassLevel, seed: Int) {
     /** Walls of the glass and the player's line, as segments with a thickness. */
     private val walls = ArrayList<FloatArray>()
     private var fullSaid = false
+    private var fullFor = 0f
 
     init {
         val c = level.cup; val bl = c.x - c.base / 2; val br = c.x + c.base / 2; val tl = c.x - c.mouth / 2; val tr = c.x + c.mouth / 2; val top = c.bottom - c.tall; val wt = GlassFill.WALL
@@ -185,7 +186,14 @@ class GlassRun(val level: GlassLevel, seed: Int) {
         if (!fullSaid && inGlass >= level.cup.need) { fullSaid = true; events += GlassHappening(GlassEvent.FULL, level.cup.x, level.cup.bottom - level.cup.tall) }
         val allOut = count >= level.drops
         if (allOut) { if (live == 0 || moving / max(1, live) < .35f) still += dt else still = 0f }
-        if (allOut && (still > .5f || clock > level.drops / rate + 9f)) { over = true; won = inGlass >= level.cup.need; events += GlassHappening(if (won) GlassEvent.DONE else GlassEvent.SHORT, level.cup.x, level.cup.bottom, inGlass) }
+        // A spill can keep rolling long after the glass is full. Wait for the tap
+        // to stop and the water to stay above the mark, even if other drops move.
+        fullFor = if (allOut && inGlass >= level.cup.need) fullFor + dt else 0f
+        if (allOut && (fullFor >= .75f || still > .5f || clock > level.drops / rate + 9f)) {
+            over = true
+            won = inGlass >= level.cup.need
+            events += GlassHappening(if (won) GlassEvent.DONE else GlassEvent.SHORT, level.cup.x, level.cup.bottom, inGlass)
+        }
     }
 
     private val cell = GlassFill.R * 2.2f; private val gw = (GlassFill.W / cell).toInt() + 2; private val gh = (GlassFill.H / cell).toInt() + 4

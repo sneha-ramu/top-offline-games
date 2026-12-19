@@ -1,6 +1,15 @@
 package com.sneha.topofflinegames
 
 import android.os.Build
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.view.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import com.topgames.ui.games.LocalSteeringSensor
+import com.topgames.ui.games.SteeringSensor
+import com.topgames.ui.games.tiltDirection
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -10,7 +19,6 @@ import androidx.core.view.WindowCompat
 import com.topgames.core.AndroidVaultContext
 import com.topgames.core.TopGamesStore
 import com.topgames.core.VaultScreen
-import com.topgames.core.VaultTab
 import com.topgames.ui.TopOfflineGamesApp
 
 class MainActivity : ComponentActivity() {
@@ -57,15 +65,11 @@ class MainActivity : ComponentActivity() {
                 override fun handleOnBackPressed() {
                     val st = store.state.value
                     when (st.currentScreen) {
-                        VaultScreen.GAME, VaultScreen.SETTINGS, VaultScreen.PAYWALL, VaultScreen.TROPHY_VAULT -> {
+                        VaultScreen.GAME, VaultScreen.PARENT, VaultScreen.SETTINGS, VaultScreen.PAYWALL, VaultScreen.TROPHY_VAULT -> {
                             store.openHome()
                         }
                         VaultScreen.HOME -> {
-                            if (st.activeTab != VaultTab.HOME) {
-                                store.selectTab(VaultTab.HOME)
-                            } else {
-                                leaveApp()
-                            }
+                            if (store.homeBack?.invoke() != true) leaveApp()
                         }
                         else -> leaveApp()
                     }
@@ -73,13 +77,48 @@ class MainActivity : ComponentActivity() {
             }
         )
 
+        val steering = steeringSensor()
         setContent {
-            TopOfflineGamesApp(store = store, onLightBarIcons = { light ->
+            CompositionLocalProvider(LocalSteeringSensor provides steering) {
+                TopOfflineGamesApp(store = store, onLightBarIcons = { light ->
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !light
                     isAppearanceLightNavigationBars = !light
                 }
-            })
+                })
+            }
+        }
+    }
+
+    private fun steeringSensor(): SteeringSensor? {
+        val manager = getSystemService(SENSOR_SERVICE) as? SensorManager ?: return null
+        val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+            ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return null
+        return SteeringSensor { steer ->
+            val listener = object : SensorEventListener {
+                var filtered = 0f
+                var direction = 0
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+                override fun onSensorChanged(event: SensorEvent) {
+                    val x = event.values[0]
+                    val y = event.values[1]
+                    val horizontal = when (window.decorView.display?.rotation) {
+                        Surface.ROTATION_90 -> y
+                        Surface.ROTATION_180 -> x
+                        Surface.ROTATION_270 -> -y
+                        else -> -x
+                    }
+                    filtered += (horizontal - filtered) * .32f
+                    val next = tiltDirection(filtered, direction)
+                    if (next != direction) {
+                        direction = next
+                        steer(next)
+                    }
+                }
+            }
+            manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
+            val stop: () -> Unit = { manager.unregisterListener(listener) }
+            stop
         }
     }
 

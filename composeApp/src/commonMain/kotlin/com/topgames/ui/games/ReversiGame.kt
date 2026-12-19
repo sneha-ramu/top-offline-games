@@ -150,7 +150,12 @@ private fun ReversiTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     val counts by remember { derivedStateOf { val s = show; if (s == null) { val b = Reversi.board(now.moves); Reversi.count(b.black) to Reversi.count(b.white) } else { val t = run.value; val done = s.turned.values.count { t > it + ReversiShow.FLIP / 2 }; val put = if (t > ReversiShow.DROP) 1 else 0; val b = Reversi.count(s.black); val w = Reversi.count(s.white); if (s.color == 0) b + put + done to w - done else b - done to w + put + done } } }
 
     DuelTable(game, state, store, mode, strength, ReversiNames, now.black || friends, if (over) null else blackMoves,
-        line = { first -> duelLine(if (over) (if (winner == null) "A draw" else if (winner == first) "Wins!" else "Good game") else if (skipped == first) "No move, turn skipped" else null, mode, first == (now.black || friends), first == blackMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.black) "black" else "white"}" else null, level, strength) },
+        line = { first -> duelLine(if (over) (if (winner == null) "A draw" else if (winner == first) "Wins!" else "Good game") else if (skipped == first) "Turn skipped"
+            else if (first == blackMoves && free && press != null) {
+                val flips = Reversi.count(Reversi.flips(board.me, board.you, press!!))
+                if (flips == 1) "Flip 1 disc" else "Flip $flips discs"
+            } else if (first == blackMoves && free && !looking && hint == null && now.moves.isEmpty()) "Hold a dot"
+            else null, mode, first == (now.black || friends), first == blackMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.black) "black" else "white"}" else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),
         canUndo = Reversi.canUndo(now) && !thinking && !closed && show == null && (!over || !ready), onUndo = { now = Reversi.undo(now); hint = null; store.playClip("board_slide.wav") },
         canHint = free, hinting = hint != null || looking, onHint = { store.playTap(); looking = true }, onTurn = null,

@@ -207,7 +207,18 @@ private fun BowlCard(m: Modifier, s: BowlState, two: Boolean, endless: Boolean) 
 @Composable
 private fun BowlRow(s: BowlState, p: Int, name: String, col: Color) {
     val fr = Bowling.frames(s.rolls[p]); val on = s.turn == p && !s.over; val cur = Bowling.frameIndex(s.rolls[p])
+    val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f
+    val total = Bowling.soFar(s.rolls[p])
+    val frame = cur.coerceAtMost(9)
+    val last = fr.getOrNull(frame)?.let { Bowling.marks(it, frame == 9).joinToString(" ") }.orEmpty()
     Row(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(12.dp)).background(if (on) col.copy(alpha = .14f) else Color.Transparent).border(if (on) 2.dp else 0.dp, if (on) col else Color.Transparent, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (large) {
+            Text(if (name == "Comp") "CPU" else name, Modifier.width(52.dp), color = col, fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Text("Frame ${frame + 1}", Modifier.weight(1f), color = Look.Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(last, color = Look.InkSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("$total", Modifier.width(62.dp), fontSize = 15.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.End, maxLines = 1)
+            return@Row
+        }
         Text(name, Modifier.width(40.dp), color = col, fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
         for (i in 0 until 10) {
             val f = fr.getOrNull(i); val marks = f?.let { Bowling.marks(it, i == 9) } ?: emptyList()

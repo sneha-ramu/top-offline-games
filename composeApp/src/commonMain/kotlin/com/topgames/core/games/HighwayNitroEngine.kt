@@ -54,9 +54,14 @@ object Nitro {
 }
 
 class NitroRun(start: NitroState) {
-    var state = start; private set
+    // Older saves can contain a spawn and its moved copy. The last copy is current.
+    var state = if (start.cars.isEmpty()) start else start.copy(
+        cars = start.cars.associateBy { it.id }.values.map { it.copy(spin = it.spin.coerceIn(-1f, 1f)) },
+        nextId = max(start.nextId, start.cars.maxOf { it.id } + 1)
+    )
+        private set
     /** The state a step ago, to draw in between. */
-    var before = start; private set
+    var before = state; private set
     var steer = 0; var braking = false; var boosting = false
     val events = ArrayList<NitroHappening>()
     var done = false; private set
@@ -78,7 +83,7 @@ class NitroRun(start: NitroState) {
         var crash = s.crash
         if (crash > 0f) { crash -= dt; if (crash <= 0f) { crash = 0f; if (s.endless && s.hearts <= 0) { over = true; events += NitroHappening(NitroEvent.OVER, count = s.score); state = s.copy(crash = 0f); return }; events += NitroHappening(NitroEvent.BACK) } }
         // Once the tank runs dry it has to fill a little before nitro lights again, so it never flickers on and off.
-        val boost = boosting && crash <= 0f && s.nitro > (if (boostWas) 0f else .06f)
+        val boost = boosting && !braking && crash <= 0f && s.nitro > (if (boostWas) 0f else .06f)
         if (boost && !boostWas) events += NitroHappening(NitroEvent.NITRO_ON) else if (!boost && boostWas) events += NitroHappening(NitroEvent.NITRO_OFF)
         boostWas = boost
         val target = if (crash > 0f) 4f else if (braking) Nitro.SLOW else if (boost) Nitro.BOOST else Nitro.TOP + min(6f, d * .5f)
@@ -100,22 +105,29 @@ class NitroRun(start: NitroState) {
     private var boostWas = false
 
     private fun traffic(start: NitroState, dt: Float): NitroState {
-        var s = start; val cars = ArrayList<NitroCar>(s.cars.size + 2); var nextId = s.nextId; var nextCar = s.nextCar
+        val s = start
+        var nextId = s.nextId
+        var nextCar = s.nextCar
+        // Freeze this frame’s traffic before moving it. Never publish the spawn list as well as the moved cars.
+        val all = s.cars.toMutableList()
         // New traffic appears out of sight ahead.
         while (s.y + 90f > nextCar) {
             val lane = rng.nextInt(s.lanes); val kind = pickKind(); val x = Nitro.laneX(lane)
-            val clear = s.cars.none { abs(it.x - x) < 2.5f && abs(it.y - nextCar) < 16f } && cars.none { abs(it.x - x) < 2.5f && abs(it.y - nextCar) < 16f }
-            if (clear) cars += NitroCar(nextId++, x, nextCar, (if (kind >= 3) 13f else 15f) + rng.nextFloat() * 8f + min(6f, d * .4f), kind, rng.nextInt(8))
+            val clear = all.none { abs(it.x - x) < 2.5f && abs(it.y - nextCar) < 16f }
+            if (clear) all += NitroCar(nextId++, x, nextCar, (if (kind >= 3) 13f else 15f) + rng.nextFloat() * 8f + min(6f, d * .4f), kind, rng.nextInt(8))
             nextCar += max(9f, 34f - d * 1.8f) * (.55f + rng.nextFloat() * .9f) / (s.lanes / 3f)
         }
         var close = s.close; var combo = s.combo; var comboTime = s.comboTime; var score = s.score; var nitro = s.nitro; var crash = s.crash; var crashes = s.crashes; var hearts = s.hearts; var speed = s.speed; var safe = s.safe
-        val all = s.cars + cars
+        val cars = ArrayList<NitroCar>(all.size)
         for (c in all) {
             if (c.y < s.y - 40f || c.y > s.y + 160f) continue
             val (w, l) = Nitro.SIZE[c.kind]
             // Keep a distance from whatever is ahead in the same lane, the player included.
             var want = c.speed.coerceAtLeast(13f).let { if (c.kind >= 3) min(it, 20f) else it }
-            val lead = all.filter { it !== c && abs(it.x - c.x) < 2.2f && it.y > c.y }.minByOrNull { it.y }
+            var lead: NitroCar? = null
+            for (other in all) {
+                if (other.y > c.y && (lead == null || other.y < lead.y) && abs(other.x - c.x) < 2.2f) lead = other
+            }
             if (lead != null && lead.y - c.y < 14f + l) want = min(want, lead.speed - 1f)
             if (abs(s.x - c.x) < 2.2f && s.y > c.y && s.y - c.y < 16f + l) want = min(want, s.speed - 2f)
             want = want.coerceAtLeast(3f)
@@ -139,8 +151,9 @@ class NitroRun(start: NitroState) {
             if (!passed && y < s.y - (l + Nitro.CAR_L) / 2) { passed = true
                 val gap = abs(x - s.x) - (w + Nitro.CAR_W) / 2
                 if (gap < .75f && crash <= 0f && safe <= 0f && s.speed > 18f) { close++; combo++; comboTime = 3f; score += 50 * combo; nitro = min(1f, nitro + .14f); events += NitroHappening(NitroEvent.CLOSE, x, y, combo) } }
-            if (spin != 0f) spin += spin * dt * 2f
-            if (y > s.y - 40f) cars += c.copy(x = x, y = y, speed = sp, toX = toX, blink = blink, passed = passed, spin = spin.coerceIn(-12f, 12f))
+            // Deflect briefly on impact, then align with the lane again.
+            if (!hit) spin -= spin.coerceIn(-dt * 1.6f, dt * 1.6f)
+            if (y > s.y - 40f) cars += c.copy(x = x, y = y, speed = sp, toX = toX, blink = blink, passed = passed, spin = spin)
         }
         return s.copy(cars = cars.filter { it.y < s.y + 160f }, nextId = nextId, nextCar = nextCar, close = close, combo = combo, comboTime = comboTime, score = score, nitro = nitro, crash = crash, crashes = crashes, hearts = hearts, speed = speed, safe = safe)
     }

@@ -1,11 +1,24 @@
 package com.topgames
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import com.topgames.ui.games.drawCubeThing
 import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.GameSaveJson
 import kotlin.test.*
 
 class CubeJumpTest {
+    // A section may contain many more obstacle IDs than the three one-based gem shapes.
+    @Test fun everyGemIdRenders() = sheet("cube_gems", 480, 180) {
+        val path = Path()
+        for (id in 0 until 24) {
+            val gem = CubeThing(CubeKind.GEM, id.toFloat(), 0f, .38f, id = id)
+            val centre = Offset(30f + 60f * (id % 8), 30f + 60f * (id / 8))
+            drawCubeThing(gem, centre, 48f, 180f, .5f, 0f, 0f, path)
+        }
+    }
+
     /** Plays the way the bot found when it made the parts, through the real rules. */
     private fun play(run: CubeRun, parts: Int): Boolean {
         var lastN = -1; var i = 0; var was = false; val first = run.n

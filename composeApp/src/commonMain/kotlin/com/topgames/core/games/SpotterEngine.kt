@@ -66,7 +66,7 @@ object Spotter {
     fun crowd(level: Int, endless: Boolean, pace: Int) = if (endless) listOf(14, 16, 18)[pace] else (14 + level / 4).coerceAtMost(18)
 
     fun new(level: Int, endless: Boolean = false, seed: Int = 1, pace: Int = 1, done: Int = 0): SpotterState {
-        val theme = if (endless) (mix(seed, 7) ushr 1) % THEMES else (level - 1) % THEMES
+        val theme = if (endless) (mix(seed, 7) ushr 1) % THEMES else practiceIndex(level, THEMES, 107)
         repeat(60) { attempt -> make(level, endless, pace, theme, mix(mix(seed, if (endless) 0 else level), attempt))?.let { return it.copy(seed = seed, done = done) } }
         error("could not make a picture")
     }

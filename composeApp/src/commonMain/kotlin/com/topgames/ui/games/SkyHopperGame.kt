@@ -96,7 +96,7 @@ private fun SkyHopperBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     }
 
     RunClock(clock, alive = state.activeOutcome == null && !finished, onFrame = { dt -> view.step(dt); val s = run.state
-        val t = s.cam; view.cam = if (view.cam < -50f) t else view.cam + (t - view.cam) * min(1f, dt * 10f)
+        val t = s.cam; view.cam = if (view.cam < -50f) t else followArcadeCamera(view.cam, t, dt, 10f)
         if (abs(s.vx) > .4f) view.face = if (s.vx > 0f) 1f else -1f
         if (s.top.toInt() != height) height = s.top.toInt(); if (s.stars != stars) stars = s.stars
     }) { run.step(1f / clock.hz); if (run.events.isNotEmpty()) react() }

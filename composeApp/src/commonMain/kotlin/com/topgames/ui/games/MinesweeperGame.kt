@@ -179,7 +179,10 @@ private fun GardenTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             top = { m, wide ->
                 val open = now.cells.count { it == GardenState.OPEN }
                 PuzzleTop(m, if (endless) "Endless  ·  ${Garden.Grades[now.grade]}" + (if (now.done > 0) "  ·  ${now.done} done" else "") else if (state.dailyModeActive) "Today's garden" else "Level ${now.level}  ·  ${Garden.Grades[now.grade]}",
-                    if (finished && Garden.won(now)) "In full bloom!" else if (left == 1) "1 bulb left" else if (left >= 0) "$left bulbs left" else "${-left} too many markers", open.toFloat() / (now.w * now.h - now.count), { options = true; store.playTap() }) {
+                    if (finished && Garden.won(now)) "In full bloom!"
+                    else if (busy && now.bulbs.isEmpty()) "Planting…"
+                    else if (now.bulbs.isEmpty() && !marking && left == now.count) "Tap any square"
+                    else if (left == 1) "1 bulb left" else if (left >= 0) "$left bulbs left" else "${-left} too many markers", open.toFloat() / (now.w * now.h - now.count), { options = true; store.playTap() }) {
                     if (!wide) Canvas(Modifier.size(44.dp)) { flower(0, Offset(size.width / 2, size.height * .30f), size.width * .30f, 1f); }
                 }
             },
@@ -199,7 +202,7 @@ private fun GardenTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             }
         ) { _ ->
             GardenBoard(now, pz, under, cursor, hint, finished, opening, { sweep.value }, popped, { pop.value }, { bloom.value }, heart, { jolt.value }, { glow.value }, { rise.value },
-                Modifier.fillMaxSize().semantics { contentDescription = "Garden of ${now.w} by ${now.h}. $left bulbs to find, ${now.cells.count { it == GardenState.COVERED }} squares covered." }
+                Modifier.fillMaxSize().semantics { contentDescription = "Garden of ${now.w} by ${now.h}. ${if (marking) "Mark" else "Open"} mode. $left bulbs to find, ${now.cells.count { it == GardenState.COVERED }} squares covered." }
                     .boardTouch(session, pz, { under = if (finished) null else it }, { touchTap(it) }, { touchHold(it) }))
             SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
         }

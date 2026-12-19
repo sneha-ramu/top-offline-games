@@ -30,9 +30,9 @@ import com.topgames.core.*
 import com.topgames.core.games.*
 import com.topgames.ui.*
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -47,6 +47,7 @@ private class SkateScene(var ride: SkateSession) {
     var clock = 0f; val motes = Motes(200); val say = Duel2pSay()
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var shake = 0f
     var shown = SkatePoses.ride; var camX = 0f; var camY = 0f; var rollAt = 0f; var grindAt = 0f; var crouch = 0f
+    var cameraTime = -1f
     val skaterPx = arrayOf(Offset.Zero)
     /** A ring spreading on the ground where the board came down: where (metres) and when. */
     var lift = 0f; var ringX = 0f; var ringY = 0f; var ringAt = -9f; var ringBig = 0f
@@ -55,7 +56,7 @@ private class SkateScene(var ride: SkateSession) {
 @Composable
 internal fun SkateParkGame(game: VaultGame, state: TopGamesUiState, store: TopGamesStore) {
     val endless = !state.dailyModeActive && game.id in state.config.endlessGames
-    key(endless) { SkateParkYard(game, state, store, endless) }
+    key(state.gameSessionKey, endless) { SkateParkYard(game, state, store, endless) }
 }
 
 @Composable
@@ -67,12 +68,11 @@ private fun SkateParkYard(game: VaultGame, state: TopGamesUiState, store: TopGam
     AutoSaveGame(store, game.id, session, inProgress = !finished) { now }
     val mode = if (endless) (if (now.street) SkateMode.STREET else SkateMode.PIPE) else Skate.mode(now.level)
     val goal = if (endless) null else Skate.goal(now.level)
-    val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val dens = androidx.compose.ui.platform.LocalDensity.current.density
-    val scene = remember(mode) { SkateScene(SkateSession(mode, now.level, endless, now.seed)) }; val clock = remember { SportClock(Skate.DT) }
-    var stage by remember(mode) { mutableStateOf(SkateStage.READY) }; var cheer by remember { mutableStateOf<String?>(null) }; var tick by remember { mutableStateOf(0) }
-    var goalShown by remember(mode) { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val scene = remember(session, mode) { SkateScene(SkateSession(mode, now.level, endless, now.seed)) }; val clock = remember(session, mode) { SportClock(Skate.DT) }
+    var stage by remember(session, mode) { mutableStateOf(SkateStage.READY) }; var cheer by remember { mutableStateOf<String?>(null) }; var tick by remember { mutableStateOf(0) }
     fun shout(text: String, col: Color = Color.White) { scene.shout = text; scene.shoutAt = scene.clock; scene.shoutColour = col }
-    fun restart() { scene.ride = SkateSession(mode, now.level, endless, now.seed + now.sessions); stage = SkateStage.READY; goalShown = false }
+    fun restart() { cheer = null; scene.ride = SkateSession(mode, now.level, endless, now.seed + now.sessions); stage = SkateStage.READY; scene.cameraTime = -1f }
 
     val handle: (SkateEvent, Float) -> Unit = { e, v ->
         val c = scene; val r = c.ride
@@ -97,10 +97,30 @@ private fun SkateParkYard(game: VaultGame, state: TopGamesUiState, store: TopGam
             SkateEvent.PUSH -> store.playClip("skate_roll.wav", 2, .35f)
             SkateEvent.CLACK -> {}
         }
-        if (goal != null && !finished && r.met(goal) && stage == SkateStage.RIDE && cheer == null) scope.launch {
-            delay(700); cheer = "Goal done!"; store.playEffect(FoleyEffect.SUGAR_WIN); delay(1500); cheer = null
-            finished = true; stage = SkateStage.DONE
-            store.recordVaultWin(game, 100 + now.level * 12 + r.score / 50, goal.text() + "!", Skate.stars(r.score, now.level))
+    }
+
+    // Resolve once per ride. Starting again during the cheer cancels the old result.
+    LaunchedEffect(scene.ride, stage) {
+        if (stage != SkateStage.DONE || goal == null || finished) return@LaunchedEffect
+        val ride = scene.ride
+        if (ride.met(goal)) {
+            cheer = "Goal done!"
+            store.playEffect(FoleyEffect.SUGAR_WIN)
+            delay(1500)
+            cheer = null
+            finished = true
+            store.recordVaultWin(game, 100 + now.level * 12 + ride.score / 50, goal.text() + "!", Skate.stars(ride.score, now.level))
+        } else {
+            shout("Time!", Color.White)
+            delay(1200)
+            finished = true
+            val tip = when (goal.kind) {
+                SkateGoalKind.AIR -> "Tap while rolling down a wall to pump for more air"
+                SkateGoalKind.GRIND -> "Ollie early and come down on top of a rail or ledge"
+                SkateGoalKind.TRICK, SkateGoalKind.COMBO -> "Swipe right after take-off to finish the trick before landing"
+                else -> "Chain tricks before landing to multiply your points"
+            }
+            store.recordVaultLoss(game, "${skateNum(ride.score)} points, goal not done", tip)
         }
     }
 
@@ -110,18 +130,11 @@ private fun SkateParkYard(game: VaultGame, state: TopGamesUiState, store: TopGam
         if (!r.air && !r.bailed && r.grind == null && r.speed > 1f && c.clock > c.rollAt) { c.rollAt = c.clock + .45f; store.playClip("skate_roll.wav", ((r.speed - 5f) / 1.5f).toInt().coerceIn(-3, 4), (.08f + r.speed * .012f).coerceAtMost(.2f)) }
         if (r.grind != null) { if (c.clock > c.grindAt) { c.grindAt = c.clock + .42f; store.playClip("skate_grind.wav", Random.nextInt(-1, 2), .35f) }; repeat(2) { skateSpark(c) } }
         c.shown = c.shown.mix(skatePose(r, c), min(1f, dt * 16f))
-        if (r.over && stage == SkateStage.RIDE) {
-            stage = SkateStage.DONE
-            scope.launch {
-                shout("Time!", Color.White); delay(1200)
-                if (endless) Unit
-                else if (goal != null && !finished) { finished = true; store.recordVaultLoss(game, "${skateNum(r.score)} points, goal not done", when (goal.kind) { SkateGoalKind.AIR -> "Tap while rolling down a wall to pump: more speed, more air"; SkateGoalKind.GRIND -> "Ollie early and come down on top of a rail or ledge"; SkateGoalKind.TRICK, SkateGoalKind.COMBO -> "Swipe right after take-off, so the trick has time to finish before you land"; else -> "Chain tricks before you land: each one in a combo multiplies the points" }) }
-            }
-        }
+        if (r.over || (goal != null && r.met(goal))) stage = SkateStage.DONE
         if ((c.clock * 8).toInt() != ((c.clock - dt) * 8).toInt()) tick++
     }
 
-    fun begin() { if (stage == SkateStage.READY && !finished) { stage = SkateStage.RIDE; goalShown = true; store.playTap(); shout(if (mode == SkateMode.PIPE) "Drop in!" else "Go!", Color(0xFFFFE27A)) } }
+    fun begin() { if (stage == SkateStage.READY && !finished) { stage = SkateStage.RIDE; store.playTap(); shout(if (mode == SkateMode.PIPE) "Drop in!" else "Go!", Color(0xFFFFE27A)) } }
     val r = scene.ride; tick
     SportTable(
         top = { m, _ ->
@@ -138,6 +151,7 @@ private fun SkateParkYard(game: VaultGame, state: TopGamesUiState, store: TopGam
             Canvas(Modifier.fillMaxSize().sportFrame().semantics { contentDescription = "Skate park. Tap to " + (if (mode == SkateMode.PIPE) "pump" else "ollie") + "; swipe in the air for tricks" }
                 .arcadeKeys { key, down ->
                     if (!down) return@arcadeKeys key in listOf(Key.Spacebar, Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Q, Key.E, Key.Z, Key.C)
+                    if (stage == SkateStage.DONE) return@arcadeKeys false
                     begin()
                     when (key) {
                         Key.Spacebar -> scene.ride.tap(handle)
@@ -153,11 +167,12 @@ private fun SkateParkYard(game: VaultGame, state: TopGamesUiState, store: TopGam
                     }
                     true
                 }
-                .pointerInput(mode) {
+                .pointerInput(session, mode) {
                     awaitPointerEventScope {
                         var from = Offset.Zero; var swiped = false; var started = false
                         while (true) {
                             val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
+                            if (stage == SkateStage.DONE) { ch.consume(); continue }
                             if (ch.pressed && !ch.previousPressed) { from = ch.position; swiped = false; started = stage == SkateStage.READY; begin() }
                             else if (ch.pressed && !swiped) { val d = ch.position - from; if (d.getDistance() > 28f * density) { swiped = true; scene.ride.swipe(d.x, d.y, handle) } }
                             else if (!ch.pressed && ch.previousPressed && !swiped && !started) scene.ride.tap(handle)
@@ -223,10 +238,16 @@ private fun DrawScope.drawSkateScene(c: SkateScene, ink: TextMeasurer, live: Boo
     val ppm = skatePpm(size, pipe); val viewW = size.width / ppm
     val wantX = skateCamGoal(r, viewW, bx)
     val wantY = if (pipe) 0f else r.ground(bx)
-    c.camX += (wantX - c.camX) * (if (c.camX == 0f) 1f else .10f); c.camY += (wantY - c.camY) * .08f
+    // Follow simulation time. Extra redraws should never move the camera.
+    val elapsed = c.clock - c.cameraTime
+    fun follow(rate: Float) = if (c.cameraTime < 0f || elapsed < 0f) 1f else 1f - exp(-rate * elapsed)
+    c.camX += (wantX - c.camX) * follow(7f)
+    c.camX = c.camX.coerceIn(bx - viewW * .31f, bx + viewW * .31f)
+    c.camY += (wantY - c.camY) * follow(5f)
     val groundAt = size.height * (if (pipe) .87f else (if (aspect < 1f) .70f else .74f))
     val upLimit = if (pipe) max(0f, (by + 2.1f) * ppm - groundAt * .96f) else 0f
-    c.lift += (upLimit - c.lift) * .15f
+    c.lift += (upLimit - c.lift) * follow(10f)
+    c.cameraTime = c.clock
     val v = SkateView(ppm, size.width / 2 - c.camX * ppm, groundAt + c.camY * ppm + c.lift)
     val sh = if (c.shake > 0f) Offset(sin(c.clock * 70f) * c.shake * size.minDimension * .006f, cos(c.clock * 53f) * c.shake * size.minDimension * .005f) else Offset.Zero
     translate(sh.x, sh.y) {
@@ -238,7 +259,7 @@ private fun DrawScope.drawSkateScene(c: SkateScene, ink: TextMeasurer, live: Boo
             drawSkateBoard(foot, ppm, r, c.clock)
             val zoom = ppm * 8f / size.height; val cam = SportCamera().apply { this.zoom = zoom; mid = .5f; fit(size); look(V3(0f, 1f, -8f), V3(0f, 1f, 0f)) }
             val o = cam.at(V3(0f, 0f, 0f)); val lift = if (r.air) .1f else .14f
-            val pose = c.shown; val facing = if (r.facing >= 0f) SkatePi else SkatePi
+            val pose = c.shown; val facing = SkatePi
             translate(foot.x - o.x, foot.y - o.y - lift * ppm) { drawFigure(cam, V3(0f, 0f, 0f), facing, if (r.facing >= 0f) pose else skateMirror(pose), SkateKit, dim = if (night) .12f else 0f) }
         }
         c.skaterPx[0] = v.at(bx, by + 1.8f)

@@ -384,7 +384,18 @@ private fun fishingTip(c: FishingScene, v: FishingView): Offset {
     val hand = fishingHand(c, v); val len = 3.3f * v.ppm; val a = c.rodAngle + c.rodBend * .25f
     return hand + Offset(cos(a) * len * .95f, -sin(a) * len * .95f)
 }
-private fun fishingHand(c: FishingScene, v: FishingView): Offset = v.at(-.55f, 0f) + Offset(0f, -(if (c.pond.spot.boat) 1.35f else 2.0f) * v.ppm)
+// The line, grip and projected wrists use the same pivot, including the cast and the reel stroke.
+private fun grip(c: FishingScene): V3 {
+    val lift = ((c.rodAngle - .6f) / 1.65f).coerceIn(0f, 1f)
+    val reel = if (c.pond.phase == FishingPhase.HOOKED && c.pond.reeling) sin(c.clock * 12f) else 0f
+    return V3(0f, (if (c.pond.spot.boat) .95f else 1.16f) + lift * .34f + reel * .024f,
+        .415f - lift * .20f - .045f * c.rodBend)
+}
+
+private fun fishingHand(c: FishingScene, v: FishingView): Offset {
+    val hand = grip(c)
+    return v.at(-1.05f + hand.z, (if (c.pond.spot.boat) -.15f else -.85f) - hand.y)
+}
 
 private fun DrawScope.drawFishingAngler(c: FishingScene, v: FishingView, spot: FishingSpot, time: FishingTime) {
     val night = time == FishingTime.NIGHT; val dim = if (night) .35f else if (time == FishingTime.DUSK) .15f else 0f
@@ -408,10 +419,20 @@ private fun DrawScope.drawFishingAngler(c: FishingScene, v: FishingView, spot: F
     val cam = SportCamera().apply { this.zoom = zoom; mid = .5f; fit(size); look(V3(0f, 1f, -8f), V3(0f, 1f, 0f)) }
     val o = cam.at(V3(0f, 0f, 0f)); val p = c.pond
     val castK = ((c.rodAngle - .6f) / 1.6f).coerceIn(0f, 1f)
-    val pose = Pose(hip = V3(0f, if (spot.boat) .62f else .9f, 0f), lean = V3(0f, .5f, .06f + .08f * (1f - castK)), lh = V3(-.05f, 1.05f + .25f * castK, .32f - .15f * castK), rh = V3(.10f, 1.0f + .3f * castK, .36f - .2f * castK), lf = V3(-.14f, .07f, .1f), rf = V3(.14f, .07f, -.05f), nod = -.1f + .2f * (if (p.phase == FishingPhase.HOOKED) 1f else 0f))
+    val pivot = grip(c)
+    val along = V3(0f, sin(c.rodAngle), cos(c.rodAngle))
+    val turning = if (p.phase == FishingPhase.HOOKED && p.reeling) .041f else 0f
+    val wind = V3(.055f, turning * sin(c.clock * 12f), turning * cos(c.clock * 12f))
+    val pose = Pose(hip = V3(0f, if (spot.boat) .65f else .875f, -.055f * c.rodBend),
+        lean = V3(0f, .49f, .142f - .09f * castK - .085f * c.rodBend), turn = -.12f * castK,
+        lh = pivot + along * .036f - V3(.045f, 0f, 0f), rh = pivot - along * .084f + wind,
+        lf = V3(-.14f, .07f, .14f), rf = V3(.14f, .07f, -.12f),
+        nod = -.17f + .25f * castK + .08f * c.rodBend)
     translate(feet.x - o.x, feet.y - o.y) { drawFigure(cam, V3(0f, 0f, 0f), FishingPi / 2, pose, FishingKit, dim = dim) }
     // The rod: from the hands to the tip, bent toward the line.
-    val hand = fishingHand(c, v); val tip = fishingTip(c, v); val bendTo = if (p.phase == FishingPhase.HOOKED) v.at(p.floatX, 0f) else tip + Offset(0f, v.ppm)
+    val hand = fishingHand(c, v)
+    drawLine(Color(0xFF624331), hand + Offset(-along.z, along.y) * (v.ppm * .24f), hand, v.ppm * .044f, StrokeCap.Round)
+    val tip = fishingTip(c, v); val bendTo = if (p.phase == FishingPhase.HOOKED) v.at(p.floatX, 0f) else tip + Offset(0f, v.ppm)
     val mid = Offset((hand.x + tip.x) / 2, (hand.y + tip.y) / 2); val pullDir = (bendTo - tip).let { it / max(1f, it.getDistance()) }; val ctrl = mid + pullDir * (c.rodBend * v.ppm * .6f)
     drawPath(Path().apply { moveTo(hand.x, hand.y); quadraticTo(ctrl.x, ctrl.y, tip.x, tip.y) }, Color(0xFF2A2A30), style = Stroke(v.ppm * .06f, cap = StrokeCap.Round))
     drawPath(Path().apply { moveTo(hand.x, hand.y); quadraticTo(ctrl.x, ctrl.y, tip.x, tip.y) }, Color(0xFFC8A060).copy(alpha = .5f), style = Stroke(v.ppm * .02f, cap = StrokeCap.Round))

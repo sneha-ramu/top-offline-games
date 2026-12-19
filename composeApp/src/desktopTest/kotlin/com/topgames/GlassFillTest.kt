@@ -9,6 +9,22 @@ class GlassFillTest {
     private val game get() = GameCatalog500.byId("color_cannon_blast")!!.copy(id = "water_fill_draw", title = "Fill the Glass", subtitle = "Draw a line, fill the glass to the mark")
     private fun play(lv: GlassLevel, seed: Int, line: List<Pair<Float, Float>>? = null): GlassRun { val r = GlassRun(lv, seed); if (line == null) r.drawKnown() else { line.forEach { r.draw(it.first, it.second) }; r.finish() }; var n = 0; while (!r.over && n++ < GlassFill.HZ * 25) r.step(1f / GlassFill.HZ); assertTrue(r.over, "never ended"); return r }
 
+    @Test fun aFullGlassDoesNotWaitForSpiltDrops() {
+        for (glass in GlassFill.made.take(2)) for (seed in listOf(7, 36, 99)) {
+            val run = GlassRun(glass, seed)
+            run.drawKnown()
+            val dt = 1f / GlassFill.HZ
+            var fullFor = 0f
+            while (!run.over && run.clock < 15f) {
+                run.step(dt)
+                fullFor = if (run.count == glass.drops && run.inGlass >= glass.cup.need) fullFor + dt else 0f
+                assertTrue(fullFor < 1f, "Glass stays full with no result for $fullFor s")
+            }
+            assertTrue(run.won)
+            assertEquals(1, run.events.count { it.event == GlassEvent.DONE })
+        }
+    }
+
     @Test fun everyMadeGlassFillsWithItsLine() {
         val bad = ArrayList<String>()
         for ((i, lv) in GlassFill.made.withIndex()) for (seed in listOf(5, 36, 99)) { val r = play(lv, seed); val line = "glass ${i + 1} ${lv.name}, spill $seed: ${r.inGlass}/${lv.cup.need} of ${lv.drops}, line ${lv.known.joinToString { "(%.2f, %.2f)".format(it.first, it.second) }}"; println(line); if (!r.won) bad += line }

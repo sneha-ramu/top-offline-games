@@ -114,6 +114,21 @@ class MazeMuncherTest {
 
     @Test fun saveCarriesOn() { val r = MunchRun(Munch.new(4, false, 0)); play(r, 20f); val s = r.toState(); assertTrue(s.isUsable); assertEquals(s, GameSaveJson.decodeFromString(MunchState.serializer(), GameSaveJson.encodeToString(MunchState.serializer(), s))); val b = MunchRun(s); assertEquals(r.left, b.left); play(b, 900f); assertTrue(b.done) }
 
+    @Test fun aFastSwipeCanFinishOnRelease() {
+        val maze = assertNotNull(GameCatalog500.byId("maze_muncher"))
+        SportScreen("mazeFlick", maze, w = 360, h = 760, density = 1f).use { screen ->
+            screen.wait(640)
+            // A short flick can have down and up samples without an intervening move event.
+            screen.press(.35f, .52f)
+            screen.wait(32)
+            screen.release(.64f, .52f)
+            screen.wait(160)
+            screen.store.onAppBackgrounded()
+            val save = assertNotNull(screen.store.loadGameJson(screen.store.saveSlotFor(maze.id)))
+            assertEquals(1, GameSaveJson.decodeFromString(MunchState.serializer(), save).want)
+        }
+    }
+
     @Test fun playOnScreen() {
         val g = game
         fun json(s: MunchState) = GameSaveJson.encodeToString(MunchState.serializer(), s)

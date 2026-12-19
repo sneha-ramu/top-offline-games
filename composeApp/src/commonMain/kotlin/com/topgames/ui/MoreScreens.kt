@@ -99,7 +99,7 @@ internal fun WelcomeScreen(startAt: Int, onDone: () -> Unit) {
                 }
                 Spacer(Modifier.height(34.dp))
                 Text(
-                    listOf("${GameCatalog500.distinctGameCount} games in one place", "Stop whenever you like", "Just the games")[i],
+                    listOf("${availableGames().size} games in one place", "Stop whenever you like", "Just the games")[i],
                     fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, color = sky.onSky
                 )
                 Text(
@@ -188,6 +188,7 @@ internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
     val cfg = state.config
     QuietPage("Settings", Sky.now(), store::openHome) {
         Section("Sound") {
+            SwitchLine(Icons.Rounded.Vibration, "Vibration", "Feel important moves on supported devices.", cfg.hapticsEnabled, store::toggleHaptics)
             SwitchLine(Icons.Rounded.MusicNote, "Music", exceptions(cfg.musicByGame, cfg.musicEnabled) ?: "For every game. You can also switch it inside one game.", cfg.musicEnabled, store::toggleMusic)
             SwitchLine(Icons.Rounded.GraphicEq, "Sounds", exceptions(cfg.soundByGame, cfg.soundEnabled) ?: "Pops, cards, dice and pieces. Menus are always silent.", cfg.soundEnabled, store::toggleSound)
         }
@@ -199,10 +200,15 @@ internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
         Section("Worlds") {
             Text("Every game has its own place. Or play them all in your favourite one.", fontSize = 14.sp, lineHeight = 19.sp, color = Look.InkSoft)
             WorldPicker(cfg.worldId, store::setWorld)
-            SwitchLine(Icons.Rounded.AutoAwesome, "Moving worlds", "Petals, snow and fish drift behind the games.", cfg.movingWorlds, store::toggleMovingWorlds)
+            SwitchLine(Icons.Rounded.Visibility, "Reduce motion", "Still previews and backgrounds. Skip win animations.", cfg.reduceMotion, store::toggleReduceMotion)
+            if (!cfg.reduceMotion) SwitchLine(Icons.Rounded.AutoAwesome, "Moving worlds", "Petals, snow and fish drift behind the games.", cfg.movingWorlds, store::toggleMovingWorlds)
         }
         Section("Children") {
-            SwitchLine(Icons.Rounded.ChildCare, "Kids mode", "Only gentle games. Leaving it takes a sum for grown-ups.", cfg.kidsSafeModeEnabled) { store.setKidsSafeMode(!cfg.kidsSafeModeEnabled) }
+            var leaving by remember { mutableStateOf(false) }
+            SwitchLine(Icons.Rounded.ChildCare, "Kids mode", "Show only games you allow. Set a PIN in Parent controls.", cfg.kidsSafeModeEnabled) {
+                if (cfg.kidsSafeModeEnabled) leaving = true else store.setKidsSafeMode(true)
+            }
+            if (leaving) ParentGate(store, { leaving = false }) { leaving = false; store.setKidsSafeMode(false) }
             var ask by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { ask = true }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Shield, null, tint = Look.Accent, modifier = Modifier.size(24.dp))
@@ -212,9 +218,9 @@ internal fun SettingsScreen(state: TopGamesUiState, store: TopGamesStore) {
                 }
                 Icon(Icons.Rounded.ChevronRight, null, tint = Look.InkSoft, modifier = Modifier.size(24.dp))
             }
-            if (ask) GrownUpGate({ ask = false }, "Open") { ask = false; store.openParentControls() }
+            if (ask) ParentGate(store, { ask = false }, "Open") { ask = false; store.openParentControls() }
         }
-        Section("Play chips") {
+        if (SHOW_CASINO_GAMES) Section("Play chips") {
             Text("You have ${grouped(cfg.casinoChips)}. They are only for fun: they can't be bought or cashed in.", fontSize = 15.sp, lineHeight = 21.sp, color = Look.InkSoft)
             LookButton("Add 250 free chips", Modifier.fillMaxWidth().padding(top = 12.dp), quiet = true, height = 48.dp) { store.claimFreeHouseChips(250) }
         }
@@ -237,7 +243,20 @@ internal fun TrophyScreen(state: TopGamesUiState, store: TopGamesStore) {
     val stats = state.config.statsByGame
     val wins = stats.values.sumOf { it.winsCount }; val tried = stats.count { it.value.playedCount > 0 }; val top = stats.values.maxOfOrNull { it.currentLevel } ?: 1
     QuietPage("Trophies", Sky.now(), store::openHome) {
+        val featuredWins = SpotlightIds.count { (stats[it]?.winsCount ?: 0) > 0 }
+        Section("Your player profile") {
+            Text("$tried games played  ·  $wins wins", fontWeight = FontWeight.Black, fontSize = 18.sp)
+            Text("${grouped(state.config.totalScorePoints)} points  ·  Best level $top", color = Look.InkSoft)
+            val favourites = availableGames().filter { (stats[it.id]?.playedCount ?: 0) > 0 }.sortedByDescending { stats[it.id]?.playedCount }.take(5)
+            for (game in favourites) {
+                val record = stats.getValue(game.id)
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Look.CreamDeep)
+                Text(game.title, fontWeight = FontWeight.Bold)
+                Text("${record.winsCount} wins  ·  Best ${grouped(record.bestScore)}  ·  Level ${record.currentLevel}", color = Look.InkSoft)
+            }
+        }
         for ((name, how, have, need) in listOf(
+            Goal("All-rounder", "Win in six different featured games", featuredWins, 6),
             Goal("First win", "Win any game", wins, 1), Goal("Explorer", "Try 5 different games", tried, 5), Goal("Regular", "Win 25 games", wins, 25),
             Goal("Climber", "Reach level 10 in one game", top, 10), Goal("Tourist", "Try 30 different games", tried, 30), Goal("Three in a row", "Play 3 days running", state.config.dailyStreak, 3)
         )) LookCard(Modifier.fillMaxWidth()) {
@@ -258,7 +277,7 @@ private data class Goal(val name: String, val how: String, val have: Int, val ne
 internal fun OwnItScreen(state: TopGamesUiState, store: TopGamesStore) = QuietPage("Keep every game", Sky.now(), store::openHome) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CoverFan(150.dp) }
     Section("Pay once, yours for good") {
-        Text("All ${GameCatalog500.distinctGameCount} games for ${TopGamesStore.LIFETIME_PRICE}. No subscription, no ads, nothing else to buy.", fontSize = 16.sp, lineHeight = 23.sp, color = Look.InkSoft)
+        Text("All ${availableGames().size} games for ${TopGamesStore.LIFETIME_PRICE}. No subscription, no ads, nothing else to buy.", fontSize = 16.sp, lineHeight = 23.sp, color = Look.InkSoft)
         // Buying isn't connected yet, so this page must not pretend to sell.
         LookButton("All games are open now", Modifier.fillMaxWidth().padding(top = 16.dp), quiet = true, onClick = store::openHome)
     }

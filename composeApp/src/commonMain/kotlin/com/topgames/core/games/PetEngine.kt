@@ -69,6 +69,18 @@ object Pet {
         if (!s.endless) { val happy = s.hunger >= 70f && s.clean >= 70f && s.joy >= 70f && s.rest >= 70f; if (happy) count(s, HAPPY) }
         s.play?.let { game(s, it, dt) } }
 
+    // A pet can arrive full from the previous level. Give it a short play break
+    // without granting any food credit or making an endless source of rewards.
+    fun canFetch(s: PetState) = s.room == KITCHEN && !s.endless && !s.asleep && s.play == null &&
+        s.hunger >= 96f && s.tasks.any { it.kind == FEED && it.have < it.need }
+
+    fun fetch(s: PetState): Boolean {
+        if (!canFetch(s)) return false
+        s.hunger -= 20f
+        s.joy = minOf(100f, s.joy + 4f)
+        return true
+    }
+
     fun feed(s: PetState, food: Int): Boolean { if (s.asleep || s.play != null) return false; if (s.hunger >= 96f) { s.events += "full"; return false }; if (s.coins < FoodCost[food]) { s.events += "poor"; return false }
         s.coins -= FoodCost[food]; s.hunger = minOf(100f, s.hunger + FoodFill[food]); s.joy = minOf(100f, s.joy + FoodJoy[food]); s.rest = minOf(100f, s.rest + FoodRest[food]); s.clean = maxOf(0f, s.clean - 2f); s.munch = 1.1f; s.fed++
         s.events += "munch"; count(s, FEED); cared(s, 4); return true }

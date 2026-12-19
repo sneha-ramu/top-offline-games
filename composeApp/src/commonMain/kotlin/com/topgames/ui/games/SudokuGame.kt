@@ -137,7 +137,12 @@ private fun SudokuTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             for (k in 0..4) { store.playClip("marimba_win_note.wav", listOf(0, 4, 7, 12, 16)[k], .8f); repeat(3) { sparks.burst(centre(Random.nextInt(n * n)), look.sparks.random(), boardPx.width / n, 6, .8f) }; delay(120) }
             picked = null; delay(350)
             if (endless) { cheer = listOf("Solved!", "Lovely!", "Well done!", "Beautiful!").random(); val points = now.points + Sudoku.score(now); store.updateVaultBestScore(game, points); delay(1300); cheer = null; next(now.done + 1, points) }
-            else { kept = false; store.recordVaultWin(game, Sudoku.score(now), "Level ${now.level} done!", Sudoku.stars(now)) }
+            else {
+                kept = false
+                val label = if (state.dailyModeActive) "Daily puzzle" else "Level ${now.level}"
+                val summary = if (now.slips + now.hints == 0) "Perfect solve!" else "$label solved!"
+                store.recordVaultWin(game, Sudoku.score(now), summary, Sudoku.stars(now))
+            }
         }
     }
     LaunchedEffect(session) { if (Sudoku.won(now)) { delay(800); finish() } }
@@ -212,8 +217,17 @@ private fun SudokuTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             ratio = { 1f / (1f + look.above) }, side = if (low) 306.dp else 320.dp,
             top = { m, _ ->
                 val filled = Sudoku.filled(now); val start = now.given.count { it != 0 }; val free = now.cells.size - filled
+                val errors = if (showWrong) now.cells.indices.count { Sudoku.wrong(now, it) } else 0
+                val status = when {
+                    finished || Sudoku.won(now) -> "Solved!"
+                    free == 0 -> "Check the grid"
+                    errors == 1 -> "1 mistake · $free left"
+                    errors > 1 -> "$errors errors · $free left"
+                    free == 1 -> "1 square to go"
+                    else -> "$free squares to go"
+                }
                 PuzzleTop(m, (if (endless) "Endless  ·  " else if (state.dailyModeActive) "Today's puzzle  ·  " else "Level ${now.level}  ·  ") + look.grades[now.grade] + (if (endless && now.done > 0) "  ·  ${now.done} solved" else ""),
-                    if (finished) "Solved!" else if (free == 1) "1 square to go" else "$free squares to go", (filled - start).toFloat() / (now.cells.size - start).coerceAtLeast(1), { options = true; store.playTap() })
+                    status, (filled - start - errors).coerceAtLeast(0).toFloat() / (now.cells.size - start).coerceAtLeast(1), { options = true; store.playTap() })
             },
             tools = { m, wide ->
                 HintOver(hint?.words, if (hint?.wrong == true) "Take it out" else if ((hint?.put ?: 0) != 0) "Write it" else "Got it", ::follow, { hint = null }, m) {
@@ -230,13 +244,17 @@ private fun SudokuTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             }
         ) { _ -> Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
             look.Board(SudokuView(now, picked, if (sameOn || held != null) shownNumber else 0, hint, wrong, pictures, { deal.value }, { wave.lift(it) }, { if (it == popped) pop.value else 1f }, { if (it == shaken) shake.value else 0f }, { glow.value }, happy,
-                Modifier.fillMaxSize().semantics { contentDescription = boardWords(now, picked, name) }.pointerInput(session) {
+                Modifier.fillMaxSize().semantics { contentDescription = boardWords(now, picked, name) + when {
+                    picked != null && showWrong && Sudoku.wrong(now, picked!!) -> " Check this square."
+                    pencil -> " Notes on."
+                    else -> ""
+                } }.pointerInput(session) {
                     boardPx = Size(size.width.toFloat(), size.height.toFloat())
                     awaitEachGesture {
                         val down = awaitFirstDown(); down.consume()
                         fun at(p: Offset) = (p.y / size.height * n).toInt().coerceIn(0, n - 1) * n + (p.x / size.width * n).toInt().coerceIn(0, n - 1)
                         var last = at(down.position); val holding = held != null; tap(last)
-                        while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; if (!c.pressed) break; val i = at(c.position); if (i != last && !holding) { last = i; tap(i) }; c.consume() }
+                        while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; val i = at(c.position); if (i != last && !holding && c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()) { last = i; tap(i) }; c.consume(); if (!c.pressed) break }
                     }
                 }))
             SparkLayer(sparks, Modifier.fillMaxSize())

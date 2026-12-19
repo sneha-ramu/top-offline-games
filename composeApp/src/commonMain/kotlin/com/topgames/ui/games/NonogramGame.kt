@@ -124,7 +124,7 @@ private fun NonoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             if (Nono.won(s)) finish() else if (lines.isNotEmpty()) { store.playClip("marimba_win_note.wav", minOf(12, Nono.left(before) % 8), .5f); scope.launch { wave.run(at.last(), s.w, lines.flatMap { Nono.line(s.w, s.h, it) }.toSet(), .03f) } }
         }
     }
-    fun askHint() { if (finished) return; val h = Nono.hint(now) ?: return; hint = h; stroke = null; now = now.copy(hints = now.hints + 1); store.playClip("marimba_win_note.wav", -5, .5f) }
+    fun askHint() { if (finished || hint != null) return; val h = Nono.hint(now) ?: return; hint = h; stroke = null; now = now.copy(hints = now.hints + 1); store.playClip("marimba_win_note.wav", -5, .5f) }
     fun follow() { val h = hint ?: return; hint = null; if (h.wrong) { now = Nono.follow(now, h); store.playClip("eraser_swish.wav") } else commit(h.at.toList(), h.put) }
     fun undo() { if (finished || !now.log.canUndo) return; val b = now; now = Nono.undo(now); fresh = now.cells.indices.filter { now.cells[it] != b.cells[it] }.toSet(); hint = null; store.playClip("eraser_swish.wav", gain = .6f) }
     fun redo() { if (finished || !now.log.canRedo) return; val b = now; now = Nono.redo(now); fresh = now.cells.indices.filter { now.cells[it] != b.cells[it] }.toSet(); hint = null; store.playClip("paper_pencil_tap.wav", gain = .6f) }

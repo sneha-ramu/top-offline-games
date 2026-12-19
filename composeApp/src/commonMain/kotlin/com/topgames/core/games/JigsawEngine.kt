@@ -48,11 +48,9 @@ object Jigsaw {
 
     fun tabCount(cols: Int, rows: Int) = (cols - 1) * rows + cols * (rows - 1)
 
-    fun gridFor(level: Int): Pair<Int, Int> = when (level) {
-        1 -> Grids[0]; 2, 3 -> Grids[1]; 4, 5 -> Grids[2]; 6, 7 -> Grids[3]; 8, 9 -> Grids[4]; 10, 11 -> Grids[5]; else -> Grids[6]
-    }
+    fun gridFor(level: Int): Pair<Int, Int> = Grids[(level / 2).coerceIn(0, Grids.lastIndex)]
     fun gridForPace(pace: Int, rng: Random) = when (pace) { 0 -> Grids[rng.nextInt(0, 3)]; 1 -> Grids[rng.nextInt(3, 5)]; else -> Grids[rng.nextInt(5, 7)] }
-    fun pictureFor(level: Int) = (level - 1).mod(PICTURES)
+    fun pictureFor(level: Int) = practiceIndex(level, PICTURES, 95)
 
     fun new(level: Int, endless: Boolean = false, seed: Int = 1, pace: Int = 1, picture: Int = -1, done: Int = 0): JigsawState {
         val rng = Random(seed); val (c, r) = if (endless) gridForPace(pace, rng) else gridFor(level)

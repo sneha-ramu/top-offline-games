@@ -194,7 +194,13 @@ private fun FleetBattleTable(game: VaultGame, state: TopGamesUiState, store: Top
                 else -> null }, mode, first, first == (turn == 0), false, null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.shots.isNotEmpty(),
         canUndo = FleetBattle.canUndo(now) && !busy && !thinking && !closed, onUndo = { now = FleetBattle.undo(now); hint = null; store.playClip("board_lift.wav") },
-        canHint = free, hinting = hint != null, onHint = { store.playTap(); hint = FleetBattle.hint(now); now = now.copy(helps = now.helps + 1) }, onTurn = null, pickSide = false,
+        canHint = free, hinting = hint != null, onHint = {
+            if (hint == null) {
+                store.playTap()
+                hint = FleetBattle.hint(now)
+                now = now.copy(helps = now.helps + 1)
+            }
+        }, onTurn = null, pickSide = false,
         askLine = "Both fleets will sail home and a new battle begins.", onAgain = { start(FleetBattle.new(level, Random.nextInt(1, 1_000_000), endless, friends, now.strength).copy(tally = now.tally)) },
         ratio = { wide -> if (wide) 1.45f else 1f / 1.32f },
         swatch = { first -> { drawCircle(Color.White, size.width / 2); drawCircle(FleetBattleFlags[if (first) 0 else 1], size.width * .42f) } }

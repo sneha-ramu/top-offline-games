@@ -307,7 +307,7 @@ private fun NineTable(
                                 trail.addLast(ch.uptimeMillis to angle); while (trail.size > 40) trail.removeFirst() }
                         }
                         if (ch.pressed) last = q
-                        if (!ch.pressed) { if (kind == 0 && moved) { val lift = ch.uptimeMillis; angle = trail.lastOrNull { lift - it.first >= 150 }?.second ?: trail.firstOrNull()?.second ?: angle }; break }
+                        if (!ch.pressed) { if (kind == 0 && moved) { val lift = ch.uptimeMillis; angle = trail.lastOrNull()?.second ?: trail.firstOrNull()?.second ?: angle }; break }
                     }
                     if (kind == 0 && !moved) { val b = lay.back(p); val near = (1..9).filter { latest.up(it) }.minByOrNull { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) }?.takeIf { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) < Pool.R * 1.8f }; val tx = near?.let { latest.xs[it] } ?: b.x; val ty = near?.let { latest.ys[it] } ?: b.y; angle = atan2(ty - w.y, tx - w.x); store.playTap() }
                     if (kind == 2) { if (power > .05f) shoot(NineShot(angle, power, side, follow), pushing) else power = 0f }

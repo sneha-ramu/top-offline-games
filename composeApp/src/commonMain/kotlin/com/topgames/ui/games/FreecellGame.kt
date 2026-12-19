@@ -94,8 +94,14 @@ private fun FreecellTable(game: VaultGame, state: TopGamesUiState, store: TopGam
         if (busy || thinking?.isActive == true) return
         quiet(); thinking = scope.launch {
             val h = line.firstOrNull()?.let { FreecellHelp(it, line = line) } ?: withContext(Dispatchers.Default) { FreecellHints.help(now) }
-            now = now.copy(hints = now.hints + 1); line = h.line; val m = h.move
-            if (m == null) { goBack = h.back; store.showToast("No way to win from here. Go back ${h.back} ${if (h.back == 1) "move" else "moves"}."); return@launch }
+            line = h.line
+            val m = h.move
+            if (m == null && h.back <= 0) {
+                store.showToast("No suggestion yet. Try a different move.")
+                return@launch
+            }
+            now = now.copy(hints = now.hints + 1)
+            if (m == null) { goBack = h.back; store.showToast("Try going back ${h.back} ${if (h.back == 1) "move" else "moves"}."); return@launch }
             hint = CardHint(if (m.from < Freecell.COLUMN) setOfNotNull(Freecell.top(now, m.from)) else now.columns[m.from - Freecell.COLUMN].takeLast(m.count).toSet(), m.to)
             store.playTap(); delay(2800); hint = null
         }
@@ -103,7 +109,8 @@ private fun FreecellTable(game: VaultGame, state: TopGamesUiState, store: TopGam
     fun finish() { val all = Freecell.finishing(now); if (busy || all == null) return; quiet(); running = true; scope.launch { for (m in all) { play(m, true); store.playCardSlide(); delay(85) }; running = false } }
     fun refuse(p: Pile, i: Int) {
         motion.shake(p.cards.drop(i)); store.playTap()
-        if (p.key >= Freecell.COLUMN) { val c = p.key - Freecell.COLUMN; val n = now.columns[c].size - i; val most = Freecell.most(now, -1); if (n <= Freecell.run(now, c) && n > most) store.showToast("Only $most ${if (most == 1) "card" else "cards"} can move now. Free a cell to move more.") }
+        if (p.key >= Freecell.COLUMN) { val c = p.key - Freecell.COLUMN; val n = now.columns[c].size - i; val most = Freecell.most(now, -1); if (n > Freecell.run(now, c) && level <= 2) store.showToast("Build down one rank at a time, alternating red and black.")
+            else if (n <= Freecell.run(now, c) && n > most) store.showToast("Only $most ${if (most == 1) "card" else "cards"} can move now. Free a cell to move more.") }
     }
 
     CardRoom(

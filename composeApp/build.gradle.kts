@@ -55,6 +55,7 @@ kotlin {
         }
 
         val androidMain by getting {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             dependencies {
                 implementation("androidx.activity:activity-compose:1.9.3")
                 implementation("androidx.core:core-ktx:1.13.1")
@@ -66,6 +67,7 @@ kotlin {
         }
 
         val desktopMain by getting {
+            kotlin.srcDir("src/jvmSharedMain/kotlin")
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.9.0")
@@ -93,7 +95,7 @@ kotlin {
 android {
     namespace = "com.sneha.topofflinegames"
     buildFeatures { buildConfig = true }
-    compileSdk = 35
+    compileSdk = 36
 
     val androidSdkDir = System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT") ?: "/opt/android-sdk"
     val ndkDir = file("$androidSdkDir/ndk")
@@ -102,11 +104,11 @@ android {
     defaultConfig {
         applicationId = "com.sneha.topofflinegames"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0.0"
         manifestPlaceholders["appLabel"] = "Top Offline Games"
-        // Feature flag: the casino games (chips, slots, poker, bingo...) show in debug and qa builds for testing,
+        // Feature flag: the casino games (chips, slots, poker, bingo...) show in debug builds for testing,
         // and are hidden in the store build. They are kept in the code for the separate casino app.
         buildConfigField("boolean", "CASINO_GAMES", "true")
 
@@ -150,7 +152,7 @@ android {
             isDebuggable = false
             applicationIdSuffix = ".qa"
             manifestPlaceholders["appLabel"] = "Top Games QA"
-            buildConfigField("boolean", "CASINO_GAMES", "true")
+            buildConfigField("boolean", "CASINO_GAMES", "false")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

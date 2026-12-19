@@ -121,9 +121,21 @@ private fun BladeScreen(game: VaultGame, state: TopGamesUiState, store: TopGames
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = "The field. Drag anywhere to move. ${calm.kills} beaten, health ${calm.hp.toInt()} of ${calm.top.toInt()}." }
             .worldKeys(keys)
             .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); feel.stick = d.position; feel.knob = d.position
-                val most = 52.dp.toPx(); while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break
-                    var dv = c.position - d.position; val l = dv.getDistance(); if (l > most) { dv = dv * (most / l) }; feel.knob = d.position + dv; feel.ix = dv.x / most; feel.iy = dv.y / most }
-                feel.stick = null; feel.ix = 0f; feel.iy = 0f } }
+                val most = 52.dp.toPx()
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        c.consume()
+                        if (!c.pressed) break
+                        val delta = c.position - d.position
+                        val dv = delta * (most / delta.getDistance().coerceAtLeast(most))
+                        feel.knob = d.position + dv
+                        feel.ix = dv.x / most
+                        feel.iy = dv.y / most
+                    }
+                } finally {
+                    feel.stick = null; feel.ix = 0f; feel.iy = 0f
+                } } }
         ) { clock.frame; room = size; drawBladeField(BladeView(size, feel.camX, feel.camY), s, feel, book, clock.time, night) }
         SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.TopCenter).padding(top = 18.dp)) { Cheer(cheer) }
         if (!begun) WorldHint("Drag anywhere to move", Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp))

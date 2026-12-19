@@ -211,13 +211,20 @@ private fun ZooBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
             ToolGrid(m, wide,
                 { ToolTile(it, Icons.Rounded.Visibility, "Peek", ready = !Zoo.won(now) && !peek) { store.playClip("tot_flip.wav", 3, .6f); closer?.cancel(); now = Zoo.settle(now); if (!endless) now = now.copy(hints = now.hints + 1)
                     scope.launch { peek = true; delay(1500); peek = false } } },
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Zoo.won(now)) { store.playTap(); hintPair = Zoo.hint(now); hint = "Two cards are glowing: tap them both to find a pair."; if (!endless) now = now.copy(hints = now.hints + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Zoo.won(now) && !peek && hint == null && now.open.size < 2) {
+                    if (hint == null && !peek && now.open.size < 2) {
+                        store.playTap()
+                        hintPair = Zoo.hint(now)
+                        hint = if (now.open.isEmpty()) "Tap the two glowing cards to find a pair." else "Tap the glowing partner."
+                        if (!endless) now = now.copy(hints = now.hints + 1)
+                    }
+                } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             Canvas(
-                Modifier.fillMaxSize().semantics { contentDescription = "${now.cards.size} cards face down. ${Zoo.pairs(now)} pairs found. Tap two cards to find animals that match." }
+                Modifier.fillMaxSize().semantics { contentDescription = "${if (peek) 0 else now.cards.size - now.matched.count { it } - now.open.size} cards face down. ${Zoo.pairs(now)} pairs found. Tap two cards to find animals that match." }
                     .pointerInput(session) {
                         awaitPointerEventScope {
                             while (true) {

@@ -1,6 +1,5 @@
 package com.topgames.ui.games
 
-import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -110,8 +109,8 @@ private fun PianoRhythmBoard(game: VaultGame, state: TopGamesUiState, store: Top
 
     val song = run.song; val total = run.notes.size
     ArcadeTable(tall = .56f..1.0f, wide = .72f..1.15f,
-        top = { m, wide -> GoalCard(m, if (wide) song.name else (if (endless) "Song ${run.start.round + 1}  ·  " else if (run.start.free) "" else "Level $level  ·  ") + song.by, if (wide) "$played of $total" else null, played / total.toFloat(), if (endless) grouped(points) else "$combo", if (endless) "points" else "in a row",
-            middle = if (wide) null else ({ Text(song.name, fontSize = if (song.name.length > 18) 19.sp else if (song.name.length > 16) 22.sp else 25.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis) })) },
+        top = { m, wide -> GoalCard(m, if (wide) song.name else (if (endless) "Song ${run.start.round + 1}  ·  " else if (run.start.free) "" else "Level $level  ·  ") + song.by, if (wide) "$played of $total" else song.name,
+            played / total.toFloat(), if (endless) grouped(points) else "$combo", if (endless) "points" else "in a row") },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.LibraryMusic, "Songs", ready = !finished) { clock.pause(); open = true; store.playTap() } },
             { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { clock.pause(); store.playTap(); load(run.start.copy(played = 0, perfect = 0, good = 0, waits = 0, slips = 0, points = if (endless) run.start.points else 0, combo = 0)) } },

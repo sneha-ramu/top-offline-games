@@ -50,6 +50,31 @@ class ImpostorTest {
         assertEquals(Impostor.PASS, e.phase)
     }
 
+    @Test fun shortTapCannotPassAndReleaseHidesTheWord() {
+        val game = GameCatalog500.byId("impostor_party")!!
+        SportScreen("private_card", game, false, 360, 760, 1f).use { screen ->
+            screen.wait(800)
+            screen.tap(.5f, .947f)
+            screen.wait(752)
+            assertNotNull(screen.textCentre("Done, pass to Owl"))
+            screen.tap(.5f, .6f)
+            screen.wait(400)
+            screen.tap(.5f, .947f)
+            screen.wait(480)
+            assertNotNull(screen.textCentre("Done, pass to Owl"))
+            screen.press(.5f, .6f)
+            screen.wait(480)
+            assertNull(screen.descriptionCentre("Card face down"))
+            screen.release(.5f, .6f)
+            screen.wait(32)
+            assertNotNull(screen.descriptionCentre("Card face down"))
+            screen.tap(.5f, .947f)
+            screen.wait(480)
+            assertNotNull(screen.textCentre("Done, pass to Bear"))
+            assertNotNull(screen.descriptionCentre("Card face down"))
+        }
+    }
+
     @Test fun impostorOnScreen() {
         val g = GameCatalog500.byId("impostor_party")!!
         for (dark in listOf(false, true)) StepScreen("impostor", g, dark, level = 2).use { s ->

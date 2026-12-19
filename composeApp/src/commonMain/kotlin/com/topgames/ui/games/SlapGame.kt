@@ -73,7 +73,7 @@ private class SlapLayout(size: Size) {
     fun side(p: Offset) = if (lying) (if (p.x < c.x) 0 else 1) else (if (p.y > c.y) 0 else 1)
 }
 
-private class SlapScene {
+private class SlapScene(val reduced: Boolean = false) {
     var clock = 0f; var move: SlapMove? = null; var liftAt: Float? = null; var resting = false; var lift = 1f; var decided = false
     var plan = -1f; var planKind = SlapKind.SLAP; var fakes = 0; var restAt = 0f; var botLift: Float? = null
     var resultAt = -9f; var result: SlapOutcome? = null; var note = ""; var noteAt = -9f; var shout = ""; var shoutAt = -9f; var shoutColour = Color.White
@@ -96,7 +96,7 @@ private fun SlapClub(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
     AutoSaveGame(store, game.id, session, inProgress = !finished) { DuoSave(solo, duo, two) }
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     key(two) {
-        SlapTable(game, store, if (two) duo else solo, { if (two) duo = it else solo = it }, header, two, endless, finished, state.dailyModeActive, onTwo = { if (it != two) { store.playTap(); two = it } }) { s ->
+        SlapTable(game, store, state.config.reduceMotion, if (two) duo else solo, { if (two) duo = it else solo = it }, header, two, endless, finished, state.dailyModeActive, onTwo = { if (it != two) { store.playTap(); two = it } }) { s ->
             if (two || endless) { val n = Slap.next(s); if (!two) store.updateVaultBestScore(game, n.won * 100); if (two) duo = n else solo = n }
             else { finished = true; if (s.winner == 0) store.recordVaultWin(game, 100 + level * 12 + (Slap.WINS - s.theirs) * 20, "Quickest hands in town!", Slap.stars(s)) else store.recordVaultLoss(game, "Slapped silly", "Lift the moment the hands move, but stay still for a fake: a fake stops short") }
         }
@@ -104,9 +104,9 @@ private fun SlapClub(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
 }
 
 @Composable
-private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set: (SlapState) -> Unit, header: Int, two: Boolean, endless: Boolean, finished: Boolean, daily: Boolean, onTwo: (Boolean) -> Unit, onEnd: (SlapState) -> Unit) {
+private fun SlapTable(game: VaultGame, store: TopGamesStore, reduced: Boolean, now: SlapState, set: (SlapState) -> Unit, header: Int, two: Boolean, endless: Boolean, finished: Boolean, daily: Boolean, onTwo: (Boolean) -> Unit, onEnd: (SlapState) -> Unit) {
     val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer()
-    val scene = remember { SlapScene() }; val clock = remember { SportClock(1f / 120f) }
+    val scene = remember { SlapScene(reduced) }; val clock = remember { SportClock(1f / 120f) }
     val latest by rememberUpdatedState(now); var over by remember { mutableStateOf(false) }; var cheer by remember { mutableStateOf<String?>(null) }
     val strength = now.level + if (endless) now.won else 0
     val travel = if (two) Slap.TRAVEL else if (now.slapper == 1) Slap.botTravel(strength, header) else Slap.TRAVEL
@@ -129,9 +129,9 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
         val s = Slap.score(latest, out); val slapper = latest.slapper; val dodger = 1 - slapper; val took = c.liftAt?.let { it - m.start }
         fun secs(t: Float) = "${(t * 100).roundToInt() / 100f}".let { if (it.length < 4) it + "0" else it }
         when (out) {
-            SlapOutcome.HIT -> { c.hitAt = m.start + m.travel; c.shake = 1f; store.playClip("slap_hit.wav", 0, .85f); shout("Slap!", Color(0xFFFF9A7A))
+            SlapOutcome.HIT -> { c.hitAt = m.start + m.travel; if (!c.reduced) c.shake = 1f; store.playClip("slap_hit.wav", 0, .85f); shout("Slap!", Color(0xFFFF9A7A))
                 c.note = if (took != null) "Too slow: ${secs(took)} s" else "${name(dodger)} stayed still"; if (human(dodger) || human(slapper)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                val at = c.motes.rng; repeat(14) { val a = at.nextFloat() * 2 * SlapPi; val sp = .6f + at.nextFloat(); c.motes.add(.36f * (if (it % 2 == 0) 1 else -1), 0f, cos(a) * sp, sin(a) * sp, .025f + at.nextFloat() * .02f, .45f, if (it % 3 == 0) Color.White else Color(0xFFFFD23F), grow = -.03f) } }
+                val at = c.motes.rng; if (!c.reduced) repeat(14) { val a = at.nextFloat() * 2 * SlapPi; val sp = .6f + at.nextFloat(); c.motes.add(.36f * (if (it % 2 == 0) 1 else -1), 0f, cos(a) * sp, sin(a) * sp, .025f + at.nextFloat() * .02f, .45f, if (it % 3 == 0) Color.White else Color(0xFFFFD23F), grow = -.03f) } }
             SlapOutcome.DODGE -> { store.playClip("crowd_ooh.wav", gain = .35f); shout("Missed!", Color(0xFF9AD7FF)); c.note = "${name(dodger)} dodged in ${secs(took ?: 0f)} s" }
             SlapOutcome.FLINCH -> { store.playClip("crowd_ooh.wav", gain = .45f); store.playClip("slap_twitch.wav", -3, .4f); shout("Flinch!", Color(0xFFFFE27A)); c.note = "It was a fake: point to ${name(slapper).lowercase().let { if (two) name(slapper) else it }}" }
             SlapOutcome.CALM -> { c.note = "Steady hands"; store.playClip("slap_twitch.wav", -5, .25f) }
@@ -141,11 +141,12 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
         if (s != latest) set(s)
         if (s.winner >= 0) { over = true
             // Confetti from the middle of the table for the match.
-            val r = c.motes.rng; repeat(70) { val a = r.nextFloat() * 2 * SlapPi; val sp = .5f + r.nextFloat() * 1.4f; c.motes.add(0f, 0f, cos(a) * sp, sin(a) * sp - .6f, .02f + r.nextFloat() * .015f, 1.3f + r.nextFloat() * .5f, listOf(SlapBlue, SlapRed, Color(0xFFFFD23F), Color(0xFF7CE38B), Color.White)[it % 5], pull = 1.2f, kind = 2, spin = 300f) } }
+            val r = c.motes.rng; if (!c.reduced) repeat(70) { val a = r.nextFloat() * 2 * SlapPi; val sp = .5f + r.nextFloat() * 1.4f; c.motes.add(0f, 0f, cos(a) * sp, sin(a) * sp - .6f, .02f + r.nextFloat() * .015f, 1.3f + r.nextFloat() * .5f, listOf(SlapBlue, SlapRed, Color(0xFFFFD23F), Color(0xFF7CE38B), Color.White)[it % 5], pull = 1.2f, kind = 2, spin = 300f) } }
     }
 
     SportLoop(clock, !finished) { dt ->
         val c = scene; c.clock += dt; c.motes.step(dt); c.shake = max(0f, c.shake - dt * 4f); c.cool = max(0f, c.cool - dt)
+        for (i in c.press.indices) c.press[i] = max(0f, c.press[i] - dt * 5f)
         c.lift += ((if (c.resting) 0f else 1f) - c.lift) * min(1f, dt * 22f)
         val s = latest; val dodger = 1 - s.slapper
         // The computer dodger rests its hands again soon after a move.
@@ -162,8 +163,21 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
                 c.move = null; c.cool = .25f
                 val r = c.result; if (r != SlapOutcome.CALM) c.fakes = 0
                 if (r == SlapOutcome.DODGE || r == SlapOutcome.HIT || r == SlapOutcome.FLINCH) { if (human(dodger)) { /* a human lifts and rests again by hand */ } else c.resting = false }
-                if (over) { val fin = latest; if (fin.winner == 0 || two) store.playEffect(FoleyEffect.SUGAR_WIN) else store.playClip("crowd_ooh.wav", gain = .4f)
-                    shout(if (two) "${name(fin.winner)} wins!" else if (fin.winner == 0) "You win!" else "Computer wins", if (fin.winner == 0) SlapBlue.lit(.5f) else SlapRed.lit(.45f)) }
+                if (over) {
+                    // Solo levels use the shared result celebration. Do not leave a second
+                    // winner message frozen underneath it when the game clock stops.
+                    val winner = latest.winner
+                    if (two || endless) {
+                        if (winner == 0 || two) store.playEffect(FoleyEffect.SUGAR_WIN)
+                        else store.playClip("crowd_ooh.wav", gain = .4f)
+                        val title = if (two) "${name(winner)} wins!" else if (winner == 0) "You win!" else "Computer wins"
+                        shout(title, if (winner == 0) SlapBlue.lit(.5f) else SlapRed.lit(.45f))
+                    } else {
+                        if (winner == 1) store.playClip("crowd_ooh.wav", gain = .4f)
+                        c.shout = ""
+                        c.note = ""
+                    }
+                }
             }
         } else if (!over) {
             // The computer slapper waits a moment once the hands rest, maybe fakes, then slaps.
@@ -184,7 +198,7 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
         top = { m, _ ->
             // The lit side is the slapper; the title says so in words, so the names stay whole on a small phone.
             val slapperName = if (two) (if (now.slapper == 0) "Blue" else "Red") else if (now.slapper == 0) "You" else "Computer"
-            DuoCard(m, "${if (two) "Two players" else if (endless) "Endless" else "Level ${now.level}"}  ·  First to ${Slap.WINS}  ·  Slapper: $slapperName",
+            DuoCard(m, "First to ${Slap.WINS} · $slapperName ${if (slapperName == "You") "slap" else "slaps"}",
                 Side(if (two) "Blue" else "You", "${now.mine}", now.slapper == 0, SlapBlue) { if (two || endless) PartyWins(now.won) },
                 Side(if (two) "Red" else "Computer", "${now.theirs}", now.slapper == 1, SlapRed) { if (two || endless) PartyWins(now.lost) })
         },
@@ -193,7 +207,7 @@ private fun SlapTable(game: VaultGame, store: TopGamesStore, now: SlapState, set
         Box(Modifier.fillMaxSize()) {
             val dark = Look.dark
             Spacer(Modifier.fillMaxSize().drawWithCache { val lay = SlapLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawSlapTable(lay, dark) }; onDrawBehind { drawImage(pic) } })
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hand slap table. ${if (now.slapper == 0) "You slap" else "You dodge"}. Score ${now.mine} to ${now.theirs}" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hand slap table. ${if (two) (if (now.slapper == 0) "Blue slaps" else "Red slaps") else if (now.slapper == 0) "Tap Slap or Fake" else "Hold, then lift to dodge"}. Score ${now.mine} to ${now.theirs}" }
                 .arcadeKeys { key, down ->
                     // On a computer: S slaps, F fakes, and holding the space bar rests your hands.
                     val c = scene; val me = 0
@@ -272,7 +286,11 @@ private fun DrawScope.drawSlapTable(lay: SlapLayout, dark: Boolean) {
 
 /** Pads, hands, the flash of a slap and the words: every frame. */
 private fun DrawScope.drawSlapPlay(lay: SlapLayout, c: SlapScene, s: SlapState, two: Boolean, ink: TextMeasurer) {
-    val u = lay.u; val slapper = s.slapper; val dodger = 1 - slapper; val m = c.move; val t = c.clock
+    val u = lay.u; val m = c.move
+    // A dodge changes the next turn at judgement. Keep the moving hands on the correct
+    // player until their follow-through finishes, then present the new controls.
+    val slapper = if (m != null && c.decided && c.result == SlapOutcome.DODGE) 1 - s.slapper else s.slapper
+    val dodger = 1 - slapper; val t = c.clock
     val shakeOff = if (c.shake > 0f) Offset(sin(t * 90f) * c.shake * 5.dp.toPx(), cos(t * 77f) * c.shake * 3.dp.toPx()) else Offset.Zero
     clipRect(0f, 0f, size.width, size.height) { withTransform({ translate(shakeOff.x, shakeOff.y) }) {
         val reach = m?.reach(t) ?: 0f
@@ -280,10 +298,10 @@ private fun DrawScope.drawSlapPlay(lay: SlapLayout, c: SlapScene, s: SlapState, 
         if (!slapOnTop) { drawSlapPair(lay, c, slapper, true, reach); drawSlapPair(lay, c, dodger, false, reach) } else { drawSlapPair(lay, c, dodger, false, reach); drawSlapPair(lay, c, slapper, true, reach) }
         // The slap's flash and stars.
         val k = t - c.hitAt
-        if (k in 0f..0.5f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val e = k / .5f
+        if (!c.reduced && k in 0f..0.5f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val e = k / .5f
             drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFE6A0).copy(alpha = .8f * (1f - e)), Color(0xFFFF7A4A).copy(alpha = .35f * (1f - e)), Color.Transparent), p, u * .7f), u * .7f, p)
             drawCircle(Color.White.copy(alpha = .75f * (1f - e)), u * (.25f + .7f * (1f - (1f - e) * (1f - e))), p, style = Stroke(u * .04f * (1f - e) + 1f)) }
-        if (k in 0f..0.35f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val r = u * (.2f + k * 1.2f)
+        if (!c.reduced && k in 0f..0.35f) for (x in listOf(-.36f, .36f)) { val p = lay.at(x, 0f); val r = u * (.2f + k * 1.2f)
             val star = Path(); for (i in 0 until 16) { val a = i * SlapPi / 8 + k; val rr = if (i % 2 == 0) r else r * .5f; val q = p + Offset(cos(a) * rr, sin(a) * rr); if (i == 0) star.moveTo(q.x, q.y) else star.lineTo(q.x, q.y) }; star.close()
             drawPath(star, Color(0xFFFFE27A).copy(alpha = (1f - k / .35f) * .85f)); drawPath(star, Color.White.copy(alpha = 1f - k / .35f), style = Stroke(2.dp.toPx())) }
         c.motes.each { mo -> val p = lay.at(mo.x, mo.y)
@@ -295,13 +313,12 @@ private fun DrawScope.drawSlapPlay(lay: SlapLayout, c: SlapScene, s: SlapState, 
         // Alone on a phone lying down, the player holds it upright: the words on the pads stay upright too.
         val turn = if (lay.lying && !two) 0f else lay.facing(who); val col = if (who == 0) SlapBlue else SlapRed
         if (slapper == who) {
-            c.press[who * 2] = max(0f, c.press[who * 2] - .08f); c.press[who * 2 + 1] = max(0f, c.press[who * 2 + 1] - .08f)
             val ready = m == null && c.resting && c.cool <= 0f
-            drawPartyPad(lay.slap(who, size), col, ink, "Slap!", if (ready) "tap to slap" else "wait for the hands", turn, c.press[who * 2], if (ready) .5f + .5f * sin(t * 5f) else 0f, dim = !ready)
+            drawPartyPad(lay.slap(who, size), col, ink, "Slap!", if (ready) "tap now" else "wait", turn, c.press[who * 2], if (ready && !c.reduced) .5f + .5f * sin(t * 5f) else 0f, dim = !ready)
             drawPartyPad(lay.fake(who, size), Color(0xFF8A6BD6), ink, "Fake", "", turn, c.press[who * 2 + 1], dim = !ready)
-        } else drawPartyPad(lay.end(who, size), col, ink, if (c.resting) "Resting" else "Hold here", if (c.resting) "lift to dodge" else "to rest your hands", turn, if (c.resting) 1f else 0f, if (c.resting) 0f else .5f + .5f * sin(t * 4f), dim = false)
+        } else drawPartyPad(lay.end(who, size), col, ink, if (c.resting) "Resting" else "Hold here", if (c.resting) "lift to dodge" else "to rest your hands", turn, if (c.resting) 1f else 0f, if (c.resting || c.reduced) 0f else .5f + .5f * sin(t * 4f), dim = false)
     }
-    if (!two) drawSlapCaption(ink, if (slapper == 1) "The computer slaps" else "The computer dodges", lay.end(1, size).center, lay)
+    if (!two) drawSlapCaption(ink, if (slapper == 1) "Lift to dodge" else if (m == null && c.resting && c.cool <= 0f) "Your turn" else "Get ready", lay.end(1, size).center, lay)
     val big = min(size.width, size.height) * .14f
     drawShout(ink, c.shout, t - c.shoutAt, lay.c - Offset(0f, if (lay.lying) 0f else u * .02f), big, c.shoutColour, 1.3f)
     val nk = t - c.noteAt
@@ -346,8 +363,12 @@ private fun DrawScope.drawSlapPair(lay: SlapLayout, c: SlapScene, who: Int, slap
 private fun DrawScope.drawSlapHand(lay: SlapLayout, wrist: Offset, who: Int, side: Float, scale: Float, palm: Float, squash: Float, lift: Float, mark: Float = 0f) {
     val u = lay.u * scale; val skin = SlapSkin[who]; val team = if (who == 0) SlapBlue else SlapRed
     val shadow = Offset(u * (.05f + .18f * lift), u * (.08f + .25f * lift))
-    withTransform({ rotate(lay.facing(who), wrist); translate(wrist.x, wrist.y) }) {
+    // The forearm rolls with a dodge, the wrist flexes into the strike.
+    val pronation = side * (5.5f * lift + 3f * (1f - squash))
+    withTransform({ rotate(lay.facing(who) + pronation, wrist); translate(wrist.x, wrist.y) }) {
         val o = Offset.Zero
+        // A short wrist keeps skin and cuff joined as the palm turns edge-on.
+        drawRoundRect(skin.lit(-.08f), Offset(-u * .11f, -u * .15f), Size(u * .22f, u * .28f), CornerRadius(u * .06f))
         // Sleeve running back to the player's edge: a soft round tube with a few creases and a crisp cuff.
         val sx = -u * .21f; val sl = Size(u * .42f, u * 1.62f)
         drawRoundRect(Color.Black.copy(alpha = .2f), Offset(sx, u * .02f) + shadow, sl, CornerRadius(u * .1f))
@@ -359,11 +380,17 @@ private fun DrawScope.drawSlapHand(lay: SlapLayout, wrist: Offset, who: Int, sid
         drawRoundRect(Color.Black.copy(alpha = .15f), Offset(-u * .225f, u * .05f), Size(u * .45f, u * .13f), CornerRadius(u * .05f))
         drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6DCE6)), u * .01f, u * .14f), Offset(-u * .225f, u * .01f), Size(u * .45f, u * .13f), CornerRadius(u * .05f))
         drawCircle(team.lit(-.15f), u * .022f, Offset(u * .13f, u * .075f)); drawCircle(Color.White.copy(alpha = .6f), u * .008f, Offset(u * .125f, u * .07f))
-        withTransform({ scale(squash * side, 1f, o) }) {
+        withTransform({ scale(squash * side * (if (palm > .5f) 1f else -1f), 1f, o) }) {
             // Shadow of the hand.
             drawSlapHandShape(o + Offset(shadow.x * side * squash, shadow.y), u, Color.Black.copy(alpha = .22f - .08f * lift), null)
             val base = if (palm > .5f) skin.lit(.12f) else skin
             drawSlapHandShape(o, u, base, SafeBrush.radialGradient(listOf(base.lit(.15f), base, base.lit(-.2f)), Offset(-u * .05f, -u * .3f), u * .5f))
+            for (i in 0..3) {
+                val x = u * (-.135f + .09f * i)
+                val y = -u * (if (i == 3) .47f else .51f)
+                drawLine(base.lit(-.26f).copy(alpha = .56f), Offset(x - .024f * u, y), Offset(x + .026f * u, y), .009f * u, StrokeCap.Round)
+                drawLine(base.lit(.38f).copy(alpha = .68f), Offset(x - .021f * u, y - .015f * u), Offset(x + .018f * u, y - .015f * u), .009f * u, StrokeCap.Round)
+            }
             if (palm > .5f) {
                 // Palm lines.
                 drawArc(skin.lit(-.25f), 200f, 110f, false, Offset(-u * .14f, -u * .36f), Size(u * .3f, u * .24f), style = Stroke(u * .012f, cap = StrokeCap.Round))

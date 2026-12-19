@@ -302,7 +302,7 @@ private fun BalloonBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Balloon.won(now)) {
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = hint == null && !Balloon.won(now)) {
                     store.playTap(); hint = Balloon.hint(now)
                     hintOn = floats.filter { Balloon.isTarget(now, it.ride) && it.y > .2f }.maxByOrNull { it.y }?.ride
                     if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },

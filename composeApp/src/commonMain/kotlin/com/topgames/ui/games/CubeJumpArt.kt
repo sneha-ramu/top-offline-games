@@ -96,7 +96,7 @@ internal fun DrawScope.drawCubeThing(t: CubeThing, o: Offset, u: Float, hue: Flo
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFFFD6F0), col, Color(0xFFC23C92)), o.y - u * .40f - p, o.y - u * .20f - p), Offset(o.x, o.y - u * .38f - p), Size(u, u * .18f), CornerRadius(u * .09f))
             for (i in 0..1) { val q = (time * 1.4f + i * .5f) % 1f; path.rewind(); path.moveTo(c.x - u * .22f, o.y - u * (.65f + q)); path.lineTo(c.x, o.y - u * (.87f + q)); path.lineTo(c.x + u * .22f, o.y - u * (.65f + q)); drawPath(path, Color(0xFFFFD6F0), style = Stroke(u * .07f, cap = StrokeCap.Round, join = StrokeJoin.Round), alpha = .7f * (1f - q)) }
         }
-        CubeKind.GEM -> { val b = o + Offset(0f, sin(time * 3f + t.x) * u * .07f); glow(b, u * .8f, Color(0xFF8CF5FF), .40f); drawGem(t.id % 5, b, u * t.w) }
+        CubeKind.GEM -> { val b = o + Offset(0f, sin(time * 3f + t.x) * u * .07f); glow(b, u * .8f, Color(0xFF8CF5FF), .40f); drawGem(1 + t.id.mod(3), b, u * t.w) }
         CubeKind.GATE -> { }
     }
 }

@@ -15,8 +15,8 @@ import kotlin.math.sqrt
 @Serializable
 data class HillState(
     val level: Int, val endless: Boolean, val land: Int, val car: Int, val seed: Int,
-    val x: Float = 4f, val fuel: Float = 1f, val coins: Int = 0, val taken: List<Int> = emptyList(),
-    val flag: Int = 0, val falls: Int = 0, val far: Float = 4f
+    val x: Float = Hill.START_X, val fuel: Float = 1f, val coins: Int = 0, val taken: List<Int> = emptyList(),
+    val flag: Int = 0, val falls: Int = 0, val far: Float = Hill.START_X
 )
 
 /** What the player owns. Kept apart from the drive, so it lasts. [ups]: for each car its engine, springs, tyres and tank. */
@@ -37,6 +37,8 @@ class HillLand(val name: String, val openAt: Int, val gravity: Float, val grip: 
 enum class HillEvent { COIN, GEM, FUEL, FLAG, THUD, BUMP, BACK, GOAL, EMPTY, OVER }
 
 object Hill {
+    // The physics world starts behind the grid. All displayed distances start at zero.
+    const val START_X = 4f
     const val STEP = 1f / 120f
     const val UPS = 8
     const val FLAG_GAP = 60
@@ -134,7 +136,7 @@ class HillRoad(val land: HillLand, val seed: Int, val level: Int, val goal: Floa
 
 /** The running drive. [toState] is all that is kept; the car itself is put back standing on its wheels. */
 class HillDrive(val start: HillState, garage: HillGarage) {
-    val spec = Hill.Cars[start.car]; val land = Hill.Lands[start.land]; val goal = if (start.endless) null else Hill.goal(start.level).toFloat()
+    val spec = Hill.Cars[start.car]; val land = Hill.Lands[start.land]; val goal = if (start.endless) null else Hill.START_X + Hill.goal(start.level)
     val road = HillRoad(land, start.seed, start.level, goal)
     private val engine = garage.up(start.car, 0); private val springs = garage.up(start.car, 1); private val tyres = garage.up(start.car, 2); private val tank = garage.up(start.car, 3)
 
@@ -164,10 +166,10 @@ class HillDrive(val start: HillState, garage: HillGarage) {
 
     val x get() = car.x
     val speed get() = car.vx
-    val metres get() = max(0, (far - 4f).toInt())
+    val metres get() = max(0, (far - Hill.START_X).toInt())
     val topSpeed get() = spec.speed * (1f + engine * .045f)
     fun toState() = start.copy(x = if (downFor >= 0f && goal != null) flagX(flag) else car.x, fuel = fuel, coins = coins, taken = taken.filter { (it / 8) * 15f > car.x - 200f }.sorted(), flag = flag, falls = falls, far = far)
-    fun flagX(n: Int) = 4f + n * Hill.FLAG_GAP
+    fun flagX(n: Int) = Hill.START_X + n * Hill.FLAG_GAP
 
     /** Sets the car down on its wheels, at rest. */
     fun putAt(x: Float) {
@@ -211,7 +213,7 @@ class HillDrive(val start: HillState, garage: HillGarage) {
         if (able && go) fuel -= dt / (34f * (1f + tank * .12f)) else if (able) fuel -= dt / 220f
         fuel = fuel.coerceIn(0f, 1f)
         if (able) { pick(); far = max(far, car.x) }
-        val f = floor((car.x - 4f) / Hill.FLAG_GAP).toInt(); if (able && f > flag && (goal == null || flagX(f) < goal)) { flag = f; events += HillEvent.FLAG }
+        val f = floor((car.x - Hill.START_X) / Hill.FLAG_GAP).toInt(); if (able && f > flag && (goal == null || flagX(f) < goal)) { flag = f; events += HillEvent.FLAG }
         if (goal != null && able && car.x >= goal) { done = true; events += HillEvent.GOAL }
         val hx = car.worldX(spec.headX, spec.headY); val hy = car.worldY(spec.headX, spec.headY)
         if (able && hy + .20f > road.height(hx)) { downFor = 0f; events += HillEvent.BUMP }

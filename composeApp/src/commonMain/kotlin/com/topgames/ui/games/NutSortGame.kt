@@ -26,11 +26,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.unit.dp
-import com.topgames.core.FoleyEffect
 import com.topgames.core.TopGamesStore
 import com.topgames.core.TopGamesUiState
 import com.topgames.core.VaultGame
@@ -137,9 +138,9 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             }
         } else { finished = true
             scope.launch {
-                store.playEffect(FoleyEffect.SUGAR_WIN); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 for (i in now.bolts.indices) if (now.bolts[i].isNotEmpty()) { views[i].shine = 0f; l?.let { sparks.burst(Offset(it.base(i).x, it.tip(i)), NutInks[now.bolts[i][0]], it.w, 10, 1.2f) }; delay(70) }
-                shout("All sorted!"); delay(700); store.recordVaultWin(game, NutSort.points(now), "All sorted!", NutSort.stars(now))
+                delay(700); store.recordVaultWin(game, NutSort.points(now), "All sorted!", NutSort.stars(now))
             }
         }
     }
@@ -155,7 +156,14 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             store.playClip("tube_full.wav", now.bolts.count { NutSort.full(it, now.cap) } - 1, .7f); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         } else if (f.j == 0) { store.playClip("cradle_steel_${1 + (f.to + f.toSlot) % 3}.wav", f.toSlot, .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     }
-    fun snap() { flights.forEach { land(it) }; flights.clear() }
+    // A tap can land the last nut early. Run the same win check as the frame loop
+    // before Undo, Hint or another tap can modify a completed puzzle.
+    fun snap(): Boolean {
+        flights.forEach { land(it) }
+        flights.clear()
+        if (NutSort.won(now)) settle()
+        return !finished && !leave
+    }
 
     LaunchedEffect(session) {
         var last = withFrameNanos { it }
@@ -179,17 +187,17 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
         val colour = now.bolts[from].last(); val have = now.bolts[to].size; val spin = liftK * 2.6f + (tick / 1e9f) * 1.6f
         for (j in 0 until n) flights += NutFlight(colour, from, -1, j, to, have + j, true, spin, j * .03f)
         // Anything of that colour that did not fit stays lifted? No: it screws back down at once.
-        now = next; lifted = -1; liftN = 0; clearHint(); store.playClip("nut_whirr.wav", Random.nextInt(3), .5f)
+        clearHint(); now = next; lifted = -1; liftN = 0; store.playClip("nut_whirr.wav", Random.nextInt(3), .5f)
     }
     fun tap(i: Int) {
         if (finished || leave || enter < .6f) return
         touched = true
-        if (flights.any { it.to == i || it.from == i }) snap()
+        if (flights.any { it.to == i || it.from == i } && !snap()) return
         val b = now.bolts[i]
         if (lifted < 0) {
             if (b.isEmpty() || NutSort.full(b, now.cap)) { views[i].shake = 1f; store.playClip("cradle_steel_1.wav", -6, .25f); return }
             lifted = i; liftN = NutSort.run(b); store.playClip("nut_whirr.wav", 0, .55f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        } else if (lifted == i) { lifted = -1; liftN = 0; clearHint(); store.playClip("nut_whirr.wav", -3, .45f) }
+        } else if (lifted == i) { clearHint(); lifted = -1; liftN = 0; store.playClip("nut_whirr.wav", -3, .45f) }
         else if (NutSort.fits(now.bolts, now.cap, lifted, i) > 0) drop(i)
         else if (b.isNotEmpty() && !NutSort.full(b, now.cap)) { clearHint(); lifted = i; liftN = NutSort.run(b); store.playClip("nut_whirr.wav", 1, .5f) }
         else { views[i].shake = 1f; store.playClip("cradle_steel_1.wav", -6, .3f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -197,7 +205,7 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
     val tapNow by rememberUpdatedState(::tap)
 
     fun undo() {
-        if (finished || leave) return; snap(); if (lifted >= 0) { lifted = -1; liftN = 0 }; clearHint()
+        if (finished || leave || !snap()) return; clearHint(); if (lifted >= 0) { lifted = -1; liftN = 0 }
         val m = now.past.lastOrNull() ?: return; val back = NutSort.undo(now) ?: return; val colour = now.bolts[m.to].last(); val have = now.bolts[m.from].size; val top = now.bolts[m.to].size
         if (views[m.to].capped) { views[m.to].capped = false }
         for (j in 0 until m.count) flights += NutFlight(colour, m.to, top - m.count + j, j, m.from, have + j, false, nutRest(m.to, top - m.count + j), 0f)
@@ -213,16 +221,28 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             ToolGrid(m, wide,
                 { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", ready = now.past.isNotEmpty() && !finished && !leave) { undo() } },
                 { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", now.hints, ready = !finished && !leave) {
-                    snap(); val h = NutSort.hint(now)
+                    if (!snap()) return@ToolTile
+                    val h = NutSort.hint(now)
                     if (h == null) store.showToast(if (now.past.isNotEmpty()) "This way cannot be finished. Undo a few moves." else "Add a bolt to make room.")
                     else { clearHint(); now = now.copy(hints = now.hints - 1, helps = now.helps + 1); lifted = h.from; liftN = NutSort.run(now.bolts[h.from]); hintTo = h.to; views[h.to].glowTo = 1f; views[h.from].glowTo = 1f; store.playClip("bead_note.wav", 4, .6f) } } },
-                { ToolTile(it, Icons.Rounded.AddCircle, "Add bolt", now.extra, ready = !finished && !leave) { snap(); NutSort.addBolt(now)?.let { n -> now = n; views += NutBoltView(); store.playClip("cradle_steel_3.wav", -4, .5f); shout("A spare bolt") } } },
-                { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) })
+                { ToolTile(it, Icons.Rounded.AddCircle, "Add bolt", now.extra, ready = !finished && !leave) { if (!snap()) return@ToolTile; NutSort.addBolt(now)?.let { n -> now = n; views += NutBoltView(); store.playClip("cradle_steel_3.wav", -4, .5f); shout("A spare bolt") } } },
+                { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished && !leave && !NutSort.won(now)) })
         }
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize().onSizeChanged { area = Size(it.width.toFloat(), it.height.toFloat()) }
-                .semantics { contentDescription = "Bolts from the bottom nut up: " + now.bolts.mapIndexed { i, b -> "${i + 1} " + if (b.isEmpty()) "empty" else b.joinToString(" ") { NutNames[it] } }.joinToString(", ") }
+                .semantics {
+                    customActions = now.bolts.mapIndexedNotNull { i, bolt ->
+                        val action = when {
+                            finished || leave -> null
+                            i == lifted -> "Put nuts back"
+                            lifted >= 0 && NutSort.fits(now.bolts, now.cap, lifted, i) > 0 -> "Move to bolt ${i + 1}"
+                            bolt.isNotEmpty() && !NutSort.full(bolt, now.cap) -> "Lift ${NutNames[bolt.last()]} from bolt ${i + 1}"
+                            else -> null
+                        }
+                        action?.let { CustomAccessibilityAction(it) { tapNow(i); true } }
+                    }
+                    contentDescription = "Bolts from the bottom nut up: " + now.bolts.mapIndexed { i, b -> "${i + 1} " + if (b.isEmpty()) "empty" else b.joinToString(" ") { NutNames[it] } }.joinToString(", ") }
                 .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); NutLayout(Size(size.width.toFloat(), size.height.toFloat()), now.bolts.size, now.cap).hit(d.position)?.let { tapNow(it) }; waitForUpOrCancellation() } }
             ) {
                 tick; val l = lay ?: return@Canvas; val time = (tick % 1_000_000_000_000L) / 1e9f
@@ -232,6 +252,19 @@ private fun NutSortBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                 for (i in now.bolts.indices) {
                     val v = views.getOrNull(i) ?: continue; val sx = sin(v.shake * 26f) * v.shake * l.w * .06f; val base = l.base(i) + Offset(sx, 0f)
                     if (v.glow > .01f) drawCircle(SafeBrush.radialGradient(listOf(Color(0xFFFFE27A).copy(alpha = .55f * v.glow), Color.Transparent), Offset(base.x, (base.y + l.tip(i)) / 2), l.rod * .9f), l.rod * .9f, Offset(base.x, (base.y + l.tip(i)) / 2))
+                    val fits = lifted >= 0 && lifted != i && NutSort.fits(now.bolts, now.cap, lifted, i) > 0
+                    if (fits || lifted == i) {
+                        val tint = if (fits) Color(0xFFB1FFB6) else Color(0xFFFFDA65)
+                        val left = base - Offset(l.w * .577f, l.rod + l.w * .42f)
+                        val span = Size(l.w * 1.154f, l.rod + l.w * .67f)
+                        drawRoundRect(tint.copy(alpha = .20f), left, span, CornerRadius(l.w * .24f))
+                        drawRoundRect(tint, left, span, CornerRadius(l.w * .24f), style = Stroke(l.w * .043f))
+                        if (fits) {
+                            val dot = base + Offset(0f, l.w * .63f)
+                            drawCircle(Color(0xFF105752), .22f * l.w, dot)
+                            for (side in listOf(-1f, 1f)) drawLine(tint, dot + Offset(side * .09f, -.05f) * l.w, dot + Offset(0f, .04f) * l.w, .05f * l.w, StrokeCap.Round)
+                        }
+                    }
                     drawNutBolt(base, l.w, l.rod, dark)
                     val b = now.bolts[i]; val incoming = flights.count { it.to == i && !it.landed }; val upN = if (i == lifted) liftN else 0
                     val shown = (b.size - incoming - upN).coerceAtLeast(0)

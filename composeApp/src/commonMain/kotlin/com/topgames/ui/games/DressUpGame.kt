@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,8 +64,8 @@ import kotlin.random.Random
 // ==================== LAYOUT ====================
 
 /** Seven drawers of clothes and one of friends. */
-private const val DuTabs = 8
-private const val DuFriends = 7
+private const val DuTabs = DressUp.FRIENDS_TAB + 1
+private const val DuFriends = DressUp.FRIENDS_TAB
 
 private class DuLay(val size: Size, val wide: Boolean) {
     val w = size.width; val h = size.height
@@ -166,6 +165,7 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
 
     // ---------- What a touch does ----------
     fun played(s: DressState) {
+        if (finished) return
         val next = DressUp.touch(s); keep(next)
         if (endless && next.play % 25 == 0) store.updateVaultBestScore(game, next.play)
         if (!finished && DressUp.levelDone(next)) {
@@ -182,7 +182,7 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
         val l = lay ?: return; val s = now
         view.hintCode = null
         if (tab == DuFriends) {
-            if (code !in DressUp.friends(s)) { view.wiggle[code] = view.t; store.playClip("tot_pat.wav", 0, .45f); return }
+            if (code !in DressUp.friends(s)) { shout("Dress up to meet new friends"); view.wiggle[code] = view.t; store.playClip("tot_pat.wav", 0, .45f); return }
             if (code == s.friend) { view.hopAt = view.t; store.playClip(totAnimalVoice(code), rng.nextInt(-1, 2), .6f); played(s); return }
             view.swapAt = view.t; store.playClip("tot_boing.wav", rng.nextInt(0, 3), .5f); store.playClip(totAnimalVoice(code), 0, .6f)
             sparks.totConfetti(l.friend, l.s * .08f, 2); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -194,7 +194,7 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             else store.playClip("tot_pat.wav", 2, .4f)
             return
         }
-        if (code !in DressUp.items(s)) { view.wiggle[code] = view.t; store.playClip("tot_pat.wav", 0, .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); return }
+        if (code !in DressUp.items(s)) { shout("Finish outfits to unlock this"); view.wiggle[code] = view.t; store.playClip("tot_pat.wav", 0, .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); return }
         val wasReady = DressUp.ready(s); val worn = DressUp.outfit(s).firstOrNull { it.slot == tab && it.item == code }
         val next = if (worn != null) DressUp.recolour(s, tab) else DressUp.wear(s, code)
         val anchor = duAnchor(tab, l.friend, l.s)
@@ -245,14 +245,14 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             if (endless) GoalCard(m, "Free play  ·  ${TotAnimalNames[s.friend].replaceFirstChar { it.uppercase() }}", "Everything is open", null, "${s.shots}", "photos")
             else {
                 val code = DressUp.nextOpen(s)
-                GoalCard(m, "Level $shownLevel  ·  dress up and play", "Next: ${DressUp.openName(code)}", DressUp.progress(s), "${DressUp.items(s).size}", "clothes")
+                GoalCard(m, "Level $shownLevel  ·  Unlock", DressUp.openName(code).replaceFirstChar { it.uppercase() }, DressUp.progress(s), "${DressUp.items(s).size}", "clothes")
             }
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.PhotoCamera, "Photo") { snap() } },
-                { ToolTile(it, Icons.Rounded.WbSunny, "Weather") { nextWeather() } },
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint") { store.playTap(); showHint() } },
+                { ToolTile(it, Icons.Rounded.PhotoCamera, "Photo", ready = !finished) { snap() } },
+                { ToolTile(it, Icons.Rounded.WbSunny, "Weather", ready = !finished) { nextWeather() } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !finished) { store.playTap(); showHint() } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { wide ->
@@ -263,7 +263,8 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                 Modifier.fillMaxSize().semantics { val s = now; contentDescription = "A ${TotAnimalNames[s.friend]} in a cosy room. Outside it is ${DressUp.WeatherNames[s.weather]}. It is wearing ${DressUp.outfit(s).joinToString { DressUp.Items[it.item].name }.ifEmpty { "nothing yet" }}. Tap the pictures in the drawers to dress it, tap the window to change the weather." }
                     .pointerInput(session, wide) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(); val l = lay ?: return@awaitEachGesture; val p0 = down.position
+                            val down = awaitFirstDown(); if (finished) return@awaitEachGesture
+                            val l = lay ?: return@awaitEachGesture; val p0 = down.position
                             val codes = duCodes(tab); val cards = l.cards(codes.size)
                             val hitTab = (0 until DuTabs).firstOrNull { l.tab(it).contains(p0) }
                             val hitCard = cards.indexOfFirst { it.contains(p0) }
@@ -271,18 +272,23 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                             down.consume()
                             while (true) {
                                 val e = awaitPointerEvent(); val ch = e.changes.firstOrNull { it.id == down.id } ?: break
+                                moved += (ch.position - ch.previousPosition).getDistance(); at = ch.position
+                                if (hitCard >= 0 && moved > 12.dp.toPx() && tab != DuFriends && codes[hitCard] in DressUp.items(now)) { if (view.drag == null) store.playClip("tot_pick.wav", 0, .5f); view.drag = codes[hitCard]; view.dragAt = at; ch.consume() }
                                 if (!ch.pressed) break
-                                moved += ch.positionChange().getDistance(); at = ch.position
-                                if (hitCard >= 0 && moved > 22f && codes[hitCard] >= 0 && tab != DuFriends) { if (view.drag == null) store.playClip("tot_pick.wav", 0, .5f); view.drag = codes[hitCard]; view.dragAt = at; ch.consume() }
                             }
-                            val dragged = view.drag; view.drag = null
+                            val dragged = view.drag
+                            view.drag = null
+                            if (dragged == null && moved >= 15.dp.toPx() && hitCard >= 0 &&
+                                tab != DuFriends && codes[hitCard] >= 0 && codes[hitCard] !in DressUp.items(now)) {
+                                choose(codes[hitCard], null)
+                            }
                             when {
                                 dragged != null -> if (l.inFriend(at)) choose(dragged, at) else store.playClip("tot_pat.wav", 0, .4f)
-                                hitTab != null && moved < 30f -> { if (hitTab != tab) { tab = hitTab; store.playClip("tot_page.wav", hitTab % 4, .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
-                                hitCard >= 0 && moved < 30f -> choose(codes[hitCard], cards[hitCard].center)
-                                moved < 30f && l.inWindow(p0) -> nextWeather()
-                                moved < 30f && l.inFriend(p0) -> { view.hopAt = view.t; store.playClip("doll_giggle_${rng.nextInt(3)}.wav", 0, .6f); sparks.burst(l.friend - Offset(0f, l.s * .3f), Color(0xFFFF7A9A), l.s * .05f, 5, .6f) }
-                                moved < 30f && l.board.contains(p0) -> { view.boardTapAt = view.t; store.playClip("tot_page.wav", 0, .4f) }
+                                hitTab != null && moved < 15.dp.toPx() -> { if (hitTab != tab) { tab = hitTab; store.playClip("tot_page.wav", hitTab % 4, .45f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
+                                hitCard >= 0 && moved < 15.dp.toPx() -> choose(codes[hitCard], cards[hitCard].center)
+                                moved < 15.dp.toPx() && l.inWindow(p0) -> nextWeather()
+                                moved < 15.dp.toPx() && l.inFriend(p0) -> { view.hopAt = view.t; store.playClip("doll_giggle_${rng.nextInt(3)}.wav", 0, .6f); sparks.burst(l.friend - Offset(0f, l.s * .3f), Color(0xFFFF7A9A), l.s * .05f, 5, .6f) }
+                                moved < 15.dp.toPx() && l.board.contains(p0) -> { view.boardTapAt = view.t; store.playClip("tot_page.wav", 0, .4f) }
                             }
                         }
                     }
@@ -294,7 +300,12 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                 drawDuLight(l, s.weather, t, dark)
                 drawDuFriend(l, s, view, sprites)
                 drawDuTray(l, s, tab, view, sprites, dark)
-                view.drag?.let { code -> val r = min(l.cards(1)[0].width, l.cards(1)[0].height) * .9f; val c = view.dragAt - Offset(0f, r * .55f)
+                view.drag?.let { code ->
+                    val anchor = duAnchor(tab, l.friend, l.s)
+                    val radius = l.s * (.18f + .018f * sin(t * 6f))
+                    drawCircle(Color(0x64FFF2AE), radius, anchor)
+                    drawCircle(Color.White, radius, anchor, style = Stroke(l.s * .018f))
+                    val r = min(l.cards(1)[0].width, l.cards(1)[0].height) * .9f; val c = view.dragAt - Offset(0f, r * .55f)
                     drawToyShadow(view.dragAt + Offset(0f, r * .1f), r * .8f, r * .25f, .25f)
                     drawDressIcon(code, DressUp.outfit(s).firstOrNull { it.item == code }?.colour ?: 0, Rect(c.x - r / 2, c.y - r / 2, c.x + r / 2, c.y + r / 2), t) }
                 drawDuPhotoMoment(l, view, sprites)
@@ -303,7 +314,7 @@ private fun DressUpBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
-            Calm3Banner(session, if (endless) "Free play  ·  Dress up" else "Level $level  ·  Dress up for the weather", if (view.newCode != -999) "Something new is in the drawers" else "Tap the clothes, then tap the window", Icons.Rounded.Checkroom, below = false)
+            Calm3Banner(session, if (endless) "Free play  ·  Dress up" else "Dress up", if (view.newCode != -999) "Something new is in the drawers" else "Try clothes. Tap the window for weather.", Icons.Rounded.Checkroom, below = false)
             CalmHintCard(hint, false) { hint = null; view.hintCode = null }
         }
     }
@@ -456,7 +467,7 @@ private fun DrawScope.drawDuFriend(l: DuLay, s: DressState, v: DuView, sprites: 
     val swap = (t - v.swapAt).let { if (it in 0f..0.45f) it / .45f else 1f }
     val worn = (t - v.wearAt).let { if (it in 0f..0.3f) sin(it / .3f * PI.toFloat()) else 0f }
     val c = c0 - Offset(0f, hop * sz * .09f + (if (tw >= 0f) sin(tw * PI.toFloat()) * sz * .05f else 0f))
-    val breath = 1f + .012f * sin(t * 2.2f)
+    val breath = 1f + .016f * sin(t * 2.2f) + worn * .035f
     val pose = if (hop > 0f || tw >= 0f || (t - v.twirlAt) in 0f..1.8f) 1 else if ((t % 3.7f) < .14f) 2 else 0
     val cold = s.weather == 2 && DressUp.outfit(s).none { DressUp.Items[it.item].suits and DressUp.SNOW != 0 }
     val shiver = if (cold) sin(t * 40f) * sz * .003f * (if ((t % 2.6f) < .6f) 1f else 0f) else 0f
@@ -562,7 +573,7 @@ private fun DrawScope.drawDressSpark(c: Offset, r: Float, t: Float) {
 @Composable
 private fun DuGrownUps(open: Boolean, store: TopGamesStore, game: VaultGame, endless: Boolean, daily: Boolean, onClose: () -> Unit, onFresh: () -> Unit) {
     if (!open) return
-    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).then(com.topgames.ui.SwallowTaps), contentAlignment = Alignment.Center) {
         Surface(Modifier.safeDrawingPadding().padding(18.dp).widthIn(max = 460.dp).fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

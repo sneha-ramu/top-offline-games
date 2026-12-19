@@ -67,6 +67,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -176,10 +178,14 @@ internal fun PuzzleTop(modifier: Modifier, title: String, value: String, progres
     Surface(modifier, shape = RoundedCornerShape(24.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) {
         Row(Modifier.heightIn(min = 80.dp).padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = Look.InkSoft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // A narrow card makes the words smaller rather than cutting them off.
-                var big by remember(value.length) { mutableStateOf(21) }
-                Text(value, fontSize = big.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, onTextLayout = { if (it.hasVisualOverflow && big > 15) big -= 2 })
+                // A large accessibility font needs room for both the level and the goal.
+                val largeText = LocalDensity.current.fontScale >= 1.25f
+                Text(title, color = Look.InkSoft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold,
+                    maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
+                var big by remember(value.length, largeText) { mutableStateOf(if (largeText) 17 else 21) }
+                Text(value, fontSize = big.sp, lineHeight = (big + 4).sp, fontWeight = FontWeight.Black,
+                    maxLines = if (largeText) 2 else 1, softWrap = largeText, overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (it.hasVisualOverflow && big > 15) big -= 2 })
                 if (progress != null) GoalBar(progress, Modifier.padding(top = 2.dp))
             }
             extra?.invoke(this)
@@ -213,7 +219,7 @@ private fun HistoryHalf(modifier: Modifier, icon: ImageVector, label: String, ba
     val touch = remember { MutableInteractionSource() }
     Column(modifier.fillMaxHeight().clickable(touch, null, enabled = act != null) { act?.invoke() }.pressSink(touch), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         val a = if (act != null) 1f else .42f
-        Icon(icon, if (bare) label else null, Modifier.size(25.dp), tint = Look.Accent.copy(alpha = a)); if (!bare) Text(label, color = Look.Ink.copy(alpha = a), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+        Icon(icon, if (bare) label else null, Modifier.size(25.dp), tint = Look.Accent.copy(alpha = a)); if (!bare) com.topgames.ui.ToolLabel(label, Look.Ink.copy(alpha = a))
     }
 }
 
@@ -273,8 +279,11 @@ internal fun ModeSwitch(rightOn: Boolean, left: String, right: String, high: Dp,
             Canvas(Modifier.fillMaxSize()) { val p = 5.dp.toPx(); val w = size.width / 2 - p; drawRoundRect(honey, Offset(p + (size.width / 2 - p) * k, p), Size(w, size.height - 2 * p), CornerRadius(15.dp.toPx())) }
             Row(Modifier.fillMaxSize()) { for (m in listOf(false, true)) Surface(onClick = { onChange(m) }, modifier = Modifier.weight(1f).fillMaxHeight().semantics { selected = m == rightOn }, shape = RoundedCornerShape(16.dp), color = Color.Transparent) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Canvas(Modifier.size(34.dp)) { icon(m) }
-                    Text(if (m) right else left, Modifier.padding(start = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Black, color = if (m == rightOn) Color(0xFF3F1B45) else Look.Ink)
+                    val compact = LocalDensity.current.fontScale >= 1.25f && maxOf(left.length, right.length) > 6
+                    if (!compact) Canvas(Modifier.size(34.dp)) { icon(m) }
+                    Text(if (m) right else left, Modifier.padding(start = if (compact) 0.dp else 8.dp),
+                        fontSize = if (compact) 15.sp else 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.Black, color = if (m == rightOn) Color(0xFF3F1B45) else Look.Ink)
                 }
             } }
         }
@@ -287,7 +296,9 @@ internal fun HintOver(words: String?, action: String, onDo: () -> Unit, onClose:
     var last by remember { mutableStateOf("") }; var lastAction by remember { mutableStateOf("") }; if (words != null) { last = words; lastAction = action }
     val k by animateFloatAsState(if (words != null) 1f else 0f, spring(dampingRatio = .8f, stiffness = 520f))
     Box(modifier) {
-        Box(Modifier.graphicsLayer { alpha = 1f - .9f * k }) { content() }
+        // Keep the pad measured but remove obscured actions from the accessibility tree.
+        val pad = if (words == null) Modifier else Modifier.clearAndSetSemantics { }
+        Box(pad.graphicsLayer { alpha = 1f - .9f * k }) { content() }
         if (k > .01f) Surface(
             Modifier.matchParentSize().graphicsLayer { alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * 26.dp.toPx() }.pointerInput(Unit) { detectTapGestures { } },
             shape = RoundedCornerShape(24.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp

@@ -79,10 +79,30 @@ object BusJamRules {
     }
 
     fun new(level: Int, endless: Boolean, seed: Int, round: Int = 1, points: Int = 0, cleared: Int = 0): BusJamState {
-        val sp = if (endless) spec(min(30, 2 + round * 2)) else spec(level)
+        val stage = if (endless) round else level
+        val usable = when { stage <= 2 -> 3; stage <= 5 -> 4; else -> 5 }
+        val layout = if (endless) spec(min(30, 2 + round * 2)) else spec(level)
+        val sp = Spec(layout.w, layout.h, layout.cars, layout.colours, usable, min(layout.cap, usable), layout.longs)
         val rng = Random(if (endless) seed * 7919L + round * 104729L else level * 7919L + 13)
         var best: List<BusJamCar> = emptyList()
-        for (t in 0 until 30) { val cars = lay(sp, rng); if (cars.size > best.size) best = cars; if (best.size >= sp.cars) break }
+        // Prefer a mix of orientations, with at least one meaningful blocking decision.
+        // Keep the construction order intact, since the passenger queue depends on it.
+        fun quality(cars: List<BusJamCar>): Int {
+            val directions = cars.map { it.dir }.distinct().size
+            val blockers = cars.count { a -> cars.any { b ->
+                b.id != a.id && (a.len until maxOf(sp.w, sp.h)).any { step ->
+                    b.covers(a.x + a.dx * step, a.y + a.dy * step)
+                }
+            } }
+            return cars.size * 100 + directions * 4 + min(blockers, 3)
+        }
+        var score = -1
+        for (t in 0 until 30) {
+            val cars = lay(sp, rng)
+            val q = quality(cars)
+            if (q > score) { best = cars; score = q }
+            if (score >= sp.cars * 100 + 17) break
+        }
         // Colours: every colour at least once, the rest at random.
         val set = (1..COLOURS).shuffled(rng).take(sp.colours)
         val colours = best.indices.map { if (it < set.size) set[it] else set[rng.nextInt(set.size)] }.shuffled(rng)
@@ -119,6 +139,29 @@ object BusJamRules {
         return cars
     }
 
+    private const val PERSON_POINTS = 10
+    private const val BUS_POINTS = 50
+
+    /** Reconstruct the current park only, in the original departure order.
+     * No history is needed in the save file. Prior Endless parks keep their points. */
+    fun undoHistory(s: BusJamState): List<BusJamState> {
+        val moves = s.cars.indices.filter { s.place[it] != 0 }.sortedBy { s.entered[it] }
+        if (moves.isEmpty() || moves.size > s.moves) return emptyList()
+        val gone = s.place.count { it == 2 }
+        var board = s.copy(
+            place = List(s.cars.size) { 0 }, entered = List(s.cars.size) { -1 },
+            aboard = List(s.cars.size) { 0 }, bays = List(s.bays.size) { -1 }, served = 0,
+            moves = s.moves - moves.size, points = s.points - s.served * PERSON_POINTS - gone * BUS_POINTS,
+            cleared = s.cleared - gone
+        )
+        val history = ArrayList<BusJamState>(moves.size)
+        for (id in moves) {
+            history += board
+            board = tap(board, id, ArrayList())
+        }
+        return if (board == s) history else emptyList()
+    }
+
     /** Drives vehicle [id] to the stop if it can. Gives the new state and what happened. */
     fun tap(s: BusJamState, id: Int, out: MutableList<BusJamHappening>): BusJamState {
         if (id !in s.cars.indices || s.place[id] != 0 || done(s)) return s
@@ -139,8 +182,8 @@ object BusJamRules {
         while (served < s0.queue.size) {
             val want = s0.queue[served]
             val ride = bays.filter { it >= 0 && s0.cars[it].colour == want && aboard[it] < s0.cars[it].seats }.minByOrNull { s0.entered[it] } ?: break
-            aboard[ride]++; out += BusJamHappening(BusJamEvent.BOARD, ride, bays.indexOf(ride), served, aboard[ride]); served++; points += 10
-            if (aboard[ride] == s0.cars[ride].seats) { val b = bays.indexOf(ride); bays[b] = -1; place[ride] = 2; cleared++; points += 50; out += BusJamHappening(BusJamEvent.LEAVE, ride, b) }
+            aboard[ride]++; out += BusJamHappening(BusJamEvent.BOARD, ride, bays.indexOf(ride), served, aboard[ride]); served++; points += PERSON_POINTS
+            if (aboard[ride] == s0.cars[ride].seats) { val b = bays.indexOf(ride); bays[b] = -1; place[ride] = 2; cleared++; points += BUS_POINTS; out += BusJamHappening(BusJamEvent.LEAVE, ride, b) }
         }
         var s = s0.copy(place = place, aboard = aboard, bays = bays, served = served, points = points, cleared = cleared)
         if (served >= s.queue.size) {

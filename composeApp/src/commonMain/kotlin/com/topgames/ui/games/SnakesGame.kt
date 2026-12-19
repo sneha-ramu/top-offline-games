@@ -78,7 +78,7 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
     val round = remember(session) { intArrayOf(0) }
     fun start(next: SnakesState) { round[0]++; now = next; show = null; busy = false; ready = false; asking = false; again = false; news = null }
     fun throwDie() {
-        if (busy || now.die != 0 || now.winner >= 0 || now.choosing) return
+        if (busy || closed || asking || now.die != 0 || now.winner >= 0 || now.choosing) return
         busy = true; news = null; val slow = person; now = Snakes.throwDie(now).second; val r = round[0]
         scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); if (r == round[0]) busy = false }
     }
@@ -130,7 +130,10 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
 
     val card: @Composable (Modifier, Int) -> Unit = { m, s ->
         val bot = now.seats[s] == 2; val turn = s == seat && now.winner < 0
-        val line = when { now.winner == s -> "At the top"; turn && news != null -> news!!; turn && now.choosing -> "A snake!"; turn && !bot && now.die == 0 && !busy -> "Your turn"; now.at[s] == 0 -> "At start"; else -> "On ${now.at[s]}" }
+        val line = when { now.winner == s -> "At the top"; turn && news != null -> news!!; turn && now.choosing -> "A snake!"; turn && !bot && now.die == 0 && !busy -> when (val gap = board.last - now.at[s]) {
+                in 1..6 -> "Need $gap"
+                else -> if (now.at[s] == 0) "Tap die" else "Roll · ${now.at[s]}"
+            }; now.at[s] == 0 -> "At start"; else -> "On ${now.at[s]}" }
         SeatCard(m, raceFace(s, now.seats[s]), name(s), line, turn, if (now.winner == s) Mood.HAPPY else if (turn && news == "Slipping") Mood.SAD else if (turn && news == "Climbing") Mood.HAPPY else Mood.CALM, false, swatch = { drawCircle(Color.White, size.width / 2); drawCircle(RaceColors[s], size.width * .42f); drawRaceSign(s, center, size.width * .20f, Color.White) }, face = 40.dp) {
             if (now.flutes[s] > 0) Column(Modifier.semantics { contentDescription = "${now.flutes[s]} flutes" }, horizontalAlignment = Alignment.CenterHorizontally) { Canvas(Modifier.size(20.dp, 18.dp)) { drawFlute(center, size.width * .48f) }; Text("${now.flutes[s]}", fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, color = Look.Ink) }
         }
@@ -139,7 +142,7 @@ private fun SnakesTable(game: VaultGame, state: TopGamesUiState, store: TopGames
         above = { m, _ -> if (now.seats[1] > 0 || now.seats[2] > 0) RaceCards(m, true, now.seats, card) }, below = { m, _ -> if (now.seats[0] > 0 || now.seats[3] > 0) RaceCards(m, false, now.seats, card) }, side = 330.dp, ratio = { SnakesSpace.ratio(board) },
         tools = { m, wide ->
             val anew: @Composable (Modifier) -> Unit = { ToolTile(it, if (friends) Icons.Rounded.Group else Icons.Rounded.Replay, if (friends) "New" else "Restart", ready = !closed && (friends || now.turns > 0)) { store.playTap(); if (friends) asking = true else again = true } }
-            val die: @Composable (Modifier) -> Unit = { DieTile(it, dice, RaceColors[seat], canThrow, if (canThrow) "Throw the die" else "Die shows ${dice.faces[0]}") { throwDie() } }
+            val die: @Composable (Modifier) -> Unit = { DieTile(it, dice, RaceColors[seat], canThrow, if (canThrow) "Throw the die. ${board.last - now.at[seat]} to the finish." else "Die shows ${dice.faces[0]}") { throwDie() } }
             val who: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) { if (friends) ToolTile(it, Icons.Rounded.Flag, "Levels") { store.playTap(); store.setFriends(game.id, false) } else ToolTile(it, Icons.Rounded.Group, "Players") { store.playTap(); store.setFriends(game.id, true) } } else Spacer(it) }
             val more: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive && !friends) EndlessTool(it, store, game.id, endless) else if (!friends) Spacer(it) }
             if (wide) Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) { die(Modifier.fillMaxWidth()); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { anew(Modifier.weight(1f)); who(Modifier.weight(1f)); if (!friends) more(Modifier.weight(1f)) } }

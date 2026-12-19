@@ -25,6 +25,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -122,9 +123,30 @@ private fun FruitDropBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     MatchTable(
         slim = FRUIT_RATIO, stout = FRUIT_RATIO, wide = FRUIT_RATIO,
         top = { m, wide -> GoalCard(m, if (endless) "Endless  ·  Best ${grouped(maxOf(store.statsFor(game).bestScore, now.score))}" else "Make ${if (now.count == 1) (if (now.goal == 5) "an " else "a ") + FruitNames[now.goal] else "${now.count} ${FruitPlurals[now.goal]}"}", badge = grouped(now.score), badgeLabel = "points") {
+            val compact = wide || LocalDensity.current.fontScale >= 1.25f
+            val fruitSize = if (compact) 32.dp else 40.dp
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (!endless) { Canvas(Modifier.size(40.dp)) { drawFruit(now.goal, center + Offset(0f, size.height * .07f), size.width * .80f, if (now.made >= now.count) FruitMood.HAPPY else FruitMood.CALM) }; Spacer(Modifier.width(8.dp)); Text(if (wide) "${now.made.coerceAtMost(now.count)}/${now.count}" else "${now.made.coerceAtMost(now.count)} of ${now.count}", fontSize = 21.sp, fontWeight = FontWeight.Black, maxLines = 1) } else { Canvas(Modifier.size(40.dp)) { drawFruit(now.top, center + Offset(0f, size.height * .07f), size.width * .80f) }; Spacer(Modifier.width(8.dp)); Text(if (wide) "Top" else "Biggest", fontSize = 15.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold) }
-                Spacer(Modifier.weight(1f)); Text("Next", fontSize = 14.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold); Spacer(Modifier.width(4.dp)); Canvas(Modifier.size(40.dp).semantics { contentDescription = "Next fruit: ${FruitNames[now.next]}" }) { drawCircle(Look.CreamDeep, size.width / 2, center); drawFruit(now.next, center + Offset(0f, size.height * .05f), size.width * (.46f + .05f * now.next)) }
+                Canvas(Modifier.size(fruitSize)) {
+                    val mood = if (!endless && now.made >= now.count) FruitMood.HAPPY else FruitMood.CALM
+                    drawFruit(if (endless) now.top else now.goal, center + Offset(0f, size.height * .07f), size.width * .8f, mood)
+                }
+                Spacer(Modifier.width(8.dp))
+                if (endless) {
+                    Text(if (compact) "Top" else "Biggest", fontSize = 15.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold)
+                } else {
+                    val made = now.made.coerceAtMost(now.count)
+                    Text(if (compact) "$made/${now.count}" else "$made of ${now.count}",
+                        fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                }
+                Spacer(Modifier.weight(1f))
+                if (!compact) {
+                    Text("Next", fontSize = 14.sp, color = Look.InkSoft, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Canvas(Modifier.size(fruitSize).semantics { contentDescription = "Next fruit: ${FruitNames[now.next]}" }) {
+                    drawCircle(Look.CreamDeep, size.width / 2, center)
+                    drawFruit(now.next, center + Offset(0f, size.height * .05f), size.width * (.46f + .05f * now.next))
+                }
             }
         } },
         tools = { m, wide ->

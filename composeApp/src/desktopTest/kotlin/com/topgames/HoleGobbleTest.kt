@@ -54,6 +54,29 @@ class HoleGobbleTest {
 
     @Test fun saveCarriesOn() { val r = HoleRun(HoleRules.new(5, false, 0)); play(r, 10f); val s = r.toState(); assertTrue(s.isUsable); assertEquals(s, GameSaveJson.decodeFromString(HoleState.serializer(), GameSaveJson.encodeToString(HoleState.serializer(), s))); val b = HoleRun(s); assertEquals(r.share, b.share, .0001f); play(b, 200f); assertTrue(b.done) }
 
+    @Test fun centredStickStopsBeforeFingerLifts() {
+        SportScreen("hole-centre", game, w = 360, h = 760, density = 1f).use { screen ->
+            fun position(): Float {
+                screen.store.onAppBackgrounded()
+                val saved = assertNotNull(screen.store.loadGameJson(screen.store.saveSlotFor(game.id)))
+                screen.store.onAppForegrounded()
+                return GameSaveJson.decodeFromString(HoleState.serializer(), saved).me.x
+            }
+            val start = position()
+            screen.press(.5f, .5f)
+            screen.wait(64)
+            screen.move(.7f, .5f)
+            screen.wait(448)
+            screen.move(.5f, .5f)
+            screen.wait(128)
+            val centred = position()
+            assertTrue(centred > start)
+            screen.wait(576)
+            assertEquals(centred, position(), .01f)
+            screen.release(.5f, .5f)
+        }
+    }
+
     @Test fun playOnScreen() {
         val g = game
         fun json(s: HoleState) = GameSaveJson.encodeToString(HoleState.serializer(), s)

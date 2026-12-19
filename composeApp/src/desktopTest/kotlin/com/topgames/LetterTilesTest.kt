@@ -18,6 +18,24 @@ class LetterTilesTest {
         return t
     }
 
+    @Test fun interruptedComputerPlacementCannotStrandTheTurn() {
+        val start = LetterTiles.new(2, LetterTiles.LEVELS, 7).copy(turn = 1)
+        val partial = LetterTiles.put(start, 0, LetterTiles.Centre)
+        val restored = LetterTiles.resumeTurn(partial)
+        assertTrue(restored.trial.isEmpty())
+        assertEquals(start.racks[1].toList().sorted(), restored.racks[1].toList().sorted())
+        val passed = LetterTiles.finishComputerMove(partial)
+        assertEquals(0, passed.turn)
+        assertEquals(restored.racks, passed.racks)
+        assertEquals(start.board, passed.board)
+        val valid = lay(start, "cat", LetterTiles.Centre - 1, true)
+        assertEquals(LetterTiles.play(valid), LetterTiles.finishComputerMove(valid))
+        val human = LetterTiles.put(start.copy(turn = 0), 0, LetterTiles.Centre)
+        assertSame(human, LetterTiles.resumeTurn(human))
+        val friend = partial.copy(mode = LetterTiles.FRIENDS)
+        assertSame(friend, LetterTiles.resumeTurn(friend))
+    }
+
     @Test fun boardAndBag() {
         val s = LetterTiles.new(1, 0, 3); assertEquals(7, s.racks[0].length); assertEquals(7, s.racks[1].length); assertEquals(LetterTiles.bagSize - 14, s.bag.length)
         println("    bag of ${LetterTiles.bagSize} tiles")

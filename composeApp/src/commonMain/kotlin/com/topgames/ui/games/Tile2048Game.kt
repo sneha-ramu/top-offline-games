@@ -169,9 +169,16 @@ private fun Tile2048Board(game: VaultGame, state: TopGamesUiState, store: TopGam
             val far = 22.dp.toPx()
             awaitEachGesture {
                 val d = awaitFirstDown(requireUnconsumed = false); runCatching { keys.requestFocus() }; var done = false
-                while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!ch.pressed) break; if (done) { ch.consume(); continue }; if (ch.isConsumed) break
+                while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (done) {
+                        ch.consume()
+                        if (!ch.pressed) break
+                        continue
+                    }
+                    if (ch.isConsumed) break
                     val v = ch.position - d.position; val side = abs(v.x) > abs(v.y); if (maxOf(abs(v.x), abs(v.y)) > far * .3f) { ch.consume(); if (show == null) lean = (if (side) Offset(v.x, 0f) else Offset(0f, v.y)) / far * .022f }
-                    if (maxOf(abs(v.x), abs(v.y)) >= far) { done = true; lean = Offset.Zero; go(if (side) (if (v.x > 0) ClayWay.RIGHT else ClayWay.LEFT) else if (v.y > 0) ClayWay.DOWN else ClayWay.UP) } }
+                    if (maxOf(abs(v.x), abs(v.y)) >= far) { done = true; lean = Offset.Zero; go(if (side) (if (v.x > 0) ClayWay.RIGHT else ClayWay.LEFT) else if (v.y > 0) ClayWay.DOWN else ClayWay.UP) }
+                    if (!ch.pressed) break
+                }
                 if (!done) lean = Offset.Zero
             }
         }
@@ -180,7 +187,7 @@ private fun Tile2048Board(game: VaultGame, state: TopGamesUiState, store: TopGam
             slim = 1f, stout = 1f, wide = 1f,
             top = { m, _ ->
                 if (endless) GoalCard(m, "Endless  ·  Biggest ${grouped(1 shl now.top)}", grouped(now.score), badge = grouped(maxOf(store.statsFor(game).bestScore, now.score)), badgeLabel = "best")
-                else { val have = now.tiles.count { it.power >= now.goal }; val part = if (now.count > 1) (have + (now.tiles.filter { it.power < now.goal }.maxOfOrNull { it.power } ?: 0) / now.goal.toFloat()) / now.count else (now.tiles.maxOf { it.power } - 1f) / (now.goal - 1f); GoalCard(m, "Level $level  ·  Make ${if (now.count > 1) "${now.count} × " else ""}${1 shl now.goal}", grouped(now.score), part.coerceIn(0f, 1f), grouped(now.tiles.maxOf { it.value }), "biggest") }
+                else { val have = now.tiles.count { it.power >= now.goal }; val part = if (now.count > 1) (have + (now.tiles.filter { it.power < now.goal }.maxOfOrNull { it.power } ?: 0) / now.goal.toFloat()) / now.count else (now.tiles.maxOf { it.power } - 1f) / (now.goal - 1f); GoalCard(m, "Level $level  ·  ${if (now.moves == 0 && now.count == 1) "Swipe to" else "Make"} ${if (now.count > 1) "${now.count} × " else ""}${1 shl now.goal}", grouped(now.score), part.coerceIn(0f, 1f), grouped(now.tiles.maxOf { it.value }), "biggest") }
             },
             tools = { m, wide ->
                 ToolGrid(m, wide,

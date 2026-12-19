@@ -112,7 +112,12 @@ private fun ClassicSnakeBoard(game: VaultGame, state: TopGamesUiState, store: To
             .semantics { contentDescription = "A garden with your snake. $eaten fruits eaten. Swipe to turn" }
             .pointerInput(session) { awaitPointerEventScope { var from = Offset.Zero; var first = Offset.Zero; var moved = false; var fresh = false; val far = 15.dp.toPx(); while (true) { val c = awaitPointerEvent().changes.firstOrNull() ?: continue
                 if (c.changedToDown()) { from = c.position; first = from; moved = false; fresh = clock.waiting; clock.go(); c.consume() } else if (c.pressed) { val d = c.position - from; if (max(abs(d.x), abs(d.y)) > far) { moved = true; from = c.position; turn(if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0)) }; c.consume() }
-                else if (c.previousPressed && !moved && !fresh && (c.position - first).getDistance() < far) { val u = size.width / (Snake.COLS + RIM * 2); val h = run.cells[0]; val hx = (h % Snake.COLS + .5f + RIM) * u; val hy = (h / Snake.COLS + .5f + RIM) * u; if (run.dizzy) { val d = c.position - Offset(hx, hy); turn(if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0)) } else if (run.dir % 2 == 1) turn(if (c.position.y < hy) 0 else 2) else turn(if (c.position.x < hx) 3 else 1) } } } }
+                else if (c.previousPressed && !moved && (c.position - first).getDistance() >= far) {
+                    // A fast flick may have no intermediate move event.
+                    val d = c.position - first
+                    turn(if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0))
+                    c.consume()
+                } else if (c.previousPressed && !moved && !fresh && (c.position - first).getDistance() < far) { val u = size.width / (Snake.COLS + RIM * 2); val h = run.cells[0]; val hx = (h % Snake.COLS + .5f + RIM) * u; val hy = (h / Snake.COLS + .5f + RIM) * u; if (run.dizzy) { val d = c.position - Offset(hx, hy); turn(if (abs(d.x) > abs(d.y)) (if (d.x > 0) 1 else 3) else (if (d.y > 0) 2 else 0)) } else if (run.dir % 2 == 1) turn(if (c.position.y < hy) 0 else 2) else turn(if (c.position.x < hx) 3 else 1) } } } }
         ) {
             val garden = run.garden; val walls = own.walls
             Canvas(Modifier.fillMaxSize().graphicsLayer {}) { val u = size.width / (Snake.COLS + RIM * 2); drawSnakeGarden(garden, walls, l, dark, u, Offset(RIM * u, RIM * u), if (endless) 1 else level) }

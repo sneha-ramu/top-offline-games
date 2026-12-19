@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -178,8 +177,14 @@ private fun SnowballField(game: VaultGame, state: TopGamesUiState, store: TopGam
             }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawSnowScene(run, view, dark, two, ink) }
-            StartCard(clock, if (two) "Each take a side" else "Drag back, let go to throw", if (two) "Drag back on your half, let go to throw" else "Knock down their three snowmen", show = !finished, at = BiasAlignment(0f, -.25f))
-            LevelGoalRibbon(if (two) "Two players · Knock down the other side's snowmen" else if (endless) "Endless · Win round after round" else "Level $level · Knock down all three of their snowmen", "$level/$endless/$two/${s.round}", gone = !clock.waiting, icon = Icons.Rounded.AcUnit)
+            // One card keeps the gesture and objective readable together at large text sizes.
+            StartCard(
+                clock,
+                if (two) "Drag back on your side" else "Drag back to aim",
+                "Let go to knock down all three snowmen",
+                show = !finished,
+                at = BiasAlignment(0f, -.55f)
+            )
         }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 70.dp)) { Cheer(cheer) }
     }

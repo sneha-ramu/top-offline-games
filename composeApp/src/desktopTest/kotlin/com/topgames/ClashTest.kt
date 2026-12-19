@@ -11,6 +11,21 @@ class ClashTest {
     private val game get() = GameCatalog500.byId("stroop_brain_flash")!!
     private fun json(s: ClashState) = GameSaveJson.encodeToString(ClashState.serializer(), s)
 
+    @Test fun tappingTheStartPromptStartsTheClockWithoutAnswering() {
+        SportScreen("clash-start", game, w = 360, h = 760, density = 1f).use { screen ->
+            screen.wait(640)
+            val prompt = assertNotNull(screen.textCentre("Tap to start"))
+            screen.tap(prompt.x / 360f, prompt.y / 760f)
+            screen.wait(640)
+            assertNull(screen.textCentre("Tap to start"), "The prompt must accept a direct tap")
+            screen.store.onAppBackgrounded()
+            val json = assertNotNull(screen.store.loadGameJson(screen.store.saveSlotFor(game.id)))
+            val saved = GameSaveJson.decodeFromString(ClashState.serializer(), json)
+            assertTrue(saved.left in 1 until Clash.Sprint)
+            assertEquals(0, saved.index)
+        }
+    }
+
     @Test fun cardsAreFair() {
         val kinds = IntArray(4)
         for (level in listOf(1, 2, 3, 5, 8, 12, 30)) for (i in 0 until 400) {

@@ -64,6 +64,7 @@ import kotlin.random.Random
 
 // ==================== LAYOUT ====================
 
+private const val BhZoom = 1.5f
 private class BhLay(val size: Size, val wide: Boolean) {
     val w = size.width; val h = size.height
     val book = if (wide) Rect(w * .015f, h * .03f, w * .2f, h * .97f) else Rect(w * .03f, h * .015f, w * .97f, h * .155f)
@@ -71,6 +72,14 @@ private class BhLay(val size: Size, val wide: Boolean) {
     val unit = min(garden.width, garden.height) * (if (wide) .17f else .15f)
     fun at(c: BugCover) = Offset(garden.left + c.x * garden.width, garden.top + c.y * garden.height)
     fun norm(p: Offset) = Offset((p.x - garden.left) / garden.width, (p.y - garden.top) / garden.height)
+    // Match what the player sees. The garden is rectangular and the lens
+    // enlarges the scene around its centre, including each touch target.
+    fun hit(s: BugHuntState, point: Offset, lens: Offset? = null): Int {
+        val p = if (lens == null) point else lens + (point - lens) / BhZoom
+        return s.covers.indices.reversed()
+            .filter { !s.covers[it].lifted && (at(s.covers[it]) - p).getDistance() <= unit * .64f * s.covers[it].size }
+            .minByOrNull { (at(s.covers[it]) - p).getDistanceSquared() } ?: -1
+    }
     /** The slot in the book for the n-th wanted bug of [count]. */
     fun slot(n: Int, count: Int): Rect = if (wide) { val sh = book.height / count.coerceAtLeast(3); Rect(book.left, book.top + n * sh, book.right, book.top + (n + 1) * sh) }
         else { val sw = book.width / count.coerceAtLeast(3); val x0 = book.left + (book.width - sw * count) / 2; Rect(x0 + n * sw, book.top, x0 + (n + 1) * sw, book.bottom) }
@@ -84,7 +93,8 @@ private class BhView {
     var t by mutableFloatStateOf(0f)
     val liftAt = HashMap<Int, Float>(); val lowerAt = HashMap<Int, Float>()
     val flyers = ArrayList<BhFlyer>()
-    var lens by mutableStateOf(Offset(.87f, .09f)); var lensHeld by mutableStateOf(false); var lensAt = -9f
+    var parked by mutableStateOf(true)
+    var lens by mutableStateOf(Offset(.918f, .082f)); var lensHeld by mutableStateOf(false); var lensAt = -9f
     var hintCover by mutableStateOf(-1)
     val bookPop = HashMap<Int, Float>()
     var danceAt = -9f
@@ -115,6 +125,12 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
     fun shout(s: String) { scope.launch { cheer = s; totFrameDelay(1400); if (cheer == s) cheer = null } }
 
     LaunchedEffect(session) {
+        // A player can leave after the last tap but before the celebration
+        // advances the garden. Resume the completed round exactly once.
+        if (endless && saved != null && BugHunt.done(saved)) {
+            store.updateVaultBestScore(game, saved.gardens + 1)
+            now = BugHunt.nextGarden(saved, Random.nextInt(1, 1_000_000))
+        }
         store.playClip("pond_bird.wav", 0, .35f)
         var last = 0L
         while (true) withFrameNanos { n -> val dt = if (last == 0L) 0f else ((n - last) / 1e9f).coerceAtMost(.05f); last = n; view.t += dt
@@ -138,7 +154,7 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
 
     fun lifted(i: Int) {
-        val s = now; val c = s.covers.getOrNull(i) ?: return; if (c.lifted || finished) return
+        val s = now; val c = s.covers.getOrNull(i) ?: return; if (c.lifted || finished || BugHunt.done(s)) return
         val next = BugHunt.lift(s, i); now = next; view.liftAt[i] = view.t; view.lowerAt.remove(i); if (view.hintCover == i) { view.hintCover = -1; hint = null }
         store.playClip(when (c.kind) { 1 -> "tot_pat.wav"; 3 -> "tot_pat.wav"; 4 -> "pizza_plop_1.wav"; else -> "doll_rustle.wav" }, rng.nextInt(-2, 2), .55f)
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -152,20 +168,20 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
             if (!finished && BugHunt.done(next)) { finished = !endless; complete(next) }
         } else sparks.burst(l.at(c), Color.White, l.unit * .2f, 4, .5f)
     }
-    fun lowered(i: Int) { val s = now; if (finished) return; val next = BugHunt.lower(s, i); if (next === s) return; now = next; view.lowerAt[i] = view.t; view.liftAt.remove(i); store.playClip("tot_pat.wav", 1, .45f) }
+    fun lowered(i: Int) { val s = now; if (finished || BugHunt.done(s)) return; val next = BugHunt.lower(s, i); if (next === s) return; now = next; view.lowerAt[i] = view.t; view.liftAt.remove(i); store.playClip("tot_pat.wav", 1, .45f) }
 
     GameTable(
         ratio = { wide -> if (wide) 1.62f else .8f },
         top = { m, _ ->
             val s = now; val got = BugHunt.wanted(s).sumOf { BugHunt.got(s, it) }
-            if (endless) GoalCard(m, "Endless  ·  garden ${s.gardens + 1}", "Find the bugs in the book", BugHunt.progress(s), "$got/${s.want.sum()}", "bugs")
-            else GoalCard(m, "Level $level  ·  find ${s.want.sum()} bugs", "Look under leaves and stones", BugHunt.progress(s), "$got/${s.want.sum()}", "bugs")
+            if (endless) GoalCard(m, "Endless  ·  garden ${s.gardens + 1}", "Find the bugs", BugHunt.progress(s), "$got/${s.want.sum()}", "bugs")
+            else GoalCard(m, "Level $level  ·  find ${s.want.sum()} bugs", "Tap to explore", BugHunt.progress(s), "$got/${s.want.sum()}", "bugs")
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Search, "Magnifier") { store.playTap(); view.lens = Offset(.5f, .55f); view.lensAt = view.t; store.playClip("tot_boing.wav", 2, .45f) } },
+                { ToolTile(it, Icons.Rounded.Search, "Magnifier") { store.playTap(); hint = null; view.hintCover = -1; view.parked = false; view.lens = Offset(.5f, .55f); view.lensAt = view.t; store.playClip("tot_boing.wav", 2, .45f) } },
                 { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !finished) { store.playTap(); val k = BugHunt.hint(now); view.hintCover = k
-                    hint = if (k >= 0) "Something is hiding under the wiggling ${BugHunt.CoverNames[now.covers[k].kind]}. Tap it!" else "Tap leaves and stones to look under them."; if (k >= 0) now = now.copy(hints = now.hints + 1) } },
+                    hint = if (k >= 0) "Tap the wiggling ${BugHunt.CoverNames[now.covers[k].kind]}!" else "Tap leaves and stones to look under them."; if (k >= 0) now = now.copy(hints = now.hints + 1) } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { wide ->
@@ -177,9 +193,11 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                         awaitEachGesture {
                             val down = awaitFirstDown(); val l = lay ?: return@awaitEachGesture; val p0 = down.position; down.consume()
                             val lensC = Offset(l.garden.left + view.lens.x * l.garden.width, l.garden.top + view.lens.y * l.garden.height)
-                            val onLens = hypot(p0.x - lensC.x, p0.y - lensC.y) < l.unit * .95f
-                            val n0 = l.norm(p0); val s0 = now
-                            val hit = if (onLens) -1 else BugHunt.cover(s0, n0.x, n0.y, (l.unit * .62f) / min(l.garden.width, l.garden.height))
+                            val wasParked = view.parked
+                            val lensRadius = l.unit * (if (wasParked) .53f else .85f)
+                            val onLens = view.hintCover < 0 && (p0 - lensC).getDistance() < lensRadius
+                            val s0 = now
+                            val hit = if (onLens) -1 else l.hit(s0, p0)
                             val liftedHit = if (onLens || hit >= 0) -1 else s0.covers.indices.lastOrNull { i -> val c = s0.covers[i]; c.lifted && hypot(p0.x - bhAside(l, c, i).x, p0.y - bhAside(l, c, i).y) < l.unit * .5f * c.size }
                             val bookHit = BugHunt.wanted(s0).withIndex().firstOrNull { (k, _) -> l.slot(k, BugHunt.wanted(s0).size).contains(p0) }?.value
                             if (onLens) { view.lensHeld = true; store.playClip("tot_pick.wav", 0, .45f) }
@@ -188,14 +206,17 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                                 val e = awaitPointerEvent(); val ch = e.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!ch.pressed) break
                                 moved += ch.positionChange().getDistance(); ch.consume()
-                                if (view.lensHeld) { val q = l.norm(ch.position); view.lens = Offset(q.x.coerceIn(0f, 1f), q.y.coerceIn(0f, 1f)) }
+                                if (view.lensHeld && moved > 5.dp.toPx()) { view.parked = false; val q = l.norm(ch.position)
+                                    val dx = l.unit * .84f / l.garden.width
+                                    val dy = l.unit * .84f / l.garden.height
+                                    view.lens = Offset(q.x.coerceIn(dx, 1f - dx), q.y.coerceIn(dy, 1f - dy)) }
                                 else if (hit >= 0 && !done && moved > l.unit * .3f) { done = true; lifted(hit) } // pushing a cover aside lifts it too
                             }
                             if (view.lensHeld) { view.lensHeld = false
                                 // A tap on the glass lifts whatever lies under it.
-                                val under = if (moved < 24f) BugHunt.cover(now, n0.x, n0.y, (l.unit * .62f) / min(l.garden.width, l.garden.height)) else -1
+                                val under = if (moved < 15.dp.toPx()) l.hit(now, p0, if (wasParked) null else lensC) else -1
                                 if (under >= 0) lifted(under) else store.playClip("tot_pat.wav", 0, .35f); return@awaitEachGesture }
-                            if (moved < 24f) when {
+                            if (moved < 15.dp.toPx()) when {
                                 hit >= 0 && !done -> lifted(hit)
                                 liftedHit != null -> lowered(liftedHit)
                                 bookHit != null -> { view.bookPop[bookHit] = view.t; store.playClip("bug_found.wav", 1, .5f) }
@@ -210,18 +231,19 @@ private fun BugHuntBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                 putSprite(bg, center, size.width, size.height)
                 drawBhAmbient(l, t, dark)
                 drawBhCovers(l, s, view, sprites, false)
-                drawBhLens(l, s, view, sprites, dark)
+                if (view.hintCover < 0) drawBhLens(l, s, view, sprites, dark)
                 drawBhBook(l, s, view, sprites, dark)
                 for (f in view.flyers) { val k = ((t - f.at) / BhFly).coerceIn(0f, 1f); if (t < f.at) continue
                     val w = BugHunt.wanted(s); val to = l.bugIcon(l.slot(f.slot.coerceAtLeast(0), w.size)); val e = calmEase(k, 0f, 1f)
                     val p = f.from + (to - f.from) * e - Offset(0f, sin(e * PI.toFloat()) * l.unit * 1.2f)
                     drawBhBug(f.kind, p, l.unit * (.42f - .12f * e), t, true) }
-                if (view.hintCover >= 0) s.covers.getOrNull(view.hintCover)?.let { c -> if (!c.lifted) { val p = l.at(c); val k = t % 1.4f; drawFinger(p + Offset(l.unit * .25f, l.unit * .3f), l.unit * .7f, 1f, k < .4f) } }
+                if (view.hintCover >= 0) s.covers.getOrNull(view.hintCover)?.let { c -> if (!c.lifted) { val p = l.at(c); val k = t % 1.4f
+                    drawCircle(Color(0xFFFFF8A7), l.unit * (.69f + sin(t * 5f) * .06f), p, style = Stroke(l.unit * .075f))
+                     drawFinger(p + Offset(l.unit * .25f, l.unit * .3f), l.unit * .7f, 1f, k < .4f) } }
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
-            Calm3Banner(session, if (endless) "Endless  ·  Bug Hunt" else "Level $level  ·  Find ${now.want.sum()} bugs", "Tap leaves and stones to look under them", Icons.Rounded.BugReport, below = true)
-            CalmHintCard(hint, true) { hint = null; view.hintCover = -1 }
+            CalmHintCard(hint, below = (now.covers.getOrNull(view.hintCover)?.y ?: 1f) < .5f) { hint = null; view.hintCover = -1 }
         }
     }
     BhGrownUps(grown, store, game, endless, state.dailyModeActive, onClose = { grown = false })
@@ -233,9 +255,8 @@ private fun DrawScope.drawBhGarden(l: BhLay, seed: Int, dark: Boolean) {
     val g = l.garden; val u = l.unit; val r = Random(seed)
     drawRoundRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF1E3A2E), Color(0xFF2A5A3A)) else listOf(Color(0xFFB8E68E), Color(0xFF7CC45A)), g.top, g.bottom), g.topLeft, g.size, CornerRadius(u * .35f))
     clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(g, CornerRadius(u * .35f))) }) {
-        // A winding stepping-stone path, soft patches of earth and clover, grass tufts everywhere.
+        // Only actual tappable covers should look like stones.
         for (k in 0 until 6) { val c = Offset(g.left + g.width * r.nextFloat(), g.top + g.height * r.nextFloat()); drawOval((if (dark) Color(0xFF3A3020) else Color(0xFFB89A6A)).copy(alpha = .35f), Offset(c.x - u * .9f, c.y - u * .45f), Size(u * 1.8f, u * .9f)) }
-        for (k in 0 until 9) { val y = g.top + g.height * (k + .5f) / 9f; val x = g.left + g.width * (.5f + .25f * sin(k * .9f + seed)); drawOval(if (dark) Color(0xFF6A6A70) else Color(0xFFDCD6CA), Offset(x - u * .28f, y - u * .14f), Size(u * .56f, u * .28f)); drawOval(Color.White.copy(alpha = .25f), Offset(x - u * .2f, y - u * .12f), Size(u * .3f, u * .1f)) }
         for (k in 0 until 90) { val p = Offset(g.left + g.width * scatter(k, seed + 3), g.top + g.height * scatter(k, seed + 7)); val col = if (dark) Color(0xFF4A8A5A) else Color(0xFF5AA048)
             for (b in -1..1) drawLine(col, p, p + Offset(b * u * .05f, -u * (.12f + .04f * (b + 1))), u * .025f, StrokeCap.Round) }
         for (k in 0 until 26) { val p = Offset(g.left + g.width * scatter(k, seed + 11), g.top + g.height * scatter(k, seed + 13)); val col = listOf(Color(0xFFFF8FB0), Color.White, Color(0xFFFFE27A), Color(0xFFB98BFF))[k % 4]
@@ -256,7 +277,18 @@ private fun DrawScope.drawBhAmbient(l: BhLay, t: Float, dark: Boolean) {
 }
 
 /** Where a lifted cover rests: tipped over to one side of the spot it hid. */
-private fun bhAside(l: BhLay, c: BugCover, i: Int): Offset = l.at(c) + Offset((if (i % 2 == 0) 1f else -1f) * l.unit * .62f * c.size, -l.unit * .1f)
+private fun bhAside(l: BhLay, c: BugCover, i: Int): Offset {
+    val p = l.at(c)
+    val side = when {
+        c.x < .35f -> 1f
+        c.x > .65f -> -1f
+        i % 2 == 0 -> 1f
+        else -> -1f
+    }
+    val pad = l.unit * .52f * c.size
+    return Offset((p.x + side * l.unit * .74f * c.size).coerceIn(l.garden.left + pad, l.garden.right - pad),
+        (p.y - l.unit * .10f).coerceIn(l.garden.top + pad, l.garden.bottom - pad))
+}
 
 private fun DrawScope.drawBhCovers(l: BhLay, s: BugHuntState, v: BhView, sprites: MatchSprites, seeThrough: Boolean) {
     val t = v.t; val u = l.unit
@@ -272,8 +304,9 @@ private fun DrawScope.drawBhCovers(l: BhLay, s: BugHuntState, v: BhView, sprites
             if (c.lifted && c.bug >= 0 && s.want[c.bug] == 0) drawBhBug(c.bug, p, u * .4f, t + i, false) // a friend who stays to say hello
         }
     }
-    // Then the covers on top.
-    for ((i, c) in s.covers.withIndex()) {
+    // Resting covers stay behind the ones a child still needs to find.
+    for (layer in 0..1) for ((i, c) in s.covers.withIndex()) {
+        if (c.lifted != (layer == 0)) continue
         val p0 = l.at(c); val k = v.liftAt[i]?.let { soft((t - it) / .4f) } ?: (if (c.lifted) 1f else 0f)
         val down = v.lowerAt[i]?.let { (t - it).let { e -> if (e in 0f..0.35f) 1f - soft(e / .35f) else 0f } } ?: 0f
         val lift = if (c.lifted) k else down
@@ -283,7 +316,7 @@ private fun DrawScope.drawBhCovers(l: BhLay, s: BugHuntState, v: BhView, sprites
             !c.lifted && c.bug >= 0 && ((t + i * 2.3f) % 8f) < .35f -> sin(t * 30f) * 4f // now and then something underneath moves
             else -> 0f
         }
-        val alpha = if (seeThrough && !c.lifted) .28f else 1f
+        val alpha = if (seeThrough && !c.lifted) .28f else if (c.lifted) .65f else 1f
         val scaleK = if (c.lifted) .82f else 1f
         run {
             drawOval(Color.Black.copy(alpha = .14f * alpha), Offset(p.x - u * .46f * c.size, p.y - u * .12f * c.size + u * .12f * (1f + lift)), Size(u * .92f * c.size, u * .5f * c.size))
@@ -298,12 +331,24 @@ private fun DrawScope.drawBhCovers(l: BhLay, s: BugHuntState, v: BhView, sprites
 /** The magnifying glass: everything under it is bigger, and the covers turn see-through. */
 private fun DrawScope.drawBhLens(l: BhLay, s: BugHuntState, v: BhView, sprites: MatchSprites, dark: Boolean) {
     val u = l.unit; val bounce = (v.t - v.lensAt).let { if (it in 0f..0.5f) 1f + .25f * sin(it / .5f * PI.toFloat()) else 1f }
-    val c = Offset(l.garden.left + v.lens.x * l.garden.width, l.garden.top + v.lens.y * l.garden.height); val r = u * .85f * bounce * (if (v.lensHeld) 1.08f else 1f)
-    drawLine(Color.Black.copy(alpha = .15f), c + Offset(r * .75f, r * .85f), c + Offset(r * 1.75f, r * 1.85f), u * .2f, StrokeCap.Round)
-    drawLine(Color(0xFF8A4A2A), c + Offset(r * .7f, r * .7f), c + Offset(r * 1.6f, r * 1.6f), u * .18f, StrokeCap.Round)
-    drawLine(Color(0xFFB86A3A), c + Offset(r * .72f, r * .66f), c + Offset(r * 1.55f, r * 1.5f), u * .06f, StrokeCap.Round)
+    val c = Offset(l.garden.left + v.lens.x * l.garden.width, l.garden.top + v.lens.y * l.garden.height); val r = if (v.parked && !v.lensHeld) u * .49f else u * .85f * bounce * (if (v.lensHeld) 1.08f else 1f)
+    if (v.parked && !v.lensHeld) {
+        // Rest against the fence without covering the top-right hiding place.
+        drawLine(Color(0xFF8A4A2A), c - Offset(r, 0f), c - Offset(r * 2.2f, 0f), u * .16f, StrokeCap.Round)
+        drawCircle(Color(0x66B6EEFF), r, c)
+        drawCircle(Color.White.copy(alpha = .84f), r * .19f, c - Offset(r * .32f, r * .32f))
+        drawCircle(Color(0xFF343C4B), r, c, style = Stroke(u * .075f))
+        return
+    }
+    // Turn the handle inward near edges, keeping it out of the rounded corner.
+    val dx = if (c.x + 1.9f * r > l.garden.right) -1f else 1f
+    val dy = if (c.y + 1.9f * r > l.garden.bottom) -1f else 1f
+    fun grip(x: Float, y: Float) = c + Offset(r * dx * x, r * dy * y)
+    drawLine(Color.Black.copy(alpha = .15f), grip(.75f, .85f), grip(1.65f, 1.75f), u * .2f, StrokeCap.Round)
+    drawLine(Color(0xFF8A4A2A), grip(.7f, .7f), grip(1.6f, 1.6f), u * .18f, StrokeCap.Round)
+    drawLine(Color(0xFFB86A3A), grip(.72f, .66f), grip(1.55f, 1.5f), u * .06f, StrokeCap.Round)
     clipPath(Path().apply { addOval(Rect(c.x - r, c.y - r, c.x + r, c.y + r)) }) {
-        scale(1.5f, 1.5f, c) {
+        scale(BhZoom, BhZoom, c) {
             val bg = sprites.get("bhgarden/$dark/${l.wide}/${s.seed}", size.width.toInt().coerceAtLeast(8), size.height.toInt().coerceAtLeast(8)) { drawBhGarden(BhLay(size, l.wide), s.seed, dark) }
             putSprite(bg, center, size.width, size.height)
             drawBhCovers(l, s, v, sprites, true)
@@ -416,7 +461,7 @@ private fun DrawScope.drawBhBugShadow(kind: Int, c: Offset, r: Float) {
 @Composable
 private fun BhGrownUps(open: Boolean, store: TopGamesStore, game: VaultGame, endless: Boolean, daily: Boolean, onClose: () -> Unit) {
     if (!open) return
-    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).then(com.topgames.ui.SwallowTaps), contentAlignment = Alignment.Center) {
         Surface(Modifier.safeDrawingPadding().padding(18.dp).widthIn(max = 460.dp).fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

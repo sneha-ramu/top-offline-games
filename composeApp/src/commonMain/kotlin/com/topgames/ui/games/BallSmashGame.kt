@@ -121,8 +121,15 @@ private fun BallSmashBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
             .semantics { contentDescription = "Ball smash. Hold to smash the ball down through the turning plates; let go before a dark plate comes under it. $top of $total plates smashed." }
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); d.consume(); clock.go(); if (!finished) run.holding = true
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break; c.consume() }
-                run.holding = false
+                try {
+                    while (true) {
+                        val finger = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        if (!finger.pressed || finger.isConsumed) break
+                        finger.consume()
+                    }
+                } finally {
+                    run.holding = false
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawSmashScene(run, view, look, dark, endless, level) }

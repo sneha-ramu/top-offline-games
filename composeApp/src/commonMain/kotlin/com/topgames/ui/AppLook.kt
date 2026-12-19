@@ -146,7 +146,9 @@ internal fun LookButton(label: String, modifier: Modifier = Modifier, icon: Imag
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 22.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.12f) {
+                Box(Modifier.weight(1f, fill = false)) { ToolLabel(label, if (quiet) Look.Ink else Color.White, 16) }
+            } else Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
         }
     }
 }

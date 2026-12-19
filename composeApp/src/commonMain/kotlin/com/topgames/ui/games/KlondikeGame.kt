@@ -104,7 +104,8 @@ private fun KlondikeTable(game: VaultGame, state: TopGamesUiState, store: TopGam
     fun finish() { if (busy) return; quiet(); running = true; scope.launch { for (m in Klondike.finishing(now).orEmpty()) { play(m, true); if (Klondike.isHome(m.to)) store.playCardSlide(); delay(if (m == Klondike.turn) 45 else 85) }; running = false } }
 
     CardRoom(
-        top = { m, wide -> SlimGoal(m, if (endless) "Endless · turn ${if (now.draw == 3) "three" else "one"}" else "Level $level · turn ${if (now.draw == 3) "three cards" else "one card"}", now.home / 52f, if (endless) listOf("home" to "${now.home}/52", "won" to "${now.wins}") else listOf("home" to "${now.home}/52", "moves" to "${now.moves}"), wide) },
+        top = { m, wide -> SlimGoal(m, if (endless) "Endless · turn ${if (now.draw == 3) "three" else "one"}" else if (now.moves == 0) "Level $level · tap or drag"
+            else "Level $level · turn ${if (now.draw == 3) "three cards" else "one card"}", now.home / 52f, if (endless) listOf("home" to "${now.home}/52", "won" to "${now.wins}") else listOf("home" to "${now.home}/52", "moves" to "${now.moves}"), wide) },
         tools = { m, wide ->
             val undo: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", active = goBack > 0, ready = !busy && now.past.isNotEmpty()) { undo() } }
             val light: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = thinking?.isActive == true && hint != null, ready = !busy) { help() } }

@@ -350,7 +350,7 @@ private fun CascadeBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
                 ToolGrid(Modifier.fillMaxWidth(), wide,
                     { ToolTile(it, Icons.Rounded.PlayArrow, "Go") { go() } },
                     { ToolTile(it, Icons.Rounded.Refresh, "Stand up", ready = anyDown()) { standUp() } },
-                    { ToolTile(it, Icons.Rounded.Lightbulb, "Hint") { store.playTap(); hint = Cascade.hint(now); if (hint != null && !now.free) now = now.copy(hints = now.hints + 1)
+                    { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = hint == null) { store.playTap(); hint = Cascade.hint(now); if (hint != null && !now.free) now = now.copy(hints = now.hints + 1)
                         Cascade.hintTarget(now)?.let { (from, b) -> val p = now.pieces.getOrNull(from); if (p != null) hintPath = Offset(p.x, p.y) to Offset(now.bells[b].x, now.bells[b].y) } } },
                     { TotLockTile(it) { grown = true } })
             }

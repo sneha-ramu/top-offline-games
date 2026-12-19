@@ -197,7 +197,7 @@ private fun MathCagesCageTable(game: VaultGame, state: TopGamesUiState, store: T
             ratio = { 1f }, side = if (low) 306.dp else 320.dp,
             top = { m, _ ->
                 val filled = MathCages.filled(now); val free = now.cells.size - filled; val cagesDone = now.ops.indices.count { MathCages.cageDone(now, it) == 1 }
-                PuzzleTop(m, (if (endless) "Endless" + (if (now.done > 0) "  ·  ${now.done} solved" else "") else if (state.dailyModeActive) "Today's puzzle" else "Level ${now.level}  ·  ${MathCages.Grades[now.grade]}") + "  ·  $n by $n",
+                PuzzleTop(m, (if (endless) "Endless" + (if (now.done > 0) "  ·  ${now.done} solved" else "") else if (state.dailyModeActive) "Today's puzzle" else if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) "Level ${now.level}" else "Level ${now.level}  ·  ${MathCages.Grades[now.grade]}") + "  ·  $n by $n",
                     if (finished) "Solved!" else if (free == 0) "Check the red squares" else "$cagesDone of ${now.ops.size} cages done", filled.toFloat() / now.cells.size, { options = true; store.playTap() })
             },
             tools = { m, wide ->

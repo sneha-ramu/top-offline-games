@@ -314,15 +314,30 @@ private fun DrawScope.drawSkiSkier(c: SkiScene, cam: SportCamera, night: Boolean
     val ground = skiAt(r.x, r.z); val s = cam.scale(ground)
     // Shadow on the snow, smaller and softer in the air.
     val sh = 1f / (1f + r.y * .5f); drawOval(Color(0xFF2E4A78).copy(alpha = .25f * sh), cam.at(ground) - Offset(s * .5f * sh, s * .14f * sh), Size(s * 1f * sh, s * .28f * sh))
-    // Two skis along the heading, under the feet; they splay when fallen.
-    fun w(lx: Float, ly: Float, lz: Float) = V3(r.x + lx * cos(h) + lz * sin(h), skiGround(r.z) + r.y + ly + .03f, r.z - lx * sin(h) + lz * cos(h))
-    val splay = if (r.down) .9f else 0f
-    for (k in listOf(-1f, 1f)) { val lx = k * .13f; val tip = w(lx + k * splay * .6f, .08f, .95f); val tail = w(lx, 0f, -.85f)
-        cam.line(this, tail, tip, .07f, Color(0xFF16181F), StrokeCap.Round); cam.line(this, tail.to(tip, .1f), tip, .045f, Color(0xFFFFD23F), StrokeCap.Round) }
-    drawFigure(cam, place, h, c.shown.let { p -> Pose(p.f.copyOf().also { it[27] = c.lean + it[27] }) }, SkiKit, shadow = false, dim = if (night) .12f else 0f)
+    // Ski bindings and pole grips follow the same pose as the rider, even in the air.
+    val pose = Pose(c.shown.f.copyOf().also { it[27] += c.lean })
+    val ch = cos(h)
+    val sn = sin(h)
+    fun world(p: V3) = place + V3(p.x * ch + p.z * sn, p.y, p.z * ch - p.x * sn)
+    for (side in -1..1 step 2) {
+        val foot = pose.v(if (side < 0) 14 else 17)
+        val binding = foot - V3(0f, .045f, 0f)
+        val tip = world(binding + V3(if (r.down) side * .54f else 0f, .08f, .95f))
+        val tail = world(binding - V3(0f, 0f, .85f))
+        cam.line(this, tail, tip, .07f, Color(0xFF16181F), StrokeCap.Round)
+        cam.line(this, tail.to(tip, .1f), tip, .045f, Color(0xFFFFD23F), StrokeCap.Round)
+        if (!r.down) {
+            val hand = pose.v(if (side < 0) 8 else 11)
+            val back = V3(side * .14f, -.72f, -.74f).unit() * 1.05f
+            val grip = world(hand)
+            val end = world(hand + back)
+            cam.line(this, grip, end, .03f, Color(0xFF78879D))
+            cam.line(this, world(hand - back * .04f), grip.to(end, .12f), .048f, Color(0xFF29334A))
+            drawCircle(Color(0xFF16181F), (s * .05f).coerceAtLeast(1.2f), cam.at(grip.to(end, .9f)))
+        }
+    }
+    drawFigure(cam, place, h, pose, SkiKit, shadow = false, dim = if (night) .12f else 0f)
     c.skierPx[0] = cam.at(skiAt(r.x, r.z, 1.6f + r.y))
-    // Poles from the hands back to the snow.
-    if (!r.down) for (k in listOf(-1f, 1f)) { val hand = w(k * .30f, .78f, .30f); val tipP = w(k * .42f, .05f, -.45f); cam.line(this, hand, tipP, .03f, Color(0xFF9EA6B8)); val bask = cam.at(hand.to(tipP, .9f)); drawCircle(Color(0xFF16181F), (s * .05f).coerceAtLeast(1.2f), bask) }
 }
 
 private fun DrawScope.drawSkiFloodlights(c: SkiScene, cam: SportCamera) {

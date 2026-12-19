@@ -53,7 +53,20 @@ object Garden {
     // ==================== PLAYING ====================
 
     /** Hides the bulbs so that the first square and all around it are free. Takes a moment on a big garden. */
-    fun plant(s: GardenState, first: Int): GardenState = if (s.bulbs.isNotEmpty()) s else s.copy(bulbs = make(s.w, s.h, s.count, first, if (s.endless) planFor(s.grade).depth else plan(s.level).depth, s.seed).toList())
+    fun plant(s: GardenState, first: Int): GardenState {
+        if (s.bulbs.isNotEmpty()) return s
+        val depth = if (s.endless) planFor(s.grade).depth else plan(s.level).depth
+        fun deal(seed: Int) = s.copy(bulbs = make(s.w, s.h, s.count, first, depth, seed).toList())
+        val original = deal(s.seed)
+        // Sparse beginner gardens can flood all the way to a win on the first tap.
+        // Keep ordinary seeds and all saved games intact. Bound the extra work to small gardens.
+        if (s.w * s.h > 70 || !won(tap(original, first).state)) return original
+        for (attempt in 1..8) {
+            val next = deal(s.seed + attempt)
+            if (!won(tap(next, first).state)) return next
+        }
+        return original
+    }
 
     /** Opens a covered square; on an open number it opens the rest once enough is marked around it. */
     fun tap(s: GardenState, i: Int): GardenTap {

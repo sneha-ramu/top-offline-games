@@ -116,7 +116,7 @@ private fun TrackMeet(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     }
     val intro = when (event) {
         TrackEvent.SPRINT -> "Tap left, right, left, right to run"
-        TrackEvent.HURDLES -> "Tap left and right to run · Jump just before each hurdle"
+        TrackEvent.HURDLES -> "Alternate feet · Jump when the ring appears"
         TrackEvent.LONG_JUMP -> "Run up, hold Jump · Let go before the board"
         TrackEvent.JAVELIN -> "Run up, hold Throw · Let go before the line"
     }.let { if (two) "${name(now.turn)}: $it" else "Level ${now.level} · $it".takeIf { !endless } ?: it }
@@ -186,7 +186,15 @@ private fun TrackMeet(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         val c = scene; c.clock += dt; c.motes.step(dt)
         val r = c.run ?: return@SportLoop
         val before = r.t; val wasAir = r.air; val wasFin = r.finished
+        val previousX = r.x
         r.step(dt)
+        // Move with the runner. The spring now smooths only changes in framing, so it
+        // cannot trail a fast sprinter by several metres on narrow screens.
+        if (r.event.run && !c.snap) {
+            val stride = V3(r.x - previousX, 0f, 0f)
+            c.man.eye += stride
+            c.man.to += stride
+        }
         if (r.event.run && before < r.clapAt && r.t >= r.clapAt) { sound("track_clap.wav"); sound("crowd_go.wav", .5f); c.say("Go!", Color.White) }
         if (!r.event.run && before < r.clapAt && r.t >= r.clapAt) c.say("Go when ready", Color.White)
         if (r.events > c.lastEvents) { c.lastEvents = r.events; sound("track_hurdle.wav"); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
@@ -197,7 +205,11 @@ private fun TrackMeet(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         val tall = c.cam.h > c.cam.w; val lz = trackLaneZ(r.event)
         val follow = if (r.event == TrackEvent.JAVELIN && r.thrown) r.javelin().first else r.x
         val far = if (r.event == TrackEvent.JAVELIN && r.thrown) 19f else if (tall) 8.2f else 9.5f
-        val lead = if (r.event == TrackEvent.JAVELIN && r.thrown) 2f else (if (tall) 2.6f else 4.4f) * (.35f + .65f * (r.v / 6f).coerceIn(0f, 1f))
+        val lead = when {
+            r.event.run -> trackLead(c.cam.w / c.cam.h, r.v)
+            r.event == TrackEvent.JAVELIN && r.thrown -> 2f
+            else -> (if (tall) 2.6f else 4.4f) * (.35f + .65f * (r.v / 6f).coerceIn(0f, 1f))
+        }
         val eye = V3(follow + lead - 1.2f, if (r.event == TrackEvent.JAVELIN && r.thrown) 4.5f else 2.4f, lz - far); val to = V3(follow + lead, .95f, lz + 1.5f)
         // A new attempt starts with the camera already by the athlete, not flying back from the last throw.
         if (c.snap) { c.snap = false; c.man.jump(eye, to, if (tall) 1.05f else 1.25f) } else c.man.follow(eye, to, if (tall) 1.05f else 1.25f, dt, 4f)
@@ -217,7 +229,7 @@ private fun TrackMeet(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         }, slim = .5f, broad = 1.8f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Track Meet, ${event.title}. ${if (event.run) "Tap the left and right pads in turn to run" else "Run up, then hold the middle button and let go"}" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Track Meet, ${event.title}. ${if (event == TrackEvent.HURDLES) "Alternate the left and right pads. Use the centre Jump pad just before each hurdle." else if (event.run) "Tap the left and right pads in turn to run" else "Run up, then hold the middle button and let go"}" }
                 .arcadeKeys { key, down ->
                     when (key) {
                         Key.DirectionLeft, Key.Z -> { if (down) tap(0) else scene.feet[0] = false; true }
@@ -301,6 +313,21 @@ private fun SportCamera.flatT(x0: Float, z0: Float, x1: Float, z1: Float, y: Flo
 
 private val TrackCrouch = Pose(hip = V3(0f, .62f, -.25f), lean = V3(0f, .30f, .40f), lh = V3(-.22f, .05f, .42f), rh = V3(.22f, .05f, .42f), lf = V3(-.12f, .07f, -.55f), rf = V3(.12f, .1f, .05f), nod = -.5f)
 private val TrackSet = Pose(hip = V3(0f, .86f, -.3f), lean = V3(0f, .22f, .48f), lh = V3(-.22f, .05f, .45f), rh = V3(.22f, .05f, .45f), lf = V3(-.12f, .07f, -.6f), rf = V3(.12f, .1f, .05f), nod = -.3f)
+internal fun trackLead(aspect: Float, speed: Float): Float =
+    .4f + 1.36f * aspect.coerceIn(.5f, 1.6f) * (.35f + .65f * (speed / 6f).coerceIn(0f, 1f))
+
+// Rivals follow a distance-based arc centred on the hurdle. The player's height comes from TrackRun.
+internal fun hurdleHeight(offset: Float): Float {
+    val phase = offset / 1.55f
+    return .295f * (1f - phase * phase).coerceAtLeast(0f)
+}
+
+internal fun hurdlePoseWeight(height: Float) = glide(height, 0f, .21f)
+
+// Time to the bar, so the cue moves closer when a runner is getting back up to speed.
+internal fun hurdleTakeoff(distance: Float, speed: Float): Boolean =
+    speed > .5f && distance / speed in 0.13f..0.4f
+
 private val TrackHurdle = Pose(hip = V3(0f, .98f, 0f), lean = V3(0f, .40f, .30f), lh = V3(-.3f, .95f, -.1f), rh = V3(.25f, 1.0f, .55f), lf = V3(-.35f, .55f, -.45f), rf = V3(.05f, .75f, .75f), nod = -.2f)
 private val TrackFly = Pose(hip = V3(0f, .95f, 0f), lean = V3(0f, .48f, -.08f), lh = V3(-.35f, 1.65f, .2f), rh = V3(.35f, 1.65f, .2f), lf = V3(-.1f, .65f, .55f), rf = V3(.1f, .7f, .6f), nod = .2f)
 private val TrackSit = Pose(hip = V3(0f, .3f, -.1f), lean = V3(0f, .45f, .2f), lh = V3(-.3f, .55f, .55f), rh = V3(.3f, .55f, .55f), lf = V3(-.12f, .08f, .65f), rf = V3(.12f, .08f, .65f), nod = .1f)
@@ -358,9 +385,16 @@ private fun DrawScope.drawTrack(c: TrackScene, r: TrackRun, s: TrackState, rival
     if (e.run && !two) rivals.forEachIndexed { i, t ->
         val x = Athletics.rivalX(e, t, tSince); val lane = listOf(1, 2, 4)[i]; val z = (lane + .5f) * LANE; val place = V3(x, 0f, z)
         val v = if (tSince <= 0f) 0f else 1f; val ph = (x - (if (e == TrackEvent.HURDLES) -10f else 0f)) / 4.4f
-        val air = e == TrackEvent.HURDLES && Athletics.Hurdles.any { h -> x in (h - 1.2f)..(h + 1.0f) }
-        val pose = when { tSince < -1.2f -> TrackCrouch; tSince <= 0f -> TrackSet; x > Athletics.FINISH + 2f -> Moves.run(ph, .3f); air -> TrackHurdle; else -> Moves.run(ph, .9f * v) }
-        val y = if (air) .25f else 0f
+        var y = 0f
+        if (e == TrackEvent.HURDLES) {
+            for (h in Athletics.Hurdles) y = max(y, hurdleHeight(x - h))
+        }
+        val pose = when {
+            tSince < 0f -> TrackCrouch.mix(TrackSet, glide(tSince, -1.4f, -.95f))
+            x > Athletics.FINISH + 2f -> Moves.run(ph, .3f)
+            else -> TrackSet.mix(Moves.run(ph, .9f * v), glide(tSince, 0f, .33f))
+                .mix(TrackHurdle, hurdlePoseWeight(y))
+        }
         items += cam.far(place) to { drawFigure(cam, V3(x, y, z), TrackPi / 2, pose, TrackRivalKits[i], ink = ink, dim = if (night) .06f else 0f) }
     }
     // Our athlete.
@@ -368,8 +402,9 @@ private fun DrawScope.drawTrack(c: TrackScene, r: TrackRun, s: TrackState, rival
         val kit = TrackKits[if (two) s.turn else 0]; val place = V3(r.x, r.y, lz)
         val power = (r.v / r.top).coerceIn(0f, 1f)
         val pose = when {
-            r.t < r.clapAt && e.run -> if (r.t < 1.3f) TrackCrouch else TrackSet
-            e == TrackEvent.HURDLES && r.air -> TrackHurdle
+            tSince < 0f && e.run -> TrackCrouch.mix(TrackSet, glide(r.t, 1.1f, 1.55f))
+            e.run && tSince < .33f -> TrackSet.mix(Moves.run(r.phase, power), glide(tSince, 0f, .33f))
+            e == TrackEvent.HURDLES && r.air -> Moves.run(r.phase, power).mix(TrackHurdle, hurdlePoseWeight(r.y))
             e == TrackEvent.LONG_JUMP && r.air -> TrackFly
             e == TrackEvent.LONG_JUMP && r.finished && r.mark != null && r.mark!! > 0f -> TrackSit
             e == TrackEvent.JAVELIN && r.holding -> TrackDraw
@@ -392,6 +427,17 @@ private fun DrawScope.drawTrack(c: TrackScene, r: TrackRun, s: TrackState, rival
 
     // Heads-up: the clock or the attempt, speed, angle and the pads.
     val u = density
+    if (e.run && !two && !r.finished) {
+        val top = cam.at(V3(r.x, r.y + (if (tSince < 0f) 1.53f else 2.12f), lz))
+        val marker = Path().apply {
+            moveTo(top.x - 7f * u, top.y - 9f * u)
+            lineTo(top.x + 7f * u, top.y - 9f * u)
+            lineTo(top.x, top.y)
+            close()
+        }
+        drawPath(marker, Color(0xFFFFD45E))
+        drawPath(marker, Color(0xFF15233A), style = Stroke(1.5f * u))
+    }
     val big = if (e.run) Athletics.show(e, max(0f, (if (r.finished) r.finishTime else r.t) - r.clapAt)).substringBefore(' ') else "Attempt ${min(s.marks[s.turn].size + 1, s.tries)} of ${s.tries}"
     drawRoundRect(Color(0xFF101828).copy(alpha = .75f), Offset(size.width / 2 - 70f * u, 12f * u), Size(140f * u, 36f * u), CornerRadius(18f * u))
     readableText(ink, big, Offset(size.width / 2, 30f * u), if (e.run) 22f * u else 15f * u, Color.White)
@@ -418,10 +464,14 @@ private fun DrawScope.drawTrack(c: TrackScene, r: TrackRun, s: TrackState, rival
     }
     pads.third?.let { (o, rr) ->
         val lit = c.action
+        val cue = e == TrackEvent.HURDLES && !r.air && !r.finished &&
+            Athletics.Hurdles.any { hurdleTakeoff(it - r.x, r.v) }
+        if (cue) drawCircle(Color(0xFF172A48), rr + 5f * u, o, style = Stroke(5f * u))
         drawCircle(Color.Black.copy(alpha = .25f), rr, o + Offset(0f, 3f * u))
-        drawCircle(if (lit) Color(0xFF7BE07B) else Color(0xFF2E9E4F), rr * (if (lit) .94f else 1f), o)
+        drawCircle(if (cue) Color(0xFFFFD45E) else if (lit) Color(0xFF7BE07B) else Color(0xFF2E9E4F), rr * (if (lit) .94f else 1f), o)
         drawCircle(Color.White.copy(alpha = .85f), rr, o, style = Stroke(2f * u))
-        readableText(ink, when (e) { TrackEvent.HURDLES -> "Jump"; TrackEvent.LONG_JUMP -> "Jump"; else -> "Throw" }, o, rr * .38f, Color.White)
+        val label = if (cue) "Now!" else if (e == TrackEvent.JAVELIN) "Throw" else "Jump"
+        readableText(ink, label, o, rr * .38f, if (cue) Color(0xFF15233A) else Color.White)
     }
 }
 
@@ -486,7 +536,7 @@ internal val TrackGuide = listOf(
         readableText(ink, if (t < 1.4f) "Set…" else "Go!", Offset(w / 2, h * .3f), w * .1f, Color.White)
         guideRunner(Offset(w * (.2f + .3f * glide(t, 1.4f, 3.4f)), h * .72f), w * .12f, if (t < 1.4f) 0f else t, TrackBlue)
     },
-    GuidePage("Jump the hurdles", "Press Jump a stride before each hurdle. Hitting one knocks it down and slows you.", 4f) { t, _ ->
+    GuidePage("Jump the hurdles", "Tap Jump when its ring appears. Hitting a hurdle knocks it down and slows you.", 4f) { t, _ ->
         guideTrack(); val w = size.width; val h = size.height; val x = w * (.1f + .8f * glide(t, 0f, 3.8f)); val hx = w * .55f
         drawLine(Color.White, Offset(hx, h * .72f), Offset(hx, h * .6f), w * .02f); drawLine(Color(0xFF8A8F98), Offset(hx - w * .04f, h * .72f), Offset(hx - w * .04f, h * .6f), w * .01f)
         val lift = if (abs(x - hx) < w * .12f) (1f - abs(x - hx) / (w * .12f)) * h * .12f else 0f

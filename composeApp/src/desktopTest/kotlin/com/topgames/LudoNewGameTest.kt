@@ -163,7 +163,7 @@ class LudoNewGameTest {
     private fun assertFreshLudo(st: LudoState, seats: List<Int>, loose: Boolean = false) {
         assertEquals(seats, st.seats, "the seats chosen")
         assertEquals(-1, st.winner); assertEquals(listOf(0, 0, 0, 0), st.wins, "no rounds won carried over")
-        val start = if (st.quick) listOf(0, -1, -1, -1) else listOf(-1, -1, -1, -1)
+        val start = listOf(-1, -1, -1, -1)
         if (!loose) { for (seat in 0..3) assertEquals(if (seats[seat] == 0) emptyList() else start, st.pawns[seat], "seat $seat starts at home") ; assertNull(st.back) }
         else { assertTrue(st.turns <= 10, "a new game, not the old one: ${st.turns} turns"); for (seat in 0..3) { if (seats[seat] == 0) assertTrue(st.pawns[seat].isEmpty()) else assertTrue(st.pawns[seat].none { it > 45 }, "seat $seat: ${st.pawns[seat]}") } }
     }
@@ -240,7 +240,7 @@ class LudoNewGameTest {
 }
 
 /** Every semantics owner of the scene, popups and dialogs included; the scene keeps them internal, so they are found by reflection. */
-private fun newGameOwners(root: Any): List<SemanticsOwner> {
+internal fun newGameOwners(root: Any): List<SemanticsOwner> {
     val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Any, Boolean>()); val out = mutableListOf<SemanticsOwner>()
     val queue = ArrayDeque<Pair<Any, Int>>().apply { add(root to 0) }
     while (queue.isNotEmpty()) {

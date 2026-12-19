@@ -143,7 +143,7 @@ private fun UltimateTable(game: VaultGame, state: TopGamesUiState, store: TopGam
         line = { first -> duelLine(if (over) (if (winner == null) "A draw" else if (winner == first) "Three in a row!" else "Good game") else if (first == crossMoves && (friends || first == now.cross) && !looking && now.moves.isNotEmpty()) (if (board.next >= 0) "Your turn: ${UltimatePlaces[board.next]}" else "Your turn: anywhere") else null, mode, first == (now.cross || friends), first == crossMoves, looking, if (now.moves.isEmpty() && !friends) "You play ${if (now.cross) "crosses" else "noughts"}" else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),
         canUndo = Ultimate.canUndo(now) && !thinking && !closed && !busy && (!over || !ready), onUndo = { now = Ultimate.undo(now); hint = null; claimed = -1; store.playClip("eraser_swish.wav", 0, .7f) },
-        canHint = free, hinting = hint != null || looking, onHint = { store.playTap(); looking = true }, onTurn = null,
+        canHint = free, hinting = hint != null || looking, onHint = { if (hint == null && !looking) { store.playTap(); looking = true } }, onTurn = null,
         onAgain = { cross -> start(Ultimate.new(level, Random.nextInt(1, 1_000_000), endless, friends).copy(cross = cross, tally = now.tally, strength = now.strength)) },
         right = { first -> Canvas(Modifier.size(28.dp)) { drawCircle(Color(0xFF26313B), size.width / 2); ultimateMark(if (first) 1 else 2, center, size.width * .24f, size.width * .11f, 3) } }
     ) { _ ->
@@ -158,6 +158,7 @@ private fun UltimateTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                         press = near(down.position); if (press != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) else store.playClip("board_slide.wav", 0, .3f)
                         while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); val n = near(ch.position); if (n != press) { press = n; if (n != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }; if (ch.changedToUp() || !ch.pressed) break }
                         val m = press; press = null; if (m != null && free) go(m)
+                        else if (free && level <= 2) store.showToast(if (board.next >= 0) "Use the ${UltimatePlaces[board.next]} board" else "Tap an empty square in an open board")
                     }
                 }) {
                 drawBoardShadow(Rect(0f, 0f, size.width, size.height), sp.edge * .8f, sp.edge); drawImage(slate)

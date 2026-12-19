@@ -133,8 +133,15 @@ private fun HelixDropBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
             .semantics { contentDescription = "Helix drop. A ball bounces on a tower of rings; drag sideways to turn the tower and bring a gap under the ball. Keep it off the red slices. $passed rings passed." }
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); d.consume(); clock.go(); var last = d.position.x
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break
-                    val dx = c.position.x - last; last = c.position.x; if (!finished) run.turn(-dx / size.width * 330f); c.consume() }
+                while (true) {
+                    val finger = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                    if (finger.isConsumed) break
+                    val dx = finger.position.x - last
+                    last = finger.position.x
+                    if (!finished && dx != 0f) run.turn(-dx / size.width * 330f)
+                    finger.consume()
+                    if (!finger.pressed) break
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawHelixScene(run, view, lookOf, dark, ink, endless, level) }

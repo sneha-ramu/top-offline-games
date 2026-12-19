@@ -231,6 +231,7 @@ object GameCatalog500 {
     }
 
     /** Games built on staking chips or prizes (casino tables, slots, lotteries): never shown in kids mode. Plain card games stay. */
+    internal val rummyIds = setOf("indian_rummy_13", "gin_rummy_classic", "phase_ten_rummy", "tile_rummy_walnut")
     private val bettingWords = Regex(
         "poker|blackjack|casino|slot|roulette|baccarat|craps|keno|sic_?bo|limbo|gem_mines|bingo|housie|tambola|holdem|hold'em|omaha|pai_?gow|" +
             "caribbean|teen_?patti|andar|dragon_tiger|scratch|plinko|lottery|hilo|hi-lo|hi_lo|777|jackpot|wager|reels|book_of|crash_rocket",

@@ -245,7 +245,8 @@ private fun KiteGuessTable(game: VaultGame, state: TopGamesUiState, store: TopGa
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize().onSizeChanged { boardPx = Size(it.width.toFloat(), it.height.toFloat()) }.semantics { contentDescription = kiteReading(now) }) {
                     val sp = KiteSpace(size)
-                    drawKiteBoard(ink, measurer, sp, now, KiteLook(clock.value, rise.value, tug.value, bow.value, bowFrom, away.value, joy.value, flipLetter, flip.value, deal.value, shake.value, intro.value, spin.value, cover))
+                    val topic = KiteGuess.topics.getOrNull(if (now.choosing) now.clue else now.topic)
+                    drawKiteBoard(ink, measurer, sp, now, topic, KiteLook(clock.value, rise.value, tug.value, bow.value, bowFrom, away.value, joy.value, flipLetter, flip.value, deal.value, shake.value, intro.value, spin.value, cover))
                 }
                 SparkLayer(sparks, Modifier.fillMaxSize())
                 Box(Modifier.align(Alignment.TopCenter).padding(top = if (now.choosing) 62.dp else 6.dp)) { WordNote(note) }
@@ -313,12 +314,12 @@ private val KiteBows = listOf(Color(0xFFE8546B), Color(0xFF3D8BD9), Color(0xFFFF
 
 // ==================== DRAWING ====================
 
-private fun DrawScope.drawKiteBoard(ink: PuzzleInk, measurer: TextMeasurer, sp: KiteSpace, s: KiteGuessState, l: KiteLook) {
-    drawKiteScene(measurer, sp, s, l)
+private fun DrawScope.drawKiteBoard(ink: PuzzleInk, measurer: TextMeasurer, sp: KiteSpace, s: KiteGuessState, topic: KiteGuess.Topic?, l: KiteLook) {
+    drawKiteScene(measurer, sp, s, topic, l)
     drawKiteStrip(ink, sp, s, l)
 }
 
-private fun DrawScope.drawKiteScene(measurer: TextMeasurer, sp: KiteSpace, s: KiteGuessState, l: KiteLook) {
+private fun DrawScope.drawKiteScene(measurer: TextMeasurer, sp: KiteSpace, s: KiteGuessState, topic: KiteGuess.Topic?, l: KiteLook) {
     val dark = Look.dark; val sc = sp.scene; val w = sc.width; val h = sc.height; val r = CornerRadius(sp.u * .07f); val t = l.t
     // A soft shadow under the picture, then the picture inside a rounded frame.
     drawRoundRect(Color.Black.copy(alpha = .18f), Offset(0f, h * .022f), Size(w, h), r)
@@ -353,7 +354,7 @@ private fun DrawScope.drawKiteScene(measurer: TextMeasurer, sp: KiteSpace, s: Ki
             drawLine((if (dark) Color(0xFF3F7A62) else Color(0xFF2F7A3A)).copy(alpha = .8f), Offset(x, base), Offset(x + lean, base - len), sp.u * .006f, StrokeCap.Round)
             if (i % 5 == 2) { val f = Offset(x + lean * .5f, base - len * .6f); drawCircle(if (i % 2 == 0) Color(0xFFFFF4C2) else Color(0xFFFF9FB2), sp.u * .010f, f); drawCircle(Color(0xFFFFC94A), sp.u * .004f, f) }
         }
-        drawKiteSign(measurer, Offset(w * .87f, kiteNearY(w * .87f, w, h) + h * .02f), sp.u * .16f, KiteGuess.topics.getOrNull(if (s.choosing) s.clue else s.topic)?.name ?: if (s.choosing) "No clue" else "Mystery", l.deal)
+        drawKiteSign(measurer, Offset(w * .87f, kiteNearY(w * .87f, w, h) + h * .02f), sp.u * .16f, topic?.name ?: if (s.choosing) "No clue" else "Mystery", l.deal)
 
         // The kite: higher with every slip; on the last it slips away on the wind.
         val bob = Offset(sin(t * 1.3f) * sp.u * .018f, sin(t * 1.9f) * sp.u * .014f)
@@ -388,7 +389,7 @@ private fun DrawScope.drawKiteScene(measurer: TextMeasurer, sp: KiteSpace, s: Ki
         drawKiteKid(sp.kidFeet + Offset(0f, -jump), sp.kid, pose, t, l.spin, left / s.string.toFloat())
         // One line at the start of every word: what to do.
         if (l.intro > .01f && !l.hush) {
-            val head = "It is ${KiteGuess.what(s)}"; val drop = (1f - l.intro) * -h * .04f
+            val head = "It is ${topic?.what ?: "a secret word"}"; val drop = (1f - l.intro) * -h * .04f
             val px = min(sp.u * .085f, w * .9f / (head.length * .58f))
             readableText(measurer, head, Offset(w / 2, h * .085f + drop), px, Color.White, FontWeight.Black, l.intro)
             readableText(measurer, "Guess it letter by letter", Offset(w / 2, h * .085f + px * 1.15f + drop), min(px * .72f, sp.u * .055f), Color(0xFFFFF1B8), FontWeight.Black, l.intro)
@@ -585,11 +586,13 @@ private fun DrawScope.drawKiteStrip(ink: PuzzleInk, sp: KiteSpace, s: KiteGuessS
 
 // ==================== COVER AND GUIDE ====================
 
+// The cover and guide can draw before WordFiles loads the playable words.
+private val kittenTopic = KiteGuess.Topic("Animals", "an animal", listOf("kitten"))
 private fun kiteSample(guessed: String = "", word: String = "kitten", given: String = "") = KiteGuessState(word, 0, guessed = guessed, given = given, string = 7, level = 4)
 
 private fun DrawScope.kiteMini(m: TextMeasurer, s: KiteGuessState, l: KiteLook, scale: Float = .9f) {
     val w = min(size.width * scale, size.height * scale * 1.15f); val h = w / 1.15f
-    translate((size.width - w) / 2, (size.height - h) / 2) { val sp = KiteSpace(Size(w, h)); drawKiteBoard(PuzzleInk(m), m, sp, s, l) }
+    translate((size.width - w) / 2, (size.height - h) / 2) { val sp = KiteSpace(Size(w, h)); drawKiteBoard(PuzzleInk(m), m, sp, s, kittenTopic, l) }
 }
 
 internal val KiteGuessCover: DrawScope.(TextMeasurer) -> Unit = { m -> kiteMini(m, kiteSample("ketnas"), KiteLook(2.2f, rise = .3f), .86f) }

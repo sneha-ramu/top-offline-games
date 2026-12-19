@@ -85,11 +85,12 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     val round = remember(session) { intArrayOf(0) }
     fun start(next: LudoState) { round[0]++; now = next; show = null; busy = false; ready = false; asking = false; news = null }
     fun throwDie() {
-        if (busy || now.die != 0 || now.winner >= 0) return
+        if (busy || asking || closed || now.die != 0 || now.winner >= 0) return
         busy = true; news = null; val slow = now.seats[now.turn] == 1; now = Ludo.roll(now); val r = round[0]
         scope.launch { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); store.playEffect(FoleyEffect.DICE_ROLL); dice.throwTo(listOf(now.die), if (slow) 720 else 520); if (r == round[0]) busy = false }
     }
     fun move(pawn: Int, keep: Boolean) {
+        if (busy || asking || closed || !Ludo.canMove(now, pawn)) return
         val sh = LudoShow(now, Ludo.move(now, pawn, keep)); val st = sh.step; val quickly = now.seats[now.turn] == 2; busy = true; news = null; show = sh; now = st.state; val r = round[0]
         scope.launch {
             run.snapTo(0f); back.snapTo(0f)
@@ -109,7 +110,7 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         if (busy || asking || closed || now.winner >= 0) return@LaunchedEffect
         if (now.die == 0) { if (!person) { delay(if (now.sixes > 0 || now.tries > 0) 260 else 420); throwDie() }; return@LaunchedEffect }
         if (Ludo.tooManySixes(now)) { news = "3 sixes"; store.playClip("board_slide.wav", 0, .5f); delay(1100); news = null; now = Ludo.pass(now); return@LaunchedEffect }
-        if (choices.isEmpty()) { val next = Ludo.pass(now); news = if (next.turn == seat) "Try again" else "No move"; delay(if (person) 800 else 480); news = null; now = next; return@LaunchedEffect }
+        if (choices.isEmpty()) { val next = Ludo.pass(now); news = if (now.pawns[seat].all { it < 0 }) "Need a 6" else "No move"; delay(if (person) 800 else 480); news = null; now = next; return@LaunchedEffect }
         if (!person) { delay(220); move(Ludo.think(now, strength), false) } else if (choices.size == 1) { delay(260); move(choices[0], false) }
     }
     LaunchedEffect(now.winner, busy) {
@@ -121,9 +122,14 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         if (now.winner == 0) store.recordVaultWin(game, Ludo.score(now), "You are home first!", Ludo.stars(now)) else store.recordVaultLoss(game, "${RaceNames[now.winner]} is home first", "So close. The next race can be yours.")
     }
 
+    val waitingForSix = now.pawns[seat].all { it < 0 }
     val card: @Composable (Modifier, Int) -> Unit = { m, s ->
         val bot = now.seats[s] == 2; val turn = s == seat && now.winner < 0
-        val line = when { now.winner == s -> "Home first"; now.winner >= 0 -> "Nice try"; turn && news != null -> news!!; turn && bot -> "Playing"; turn && now.die == 0 -> if (busy) "Moving" else "Your turn"; turn && choices.size > 1 -> "Pick one"; turn -> "Moving"; else -> "Waiting" }
+        val line = when { now.winner == s -> "Home first"; now.winner >= 0 -> "Nice try"; turn && news != null -> news!!; turn && bot -> "Playing"; turn && busy -> if (show == null) "Rolling" else "Moving"
+            turn && now.die == 0 && waitingForSix -> "Roll a 6"
+            turn && now.die == 0 -> if (now.sixes > 0) "Roll again" else "Your turn"
+            turn && choices.size > 1 -> "Tap a pawn"
+            turn -> "Moving"; else -> "Waiting" }
         SeatCard(m, raceFace(s, now.seats[s]), name(s), line, turn, if (now.winner == s) Mood.HAPPY else if (turn && news == "Go again") Mood.HAPPY else Mood.CALM, false, swatch = { drawCircle(Color.White, size.width / 2); drawCircle(RaceColors[s], size.width * .42f); drawRaceSign(s, center, size.width * .20f, Color.White) }, face = 40.dp) {
             val need = Ludo.need(now.quick); val home = now.pawns[s].count { it == Ludo.HOME }.coerceAtMost(need)
             Canvas(Modifier.size(if (need == 2) 10.dp else 22.dp, 22.dp).semantics { contentDescription = "$home of $need home" }) { for (i in 0 until need) { val p = Offset(size.width * (if (need == 2) .5f else .25f + .5f * (i % 2)), size.height * (.25f + .5f * (if (need == 2) i else i / 2))); drawCircle(Look.InkSoft.copy(alpha = .35f), 4.dp.toPx(), p); if (i < home) drawCircle(RaceColors[s], 4.dp.toPx(), p) } }
@@ -133,7 +139,7 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         above = { m, _ -> if (now.seats[1] > 0 || now.seats[2] > 0) RaceCards(m, true, now.seats, card) }, below = { m, _ -> if (now.seats[0] > 0 || now.seats[3] > 0) RaceCards(m, false, now.seats, card) }, side = 330.dp,
         tools = { m, wide ->
             val undo: @Composable (Modifier) -> Unit = { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", ready = now.back != null && !busy && !closed && now.winner < 0 && person) { now = Ludo.undo(now); news = null; dice.show(listOf(now.die.coerceAtLeast(1))); store.playClip("board_slide.wav") } }
-            val die: @Composable (Modifier) -> Unit = { DieTile(it, dice, RaceColors[seat], canThrow, if (canThrow) "Throw the die" else "Die shows ${dice.faces[0]}") { throwDie() } }
+            val die: @Composable (Modifier) -> Unit = { DieTile(it, dice, RaceColors[seat], canThrow, if (canThrow && waitingForSix) "Throw the die. Only a six brings a pawn out." else if (canThrow) "Throw the die" else "Die shows ${dice.faces[0]}") { throwDie() } }
             val who: @Composable (Modifier) -> Unit = { if (!state.dailyModeActive) { if (friends) ToolTile(it, Icons.Rounded.Flag, "Levels") { store.playTap(); store.setFriends(game.id, false) } else ToolTile(it, Icons.Rounded.Group, "Players") { store.playTap(); store.setFriends(game.id, true) } } else Spacer(it) }
             val more: @Composable (Modifier) -> Unit = { if (friends) ToolTile(it, Icons.Rounded.Group, "New") { store.playTap(); asking = true } else if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless) else Spacer(it) }
             if (wide) Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) { die(Modifier.fillMaxWidth()); Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { undo(Modifier.weight(1f)); who(Modifier.weight(1f)); more(Modifier.weight(1f)) } }
@@ -147,7 +153,13 @@ private fun LudoTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Ludo board. " + now.seats.indices.filter { now.seats[it] > 0 }.joinToString(" ") { s -> "${RaceNames[s]}: ${now.pawns[s].count { it == Ludo.HOME }} home, ${now.pawns[s].count { it in 0..55 }} on the way." } }
                 .pointerInput(session, sp) { awaitEachGesture {
                     val down = awaitFirstDown(); down.consume()
-                    if (picks.isEmpty()) { if ((down.position - sp.at(7.5f, 7.5f)).getDistance() < sp.cell * 1.8f) toss(); return@awaitEachGesture }
+                    if (picks.isEmpty()) {
+                        val (x, y) = sp.yard(live.turn)
+                        val inYard = Rect(sp.at(x.toFloat(), y.toFloat()), sp.at(x + 6f, y + 6f))
+                        if ((down.position - sp.at(7.5f, 7.5f)).getDistance() < sp.cell * 1.8f ||
+                            (live.pawns[live.turn].all { it < 0 } && inYard.contains(down.position))) toss()
+                        return@awaitEachGesture
+                    }
                     // Any pawn on the same place is the same choice; the nearest one that can move is meant.
                     val hit = live.pawns[live.turn].indices.filter { p -> picks.any { live.pawns[live.turn][it] == live.pawns[live.turn][p] } }.minByOrNull { (sp.place(live.turn, it, live.pawns[live.turn][it]) - Offset(0f, sp.cell * .2f) - down.position).getDistance() } ?: return@awaitEachGesture
                     if ((sp.place(live.turn, hit, live.pawns[live.turn][hit]) - Offset(0f, sp.cell * .2f) - down.position).getDistance() < maxOf(sp.cell * 1.5f, 30.dp.toPx())) go(hit, true) else store.playClip("board_slide.wav", 0, .3f)
@@ -242,7 +254,7 @@ private fun DrawScope.ludoView(focus: Offset, across: Float, draw: DrawScope.(Lu
     clipRect { drawImage(map, o); draw(sp, RacePictures.of(sp.cell, this), o) }
 }
 internal val LudoGuide = listOf(
-    GuidePage("Throw a six to start", "A six brings a pawn out and lets you throw again. In the quick game a one will do as well.", 3.8f) { t, _ ->
+    GuidePage("Throw a six to start", "All four pawns start in the yard. Only a six brings one out and lets you throw again.", 3.8f) { t, _ ->
         ludoView(Offset(4.4f, 11.8f), 8.6f) { sp, set, o -> val k = ease(t, 1.5f, 2.0f); val roll = ease(t, .4f, 1.2f); val (p, h) = hopAt(listOf(sp.bed(0, 1), sp.mid(Ludo.cell(0, 0))), k); val d = sp.cell * 1.25f
             with(set) { for (i in listOf(0, 2, 3)) pawn(0, o + sp.bed(0, i), 1.12f); pawn(0, o + p, 1.08f, h * 1.2f) }
             val r = restingDie(6, .3f + (1 - roll) * 7f); drawDie(o + sp.at(7.9f, 9.4f) + Offset(0f, 0f), d, if (roll < 1f) DieLook(restingDie(1 + (t * 14).toInt() % 6, t * 9f).turn, (1 - roll) * kotlin.math.abs(kotlin.math.sin(t * 9f)) * .9f, Offset((1 - roll) * 1.4f, (1 - roll) * .8f)) else r) }

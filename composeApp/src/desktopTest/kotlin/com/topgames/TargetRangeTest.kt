@@ -58,6 +58,22 @@ class TargetRangeTest {
         val sloppy = play(TargetRange.new(1, 3, true), .9f, 4, 400); assertTrue(TargetRange.lost(sloppy), "endless ends only by missing")
     }
 
+    @Test fun aSecondPressCanRetargetDuringZoomOut() {
+        val s = TargetRange.new(1, 15, false)
+        val save = GameSaveJson.encodeToString(RangeState.serializer(), s)
+        SportScreen("quickAim", game, false, 360, 760, 1f, save = save).use { screen ->
+            screen.wait(3808)
+            // Two level-one boards on opposite sides of the same shelf.
+            for (x in listOf(.76f, .24f)) {
+                screen.press(x, .682f)
+                screen.wait(448)
+                screen.release(x, .682f)
+                screen.wait(752)
+            }
+            assertNotNull(screen.descriptionCentre("Shooting gallery. 2 targets left, 9 corks"))
+        }
+    }
+
     @Test fun playOnScreen() {
         for (dark in listOf(false, true)) GameScreen("range", game, dark, level = if (dark) 6 else 3).use { s ->
             s.wait(900); s.shot("start"); s.wait(3200); s.shot("ready")

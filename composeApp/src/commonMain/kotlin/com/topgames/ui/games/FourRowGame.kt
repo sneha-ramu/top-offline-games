@@ -179,7 +179,10 @@ private fun FourRowTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     DuelTable(game, state, store, mode, strength, FourRowNames, now.red || friends, if (over) null else redMoves,
-        line = { first -> duelLine(if (over) (if (winner == null) "A draw" else if (winner == first) "Four in a row!" else "Good game") else null, mode, first == (now.red || friends), first == redMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.red) "red" else "gold"}" else null, level, strength) },
+        line = { first -> duelLine(if (over) (if (winner == null) "A draw" else if (winner == first) "Four in a row!" else "Good game")
+            else if (first == redMoves && free && pressing) "Release to drop"
+            else if (first == redMoves && free && !looking && hint == null && now.moves.isEmpty()) "Tap a column"
+            else null, mode, first == (now.red || friends), first == redMoves, looking, if (now.moves.size < 2 && !friends) "You play ${if (now.red) "red" else "gold"}" else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),
         canUndo = FourRow.canUndo(now) && !thinking && !closed && show == null && (!over || !ready), onUndo = { now = FourRow.undo(now); hint = null; store.playClip("board_slide.wav") },
         canHint = free, hinting = hint != null || looking, onHint = { store.playTap(); looking = true }, onTurn = null,

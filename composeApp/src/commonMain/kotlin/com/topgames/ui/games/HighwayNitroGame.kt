@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.*
@@ -56,6 +57,7 @@ private val NitroTints = listOf(Color(0xFF4F8CFF), Color(0xFFFFC23A), Color(0xFF
 private val NitroPlayer = Color(0xFFFF3D8A)
 
 private class NitroView {
+    var tilt = 0
     val motes = Motes(240); var time = 0f; var shake = 0f; var flash = 0f; var hum = 0f
     var keyL = false; var keyR = false; var keyBrake = false; var keyBoost = false; var padBrake = false; var padBoost = false
     val pops = ArrayList<Triple<Offset, String, Float>>()
@@ -94,7 +96,7 @@ private fun HighwayNitroBoard(game: VaultGame, state: TopGamesUiState, store: To
         for (e in run.events) when (e.event) {
             NitroEvent.COIN -> { store.playClip("nitro_coin.wav", (e.count % 4) * 2, .3f); sparks(e.x, e.y, 5, listOf(Color(0xFFFFE07A), Color.White), 6f) }
             NitroEvent.CLOSE -> { store.playClip("nitro_whoosh.wav", min(7, e.count - 1), .5f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); view.pops += Triple(Offset(e.x, e.y), if (e.count > 1) "Close ×${e.count}" else "Close!", 0f) }
-            NitroEvent.CRASH -> { view.shake = 1.3f; view.flash = 1f; view.boomX = e.x; view.boomY = e.y; view.boomAge = 0f; store.playClip("nitro_crash.wav", 0, .7f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); sparks(e.x, e.y, 10, listOf(Color(0xFFFFE08A), Color(0xFFFF8A3C), Color.White), 9f)
+            NitroEvent.CRASH -> { view.shake = if (state.config.reduceMotion) 0f else 1.3f; view.flash = if (state.config.reduceMotion) 0f else .6f; view.boomX = e.x; view.boomY = e.y; view.boomAge = 0f; store.playClip("nitro_crash.wav", 0, .7f); haptic.performHapticFeedback(HapticFeedbackType.LongPress); sparks(e.x, e.y, 10, listOf(Color(0xFFFFE08A), Color(0xFFFF8A3C), Color.White), 9f)
                 val rr = view.motes.rng; val sp = s.speed
                 repeat(28) { val a = rr.nextFloat() * 6.283f; val vv = 7f + 12f * rr.nextFloat(); view.motes.add(e.x, e.y, cos(a) * vv, sin(a) * vv + sp * .8f, .1f + .08f * rr.nextFloat(), .25f + .35f * rr.nextFloat(), listOf(Color(0xFFFFF2B0), Color(0xFFFFB347), Color.White)[rr.nextInt(3)], 0f, kind = 1) }
                 repeat(12) { view.motes.add(e.x + (rr.nextFloat() - .5f) * 1.5f, e.y + (rr.nextFloat() - .5f) * 1.5f, (rr.nextFloat() - .5f) * 3f, sp * .5f + rr.nextFloat() * 3f, .6f + .5f * rr.nextFloat(), 1.2f + .9f * rr.nextFloat(), listOf(Color(0xFF8A8E9A), Color(0xFF5A5E6A), Color(0xFFB8BCC6))[rr.nextInt(3)], 0f, grow = 1.8f, kind = 2) }
@@ -106,15 +108,18 @@ private fun HighwayNitroBoard(game: VaultGame, state: TopGamesUiState, store: To
             NitroEvent.BLINK -> {}
             NitroEvent.KM -> { store.playClip("rock_wave.wav", 2, .3f); if (endless) shout("${e.count} km", 900) }
             NitroEvent.WEATHER -> shout(when (e.count) { 1 -> "Rain ahead"; 2 -> "Fog ahead"; else -> "Clear skies" }, 1200)
-            NitroEvent.FINISH -> { finished = true; view.flash = .5f; store.playEffect(FoleyEffect.SUGAR_SPECIAL); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("Finish!", 1500)
+            NitroEvent.FINISH -> { finished = true; view.flash = if (state.config.reduceMotion) 0f else .5f; store.playEffect(FoleyEffect.SUGAR_SPECIAL); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("Finish!", 1500)
                 val st = run.toState(); scope.launch { nitroWait(1600); store.recordVaultWin(game, st.score, "Made it!", Nitro.stars(st.crashes)) } }
-            NitroEvent.OVER -> { finished = true; val p = s.score; store.updateVaultBestScore(game, p); scope.launch { nitroWait(900); store.recordVaultLoss(game, if (p > best && best > 0) "A new best!" else "End of the road", "${grouped(p)} points, ${nitroKm(s.y)}." + if (best > p) " Your best is ${grouped(best)}." else "") } }
+            NitroEvent.OVER -> { finished = true; val p = s.score; store.updateVaultBestScore(game, p); scope.launch { nitroWait(900); store.recordVaultLoss(game, if (p > best && best > 0) "A new best!" else "End of the road", "${grouped(p)} points, ${nitroDistance(s.y)}." + if (best > p) " Your best is ${grouped(best)}." else "") } }
         }
         run.events.clear()
         if (s.score != score) score = s.score; if (s.y.toInt() / 10 != metres / 10) metres = s.y.toInt()
     }
-    fun sync() { run.steer = (if (view.keyL) -1 else 0) + (if (view.keyR) 1 else 0); run.braking = (view.keyBrake || view.padBrake) && !finished; run.boosting = (view.keyBoost || view.padBoost) && !finished }
+    val canTilt = LocalSteeringSensor.current != null
+    var tilt by remember(session) { mutableStateOf(false) }
+    fun sync() { run.steer = if (!view.keyL && !view.keyR) view.tilt else (if (view.keyL) -1 else 0) + (if (view.keyR) 1 else 0); run.braking = (view.keyBrake || view.padBrake) && !finished; run.boosting = (view.keyBoost || view.padBoost) && !finished }
     clock.pace = if (own.slow) .8f else 1f
+    TiltSteering(tilt && !finished && !clock.waiting) { view.tilt = it; sync() }
     RunClock(clock, alive = state.activeOutcome == null, onFrame = { dt -> react(); view.step(dt)
         if (!finished) { view.hum -= dt; if (view.hum <= 0f) { view.hum = .34f; store.playClip("nitro_engine.wav", ((run.state.speed - 20f) / 3f).toInt().coerceIn(-6, 8), .08f) } }
         // Skid marks while braking hard or crashing, and smoke from a crashed car.
@@ -126,11 +131,16 @@ private fun HighwayNitroBoard(game: VaultGame, state: TopGamesUiState, store: To
     LaunchedEffect(run, clock.waiting) { if (clock.waiting) clock.still { dt -> view.time += dt; true } }
 
     GameTable(ratio = { NV_W / (NV_ROAD + NV_STRIP) },
-        top = { m, wide -> if (endless) GoalCard(m, if (wide) nitroKm(metres.toFloat()) else "${nitroKm(metres.toFloat())}  ·  Best ${grouped(max(best, score))}", grouped(score), if (best > 0) min(1f, score / best.toFloat()) else null, "$hearts", if (hearts == 1) "life" else "lives", low = hearts <= 1)
-            else GoalCard(m, if (wide) "Level $level" else "Level $level  ·  Drive ${nitroKm(run.state.goal)}", nitroKm(metres.toFloat()), min(1f, metres / run.state.goal), "$crashes", if (crashes == 1) "bump" else "bumps") },
+        top = { m, wide -> if (endless) GoalCard(m, if (wide) nitroDistance(metres.toFloat()) else "${nitroDistance(metres.toFloat())}  ·  Best ${grouped(max(best, score))}", grouped(score), if (best > 0) min(1f, score / best.toFloat()) else null, "$hearts", if (hearts == 1) "life" else "lives", low = hearts <= 1)
+            else GoalCard(m, if (wide) "Level $level" else "Level $level  ·  Drive ${nitroDistance(run.state.goal)}", nitroDistance(metres.toFloat()), min(1f, metres / run.state.goal), "$crashes", if (crashes == 1) "bump" else "bumps") },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); load(Nitro.new(level, endless, Random.nextInt(1, 1_000_000))) } },
             { ToolTile(it, Icons.Rounded.Speed, "Slower", active = own.slow, ready = !finished) { store.playTap(); keep(own.copy(slow = !own.slow)) } },
+            { if (canTilt) ToolTile(it, Icons.Rounded.ScreenRotation, "Tilt", active = tilt, ready = !finished) {
+                tilt = !tilt
+                store.playTap()
+                store.showToast(if (tilt) "Tilt left or right to steer" else "Touch steering")
+            } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->
         val shape = RoundedCornerShape(24.dp)
@@ -141,24 +151,58 @@ private fun HighwayNitroBoard(game: VaultGame, state: TopGamesUiState, store: To
                 in DownKeys -> { if (d) clock.go(); view.keyBrake = d; sync(); true }
                 in UpKeys, Key.Spacebar -> { if (d) clock.go(); view.keyBoost = d; sync(); true }
                 else -> false } }
-            .semantics { contentDescription = "Your car on a busy highway. Drag to slide across the lanes. Brake bottom left, nitro bottom right. ${nitroKm(metres.toFloat())} driven" }
-            .pointerInput(session) { awaitPointerEventScope { val pads = HashMap<PointerId, Int>(); val last = HashMap<PointerId, Offset>()
-                while (true) { val e = awaitPointerEvent(); val u = size.width / NV_W
-                    for (c in e.changes) {
-                        if (c.changedToDown()) { if (!finished) clock.go(); pads[c.id] = if (c.position.y > NV_ROAD * u) (if (c.position.x < size.width / 2) 1 else 2) else 0; last[c.id] = c.position }
-                        if (c.pressed && pads[c.id] == 0) { val p = last[c.id] ?: c.position; if (!finished) run.slide((c.position.x - p.x) / u * 1.25f); last[c.id] = c.position }
-                        if (!c.pressed) { pads.remove(c.id); last.remove(c.id) }
-                        c.consume() }
-                    view.padBrake = pads.values.any { it == 1 }; view.padBoost = pads.values.any { it == 2 }; sync() } } }
+            .semantics { contentDescription = "Your car on a busy highway. Drag to slide across the lanes. Brake bottom left, nitro bottom right. ${nitroDistance(metres.toFloat())} driven" }
+            .pointerInput(session) {
+                // A steering drag stays on the road. A thumb on the strip can switch pedals.
+                val roadTouches = HashMap<PointerId, Float>()
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val unit = size.width / NV_W
+                            var brake = false
+                            var boost = false
+                            for (c in event.changes) {
+                                if (c.changedToDown() && !finished) {
+                                    clock.go()
+                                    if (c.position.y < NV_ROAD * unit) roadTouches[c.id] = c.position.x
+                                }
+                                val previous = roadTouches[c.id]
+                                when {
+                                    !c.pressed -> roadTouches.remove(c.id)
+                                    previous != null -> {
+                                        if (!finished) run.slide((c.position.x - previous) / unit * 1.25f)
+                                        roadTouches[c.id] = c.position.x
+                                    }
+                                    c.position.x < size.width * .5f -> brake = true
+                                    else -> boost = true
+                                }
+                                c.consume()
+                            }
+                            view.padBrake = brake
+                            view.padBoost = boost
+                            sync()
+                        }
+                    }
+                } finally {
+                    view.padBrake = false
+                    view.padBoost = false
+                    sync()
+                }
+            }
         ) {
-            Canvas(Modifier.fillMaxSize()) { clock.frame; val u = size.width / NV_W; drawNitroScene(run, view, clock, u, ink, dark) }
-            StartCard(clock, "Drag to steer", "Pass close for nitro", show = !finished, at = BiasAlignment(0f, -.3f))
+            Canvas(Modifier.fillMaxSize()) { clock.frame; val u = size.width / NV_W; drawNitroScene(run, view, clock, u, ink, dark, state.config.reduceMotion) }
+            StartCard(clock, if (tilt) "Tap, then tilt" else "Drag to steer", "Pass close for nitro", show = !finished, at = BiasAlignment(0f, -.3f))
         }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { Cheer(cheer) }
     }
 }
 
-private fun nitroKm(m: Float) = "${(m / 100f).toInt() / 10}.${(m / 100f).toInt() % 10} km"
+private fun nitroDistance(m: Float): String {
+    val metres = m.toInt()
+    return if (metres < 10_000) "${grouped(metres)} m"
+    else "${grouped(metres / 1000)}.${metres / 100 % 10} km"
+}
 
 // ==================== DRAWING ====================
 
@@ -226,7 +270,7 @@ private fun DrawScope.drawNitroCar(c: Offset, w: Float, l: Float, kind: Int, bod
         if (blink.toFloat() == sd && sin(t * 14f) > 0f) { for (yy in listOf(tl.y + u * .3f, rt + u * .55f)) { val o = Offset(c.x + sd * w / 2 * u, yy); drawCircle(Color(0xFFFFB020), u * .2f, o); drawCircle(Color(0xFFFFB020), u * .55f, o, alpha = .3f) } } }
 }
 
-private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock, u: Float, ink: TextMeasurer, dark: Boolean) {
+private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock, u: Float, ink: TextMeasurer, dark: Boolean, reduced: Boolean) {
     val s = r.state; val b = r.before; val k = if (clock.waiting) 1f else clock.blend; val t = v.time
     val py = b.y + (s.y - b.y) * k; val px = b.x + (s.x - b.x) * k
     val roadW = Nitro.width(s.lanes); val road = NV_ROAD * u; val mid = size.width / 2
@@ -316,8 +360,8 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
             drawOval(Color(0xFFFFC23A), o - Offset(uu * .44f * sq, uu * .5f), Size(uu * .88f * sq, uu * .92f)); drawOval(Color(0xFFFFE89A), o - Offset(uu * .3f * sq, uu * .34f), Size(uu * .6f * sq, uu * .6f)) }
         // Traffic, far cars first; the player's car goes in among them by distance.
         val old = HashMap<Int, NitroCar>(b.cars.size * 2); for (c in b.cars) old[c.id] = c
-        val crashSpin = if (s.crash > 0f) sin(s.crash * 9f) * 22f else 0f
-        val pc = at(px, py); val ghost = if (s.safe > 0f && s.crash <= 0f && sin(t * 26f) < 0f) .45f else 1f
+        val crashSpin = if (!reduced && s.crash > 0f) sin(s.crash * 9f) * 22f else 0f
+        val pc = at(px, py); val ghost = if (s.safe > 0f && s.crash <= 0f) (if (reduced) .78f else .78f + .19f * sin(t * 8f)) else 1f
         fun drawPlayer() {
             if (r.boostOn) { for (sxo in listOf(-.45f, .45f)) { val f = Offset(pc.x + sxo * u, pc.y + Nitro.CAR_L / 2 * u + u * .45f); val fl = u * (1.6f + .5f * sin(t * 47f + sxo * 9f))
                     drawCircle(SafeBrush.radialGradient(listOf(Color(0xFF7DF9FF).copy(alpha = .6f), Color.Transparent), f + Offset(0f, fl * .4f), u * 1.3f), u * 1.3f, f + Offset(0f, fl * .4f))
@@ -325,6 +369,19 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
             rotate(crashSpin + (s.aim - s.x).coerceIn(-1f, 1f) * 6f, pc) {
                 if (ghost < 1f) drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = ghost })
                 drawNitroCar(pc, Nitro.CAR_W, Nitro.CAR_L, 1, NitroPlayer, u, night, braking = r.braking, player = true)
+                // Rear diffuser, carbon wing, running lights and the centre brake strip.
+                val spoiler = pc + Offset(0f, u * 1.87f)
+                drawRoundRect(Color(0xFF141A2B), spoiler - Offset(u, u * .16f), Size(2f * u, u * .32f), CornerRadius(u * .07f))
+                drawLine(if (r.braking) Color(0xFFFFF4DC) else Color(0xFFFF324C),
+                    spoiler - Offset(.73f * u, 0f), spoiler + Offset(.73f * u, 0f), u * .095f, StrokeCap.Round)
+                for (side in listOf(-1f, 1f)) {
+                    val lamp = pc + Offset(side * .53f, -1.86f) * u
+                    drawLine(Color(0xFFCAFFFF), lamp, lamp + Offset(side * .21f, .19f) * u, u * .12f, StrokeCap.Round)
+                    if (r.braking) {
+                        val tail = spoiler + Offset(side * .64f, .13f) * u
+                        drawCircle(SafeBrush.radialGradient(listOf(Color(0xE9FF353A), Color.Transparent), tail, .79f * u), .79f * u, tail)
+                    }
+                }
                 if (ghost < 1f) drawContext.canvas.restore() }
             if (night > .2f) drawNitroBeams(pc, Nitro.CAR_L, u, night) }
         var playerDrawn = false
@@ -332,7 +389,7 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
             if (!playerDrawn && y < py) { drawPlayer(); playerDrawn = true }
             val o = at(x, y); val uu = u * sc(y); if (o.y < -l * uu || o.y > road + l * uu) continue; if (abs(c.spin) < .01f) lights += floatArrayOf(o.x, o.y, uu, w, l)
             val blink = if (c.blink > 0f || abs(c.toX - c.x) > .05f) (if (c.toX > c.x) 1 else -1) else 0
-            rotate(c.spin * 18f, o) { drawNitroCar(o, w, l, c.kind, NitroTints[c.tint], uu, night, braking = c.speed < 10f, blink = blink, t = t) }
+            rotate(if (reduced) 0f else c.spin * (if (c.kind >= 3) 7f else 14f), o) { drawNitroCar(o, w, l, c.kind, NitroTints[c.tint], uu, night, braking = c.speed < 10f, blink = blink, t = t) }
             if (night > .2f) drawNitroBeams(o, l, uu, night) }
         if (!playerDrawn) drawPlayer()
         // Lamp posts stand over the road.
@@ -349,7 +406,7 @@ private fun DrawScope.drawNitroScene(r: NitroRun, v: NitroView, clock: GameClock
                 3 -> rotate(m.turn, o) { drawRect(m.color, o - Offset(m.r * uu, m.r * uu * .6f), Size(m.r * uu * 2f, m.r * uu * 1.2f), alpha = 1f - m.k * m.k) }
                 else -> drawCircle(m.color, m.r * uu * (1f + m.grow * m.k), o, alpha = 1f - m.k) } }
         // The crash itself: a white flash, a burst of rays and a ring.
-        if (v.boomAge < .5f) { val q = v.boomAge / .5f; val o = at(v.boomX, v.boomY); val rr = u * (1.5f + 4f * q)
+        if (!reduced && v.boomAge < .5f) { val q = v.boomAge / .5f; val o = at(v.boomX, v.boomY); val rr = u * (1.5f + 4f * q)
             drawCircle(SafeBrush.radialGradient(listOf(Color.White.copy(alpha = 1f - q), Color(0xFFFFD27A).copy(alpha = .7f * (1f - q)), Color.Transparent), o, rr), rr, o)
             for (i in 0 until 10) { val a = i * .628f + .3f; val d = Offset(cos(a), sin(a)); drawLine(Color(0xFFFFF2C0), o + d * (u * (.6f + 2f * q)), o + d * (u * (1.4f + 4.5f * q)), u * .14f * (1f - q), StrokeCap.Round, alpha = 1f - q) }
             drawCircle(Color.White, u * (1f + 6f * q), o, alpha = .7f * (1f - q), style = Stroke(u * .2f * (1f - q))) }
@@ -388,12 +445,12 @@ private fun DrawScope.drawNitroStrip(r: NitroRun, u: Float, top: Float, ink: Tex
         drawRoundRect(Color.Black, tl + Offset(0f, u * .2f), Size(w, h), CornerRadius(u * 1f), alpha = .4f)
         drawRoundRect(Brush.verticalGradient(listOf(tint.copy(alpha = if (on) .9f else .35f), tint.copy(alpha = if (on) .55f else .12f)), tl.y, tl.y + h), tl, Size(w, h), CornerRadius(u * 1f))
         drawRoundRect(tint, tl, Size(w, h), CornerRadius(u * 1f), style = Stroke(u * .15f), alpha = if (ready) 1f else .4f)
-        boardWords(ink, label, Offset(cx, cy), 17f, Color.White.copy(alpha = if (ready) 1f else .5f)) }
+        boardWords(ink, label, Offset(cx, cy), min(17f, u * 2f / density), Color.White.copy(alpha = if (ready) 1f else .5f)) }
     pad(u * 4.6f, "Brake", r.braking, Color(0xFFFF6A5A), true); pad(size.width - u * 4.6f, "Nitro", r.boostOn, Color(0xFF7DF9FF), s.nitro > .02f)
     val mw = size.width - u * 19.4f; val ml = Offset(size.width / 2 - mw / 2, cy + u * .55f)
     drawRoundRect(Color.White, ml, Size(mw, u * .7f), CornerRadius(u * .35f), alpha = .15f)
     drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF7DF9FF), Color(0xFFB08CFF), Color(0xFFFF3D8A)), ml.x, ml.x + mw), ml, Size(mw * s.nitro.coerceIn(0f, 1f), u * .7f), CornerRadius(u * .35f))
-    boardWords(ink, "${(s.speed * 3.6f).toInt()} km/h", Offset(size.width / 2, cy - u * .7f), 16f, Color.White)
+    boardWords(ink, "${(s.speed * 3.6f).toInt()} km/h", Offset(size.width / 2, cy - u * .7f), min(16f, u * 1.34f / density), Color.White)
 }
 
 // ==================== COVER AND GUIDE ====================

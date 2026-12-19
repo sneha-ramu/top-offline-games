@@ -37,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -117,7 +116,9 @@ private fun DollHouseBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     var house by remember(session) {
         val start = DollHouse.atLevel((first ?: DollHouse.new(level, endless)).copy(endless = endless), level)
         // A room that has just opened is the one to show.
-        val opened = DollHouse.open(start) - 1
+        val opened = if (level < DollHouse.ROOMS) DollHouse.open(start) - 1
+            else start.things.firstOrNull { it.id == start.nextId - minOf(start.gifts, DollHouse.ROOMS * 2) +
+                (start.gifts - 1) % (DollHouse.ROOMS * 2) }?.room ?: start.room
         mutableStateOf(if (first != null && first.level < level && !endless) start.copy(room = opened) else start.copy(room = start.room.coerceAtMost(DollHouse.open(start) - 1)))
     }
     fun keep(s: DollHouseState) { house = s; kept.put(GameSaveJson.encodeToString(DollHouseState.serializer(), s)) }
@@ -130,7 +131,7 @@ private fun DollHouseBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     var cheer by remember(session) { mutableStateOf<String?>(null) }
     var lay by remember { mutableStateOf<DollLay?>(null) }
     LaunchedEffect(session) {
-        if (first != null && first.level < level && !endless) { view.newTab = DollHouse.open(house) - 1; view.newAt = 0f }
+        if (first != null && first.level < level && !endless) { view.newTab = house.room; view.newAt = 0f }
         store.playClip("tot_page.wav", 0, .6f); enter.animateTo(1f, tween(700, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(session) {
@@ -267,7 +268,8 @@ private fun DollHouseBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
                 Modifier.fillMaxSize().semantics { contentDescription = "A dolls house. The ${DollHouse.RoomNames[house.room]} is open, with ${house.things.count { it.room == house.room }} people, pets and toys to move. Drag them anywhere, tap things in the room, and tap the buttons below to change room." }
                     .pointerInput(session) {
                         awaitEachGesture {
-                            val down = awaitFirstDown(); val l = lay ?: return@awaitEachGesture
+                            val down = awaitFirstDown(); if (finished) return@awaitEachGesture
+                            val l = lay ?: return@awaitEachGesture
                             val start = l.room(down.position); var moved = 0f
                             val tab = l.tab(down.position)
                             val got = if (tab < 0 && start.y < DollHouse.H) thingAt(start) else null
@@ -278,15 +280,15 @@ private fun DollHouseBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
                             }
                             while (true) {
                                 val e = awaitPointerEvent(); val ch = e.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!ch.pressed) break
-                                val d = ch.positionChange(); moved += hypot(d.x, d.y)
+                                val d = ch.position - ch.previousPosition; moved += hypot(d.x, d.y)
                                 if (view.held >= 0) { val p = l.room(ch.position); view.lean = (view.lean + d.x / l.u * 6f).coerceIn(-14f, 14f); view.hand = Offset(p.x.coerceIn(.3f, DollHouse.W - .3f), p.y.coerceIn(.5f, DollTall - .2f)); view.hoverTab = l.tab(ch.position); ch.consume() }
+                                if (!ch.pressed) break
                             }
                             val id = view.held
                             if (id >= 0) {
                                 val g = current.things.first { it.id == id }
                                 val tabUp = view.hoverTab; view.hoverTab = -1; view.held = -1
-                                if (moved < 18f) { tapThing(g) }
+                                if (moved < 12.dp.toPx()) { tapThing(g) }
                                 else if (tabUp >= 0 && tabUp != current.room) {
                                     if (tabUp < DollHouse.open(current)) { keep(DollHouse.carry(current, id, tabUp)); store.playClip("tot_page.wav", 2, .55f); shout("Off to the ${DollHouse.RoomNames[tabUp]}!"); played(null) }
                                     else { store.playClip("tot_unflip.wav", 0, .5f); view.falls[id] = DollFall(view.hand + view.grab, view.t) }
@@ -307,7 +309,7 @@ private fun DollHouseBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
                                     }
                                     if (landed.pose != before.pose || abs(landed.x - before.x) + abs(landed.y - before.y) > .5f) played(null)
                                 }
-                            } else if (moved < 24f) {
+                            } else if (moved < 14.dp.toPx()) {
                                 if (tab >= 0) goRoom(tab) else if (!finished && start.y < DollHouse.H) tapHouse(start)
                             }
                         }
@@ -409,6 +411,15 @@ private fun DrawScope.drawDollHouse(l: DollLay, s: DollHouseState, v: DollView, 
     // The held thing follows the finger, lifted, with its shadow on the floor.
     s.things.firstOrNull { it.id == v.held }?.let { g ->
         val feet = v.hand + v.grab
+        val target = DollHouse.nearbySeat(s, g, feet.x, feet.y)
+        if (target != null && v.hoverTab < 0) {
+            val c = p.at(target.x, target.y + .64f)
+            val radius = u * (.57f + .05f * sin(t * 6f))
+            drawCircle(Color(0xCD106A62), radius, c)
+            drawCircle(Color.White, radius, c, style = Stroke(u * .075f))
+            drawLine(Color.White, c - Offset(.25f, 0f) * u, c + Offset(-.05f, .18f) * u, .11f * u, StrokeCap.Round)
+            drawLine(Color.White, c + Offset(-.05f, .18f) * u, c + Offset(.28f, -.19f) * u, .11f * u, StrokeCap.Round)
+        }
         val rest = DollHouse.restY(room, feet.x, feet.y.coerceAtMost(DollHouse.FLOOR))
         if (feet.y < DollHouse.H) drawOval(Color.Black.copy(alpha = .16f), p.at(feet.x - DollHouse.width(g.kind) * .45f, rest - .08f), p.size(DollHouse.width(g.kind) * .9f, .16f))
         drawDollThingAt(g.copy(pose = DollHouse.STAND), p.at(feet.x, feet.y), p, t, sprites, v, held = true)
@@ -434,11 +445,21 @@ private fun DrawScope.drawDollThingAt(g: DollThing, feet: Offset, p: DollPen, t:
     val u = p.u; val k = v.since("thing:${g.id}").let { if (it < 0f || it > dollLength("thing:")) -1f else it / dollLength("thing:") }
     val hop = if (k >= 0f && g.pose == DollHouse.STAND) abs(sin(k * PI.toFloat() * 2f)) * (1f - k) * u * .35f else 0f
     val f = feet - Offset(0f, hop)
+    if (g.pose == DollHouse.STAND && !held && DollHouse.isPerson(g.kind)) {
+        val w = DollHouse.width(g.kind) * u
+        drawOval(Color(0x291C142B), feet - Offset(w * .51f, .11f * u), Size(w, .23f * u))
+        drawOval(Color(0x261C142B), feet - Offset(w * .36f, .065f * u), Size(w * .72f, .13f * u))
+    }
     when {
         DollHouse.isPerson(g.kind) -> {
             val blink = ((t + g.id * 1.37f) % 4.2f) < .13f
             val drawAt = if (g.pose == DollHouse.LIE) f + Offset(DollHouse.height(g.kind) * u * .8f, 0f) else f
-            withTransform({ if (held) scale(1.06f, 1.06f, f) }) { drawDoll(g.kind, drawAt, u, g.pose, t, held = held, wave = if (k >= 0f) k else 0f, flip = g.flip, lean = if (held) v.lean else 0f, blink = blink) }
+            val sway = if (held) v.lean else if (g.pose == DollHouse.STAND) 1.6f * sin(t * 2.2f + g.id * 1.43f) else 0f
+            withTransform({
+                rotate(sway, f)
+                if (held) scale(1.06f, 1.06f, f)
+                else if (g.pose == DollHouse.STAND) scale(1f, 1f + .012f * sin(t * 3.3f + g.id), f)
+            }) { drawDoll(g.kind, drawAt, u, g.pose, t, held = held, wave = if (k >= 0f) k else 0f, flip = g.flip, lean = if (held) v.lean else 0f, blink = blink) }
         }
         DollHouse.isPet(g.kind) -> {
             val sz = DollHouse.height(g.kind) * u * 1.25f; val pose = if (k >= 0f || held) 1 else if (((t + g.id) % 3.6f) < .15f) 2 else 0
@@ -485,7 +506,7 @@ private fun DrawScope.drawDollRoomIcon(i: Int, c: Offset, s: Float, alpha: Float
 @Composable
 private fun DollGrownUps(open: Boolean, store: TopGamesStore, game: VaultGame, endless: Boolean, daily: Boolean, onClose: () -> Unit, onTidyAll: () -> Unit) {
     if (!open) return
-    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .55f)).then(com.topgames.ui.SwallowTaps), contentAlignment = Alignment.Center) {
         Surface(Modifier.safeDrawingPadding().padding(18.dp).widthIn(max = 460.dp).fillMaxWidth(), shape = RoundedCornerShape(30.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

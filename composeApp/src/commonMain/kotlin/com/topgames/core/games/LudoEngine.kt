@@ -22,7 +22,7 @@ data class LudoState(
     /** 0 while the die still has to be thrown. */
     val die: Int = 0,
     val sixes: Int = 0,
-    /** Throws already used while every pawn waits in the yard; three are allowed. */
+    /** Legacy save field. A missed yard roll passes play to the next seat. */
     val tries: Int = 0,
     val seed: Int = 1,
     val winner: Int = -1,
@@ -55,20 +55,18 @@ object Ludo {
     fun need(quick: Boolean) = if (quick) 2 else 4
     fun new(level: Int, seed: Int, seats: List<Int>, quick: Boolean, endless: Boolean = false, friend: Boolean = false, wins: List<Int> = listOf(0, 0, 0, 0), strength: Int = level): LudoState {
         val on = seats.indices.filter { seats[it] > 0 }; val first = FairDice.pick(seed, on.size)
-        return LudoState(level, seats, quick, List(4) { s -> if (seats[s] == 0) emptyList() else if (quick) listOf(0, -1, -1, -1) else listOf(-1, -1, -1, -1) }, turn = if (level <= 3 && !endless && !friend) on.first() else on[first.face], seed = first.next, endless = endless, friend = friend, wins = wins, strength = strength)
+        return LudoState(level, seats, quick, List(4) { s -> if (seats[s] == 0) emptyList() else List(4) { -1 } }, turn = if (level <= 3 && !endless && !friend) on.first() else on[first.face], seed = first.next, endless = endless, friend = friend, wins = wins, strength = strength)
     }
     /** Who plays in a level: one rival to begin with, later two and three. */
     fun rivals(level: Int) = when { level <= 2 -> listOf(1, 0, 2, 0); level % 3 == 0 -> listOf(1, 2, 2, 0); level % 3 == 1 -> listOf(1, 2, 2, 2); else -> listOf(1, 0, 2, 0) }
-
-    private fun leaves(s: LudoState, die: Int) = die == 6 || (s.quick && die == 1)
 
     /** A wall: two pawns of one colour on a square that is not safe. Nobody else may land there or go past. */
     fun wall(s: LudoState, ring: Int, mover: Int): Boolean = ring !in Safe && s.pawns.indices.any { o -> o != mover && s.pawns[o].count { ring(o, it) == ring } >= 2 }
 
     fun canMove(s: LudoState, pawn: Int, die: Int = s.die, seat: Int = s.turn): Boolean {
         val at = s.pawns[seat].getOrNull(pawn) ?: return false
-        if (at == HOME || die == 0) return false
-        if (at < 0) return leaves(s, die)
+        if (at == HOME || die !in 1..6 || s.winner >= 0 || (die == 6 && s.sixes >= 3)) return false
+        if (at < 0) return die == 6
         if (at + die > HOME) return false
         for (k in 1..die) { val r = ring(seat, at + k); if (r >= 0 && wall(s, r, seat)) return false }
         return true
@@ -85,6 +83,7 @@ object Ludo {
     private fun after(s: LudoState): LudoState { var t = s.turn; do t = (t + 1) % 4 while (s.seats[t] == 0); return s.copy(turn = t, die = 0, sixes = 0, tries = 0, turns = s.turns + 1) }
 
     fun move(s: LudoState, pawn: Int, keep: Boolean = false): LudoStep {
+        require(canMove(s, pawn)) { "Illegal Ludo move" }
         val seat = s.turn; val from = s.pawns[seat][pawn]; val to = if (from < 0) 0 else from + s.die; val r = ring(seat, to)
         val hit = if (r < 0 || r in Safe) emptyList() else s.pawns.indices.filter { it != seat }.flatMap { o -> s.pawns[o].indices.filter { ring(o, s.pawns[o][it]) == r }.map { o to it } }
         val pawns = s.pawns.mapIndexed { o, list -> list.mapIndexed { i, at -> if (o == seat && i == pawn) to else if ((o to i) in hit) -1 else at } }

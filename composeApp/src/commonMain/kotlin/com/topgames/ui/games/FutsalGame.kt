@@ -111,10 +111,32 @@ private fun FutsalScreen(game: VaultGame, state: TopGamesUiState, store: TopGame
             { EndlessTool(it, store, game.id, endless, !state.dailyModeActive && !finished) }, people) }
     ) { _ ->
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) "The pitch. ${duel2pName(0)} ${calm.us}, ${duel2pName(1)} ${calm.them}. Each player uses their own half of the screen: drag to run, tap a teammate to pass, swipe to shoot." else "The pitch. You ${calm.us}, ${Futsal.teamName(calm)} ${calm.them}. Drag to run, tap a teammate to pass, swipe to shoot." }
-            .pointerInput(session, two) { if (two) futsalDuoTouch(s = { s }, feel, { room }) else awaitEachGesture { val d = awaitFirstDown(); d.consume(); val t0 = FutsalTime.now(); var last = d.position; var moved = false; feel.idle = 0f
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break; last = c.position; val dv = c.position - d.position
-                    if (dv.getDistance() > 12.dp.toPx() && FutsalTime.now() - t0 > 160) { moved = true; val k = 1f / 60.dp.toPx(); Futsal.steer(s, dv.x * k, dv.y * k); feel.stick = d.position; feel.knob = d.position + dv * minOf(1f, 60.dp.toPx() / dv.getDistance()) } }
-                feel.stick = null; val dv = last - d.position; val ms = FutsalTime.now() - t0; val v = FutsalView(room, feel.cam)
+            .pointerInput(session, two) { if (two) try { futsalDuoTouch(s = { s }, feel, { room }) } finally { feel.sticks.clear() } else awaitEachGesture { val d = awaitFirstDown(); d.consume(); val t0 = d.uptimeMillis
+                var last: Offset
+                var ms: Long
+                var moved = false
+                feel.idle = 0f
+                val reach = 60.dp.toPx()
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: return@awaitEachGesture
+                        c.consume()
+                        last = c.position
+                        ms = c.uptimeMillis - t0
+                        if (!c.pressed) break
+                        val delta = last - d.position
+                        if (delta.getDistance() > 12.dp.toPx() && ms > 160) {
+                            moved = true
+                            Futsal.steer(s, delta.x / reach, delta.y / reach)
+                            feel.stick = d.position
+                            feel.knob = d.position + delta * minOf(1f, reach / delta.getDistance())
+                        }
+                    }
+                } finally {
+                    feel.stick = null
+                    if (moved) s.men[s.active].run = .12f
+                }
+                val dv = last - d.position; val v = FutsalView(room, feel.cam)
                 if (!moved && dv.getDistance() < 16.dp.toPx()) { val (x, y) = v.pitch(last); Futsal.tap(s, x, y) }
                 else if (ms < 320 && dv.getDistance() > 40.dp.toPx()) { Futsal.swipe(s, dv.x, dv.y, (dv.getDistance() / ms.coerceAtLeast(40) / 4f.dp.toPx()).coerceIn(0f, 1f)) }
                 s.men[s.active].run = .12f } }
@@ -129,7 +151,7 @@ private fun FutsalScreen(game: VaultGame, state: TopGamesUiState, store: TopGame
 }
 
 /** Milliseconds for gesture timing. */
-private object FutsalTime { fun now() = com.topgames.core.currentEpochMillis() }
+
 
 internal class FutsalFeel { val sticks = HashMap<Long, Pair<Offset, Offset>>(); val last = HashMap<String, Float>(); var cam = Futsal.L / 2; var ball = Futsal.L / 2; var cheerAt = -9f; var shotAt = -9f; var netAt = -9f; var netEnd = 0; var idle = 9f; var diveAt = -9f; var diveWho = -1; var stick: Offset? = null; var knob = Offset.Zero }
 
@@ -172,11 +194,12 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.futsalDu
     val fingers = HashMap<Long, Finger>()
     awaitPointerEventScope { while (true) { val e = awaitPointerEvent()
         for (c in e.changes) { val id = c.id.value
-            if (c.pressed && !c.previousPressed) { fingers[id] = Finger(if (c.position.y < size.height / 2f) 1 else 0, c.position, FutsalTime.now()); feel.idle = 0f; c.consume(); continue }
+            if (c.pressed && !c.previousPressed) { fingers[id] = Finger(if (c.position.y < size.height / 2f) 1 else 0, c.position, c.uptimeMillis); feel.idle = 0f; c.consume(); continue }
             val f = fingers[id] ?: continue; c.consume()
-            if (c.pressed) { f.last = c.position; val dv = c.position - f.from
-                if (dv.getDistance() > 12.dp.toPx() && FutsalTime.now() - f.t0 > 160) { f.moved = true; val k = 1f / 60.dp.toPx(); Futsal.steer(s(), dv.x * k, dv.y * k, f.team); feel.sticks[id] = f.from to (f.from + dv * minOf(1f, 60.dp.toPx() / dv.getDistance())) } }
-            else { fingers.remove(id); feel.sticks.remove(id); val st = s(); val dv = f.last - f.from; val ms = FutsalTime.now() - f.t0; val v = FutsalView(room(), feel.cam, true)
+            f.last = c.position
+            if (c.pressed) { val dv = c.position - f.from
+                if (dv.getDistance() > 12.dp.toPx() && c.uptimeMillis - f.t0 > 160) { f.moved = true; val k = 1f / 60.dp.toPx(); Futsal.steer(s(), dv.x * k, dv.y * k, f.team); feel.sticks[id] = f.from to (f.from + dv * minOf(1f, 60.dp.toPx() / dv.getDistance())) } }
+            else { fingers.remove(id); feel.sticks.remove(id); val st = s(); val dv = f.last - f.from; val ms = c.uptimeMillis - f.t0; val v = FutsalView(room(), feel.cam, true)
                 if (!f.moved && dv.getDistance() < 16.dp.toPx()) { val (x, y) = v.pitch(f.last); Futsal.tap(st, x, y, f.team) }
                 else if (ms < 320 && dv.getDistance() > 40.dp.toPx()) Futsal.swipe(st, dv.x, dv.y, (dv.getDistance() / ms.coerceAtLeast(40) / 4f.dp.toPx()).coerceIn(0f, 1f), f.team)
                 st.men[Futsal.activeOf(st, f.team)].run = .12f }

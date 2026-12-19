@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -67,13 +68,18 @@ private fun rinkStands(ink: TextMeasurer) = rinkStandsCache?.takeIf { it.first =
 
 private class RinkScene(ink: TextMeasurer) {
     var shot = RinkShot(1); var goalie: RinkGoalieBot? = null; var shooter: RinkShooterBot? = null
-    var clock = 0f; var started = 0f; var wait = 1.4f; var endSeen = false; var endClock = 0f; var recorded = false
+    var clock = 0f; var started = 0f; var waitingForTouch = true; var endSeen = false; var endClock = 0f; var recorded = false
     val cam = SportCamera(); val man = CameraMan(V3(0f, 2.3f, 3f), V3(0f, .7f, Rink.GOAL_Z), 1.2f)
     val stands = rinkStands(ink)
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var call = ""
     // The human shooter: finger, aim history, wind-up.
     var aim: Offset? = null; var holding = false; var holdAt = 0f; var charge = 0f; var aimX = 0f; var aimY = .5f
     val hist = ArrayList<Pair<Float, Offset>>()
+    var pad = Rect.Zero
+    var aimOnPad = false
+    var gloveOnPad = false
+    fun target(p: Offset, onPad: Boolean) =
+        if (onPad && !pad.isEmpty) rinkPadPoint(pad, p) else rinkGoalPoint(cam, p)
     // The human goalie.
     var glove: Offset? = null; var keyReach = Offset(.3f, .5f)
     var lastSkate = 0f; var lamp = -9f; var bulge = -9f; val trail = ArrayList<V3>(); val motes = Motes(120); var joy = 0f
@@ -93,21 +99,22 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     val scene = remember(session) { RinkScene(ink) }
     val clock = remember(session) { SportClock(1f / 120f) }
     var cheer by remember(session) { mutableStateOf<String?>(null) }
-    val latest by rememberUpdatedState(now)
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     val rival = Rink.rival(now)
     fun name(who: Int) = if (two) (if (who == 0) "Blue" else "Red") else if (who == 0) "You" else rival
     fun sound(file: String, gain: Float = 1f) = store.playClip(file, 0, gain)
-    fun k() = (Rink.skill(Rink.strength(latest)) + (header - 1) * .12f).coerceIn(0f, 1f)
+    fun k() = (Rink.skill(Rink.strength(now)) + (header - 1) * .12f).coerceIn(0f, 1f)
     val goalLine = when {
         two -> "Two players · ${now.shots} shots each"
         endless -> "Endless · Game ${now.games + 1} · Wins ${now.wins[0]}"
         else -> "Level ${now.level} · Beat the $rival · ${now.shots} shots each"
     }
 
+    // Read the newly recorded turn directly. A composition snapshot still holds
+    // the previous shooter until the next frame.
     fun newShot() {
-        val s = latest; val c = scene; val sh = s.shooter
-        c.shot = RinkShot(Random.nextInt()); c.wait = 1.5f; c.endSeen = false; c.recorded = false; c.trail.clear(); c.aim = null; c.holding = false; c.charge = 0f; c.glove = null; c.hist.clear()
+        val s = now; val c = scene; val sh = s.shooter
+        c.shot = RinkShot(Random.nextInt()); c.waitingForTouch = true; c.started = c.clock; c.aimX = 0f; c.aimY = .55f; c.keyReach = Offset(0f, .55f); c.endSeen = false; c.recorded = false; c.trail.clear(); c.aim = null; c.holding = false; c.charge = 0f; c.glove = null; c.hist.clear()
         c.humanShoots = two || sh == 0; c.humanKeeps = two || sh == 1
         c.goalie = if (c.humanKeeps) null else RinkGoalieBot(k(), Random.nextInt())
         c.shooter = if (c.humanShoots) null else RinkShooterBot(k(), Random.nextInt())
@@ -121,7 +128,7 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         val sudden = s.sudden
         c.say(if (two) "${name(sh)} shoots" else who, if (sh == 0) Color(0xFFBFD8FF) else Color(0xFFFFC2B5), if (sudden) "Sudden death" else "Shot ${s.taken[sh] + 1} of ${s.shots}")
     }
-    LaunchedEffect(session) { if (latest.winner >= 0) now = Rink.next(latest, Random.nextInt(1, 1_000_000)); newShot(); scene.started = scene.clock }
+    LaunchedEffect(session) { if (now.winner >= 0) now = Rink.next(now, Random.nextInt(1, 1_000_000)); newShot(); scene.started = scene.clock }
 
     fun matchOver(n: RinkState) {
         val w = n.winner
@@ -129,7 +136,7 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             delay(600)
             cheer = if (two) "${name(w)} wins the shootout!" else if (w == 0) "You beat the $rival!" else "The $rival win this one"
             if (w == 0 || two) { store.playEffect(FoleyEffect.SUGAR_WIN); for (i in 0..5) sparks.burst(Offset(140f + i * 120f, 420f), listOf(Color(0xFFFFD45E), if (w == 1) RkRed else RkBlue, Color.White)[i % 3], 70f, 12) }
-            delay(2400); cheer = null; val nx = Rink.next(latest, Random.nextInt(1, 1_000_000)); if (endless) store.updateVaultBestScore(game, nx.wins[0]); now = nx; newShot()
+            delay(2400); cheer = null; val nx = Rink.next(now, Random.nextInt(1, 1_000_000)); if (endless) store.updateVaultBestScore(game, nx.wins[0]); now = nx; newShot()
         } else {
             finished = true
             scope.launch {
@@ -141,20 +148,29 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     }
 
     fun shotDone(goal: Boolean) {
-        val n = Rink.record(latest, goal); now = n
+        val n = Rink.record(now, goal); now = n
         if (n.winner >= 0) matchOver(n) else newShot()
     }
 
     fun human(): Boolean = !finished && cheer == null && scene.shot.moving
-    fun aimDown(at: Offset) { val c = scene; if (!human() || !c.humanShoots || c.shot.shot) return; c.aim = at; c.holding = true; c.holdAt = c.clock; c.charge = 0f; c.hist.clear() }
+    fun startTurn() {
+        if (scene.waitingForTouch && human()) {
+            scene.waitingForTouch = false
+            scene.shoutAt = -9f
+            sound("ref_whistle.wav", .35f)
+        }
+    }
+    fun aimDown(at: Offset, pad: Boolean = false) { val c = scene; if (!human() || !c.humanShoots || c.shot.shot) return; startTurn(); c.aimOnPad = pad; c.aim = at; c.holding = true; c.holdAt = c.clock; c.charge = 0f; c.hist.clear() }
     fun aimMove(at: Offset) { if (scene.holding) scene.aim = at }
     fun aimUp() {
         val c = scene; if (!c.holding) return; c.holding = false
-        if (!human() || c.wait > 0f) return
+        if (!human()) return
         // Aim where the finger was a moment before it lifted, so lifting never pulls the shot.
-        val p = c.hist.lastOrNull { c.clock - it.first >= .15f }?.second ?: c.aim ?: return
-        val g = rinkGoalPoint(c.cam, p, two)
-        val power = 15f + 15f * c.charge; val err = .04f + .10f * c.charge
+        val last = c.aim ?: return
+        val stable = c.hist.lastOrNull { c.clock - it.first >= .055f }?.second
+        val p = stable?.takeIf { (it - last).getDistance() < c.cam.w * .035f } ?: last
+        val g = c.target(p, c.aimOnPad)
+        val power = 17f + 13f * c.charge; val err = .025f + .045f * c.charge
         val r = Random(c.shot.hashCode())
         c.shot.shoot(g.x + (r.nextFloat() - .5f) * 2f * err, (g.y + (r.nextFloat() - .5f) * 2f * err).coerceAtLeast(.03f), power)
         sound("hockey_shot.wav"); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -163,17 +179,17 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     SportLoop(clock, true) { dt ->
         val c = scene; c.clock += dt; c.motes.step(dt); c.joy = max(0f, c.joy - dt * .5f)
         val s = c.shot
-        if (c.wait > 0f) { c.wait -= dt; if (c.wait <= 0f) { sound("ref_whistle.wav", .45f) }; return@SportLoop }
+        if (c.waitingForTouch) return@SportLoop
         if (finished || cheer != null) return@SportLoop
         // People and the computer move.
         c.shooter?.drive(s); c.goalie?.drive(s)
         if (c.humanShoots && !s.shot) {
-            c.aim?.let { a -> if (c.holding) { c.hist.add(c.clock to a); if (c.hist.size > 60) c.hist.removeAt(0); val g = rinkGoalPoint(c.cam, a, two); c.aimX = g.x; c.aimY = g.y; s.steerTo(g.x * 2.4f); c.charge = min(1f, c.charge + dt / .7f); if (s.windAt < 0f) s.windAt = s.t } }
+            c.aim?.let { a -> if (c.holding) { c.hist.add(c.clock to a); if (c.hist.size > 60) c.hist.removeAt(0); val g = c.target(a, c.aimOnPad); c.aimX = g.x; c.aimY = g.y; s.steerTo(g.x * 2.4f); c.charge = min(1f, c.charge + dt / .7f); if (s.windAt < 0f) s.windAt = s.t } }
         }
         if (c.humanKeeps) {
             s.reachSpeed = 9f
             val g = c.glove
-            if (g != null && c.cam.w > 0f) { val p = rinkGoalPoint(c.cam, g, false); s.reach(p.x, p.y) } else s.reach(c.keyReach.x, c.keyReach.y)
+            if (g != null && c.cam.w > 0f) { val p = c.target(g, c.gloveOnPad); s.reach(p.x, p.y) } else s.reach(c.keyReach.x, c.keyReach.y)
         }
         val was = s.end; val wasShot = s.shot
         s.step(dt)
@@ -185,7 +201,7 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             val mine = (s.goal && c.humanShoots && !c.humanKeeps) || (!s.goal && c.humanKeeps && !c.humanShoots)
             when (s.end) {
                 RinkEnd.GOAL -> { sound("crowd_horn.wav", .7f); sound("crowd_cheer.wav", .8f); c.lamp = c.clock; c.bulge = c.clock; c.joy = 1f; c.say("Goal!", Color(0xFFFFD45E)); if (mine || two) for (i in 0..4) sparks.burst(Offset(160f + i * 160f, 380f), listOf(Color(0xFFFFD45E), Color.White, RkRed)[i % 3], 60f, 10) }
-                RinkEnd.SAVE -> { sound("hockey_pad.wav"); sound(if (mine) "crowd_cheer.wav" else "crowd_ooh.wav", .6f); c.say("Save!", Color.White, if (two) "${name(1 - latest.shooter)} stops it" else ""); c.joy = .5f; repeat(14) { val a = c.motes.rng.nextFloat() * 2f * RkPi; c.motes.add(s.crossX, s.crossY, cos(a) * 1.6f, sin(a) * 1.6f + 1f, .03f, .5f, Color.White, pull = -6f) } }
+                RinkEnd.SAVE -> { sound("hockey_pad.wav"); sound(if (mine) "crowd_cheer.wav" else "crowd_ooh.wav", .6f); c.say("Save!", Color.White, if (two) "${name(1 - now.shooter)} stops it" else ""); c.joy = .5f; repeat(14) { val a = c.motes.rng.nextFloat() * 2f * RkPi; c.motes.add(s.crossX, s.crossY, cos(a) * 1.6f, sin(a) * 1.6f + 1f, .03f, .5f, Color.White, pull = -6f) } }
                 RinkEnd.POST -> { sound("hockey_board.wav"); sound("crowd_ooh.wav", .6f); c.say("Off the post!", Color.White) }
                 RinkEnd.OVER -> { sound("hockey_board.wav", .6f); sound("crowd_ooh.wav", .5f); c.say("Over the bar", Color.White) }
                 RinkEnd.WIDE -> { sound("hockey_board.wav", .6f); sound("crowd_ooh.wav", .5f); c.say("Wide", Color.White) }
@@ -216,13 +232,13 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         }, slim = .5f, broad = 1.8f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hockey Shootout. ${name(0)} ${now.goals[0]}, ${name(1)} ${now.goals[1]}. ${if (scene.humanShoots) "Hold your finger where to shoot and let go" else "Your glove follows your finger"}" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hockey Shootout. ${if (two) name(now.shooter) + " shoots" else if (scene.humanShoots) "Shoot" else "Keep goal"}. ${name(0)} ${now.goals[0]}, ${name(1)} ${now.goals[1]}. ${if (scene.humanShoots) "Hold your finger where to shoot and let go" else "Your glove follows your finger"}" }
                 .arcadeKeys { key, down ->
                     val c = scene
                     when (key) {
                         Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown -> {
                             if (down) { val d = when (key) { Key.DirectionLeft -> Offset(-.3f, 0f); Key.DirectionRight -> Offset(.3f, 0f); Key.DirectionUp -> Offset(0f, .25f); else -> Offset(0f, -.25f) }
-                                if (c.humanKeeps && !c.humanShoots) { c.glove = null; c.keyReach = Offset((c.keyReach.x + d.x).coerceIn(-1.3f, 1.3f), (c.keyReach.y + d.y).coerceIn(.1f, 1.3f)) }
+                                if (c.humanKeeps && !c.humanShoots) { startTurn(); c.glove = null; c.keyReach = Offset((c.keyReach.x + d.x).coerceIn(-1.3f, 1.3f), (c.keyReach.y + d.y).coerceIn(.1f, 1.3f)) }
                                 else { c.aimX = (c.aimX + d.x).coerceIn(-1.2f, 1.2f); c.aimY = (c.aimY + d.y).coerceIn(.05f, 1.3f) } }
                             true
                         }
@@ -247,7 +263,11 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                                     // In two-player games the shooter has the lower part, the goalie the rest; alone, it is whoever you are.
                                     val r = if (two) (if (ch.position.y > h * .62f) 0 else 1) else if (c.humanShoots) 0 else 1
                                     role[ch.id] = r
-                                    if (r == 0) aimDown(ch.position) else c.glove = ch.position
+                                    if (r == 0) aimDown(ch.position, c.pad.contains(ch.position)) else {
+                                        c.gloveOnPad = !two && c.pad.contains(ch.position)
+                                        c.glove = ch.position
+                                        if (!two) startTurn()
+                                    }
                                 } else if (ch.pressed) { when (role[ch.id]) { 0 -> aimMove(ch.position); 1 -> c.glove = ch.position; else -> {} } }
                                 if (!ch.pressed && ch.previousPressed) { when (role.remove(ch.id)) { 0 -> aimUp(); else -> {} } }
                                 ch.consume()
@@ -260,8 +280,8 @@ private fun RinkMatch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 val ct = scene.clock - scene.shoutAt
                 drawShout(ink, scene.shout, ct, Offset(size.width / 2, size.height * .36f), min(size.width * .13f, size.height * .085f), scene.shoutColour, 1.7f)
                 if (ct in .25f..2.0f && scene.call.isNotEmpty()) readableText(ink, scene.call, Offset(size.width / 2, size.height * .36f + min(size.width * .11f, size.height * .075f)), min(size.width * .05f, 19.dp.toPx()), Color.White, alpha = glide(ct, .25f, .45f) * (1f - glide(ct, 1.7f, 2.0f)))
-                val intro = when { two -> "Shooter: hold below and let go · Goalie: drag on the net"; scene.humanShoots -> "Hold where you want to shoot · Let go to shoot"; else -> "Drag your glove to the puck" }
-                sport5Intro(ink, intro, scene.clock - scene.started, .1f)
+                val intro = when { two -> "Shooter: hold below and let go · Goalie: drag on the net"; scene.humanShoots -> "Drag to aim · Lift to shoot"; else -> "Drag to move your glove" }
+                if (scene.waitingForTouch) sport5Intro(ink, intro, .8f, .1f)
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
@@ -275,11 +295,19 @@ private fun RinkMarks(marks: String, shots: Int) = Row(horizontalArrangement = A
     for (i in 0 until n) { val m = marks.getOrNull(i); Box(Modifier.size(11.dp).clip(CircleShape).background(when (m) { 'G' -> Color(0xFF2BAE66); 'x' -> Color(0xFFE0533A).copy(alpha = .75f); else -> Look.Ink.copy(alpha = .12f) })) }
 }
 
+/** Inverse of the inset marker in the bottom pad. Keep this mapping for a
+ * gesture that starts here, even when it strays outside the pad. */
+internal fun rinkPadPoint(pad: Rect, at: Offset): Offset {
+    val dx = ((at.x - pad.center.x) / (.43f * pad.width)).coerceIn(-1f, 1f)
+    val dy = ((pad.center.y - at.y) / (.36f * pad.height)).coerceIn(-1f, 1f)
+    return Offset(dx * Rink.POST, (.5f + .5f * dy) * (Rink.BAR - .06f) + .03f)
+}
+
 /** The point on the goalie's line under a finger: solved a few times over so any camera angle works. Two players aim from below. */
-private fun rinkGoalPoint(cam: SportCamera, p: Offset, two: Boolean): Offset {
+private fun rinkGoalPoint(cam: SportCamera, p: Offset): Offset {
     if (cam.w <= 0f) return Offset(0f, .5f)
-    if (two && p.y > cam.h * .62f) {
-        val x = ((p.x / cam.w) - .5f) * 2.8f; val y = (1f - (p.y - cam.h * .62f) / (cam.h * .38f)) * 1.35f
+    if (p.y > cam.h * .62f) {
+        val x = ((p.x / cam.w) - .5f) * 2.08f; val y = (1f - (p.y - cam.h * .62f) / (cam.h * .38f)) * 1.18f
         return Offset(x.coerceIn(-1.4f, 1.4f), y.coerceIn(.03f, 1.4f))
     }
     var x = 0f; var y = .6f; val z = Rink.GOALIE_Z
@@ -353,7 +381,33 @@ private fun DrawScope.drawRink(c: RinkScene, two: Boolean, ink: TextMeasurer) {
     }
     if (c.humanKeeps && !c.humanShoots && c.glove != null && s.moving) { val o = cam.at(V3(s.rx, s.ry, Rink.GOALIE_Z - .2f)); drawCircle(Color.White.copy(alpha = .35f), 14f * density, o, style = Stroke(2f * density)) }
     if (two) { val y = size.height * .62f; drawLine(Color.White.copy(alpha = .25f), Offset(16f * density, y), Offset(size.width - 16f * density, y), 1.5f * density, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f * density, 8f * density))); readableText(ink, "Shooter", Offset(size.width / 2, y + 16f * density), 13f * density, Color.White, alpha = .7f); readableText(ink, "Goalie", Offset(size.width / 2, y - 16f * density), 13f * density, Color.White, alpha = .7f) }
-    if (c.wait > 0f && c.wait < 1.1f) readableText(ink, if (c.wait > .55f) "Ready" else "Go!", Offset(size.width / 2, size.height * .5f), 26f * density, Color.White, alpha = min(1f, c.wait * 3f))
+    if (s.moving && !s.shot) {
+        val mark = if (c.humanShoots) Offset(c.aimX, c.aimY) else Offset(s.rx, s.ry)
+        val x = size.width * .5f
+        val base = size.height * .925f
+        val span = min(size.width * .72f, size.height * .7f)
+        val height = min(size.height * .094f, 48f * density)
+        val corner = CornerRadius(height * .3f)
+        val pad = Offset(x - span / 2, base - height / 2)
+        c.pad = Rect(pad, Size(span, height))
+        drawRoundRect(Color(0xE4192845), pad, Size(span, height), corner)
+        drawRoundRect(Color(0xFF78DEFC), pad, Size(span, height), corner, style = Stroke(1.3f * density))
+        val active = c.holding || (!c.humanShoots && c.glove != null)
+        if (active) {
+            val target = Offset(x + span * .43f * (mark.x / Rink.POST).coerceIn(-1f, 1f),
+                base + height * .36f * (1f - 2f * mark.y / Rink.BAR).coerceIn(-1f, 1f))
+            drawLine(Color.White.copy(alpha = .22f), Offset(x, pad.y), Offset(x, pad.y + height), density)
+            drawCircle(Color(0xFFFFDD67), height * .115f, target)
+            drawCircle(Color.White, height * .19f, target, style = Stroke(1.6f * density))
+            val from = cam.at(V3(s.px, s.py, s.pz))
+            val to = cam.at(V3(mark.x, mark.y, Rink.GOALIE_Z))
+            if (c.humanShoots) for (i in 1..9) {
+                val dot = from + (to - from) * (i / 10f)
+                drawCircle(Color(0xC5174978), density * (2.9f - i * .13f), dot)
+            }
+        } else readableText(ink, if (c.humanShoots) "Drag here to aim" else "Move your glove", Offset(x, base),
+            min(15f * density, height * .42f), Color.White)
+    }
 }
 
 private fun DrawScope.drawRinkGoal(cam: SportCamera, bulgeAge: Float, s: RinkShot) {
@@ -392,21 +446,59 @@ private fun DrawScope.drawRinkGoalie(cam: SportCamera, s: RinkShot, kit: Kit, in
 
 private fun DrawScope.drawRinkShooter(cam: SportCamera, s: RinkShot, kit: Kit, time: Float, ink: TextMeasurer, night: Boolean, holding: Boolean, charge: Float) {
     val place = V3(s.sx, 0f, s.sz)
-    val phase = s.sz / 3.2f; val a = phase * 2f * RkPi
     val after = if (s.shot) s.t - s.shotAt else -1f
-    val wind = (s.windAt > 0f && !s.shot) || holding
-    val lean = (s.steer - s.sx).coerceIn(-1f, 1f) * .12f
-    val skate = Pose(hip = V3(lean, .78f, -.05f), lean = V3(-lean * .5f, .42f, .24f), hipTurn = .1f * sin(a), turn = -.1f * sin(a),
-        lh = V3(-.05f, .95f, .32f), rh = V3(.22f, .66f, .48f), lf = V3(-.18f + .10f * sin(a), .07f + .06f * max(0f, sin(a)), -.1f * cos(a)), rf = V3(.18f - .10f * sin(a), .07f + .06f * max(0f, -sin(a)), .1f * cos(a)), nod = -.25f)
-    val windPose = Pose(hip = V3(0f, .80f, -.05f), lean = V3(0f, .44f, .14f), turn = .6f + .3f * charge, hipTurn = .3f, lh = V3(.0f, 1.05f, .2f), rh = V3(.32f, 1.35f, -.25f), lf = V3(-.22f, .07f, .1f), rf = V3(.22f, .07f, -.1f), nod = -.15f)
-    val follow = Pose(hip = V3(0f, .82f, .05f), lean = V3(0f, .45f, .22f), turn = -.5f, lh = V3(-.2f, 1.25f, .6f), rh = V3(-.3f, 1.5f, .85f), lf = V3(-.2f, .07f, .1f), rf = V3(.2f, .2f, -.2f), nod = -.05f)
-    val pose = when { after in 0f..1.2f -> follow.mix(Moves.stand, glide(after, .6f, 1.2f)); after > 1.2f -> Moves.stand; wind -> skate.mix(windPose, .5f + .5f * charge); else -> skate }
+    val loading = if (holding) charge else if (s.windAt >= 0f) glide(s.t - s.windAt, 0f, .45f) else 0f
+    val drive = (s.speed / 6.2f).coerceIn(0f, 1f) * glide(s.t, 0f, .22f)
+    val pose = skatePose((s.sz - Rink.START_Z) / 4.3f, drive, s.steer - s.sx, loading, after, time)
     drawFigure(cam, place, 0f, pose, kit, ink = ink, dim = if (night) .05f else 0f)
-    // The stick: from the top hand through the lower hand to the blade, which sits by the puck while carrying.
-    val lh = place + pose.v(8); val rh = place + pose.v(11)
-    val dir = (rh - lh).unit(); val blade = if (!s.shot && !wind) V3(s.px - .12f, .03f, s.pz - .05f) else lh + dir * 1.45f
-    cam.line(this, lh, blade, .03f, Color(0xFF2B2E36)); cam.line(this, blade, blade + V3(.28f, 0f, .02f), .05f, Color(0xFF1C1E24))
+    // Keep the blade beside the moving puck through the load. It releases
+    // from the actual puck position before following the shooting hand.
+    val lh = place + pose.v(8)
+    val blade = place + stickHeel(after)
+    cam.line(this, lh, blade, .032f, Color(0xFF2B2E36))
+    cam.line(this, blade, blade + V3(.26f, .01f, .025f), .054f, Color(0xFF1C1E24))
     cam.line(this, lh, lh + (blade - lh) * .18f, .045f, Color.White)
+    // A skate has a narrow steel runner under the boot.
+    for (ankle in intArrayOf(14, 17)) {
+        val boot = place + pose.v(ankle)
+        val tip = V3(if (ankle == 14) -.038f else .038f, 0f, .16f)
+        val base = boot - V3(0f, .062f, 0f)
+        cam.line(this, base - tip * .5f, base + tip, .024f, Color(0xFF425973))
+    }
+}
+
+internal fun stickHeel(after: Float): V3 {
+    val carry = V3(.33f, .026f, .63f)
+    val finish = V3(-.56f, 1.03f, 1.31f)
+    return carry.to(finish, glide(after, 0f, .18f)).to(carry, glide(after, .39f, .96f))
+}
+
+internal fun skatePose(phase: Float, drive: Float, steer: Float, charge: Float, after: Float, time: Float): Pose {
+    val a = 2f * RkPi * phase
+    val turn = steer.coerceIn(-1f, 1f)
+    val shot = glide(after, 0f, .17f) * (1f - glide(after, .39f, .95f))
+    val load = charge.coerceIn(0f, 1f) * (1f - glide(after, 0f, .13f))
+    val sway = .085f * cos(a) * drive
+    fun foot(side: Float): V3 {
+        val q = phase + if (side > 0f) 0f else .5f
+        val stride = q - kotlin.math.floor(q)
+        val push = glide(stride, 0f, .6f)
+        val recover = glide(stride, .6f, 1f)
+        val extend = (push - recover) * drive
+        val up = sin(recover * RkPi) * drive
+        val back = if (side > 0f) shot else 0f
+        return V3(side * (.15f + .27f * extend), .078f + .146f * up + .09f * back,
+            .12f - .38f * extend - .24f * back)
+    }
+    val left = V3(-.12f + .23f * load - .36f * shot, .94f + .08f * load + .23f * shot, .28f - .14f * load + .2f * shot)
+    return Pose(hip = V3(sway + .13f * turn - .068f * shot,
+        .755f + .037f * cos(2*a) * drive - .066f * load + .01f * sin(time*3f), -.085f),
+        lean = V3(.09f * turn - sway * .4f, .40f, .265f),
+        hipTurn = .19f * sin(a) * drive + .18f * load - .33f * shot,
+        turn = -.14f * sin(a) * drive + .36f * load - .65f * shot,
+        lh = left, rh = left.to(stickHeel(after), .38f), lf = foot(-1f), rf = foot(1f),
+        head = turn * .2f, nod = -.16f + .11f * shot)
+
 }
 
 // ==================== GUIDE AND COVER ====================
@@ -428,7 +520,7 @@ private fun DrawScope.guideGoal(): Pair<Offset, Size> {
 }
 
 internal val RinkShootoutGuide = listOf(
-    GuidePage("Hold where you want to shoot", "Put your finger on the net where the puck should go. Your player skates in and winds up.", 3.8f) { t, _ ->
+    GuidePage("Hold where you want to shoot", "Drag on the pad below or aim directly at the net. Your player skates in and winds up.", 3.8f) { t, _ ->
         guideRink(); val (o, sz) = guideGoal(); val w = size.width; val h = size.height
         val tip = Offset(o.x + sz.width * .86f, o.y + sz.height * .2f); val k = glide(t, .2f, 1f)
         val f = Offset(w * .5f, h * .8f) + (tip - Offset(w * .5f, h * .8f)) * k
@@ -442,7 +534,7 @@ internal val RinkShootoutGuide = listOf(
         if (t < .6f) drawFinger(tip, w * .16f, 1f, true) else drawFinger(tip + Offset(0f, w * .08f * glide(t, .6f, 1f)), w * .16f, 1f - glide(t, 1f, 1.6f), false)
         if (t > 1.3f) drawCircle(Color(0xFFFF3B30).copy(alpha = .5f), w * .06f, Offset(w * .5f, h * .25f))
     },
-    GuidePage("Then keep goal", "When they shoot, drag on the net: your glove follows your finger. Get it in the puck's way.", 3.8f) { t, _ ->
+    GuidePage("Then keep goal", "Move your glove across the net to block the puck. In solo play, you can also use the pad below.", 3.8f) { t, _ ->
         guideRink(); val (o, sz) = guideGoal(); val w = size.width; val h = size.height
         val target = Offset(o.x + sz.width * .2f, o.y + sz.height * .3f); val g = Offset(w * .5f, o.y + sz.height * .6f) + (target - Offset(w * .5f, o.y + sz.height * .6f)) * glide(t, .3f, 1.2f)
         drawCircle(Color(0xFFF4F4F6), w * .05f, g); drawCircle(RkBlue, w * .028f, g)

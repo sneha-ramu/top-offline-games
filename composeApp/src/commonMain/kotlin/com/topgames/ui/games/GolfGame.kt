@@ -56,7 +56,7 @@ import kotlin.random.Random
 
 /*
  * Fairway Golf: the hole seen from above like a course map come alive, the tee at the bottom and the flag at the top.
- * Tap the map to aim, pull the swing pad down to swing (sideways bends the shot), and watch the ball fly with its shadow.
+ * Tap the map to aim, swipe up from the round pad to swing (sideways bends the shot), and watch the ball fly with its shadow.
  */
 
 private const val GolfPi = PI.toFloat()
@@ -158,9 +158,11 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     fun name(who: Int) = if (two) (if (who == 0) "Blue" else "Red") else "You"
     val par = hole.par; val target = Golf.target(now.level, par)
     val course = GolfCourses[(now.level - 1).mod(GolfCourses.size)]
+    val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
     val goalLine = when {
-        two -> "Two players · Hole ${now.hole} · Par $par · ${hole.cupDistance.roundToInt()} m"
-        endless -> "Endless · Hole ${now.hole} · Par $par · ${hole.cupDistance.roundToInt()} m"
+        two -> "Hole ${now.hole} · Par $par · ${hole.cupDistance.roundToInt()} m"
+        endless -> "Endless · Hole ${now.hole} · Par $par"
+        largeText -> "Par $par · ${hole.cupDistance.roundToInt()} m"
         else -> "Level ${now.level} · $course · Par $par · ${hole.cupDistance.roundToInt()} m"
     }
     val intro = when {
@@ -196,6 +198,14 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         }
     }
 
+    fun outOfStrokes() {
+        finished = true
+        scope.launch {
+            delay(1700)
+            store.recordVaultLoss(game, "Out of strokes", "Hole out in $target or fewer. Pick a club that reaches and mind the wind.")
+        }
+    }
+
     fun shotDone() {
         val sh = scene.shot ?: return; val s = latest; val who = scene.shotWho
         scene.shot = null; scene.fast = false
@@ -215,9 +225,7 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         }
         if (s.done) holeOver(s)
         else if (!two && !endless && s.strokes[0] >= target) {
-            // A level allows [target] strokes: once they are used up, the hole ends.
-            finished = true
-            scope.launch { delay(1700); store.recordVaultLoss(game, "Out of strokes", "Hole out in $target or fewer: pick the club that reaches, and mind the wind") }
+            outOfStrokes()
         } else busy = false
     }
 
@@ -227,7 +235,6 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         val (n, sh) = Golf.shoot(s, hole, power, if (s.club == Golf.PUTTER) 0f else curve, Random(Random.nextInt()))
         scene.shot = sh; scene.shotT = -.42f; scene.shotWho = who; scene.shotClub = s.club; scene.shotFrom = V3(bx, 0f, bz); scene.landed = false
         scene.swingAt = scene.clock; scene.swingWho = who; scene.swingAim = s.aim; scene.trail.clear(); busy = true
-        scope.launch { delay(380); sound(if (s.club == Golf.PUTTER) "golf_putt.wav" else if (s.club <= 1) "golf_drive.wav" else "golf_iron.wav"); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         now = n
     }
 
@@ -240,7 +247,12 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         if (c.charge >= 0f) c.charge = (c.charge + dt / 1.3f).coerceAtMost(1.05f)
         val sh = c.shot
         if (sh != null) {
+            val windingUp = c.shotT < 0f
             c.shotT += dt * (if (c.fast) 3f else 1f)
+            if (windingUp && c.shotT >= 0f) {
+                sound(if (c.shotClub == Golf.PUTTER) "golf_putt.wav" else if (c.shotClub <= 1) "golf_drive.wav" else "golf_iron.wav")
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
             val i = (c.shotT / Golf.FRAME).toInt()
             if (i >= 0 && i < sh.path.size) {
                 val p = sh.path[i]
@@ -285,7 +297,16 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         c.vz += ((goalZ - c.cz) * q * q - c.vz * 2 * q) * dt; c.cz += c.vz * dt
         c.vv += ((goalV - c.view) * q * q - c.vv * 2 * q) * dt; c.view = (c.view + c.vv * dt).coerceAtLeast(10f)
     }
-    LaunchedEffect(session) { scene.started = scene.clock }
+    LaunchedEffect(session) {
+        scene.started = scene.clock
+        // The saved ball position already includes any stroke in flight when play stopped.
+        if (saved != null) {
+            if (saved.done) {
+                busy = true
+                holeOver(saved)
+            } else if (!two && !endless && saved.strokes[0] >= target) outOfStrokes()
+        }
+    }
 
     SportTable(
         top = { m, _ ->
@@ -303,7 +324,7 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         }, slim = .52f, broad = 1.7f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Fairway Golf. Hole ${now.hole}, par $par. ${hypot(hole.cup.first - now.ball(now.turn).first, hole.cup.second - now.ball(now.turn).second).roundToInt()} metres to the hole. Tap the map to aim, pull the swing pad down to swing" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Fairway Golf. Hole ${now.hole}, par $par. ${hypot(hole.cup.first - now.ball(now.turn).first, hole.cup.second - now.ball(now.turn).second).roundToInt()} metres to the hole. Tap the map to aim, swipe up from the round pad to swing" }
                 .arcadeKeys { key, down ->
                     val keys = setOf(Key.Spacebar, Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight, Key.DirectionDown)
                     if (key !in keys) return@arcadeKeys false
@@ -320,8 +341,13 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 .pointerInput(session, hole) {
                     awaitPointerEventScope {
                         var kind = 0
+                        var owner: androidx.compose.ui.input.pointer.PointerId? = null
                         while (true) {
-                            val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
+                            val e = awaitPointerEvent()
+                            val ch = e.changes.firstOrNull { it.id == owner }
+                                ?: e.changes.firstOrNull { owner == null && it.pressed && !it.previousPressed }
+                                ?: continue
+                            owner = if (ch.pressed) ch.id else null
                             val v = scene.v
                             if (ch.pressed && !ch.previousPressed) {
                                 if (scene.shot != null) { scene.fast = true; kind = 0 }
@@ -340,11 +366,10 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                             }
                             if (kind == 2 && ch.pressed) { scene.pullNow = ch.position; scene.pull += ch.uptimeMillis to ch.position; if (scene.pull.size > 40) scene.pull.removeAt(1) }
                             if (!ch.pressed && ch.previousPressed) {
-                                val lift = ch.uptimeMillis
-                                if (kind == 1) { scene.aims.lastOrNull { lift - it.first >= 150 }?.let { setAim(it.second) } }
+                                if (kind == 1) { scene.aims.lastOrNull()?.let { setAim(it.second) } }
                                 if (kind == 2) {
                                     val from = scene.pullFrom ?: ch.position
-                                    val keep = scene.pull.lastOrNull { lift - it.first >= 150 }?.second ?: scene.pull.firstOrNull()?.second ?: ch.position
+                                    val keep = ch.position
                                     val (power, curve) = golfPull(keep - from, size.width.toFloat(), size.height.toFloat())
                                     scene.pullFrom = null; scene.pullNow = null
                                     shoot(power, curve)
@@ -360,7 +385,9 @@ private fun GolfRound(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 val ct = scene.clock - scene.shoutAt
                 drawShout(ink, scene.shout, ct, Offset(size.width / 2, size.height * .30f), min(size.width * .12f, size.height * .08f), scene.shoutColour, 1.9f)
                 if (ct in .25f..2.2f && scene.call.isNotEmpty()) readableText(ink, scene.call, Offset(size.width / 2, size.height * .30f + min(size.width * .10f, size.height * .07f)), min(size.width * .05f, 19.dp.toPx()), Color.White, alpha = glide(ct, .25f, .45f) * (1f - glide(ct, 1.9f, 2.2f)))
-                sport5Intro(ink, intro, scene.clock - scene.started, .22f)
+                if (scene.shot == null && scene.pullFrom == null && latest.strokes.sum() == 0) {
+                    sport5Intro(ink, if (latest.level == 1) "Tap to aim · Swipe up to swing" else intro, scene.clock - scene.started, .22f)
+                }
             }
             GolfClubs(Modifier.align(Alignment.BottomStart).padding(10.dp), now, canPlay, { club(-1) }, { club(1) })
             SparkLayer(sparks, Modifier.fillMaxSize())
@@ -377,10 +404,10 @@ private fun golfToPar(n: Int) = if (n == 0) "E" else if (n > 0) "+$n" else "$n"
 /** The swing pad: where it is and how big, in pixels. */
 private fun golfPad(w: Float, h: Float, density: Float): Pair<Offset, Float> { val r = min(min(w, h) * .11f, 46f * density); return Offset(w - r - 16f * density, h - r - 18f * density) to r }
 
-/** Power and bend from how far the pad was pulled: straight down is straight, sideways bends. */
-private fun golfPull(d: Offset, w: Float, h: Float): Pair<Float, Float> {
+/** Power and bend from how far the pad was pulled: vertical is straight, sideways bends. */
+internal fun golfPull(d: Offset, w: Float, h: Float): Pair<Float, Float> {
     val full = min(w, h) * .38f
-    val power = (d.y / full).coerceIn(0f, 1.05f)
+    val power = (abs(d.y) / full).coerceIn(0f, 1.05f)
     val curve = (d.x / (full * .7f)).coerceIn(-1f, 1f).let { if (abs(it) < .08f) 0f else it }
     return power to curve
 }
@@ -463,7 +490,7 @@ private fun DrawScope.drawGolf(c: FairwayScene, art: GolfArt, s: FairwayState, t
         val pull = c.pullFrom?.let { f -> c.pullNow?.let { n -> golfPull(n - f, size.width, size.height) } } ?: (if (c.charge >= 0f) c.charge to 0f else null)
         val showLen = if (putter) min(full, hypot(h.cup.first - bx, h.cup.second - bz) * 1.15f + 2f) else full
         val dx = sin(s.aim); val dz = cos(s.aim); val px = dz; val pz = -dx
-        val bend = (pull?.second ?: 0f) * full * .16f
+        val bend = if (putter) 0f else (pull?.second ?: 0f) * full * .16f
         val n = 28; var last = v.at(bx, bz)
         for (i in 1..n) {
             val t = i / n.toFloat(); val x = bx + dx * showLen * t + px * bend * t * t * (showLen / full); val z = bz + dz * showLen * t + pz * bend * t * t * (showLen / full); val q = v.at(x, z)
@@ -476,7 +503,9 @@ private fun DrawScope.drawGolf(c: FairwayScene, art: GolfArt, s: FairwayState, t
             readableText(ink, "${full.roundToInt()} m", ring - Offset(0f, rr + 12f * density), 14f * density, Color.White)
         }
         if (pull != null) {
-            val reachNow = (if (putter) 24f else full) * pull.first; val m = v.at(bx + dx * reachNow + px * bend * pull.first * pull.first, bz + dz * reachNow + pz * bend * pull.first * pull.first)
+            val reachNow = full * pull.first; val m = v.at(bx + dx * reachNow + px * bend * pull.first * pull.first, bz + dz * reachNow + pz * bend * pull.first * pull.first)
+            val length = if (putter) "${(reachNow * 10f).roundToInt() / 10f} m" else "Carry ${reachNow.roundToInt()} m"
+            readableText(ink, length, Offset(m.x.coerceIn(size.width * .2f, size.width * .8f), (m.y + 24f * density).coerceIn(size.height * .12f, size.height * .76f)), min(size.width * .04f, 15.dp.toPx()), Color.White)
             drawCircle(Color(0xFFFFD45E), 7f * density, m); drawCircle(Color.White, 7f * density, m, style = Stroke(2f * density))
         }
         // How far to the hole, by the ball.
@@ -604,11 +633,17 @@ private fun DrawScope.drawGolfHud(c: FairwayScene, art: GolfArt, s: FairwayState
         drawCircle(Brush.verticalGradient(listOf(Color(0xFF2B3D58), Color(0xFF15233A)), pc.y - pr, pc.y + pr), pr, pc, alpha = .88f)
         drawCircle(Color.White.copy(alpha = .8f), pr, pc, style = Stroke(2f * u))
         val col = lerp(Color(0xFF7BE07B), Color(0xFFFF6B4A), (pw - .7f).coerceIn(0f, .35f) / .35f)
+        if (pulled == null && pw <= 0f) {
+            val tip = pc - Offset(0f, pr * 1.95f)
+            drawLine(Color.White, pc - Offset(0f, pr * 1.2f), tip, 2.8f * u, StrokeCap.Round)
+            for (side in listOf(-1f, 1f)) drawLine(Color.White, tip, tip + Offset(side * pr * .21f, pr * .22f), 2.8f * u, StrokeCap.Round)
+            readableText(ink, "Swipe up", tip - Offset(0f, 13f * u), min(pr * .39f, 15f * u), Color.White)
+        }
         if (pw > 0f) drawArc(col, 90f, 360f * min(pw, 1.05f) / 1.05f, false, pc - Offset(pr * .82f, pr * .82f), Size(pr * 1.64f, pr * 1.64f), style = Stroke(6f * u, cap = StrokeCap.Round))
-        val ballAt = if (pulled != null) pc + Offset(pulled.x.coerceIn(-pr * 1.4f, pr * 1.4f), pulled.y.coerceIn(0f, pr * 2.2f)) * .45f else pc
+        val ballAt = if (pulled != null) pc + Offset(pulled.x.coerceIn(-pr * 1.4f, pr * 1.4f), pulled.y.coerceIn(-pr * 2.2f, pr * 2.2f)) * .45f else pc
         if (pulled != null) drawLine(Color.White.copy(alpha = .6f), pc, ballAt, 3f * u, StrokeCap.Round)
         drawCircle(SafeBrush.radialGradient(listOf(Color.White, Color(0xFFD5DADF)), ballAt - Offset(pr * .1f, pr * .1f), pr * .4f), pr * .3f, ballAt)
-        readableText(ink, if (pw > 0f) "${(pw * 100).roundToInt()}%" else if (c.clock - c.swingAt > 1.2f && c.clock - c.started > 4f) "Pull down" else "", pc - Offset(0f, pr + 12f * u), 13f * u, Color.White)
+        readableText(ink, if (pw > 0f) "${(pw * 100).roundToInt()}%" else "", pc - Offset(0f, pr + 12f * u), 13f * u, Color.White)
     }
 }
 
@@ -636,13 +671,13 @@ internal val GolfGuide = listOf(
         drawCircle(Color.White, w * .05f, target, style = Stroke(3f)); drawCircle(Color.White, w * .025f, ball)
         drawFinger(target + Offset(0f, w * .04f), w * .16f, 1f, true)
     },
-    GuidePage("Pull the pad down to swing", "Pull further for more power and let go. Straight down flies straight; pull to one side to bend the shot.", 4.2f) { t, _ ->
+    GuidePage("Swipe up to swing", "Swipe up from the round pad and release. A longer swipe adds power. Angle it sideways to curve the ball.", 4.2f) { t, _ ->
         guideHole(t); val w = size.width; val h = size.height; val pad = Offset(w * .78f, h * .78f); val k = glide(t, .4f, 1.8f) * (1f - glide(t, 2.0f, 2.1f))
         val fly = glide(t, 2.0f, 3.6f); val ball = Offset(w * .5f, h * (.86f - .66f * fly)); val lift = sin(fly * GolfPi) * h * .08f
         drawCircle(Color.Black.copy(alpha = .25f), w * .02f, ball); drawCircle(Color.White, w * .025f + lift * .05f, ball - Offset(0f, lift))
         drawCircle(Color(0xFF15233A), w * .1f, pad, alpha = .9f); drawCircle(Color.White, w * .1f, pad, style = Stroke(3f))
         drawArc(Color(0xFF7BE07B), 90f, 330f * k, false, pad - Offset(w * .082f, w * .082f), Size(w * .164f, w * .164f), style = Stroke(6f, cap = StrokeCap.Round))
-        drawFinger(pad + Offset(0f, h * .12f * k), w * .16f, 1f, t < 2.05f)
+        drawFinger(pad - Offset(0f, h * .32f * k), w * .16f, 1f, t < 2.05f)
     },
     GuidePage("Pick the right club", "The driver goes furthest, the wedge is short and high. Sand needs the sand wedge; on the green the putter comes out.", 4.6f) { t, ink ->
         guideHole(t); val w = size.width; val h = size.height; val ball = Offset(w * .5f, h * .86f)

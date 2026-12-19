@@ -41,6 +41,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -70,6 +71,7 @@ internal fun CurlingGame(game: VaultGame, state: TopGamesUiState, store: TopGame
 private class CurlScene {
     var sim: CurlSim? = null; var clock = 0f; var started = 0f; var throwAt = -9f; var thrower = 0
     val cam = SportCamera(); val man = CameraMan(V3(0f, 2.4f, -4.5f), V3(0f, .4f, 26f), 1.6f)
+    var brushPhase = 0f
     var sweeping = false; var sweepPower = 0f; var lastSweepSound = 0f; var lastSlide = 0f; var hits = 0
     var pullFrom: Offset? = null; var pullNow: Offset? = null; val pull = ArrayList<Pair<Long, Offset>>(); val brooms = ArrayList<Pair<Long, Float>>()
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var call = ""
@@ -96,13 +98,12 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
     var busy by remember(session) { mutableStateOf(false) }
     var thinking by remember(session) { mutableStateOf(false) }
     var note by remember(session) { mutableStateOf(0) }
-    val latest by rememberUpdatedState(now)
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     fun name(who: Int) = if (two) (if (who == 0) "Blue" else "Red") else if (who == 0) "You" else "Computer"
     fun skill() = (Curling.skill(now.level + if (endless) now.end / 2 else 0) + (header - 1) * .12f).coerceIn(0f, 1f)
     fun sound(file: String, gain: Float = 1f) = store.playClip(file, 0, gain)
-    val human = two || now.thrower == 0
-    val canPlay = !busy && !finished && cheer == null && !thinking && human && scene.sim == null
+    fun ready() = !thinking && canPlayNow(scene, now, two, finished, cheer, busy)
+    val canPlay = ready()
     val goalLine = when {
         two -> "Two players · End ${now.end} of ${now.ends} · Most points wins"
         endless -> "Endless · End ${now.end} · Score in end after end"
@@ -119,7 +120,7 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
         if (two) scope.launch {
             delay(1200); cheer = "${name(w)} wins the match ${s.score[w]}–${s.score[1 - w]}"; store.playEffect(FoleyEffect.SUGAR_WIN)
             for (i in 0..5) sparks.burst(Offset(140f + i * 120f, 420f), listOf(CurlBlue, CurlRed, Color.White)[i % 3], 70f, 12)
-            delay(2400); cheer = null; now = Curling.nextMatch(latest, Random.nextInt(1, 1_000_000)); busy = false; scene.started = scene.clock
+            delay(2400); cheer = null; now = Curling.nextMatch(now, Random.nextInt(1, 1_000_000)); busy = false; scene.started = scene.clock
         } else {
             finished = true
             scope.launch {
@@ -131,7 +132,7 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
 
     fun settled() {
-        val sim = scene.sim ?: return; val before = latest; val result = sim.result(); scene.sim = null
+        val sim = scene.sim ?: return; val before = now; val result = sim.result(); scene.sim = null
         val thrown = sim.stone
         if (thrown != null && !thrown.out && !thrown.touched && thrown.z < Curling.HOG) { scene.say("Short of the line", Color.White, "A stone must pass the far red line"); sound("crowd_ooh.wav", .5f) }
         else if (thrown != null && thrown.out && !thrown.touched) scene.say("Through the house", Color.White, "Too heavy: it slid out of play")
@@ -159,24 +160,32 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
 
     fun throwStone(team: Int, weight: Float, broom: Float, curl: Int) {
-        val s = latest; val sim = CurlSim(s.stones); sim.throwStone(team, weight, broom, curl)
-        scene.sim = sim; scene.throwAt = scene.clock; scene.thrower = team; scene.hits = 0; scene.sweepPower = 0f
+        val s = now; val sim = CurlSim(s.stones); sim.throwStone(team, weight, broom, curl)
+        scene.sim = sim; scene.throwAt = scene.clock; scene.thrower = team; scene.hits = 0; scene.sweeping = false; scene.sweepPower = 0f
         sound("curl_release.wav"); sound("curl_slide.wav", .8f); scene.lastSlide = scene.clock; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    fun shoot(weight: Float) { if (!canPlay || weight < .05f) return; val s = latest; throwStone(s.thrower, weight, s.broom, s.curl) }
-    fun setBroom(x: Float) { if (canPlay) now = latest.copy(broom = x.coerceIn(-Curling.HALF + .2f, Curling.HALF - .2f)) }
-    fun flip() { if (canPlay) { store.playTap(); now = latest.copy(curl = -latest.curl) } }
+    fun shoot(weight: Float) {
+        if (!ready()) return
+        if (weight < .05f) {
+            scene.say("Swipe up", Color.White, "Slide farther, then lift")
+            return
+        }
+        val s = now
+        throwStone(s.thrower, weight, s.broom, s.curl)
+    }
+    fun setBroom(x: Float) { if (ready()) now = now.copy(broom = x.coerceIn(-Curling.HALF + .2f, Curling.HALF - .2f)) }
+    fun flip() { if (ready()) { store.playTap(); now = now.copy(curl = -now.curl) } }
 
     // The computer's turn: think, show the broom, throw.
     LaunchedEffect(now.thrower, now.thrown, now.end, busy, cheer, two, finished) {
-        if (two || finished || busy || cheer != null || latest.thrower != 1 || scene.sim != null || latest.winner >= 0) return@LaunchedEffect
+        if (two || finished || busy || cheer != null || now.thrower != 1 || scene.sim != null || now.winner >= 0) return@LaunchedEffect
         thinking = true
         try {
             delay(700)
-            val s = latest; val k = skill(); val plan = withContext(Dispatchers.Default) { CurlBot(1, k, Random.nextInt()).plan(s) }
+            val s = now; val k = skill(); val plan = withContext(Dispatchers.Default) { CurlBot(1, k, Random.nextInt()).plan(s) }
             scene.botFrom = s.broom; scene.botBroom = plan.broom; scene.botBroomAt = scene.clock
-            now = latest.copy(broom = plan.broom, curl = plan.curl)
+            now = now.copy(broom = plan.broom, curl = plan.curl)
             delay(1100)
             throwStone(1, plan.weight, plan.broom, plan.curl)
         } finally { thinking = false }
@@ -189,6 +198,8 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
             val mine = two || c.thrower == 0
             val sweep = if (mine && c.sweeping) 1f else 0f
             c.sweepPower += (sweep - c.sweepPower) * min(1f, dt * 8f)
+            val sweeping = if (!two && c.thrower == 1) .7f else c.sweepPower
+            c.brushPhase = (c.brushPhase + dt * (2.6f + 11f * sweeping)) % (2f * CurlPi)
             repeat(4) { sim.step(dt * Curling.PACE / 4f, c.sweepPower) }
             if (sim.hits > c.hits) { c.hits = sim.hits; sound("curl_clack.wav", (.4f + sim.hardest * .3f).coerceIn(.3f, 1f)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 sim.bodies.filter { it.touched }.forEach { b -> repeat(4) { val a = c.motes.rng.nextFloat() * 6.28f; c.motes.add(b.x, b.z, cos(a) * .8f, sin(a) * .8f, .04f, .4f, Color.White) } } }
@@ -213,10 +224,10 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
             val t = V3(st.x * .5f, .2f, st.z + 8f).to(V3(0f, 0f, Curling.TEE - .2f), k)
             c.man.follow(e, t, if (tall) 1.25f + .25f * k else 1.0f + .2f * k, dt, 2.6f)
         } else if (sim == null) {
-            c.man.follow(V3(0f, 2.6f, -6.5f), V3(0f, 0f, Curling.TEE - 6f), if (tall) 1.25f else 1.0f, dt, 2.2f)
+            c.man.follow(V3(.78f, 3.05f, -8.5f), V3(0f, 0f, Curling.TEE - 6f), if (tall) 1.25f else 1.0f, dt, 2.2f)
         }
     }
-    LaunchedEffect(session) { scene.started = scene.clock; scene.man.jump(V3(0f, 2.6f, -6.5f), V3(0f, 0f, Curling.TEE - 6f), 1.25f) }
+    LaunchedEffect(session) { scene.started = scene.clock; scene.man.jump(V3(.78f, 3.05f, -8.5f), V3(0f, 0f, Curling.TEE - 6f), 1.25f) }
 
     SportTable(
         top = { m, _ ->
@@ -231,14 +242,14 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
         }, slim = .5f, broad = 1.7f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Curling. End ${now.end}. ${name(0)} ${now.score[0]}, ${name(1)} ${now.score[1]}. Tap the far end to place the broom, pull the stone back and let go, hold to sweep" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Curling. End ${now.end}. ${name(0)} ${now.score[0]}, ${name(1)} ${now.score[1]}. Tap the far end to place the broom, swipe up from the bottom and lift, hold to sweep" }
                 .arcadeKeys { key, down ->
                     val keys = setOf(Key.Spacebar, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown, Key.T)
                     if (key !in keys) return@arcadeKeys false
                     when (key) {
                         Key.Spacebar -> if (scene.sim != null) scene.sweeping = down else if (down && canPlay) shoot(Curling.weightFor(Curling.TEE))
-                        Key.DirectionLeft -> if (down) setBroom(latest.broom - .1f)
-                        Key.DirectionRight -> if (down) setBroom(latest.broom + .1f)
+                        Key.DirectionLeft -> if (down) setBroom(now.broom - .1f)
+                        Key.DirectionRight -> if (down) setBroom(now.broom + .1f)
                         Key.T -> if (down) flip()
                         else -> {}
                     }
@@ -251,8 +262,8 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
                             val e = awaitPointerEvent(); val ch = e.changes.firstOrNull() ?: continue
                             if (ch.pressed && !ch.previousPressed) {
                                 kind = when {
-                                    scene.sim != null -> { scene.sweeping = true; 3 }
-                                    !canPlayNow(scene, latest, two, finished, cheer, busy) -> 0
+                                    scene.sim != null -> if (two || scene.thrower == 0) { scene.sweeping = true; 3 } else 0
+                                    !ready() -> 0
                                     ch.position.y > size.height * .62f -> { scene.pullFrom = ch.position; scene.pullNow = ch.position; scene.pull.clear(); scene.pull += ch.uptimeMillis to ch.position; 2 }
                                     else -> { scene.brooms.clear(); 1 }
                                 }
@@ -260,10 +271,9 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
                             if (kind == 1 && ch.pressed) { val x = curlBroomAt(scene.cam, ch.position.x); scene.brooms += ch.uptimeMillis to x; if (scene.brooms.size > 40) scene.brooms.removeAt(0); setBroom(x) }
                             if (kind == 2 && ch.pressed) { scene.pullNow = ch.position; scene.pull += ch.uptimeMillis to ch.position; if (scene.pull.size > 40) scene.pull.removeAt(1) }
                             if (!ch.pressed && ch.previousPressed) {
-                                val lift = ch.uptimeMillis
                                 when (kind) {
-                                    1 -> scene.brooms.lastOrNull { lift - it.first >= 150 }?.let { setBroom(it.second) }
-                                    2 -> { val from = scene.pullFrom ?: ch.position; val keep = scene.pull.lastOrNull { lift - it.first >= 150 }?.second ?: from
+                                    1 -> scene.brooms.lastOrNull()?.let { setBroom(it.second) }
+                                    2 -> { val from = scene.pullFrom ?: ch.position; val keep = ch.position
                                         val w = curlWeight(keep.y - from.y, size.width.toFloat(), size.height.toFloat()); scene.pullFrom = null; scene.pullNow = null; shoot(w) }
                                     3 -> scene.sweeping = false
                                 }
@@ -274,13 +284,20 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
                     }
                 }) {
                 clock.frame
-                drawCurling(scene, latest, scene.pending, clock.blend, ink, two)
+                drawCurling(scene, now, scene.pending, clock.blend, ink, two)
                 val ct = scene.clock - scene.shoutAt
                 drawShout(ink, scene.shout, ct, Offset(size.width / 2, size.height * .32f), min(size.width * .11f, size.height * .075f), scene.shoutColour, 1.8f)
                 if (ct in .25f..2.1f && scene.call.isNotEmpty()) readableText(ink, scene.call, Offset(size.width / 2, size.height * .32f + min(size.width * .09f, size.height * .065f)), min(size.width * .048f, 18.dp.toPx()), Color.White, alpha = glide(ct, .25f, .45f) * (1f - glide(ct, 1.8f, 2.1f)))
-                sport5Intro(ink, intro, scene.clock - scene.started, .1f)
+                if (scene.sim == null) sport5Intro(ink, if (canPlay) "Aim above · Swipe below to throw" else intro, scene.clock - scene.started, .1f)
+                if (canPlay && scene.sim == null && scene.pullFrom == null) {
+                    val mid = Offset(size.width * .72f, size.height * .89f)
+                    val height = min(38.dp.toPx(), size.height * .11f)
+                    val width = min(size.width * .5f, 200.dp.toPx())
+                    drawRoundRect(Color(0xEE173B65), mid - Offset(width / 2, height / 2), Size(width, height), CornerRadius(height / 2))
+                    readableText(ink, "↑  Swipe to throw", mid, min(height * .42f, width * .1f), Color.White)
+                }
             }
-            if (scene.sim == null && !finished && cheer == null) CurlTurnChip(Modifier.align(Alignment.BottomStart).padding(10.dp), now.curl, canPlay) { flip() }
+            if (canPlay) CurlTurnChip(Modifier.align(Alignment.BottomStart).fillMaxWidth(.46f).padding(8.dp), now.curl, canPlay) { flip() }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
             if (note > 0) NotePill(if (note == 2) "Sweeping: further and straighter" else "Hold to sweep", Alignment.BottomCenter, 18.dp)
@@ -292,8 +309,8 @@ private fun CurlingMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
 
 private fun canPlayNow(c: CurlScene, s: CurlingState, two: Boolean, finished: Boolean, cheer: String?, busy: Boolean) = c.sim == null && !finished && cheer == null && !busy && (two || s.thrower == 0)
 
-/** The weight from how far the stone was pulled back. */
-private fun curlWeight(dy: Float, w: Float, h: Float) = (dy / (min(w, h) * .5f) * 1.05f).coerceIn(0f, 1.05f)
+/** The weight from how far the stone was dragged. */
+internal fun curlWeight(dy: Float, w: Float, h: Float) = (abs(dy) / (min(w, h) * .44f) * 1.05f).coerceIn(0f, 1.05f)
 
 /** Where across the sheet, at the tee line, a finger at [x] points. */
 private fun curlBroomAt(cam: SportCamera, x: Float): Float {
@@ -310,7 +327,7 @@ private fun CurlLeft(n: Int, col: Color, hammer: Boolean) = Row(verticalAlignmen
 /** Which way the stone turns, and so which way it curls. */
 @Composable
 private fun CurlTurnChip(modifier: Modifier, curl: Int, ready: Boolean, onFlip: () -> Unit) {
-    Row(modifier.shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Look.Cream).clickable(enabled = ready) { onFlip() }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(Look.Cream).clickable(enabled = ready) { onFlip() }.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Canvas(Modifier.size(26.dp)) {
             val r = size.width * .38f; val c = center
             drawArc(Look.Accent, if (curl > 0) -200f else -340f, 220f, false, c - Offset(r, r), Size(2 * r, 2 * r), style = Stroke(size.width * .11f, cap = StrokeCap.Round))
@@ -385,17 +402,24 @@ private fun DrawScope.drawCurling(c: CurlScene, s: CurlingState, pending: List<C
     val st = sim?.stone
     if (st != null) {
         val t = c.clock - c.throwAt
-        val slide = V3(0f, 0f, min(-1.4f + t * 2.2f, 2.2f))
-        items += cam.far(slide) to { drawFigure(cam, slide, 0f, if (t < 1.4f) CurlSlide else Moves.stand, CurlKits[c.thrower], dim = if (night) .06f else 0f) }
+        val rise = glide(t, .78f, 1.83f)
+        val slide = V3(-.1f, 0f, -.78f + 2.78f * (1f - exp(-1.22f * t)))
+        val delivery = CurlSlide.mix(Moves.idle(c.clock), rise)
+        items += cam.far(slide) to { drawFigure(cam, slide, 0f, delivery, CurlKits[c.thrower], dim = if (night) .06f else 0f) }
         if (!st.out) for (side in listOf(-1f, 1f)) {
-            val ph = c.clock * (if (c.sweepPower > .3f) 9f else 2f) + side
-            val stp = V3(st.x + side * .85f, 0f, st.z + .55f)
-            val pose = if (c.sweepPower > .3f || (!two && c.thrower == 1 && st.moving)) curlSweep(ph) else curlSweep(0f)
-            items += cam.far(stp) to { drawFigure(cam, stp, -side * CurlPi / 2, pose, CurlKits[c.thrower], dim = if (night) .06f else 0f); drawBroom(cam, stp, -side * CurlPi / 2, pose, V3(sin(ph) * .22f, .01f, .55f), c.thrower) }
+            // Alternate inside/outside steps by distance travelled, not elapsed
+            // time. Sweeping the brush faster never resets a planted foot.
+            val working = if (!two && c.thrower == 1 && st.moving) .7f else c.sweepPower
+            val sweep = sin(c.brushPhase + side * 1.3f) * (.18f + .82f * working)
+            val stride = st.z / 2.55f + side * .23f
+            val stp = V3(st.x + side * .85f, 0f, st.z + .65f + side * .23f)
+            val pose = curlSweep(stride, side, sweep, working)
+            items += cam.far(stp) to { drawFigure(cam, stp, -side * CurlPi / 2, pose, CurlKits[c.thrower], dim = if (night) .06f else 0f); drawBroom(cam, stp, -side * CurlPi / 2, pose, V3(sweep * .22f, .01f, .73f), c.thrower) }
         }
     } else if (!s.endDone && c.pullFrom != null) {
         // Pulled back: the thrower crouches in the hack.
-        val place = V3(0f, 0f, -2.6f)
+        val weight = c.pullFrom?.let { from -> c.pullNow?.let { curlWeight(it.y - from.y, size.width, size.height) } } ?: 0f
+        val place = V3(-.10f, 0f, -2.38f - weight * 1.2f)
         items += cam.far(place) to { drawFigure(cam, place, 0f, CurlSlide, CurlKits[s.thrower], dim = if (night) .06f else 0f) }
     }
     // The stone waiting at the start.
@@ -420,7 +444,21 @@ private fun DrawScope.drawCurling(c: CurlScene, s: CurlingState, pending: List<C
 
 private val CurlSkip = Pose(hip = V3(0f, .82f, -.05f), lean = V3(0f, .48f, .16f), lh = V3(-.08f, .78f, .42f), rh = V3(.06f, .52f, .52f), lf = V3(-.16f, .07f, 0f), rf = V3(.16f, .07f, .04f), nod = -.1f)
 private val CurlSlide = Pose(hip = V3(0f, .42f, -.1f), lean = V3(0f, .36f, .34f), lh = V3(-.55f, .30f, .25f), rh = V3(.10f, .14f, .78f), lf = V3(-.18f, .06f, -.95f), rf = V3(.06f, .07f, .28f), nod = -.3f)
-private fun curlSweep(ph: Float) = Pose(hip = V3(0f, .86f, -.05f), lean = V3(0f, .44f, .22f), lh = V3(-.04f + sin(ph) * .08f, .82f, .32f), rh = V3(.04f + sin(ph) * .12f, .55f, .48f), lf = V3(-.16f, .07f, 0f), rf = V3(.16f, .07f, .06f), nod = -.35f, turn = sin(ph) * .2f)
+internal fun curlSweep(stride: Float, side: Float, brush: Float, effort: Float): Pose {
+    fun step(sign: Float): V3 {
+        val raw = stride + if (sign == side) 0f else .5f
+        val at = raw - kotlin.math.floor(raw)
+        val push = min(1f, at * 2f)
+        val lift = max(0f, at * 2f - 1f)
+        val shift = .48f * (1f - 2f * push + 2f * lift * lift * (3f - 2f * lift))
+        return V3(.15f * sign + side * shift, .074f + .14f * sin(lift * CurlPi), sign * .075f)
+    }
+    return Pose(hip = V3(.065f * brush, .76f + .028f * cos(stride * 4 * CurlPi) - .08f * effort, -.1f),
+        lean = V3(.06f * brush, .37f - .08f * effort, .32f + .04f * effort),
+        lh = V3(-.12f + brush * .10f, .88f - .14f * effort, .34f),
+        rh = V3(.01f + brush * .18f, .57f - .08f * effort, .5f),
+        lf = step(-1f), rf = step(1f), turn = brush * .32f, hipTurn = -.11f * brush, nod = -.43f)
+}
 
 /** A broom from the figure's hands to [head] (in the figure's own space). */
 private fun DrawScope.drawBroom(cam: SportCamera, place: V3, facing: Float, pose: Pose, head: V3, team: Int) {
@@ -496,9 +534,9 @@ private fun DrawScope.guideSheet(t: Float) {
 private fun DrawScope.guideStone(at: Offset, s: Float, team: Int) { drawCircle(Color.Black.copy(alpha = .2f), s, at + Offset(s * .12f, s * .15f)); drawCircle(Color(0xFF8C8F96), s, at); drawCircle(if (team == 0) CurlBlue else CurlRed, s * .6f, at); drawLine(Color.White.copy(alpha = .6f), at - Offset(0f, s * .3f), at + Offset(0f, s * .4f), s * .2f, StrokeCap.Round) }
 
 internal val CurlingGuide = listOf(
-    GuidePage("Pull back and let go", "Pull the stone down and let go. A little pull stops short, more reaches the rings, a long pull knocks stones away.", 4.2f) { t, _ ->
+    GuidePage("Swipe up and let go", "Start near the bottom. Swipe up to the Draw mark and lift. A longer swipe sends the stone farther.", 4.2f) { t, _ ->
         guideSheet(t); val w = size.width; val h = size.height; val k = glide(t, .3f, 1.6f) * (1f - glide(t, 1.8f, 1.9f)); val go = glide(t, 1.85f, 3.8f)
-        val p = Offset(w / 2 + w * .05f * sin(go * CurlPi), h * (.88f + .06f * k) - h * .63f * (1f - (1f - go) * (1f - go)))
+        val p = Offset(w / 2 + w * .05f * sin(go * CurlPi), h * (.88f - .12f * k) - h * .63f * (1f - (1f - go) * (1f - go)))
         guideStone(p, w * .06f, 0); if (t < 1.9f) drawFinger(p + Offset(0f, w * .05f), w * .16f, 1f, true)
     },
     GuidePage("Place the broom to aim", "Tap the far end and the skip moves the broom there. The stone sets off straight at it, then curls.", 4f) { t, _ ->

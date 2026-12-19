@@ -193,7 +193,14 @@ private fun FarkleTable(game: VaultGame, state: TopGamesUiState, store: TopGames
         }
     }
     val seats: @Composable (Modifier) -> Unit = { m ->
-        Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) { for (s in now.seats.indices) FarkleSeatChip(Modifier.weight(1f), face(s), name(s), now.totals[s], RaceColors[s], s == now.turn && !now.over, now.over && Farkle.winner(now) == s, if (now.seats[s] == 2 && !friends && now.players == 2) Farkle.style(strength).words else null) }
+        Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (s in now.seats.indices) {
+                val style = if (now.seats[s] == 2 && !friends && now.players == 2) Farkle.style(strength).words else null
+                FarkleSeatChip(Modifier.weight(1f), face(s), name(s), now.totals[s], RaceColors[s],
+                    s == now.turn && !now.over, now.over && Farkle.winner(now) == s, style,
+                    if (now.players > 2) s else null, now.seats[s] == 2)
+            }
+        }
     }
     val tools: @Composable (Modifier) -> Unit = { m ->
         Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -282,10 +289,31 @@ private fun FarkleButton(modifier: Modifier, label: String, small: String, enabl
 }
 
 @Composable
-private fun FarkleSeatChip(modifier: Modifier, who: Int, name: String, total: Int, color: Color, turn: Boolean, won: Boolean, style: String?) {
+private fun FarkleSeatChip(modifier: Modifier, who: Int, name: String, total: Int, color: Color, turn: Boolean, won: Boolean, style: String?, seat: Int?, computer: Boolean) {
     val glow by animateFloatAsState(if (turn) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow)); val shown by animateIntAsState(total, tween(700))
-    Surface(modifier.height(52.dp).semantics { contentDescription = "$name, $total points${if (turn) ", playing now" else ""}" }, shape = RoundedCornerShape(18.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = if (turn) 8.dp else 3.dp, border = BorderStroke((1.2f + 1.6f * glow).dp, lerp(Look.Edge, Look.Honey, glow))) {
-        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val fontScale = LocalDensity.current.fontScale
+    val compact = seat != null || fontScale > 1.25f
+    val label = when {
+        seat == null -> name
+        fontScale > 1.25f -> (if (computer) "CPU" else "P") + (seat + 1)
+        else -> RaceNames[seat]
+    }
+    Surface(modifier.heightIn(min = 52.dp).semantics { contentDescription = "$name, $total points${if (turn) ", playing now" else ""}" }, shape = RoundedCornerShape(18.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = if (turn) 8.dp else 3.dp, border = BorderStroke((1.2f + 1.6f * glow).dp, lerp(Look.Edge, Look.Honey, glow))) {
+        if (compact) {
+            Column(Modifier.padding(vertical = 5.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(15.dp)) {
+                        drawCircle(color)
+                        drawFace(who, center, size.width * .41f, if (won) Mood.HAPPY else Mood.CALM)
+                    }
+                    Spacer(Modifier.width(3.dp))
+                    Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1)
+                }
+                Text("$shown", fontWeight = FontWeight.Black, fontSize = if (seat == null) 18.sp else 15.sp,
+                    lineHeight = 19.sp, maxLines = 1)
+            }
+        } else Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Canvas(Modifier.size(36.dp)) { if (glow > .01f) drawCircle(SafeBrush.radialGradient(listOf(Look.Honey.copy(alpha = .8f * glow), Color.Transparent), center, size.width * .64f), size.width * .64f); drawFace(who, center, size.width * .46f, if (won) Mood.HAPPY else Mood.CALM); drawCircle(color, size.width * .13f, Offset(size.width * .86f, size.height * .86f)); drawCircle(Color.White, size.width * .13f, Offset(size.width * .86f, size.height * .86f), style = Stroke(size.width * .04f)) }
             Column(Modifier.weight(1f)) {
                 Text(if (style != null) "$style computer" else name, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = Look.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)

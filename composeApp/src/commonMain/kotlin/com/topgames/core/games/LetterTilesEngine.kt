@@ -158,6 +158,16 @@ object LetterTiles {
         val t = u.copy(racks = u.racks.mapIndexed { i, x -> if (i == u.turn) u.bag.take(mine.length) else x }, bag = bag, quiet = u.quiet + 1, lastBy = u.turn, lastWord = "", lastScore = 0, last = emptyList())
         return endCheck(next(t), false)
     }
+    // A saved frame can contain just the first tiles of an animated computer move.
+    // Replan from the full rack. Both human players must keep their drafts.
+    fun resumeTurn(s: LetterTilesState) =
+        if (s.mode != FRIENDS && s.turn == 1 && s.trial.isNotEmpty()) recall(s) else s
+
+    fun finishComputerMove(s: LetterTilesState): LetterTilesState {
+        val played = play(s)
+        return if (played === s) pass(s) else played
+    }
+
     fun canSwap(s: LetterTilesState) = !s.over && s.bag.length >= Rack
     fun pass(s: LetterTilesState): LetterTilesState { val u = recall(s); if (u.over) return s; return endCheck(next(u.copy(quiet = u.quiet + 1, lastBy = u.turn, lastWord = "", lastScore = 0, last = emptyList())), false) }
 

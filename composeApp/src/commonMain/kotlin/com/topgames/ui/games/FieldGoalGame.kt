@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,12 +57,12 @@ private val RushKit = Kit(Away, trousers = Color(0xFFF2E6C8), hat = Hat.HELMET, 
 private val RefKit = Kit(Color(0xFFF2F2F2), trousers = Color.White, hat = Hat.CAP, hatColour = Color.White, shoes = Color(0xFF111111))
 
 private class FgScene(var s: FieldGoalState) {
-    val cam = SportCamera(); val man = CameraMan(V3(0f, 2.4f, -8f), V3(0f, 3f, 30f), 1.5f); var home = true
+    val cam = SportCamera(); val man = CameraMan(V3(0f, 2.4f, -8f), V3(0f, 3f, 30f), 1.5f); var home = true; var caught = false
     var clock = 0f; var flight: KickFlight? = null; var t = -9f; var joy = 0f; var joyGoal = 0f; var heard = 0; var done = 0
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var finger: List<Offset> = emptyList(); var preview: List<V3> = emptyList()
     fun ball(): V3 {
         val hx = FieldGoal.hash(s); val f = flight
-        if (f == null || t < 0f) return V3(hx + .18f, .75f, -.05f)
+        if (f == null || t < 0f) return V3(hx, .3f, 6.4f)
         if (t < .45f) { val k = t / .45f; return V3(hx, .3f, 6.4f).to(V3(hx + .18f, .75f, -.05f), k) + V3(0f, .7f * k * (1 - k), 0f) }
         if (t < .75f) { val k = glide(t, .45f, .62f); return V3(hx + .18f, .75f, -.05f).to(V3(hx, FieldGoal.BALL + .06f, 0f), k) }
         val i = ((t - .75f) / FieldGoal.DT).toInt(); return f.samples[i.coerceIn(0, f.samples.lastIndex)]
@@ -85,26 +86,34 @@ private fun FieldGoalStadium(game: VaultGame, state: TopGamesUiState, store: Top
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val sparks = remember(session) { Sparks() }
     val scene = remember(session) { FgScene(now) }; val clock = remember(session) { SportClock() }
     val arena = remember(session) { Arena(ovalBays(62f, 40f), listOf(V3(-50f, 0f, 90f), V3(50f, 0f, 90f), V3(-50f, 0f, -10f), V3(50f, 0f, -10f)), listOf(Home, Away), FgWords, ink, 38f) }
-    var note by remember(session) { mutableStateOf(if (now.kick == 0) "Swipe up through the posts" else "") }
+    var note by remember(session) { mutableStateOf(if (now.kick == 0) "Swipe up to kick" else "") }
     var cheer by remember(session) { mutableStateOf<String?>(null) }
     var busy by remember(session) { mutableStateOf(false) }
+    val reduced = state.config.reduceMotion
     val helps = !endless && level <= 3
 
     fun kick(k: KickInput) {
         val c = scene; if (busy || finished) return; busy = true; note = ""; c.preview = emptyList()
-        val before = now; val f = FieldGoal.fly(before, k); val after = FieldGoal.after(before, f); now = after
+        val f = FieldGoal.fly(now, k)
+        c.caught = false
         c.flight = f; c.t = 0f; c.heard = 0; c.done = 0; c.joyGoal = .3f
         store.playClip("ref_whistle.wav", 4, .25f)
+    }
+
+    // Keep the ruling and the crowd on the same clock as the ball, even on a slow device.
+    fun resolve(c: FgScene, f: KickFlight) {
+        val before = shown
+        val after = FieldGoal.after(before, f)
+        now = after
         scope.launch {
-            delay(((.75f + max(f.crossAt, 0) * FieldGoal.DT) * 1000).toLong() + 60)
             val (word, col) = when (f.result) { GoalKick.GOOD -> "Good!" to Color(0xFF8CF0B0); GoalKick.DOINK_GOOD -> "Doink, good!" to Color(0xFFFFD34D); GoalKick.WIDE_LEFT -> "Wide left" to Color(0xFFFF9C8C); GoalKick.WIDE_RIGHT -> "Wide right" to Color(0xFFFF9C8C); GoalKick.SHORT -> "Short" to Color(0xFFFF9C8C); else -> "Off the post" to Color(0xFFFF9C8C) }
-            c.shout = word; c.shoutAt = c.clock; c.shoutColour = col; c.done = if (f.good) 1 else -1
+            c.shout = word; c.shoutAt = c.clock; c.shoutColour = col
             if (f.good) { c.joyGoal = 1f; store.playClip("crowd_cheer.wav", gain = .55f); haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else { c.joyGoal = .1f; store.playClip("crowd_ooh.wav", gain = .55f) }
             if (endless) { store.updateVaultBestScore(game, after.best); if (!f.good && before.run > 0) note = "Run over at ${before.run}. Best ${after.best}" }
-            delay(1900)
+            delay(1400)
             if (!endless && after.over) { finished = true; shown = after; delay(300)
                 if (FieldGoal.won(after)) { cheer = "${after.made} of ${after.results.size}"; store.playEffect(FoleyEffect.SUGAR_WIN); delay(500); store.recordVaultWin(game, 100 + after.made * 30 + after.longest * 2 + level * 10, "${after.made} kicks good!", FieldGoal.stars(after)) }
-                else store.recordVaultLoss(game, "${after.made} of ${FieldGoal.need(after.level)}", "Kick into the wind a little, and swipe straight up the middle")
+                else store.recordVaultLoss(game, "${after.made} of ${FieldGoal.need(after.level)}", "Kick into the wind a little, and swipe up the middle")
                 return@launch }
             c.flight = null; c.t = -9f; c.joyGoal = 0f; c.done = 0; shown = after; c.s = after; c.home = true; busy = false
         }
@@ -116,31 +125,44 @@ private fun FieldGoalStadium(game: VaultGame, state: TopGamesUiState, store: Top
         if (f != null) { c.t += dt
             if (c.t >= .75f && c.heard == 0) { c.heard = 1; store.playClip("football_kick.wav", 0, .9f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
             if (c.heard == 1 && f.touchAt >= 0 && c.t >= .75f + f.touchAt * FieldGoal.DT) { c.heard = 2; store.playClip(if (f.result == GoalKick.DOINK_GOOD || f.result == GoalKick.POST_OUT || f.result == GoalKick.BAR_OUT) "goal_post.wav" else "ball_kick.wav", if (f.result == GoalKick.SHORT) -6 else 0, .5f) }
-            if (c.t in .40f..(.40f + dt * 1.5f)) store.playClip("glove_catch.wav", 0, .35f)
+            if (!c.caught && c.t >= .45f) {
+                c.caught = true
+                store.playClip("glove_catch.wav", 0, .35f)
+            }
+            if (c.done == 0 && c.t >= .75f + max(f.crossAt, 0) * FieldGoal.DT) {
+                c.done = if (f.good) 1 else -1
+                resolve(c, f)
+            }
         }
-        c.s = shown; filmFieldGoal(c, dt)
+        c.s = shown; filmFieldGoal(c, dt, reduced)
     }
 
     SportTable(
         top = { m, _ ->
             val s = shown
             if (endless) GoalCard(m, "Endless  ·  A miss ends the run", "Run ${s.run}  ·  ${FieldGoal.yards(s)} yards", badge = "${s.best}", badgeLabel = "best")
-            else GoalCard(m, "Level ${s.level}  ·  Make ${FieldGoal.need(s.level)} of ${FieldGoal.KICKS}", "${FieldGoal.yards(s)} yard kick", badge = "${FieldGoal.KICKS - s.results.size}", badgeLabel = "kicks", middle = { KickRow(s) })
+            else GoalCard(m, "Level ${s.level}  ·  Make ${FieldGoal.need(s.level)} of ${FieldGoal.KICKS}", "${FieldGoal.yards(s)} yd · ${s.made} made", badge = "${FieldGoal.KICKS - s.results.size}", badgeLabel = "kicks", middle = { KickRow(s) })
         },
         tools = { m, wide -> ToolGrid(m, wide, { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !busy) }) }, slim = .52f, broad = 1.6f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame().clipToBounds()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Field goal from ${FieldGoal.yards(shown)} yards. Swipe up to kick" }.pointerInput(session) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Field goal from ${FieldGoal.yards(shown)} yards. Swipe up to kick. ${shown.made} made" }
+                .arcadeKeys { key, down ->
+                    if (key != Key.Spacebar && key != Key.Enter) return@arcadeKeys false
+                    if (down) kick(KickInput(0f, 1.02f, 0f))
+                    true
+                }.pointerInput(session) {
                 awaitEachGesture {
                     val down = awaitFirstDown(); down.consume(); val c = scene; if (busy || finished) return@awaitEachGesture
                     val path = arrayListOf(down.position); val h = size.height.toFloat()
                     while (true) {
-                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 3f) path += ch.position; c.finger = path.toList()
+                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 2.dp.toPx()) path += ch.position
+                        c.finger = path
                         if (helps) c.preview = kickFrom(c, path, h, level)?.let { k -> FieldGoal.fly(now, k).let { f -> f.samples.take((max(f.crossAt, 1) * .9f).toInt()).filterIndexed { i, _ -> i % 14 == 0 } } } ?: emptyList()
                         if (!ch.pressed) break
                     }
                     c.finger = emptyList(); c.preview = emptyList(); val k = kickFrom(c, path, h, level)
-                    if (k != null) kick(k) else note = "Swipe up, towards the posts"
+                    if (k != null) kick(k) else note = "Swipe further up"
                 }
             }) {
                 clock.frame; val c = scene; if (c.home) { c.home = false; val (e, t, z) = fgView(c, size); c.man.jump(e, t, z) }; c.man.set(c.cam, size)
@@ -148,7 +170,7 @@ private fun FieldGoalStadium(game: VaultGame, state: TopGamesUiState, store: Top
                 if (c.finger.size > 1) { val f = c.finger; for (i in 1 until f.size) drawLine(Color.White.copy(alpha = .2f + .5f * i / f.size), f[i - 1], f[i], (3f + 6f * i / f.size).dp.toPx(), StrokeCap.Round) }
                 drawShout(ink, c.shout, c.clock - c.shoutAt, Offset(size.width / 2, size.height * .2f), min(size.width * .14f, size.height * .10f), c.shoutColour)
             }
-            SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer); if (cheer == null) NotePill(note, Alignment.BottomCenter)
+            SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer); if (cheer == null) NotePill(note, Alignment.BottomCenter, 5.dp)
         }
     }
 }
@@ -160,7 +182,7 @@ private fun KickRow(s: FieldGoalState) = Row(Modifier.fillMaxWidth().height(14.d
 
 /** A swipe as a kick: its lean is the line, its length the power, its bend a hook. Small errors are forgiven at early levels. */
 private fun kickFrom(c: FgScene, path: List<Offset>, h: Float, level: Int): KickInput? {
-    if (path.size < 3) return null; val a = path.first(); val b = path.last(); val dy = a.y - b.y; if (dy < h * .07f) return null
+    if (path.size < 2) return null; val a = path.first(); val b = path.last(); val dy = a.y - b.y; if (dy < h * .07f) return null
     var angle = atan((b.x - a.x) / dy) * .16f; val snap = if (c.s.endless) .010f else (.022f - .0012f * level).coerceAtLeast(.008f); if (abs(angle) < snap) angle *= .4f
     val len = dy / h; var power = .78f + (len - .25f) * .9f; val tol = if (c.s.endless) .03f else (.06f - .003f * level).coerceAtLeast(.025f); if (power in 1f - tol..1.14f) power = 1.02f + (power - 1.02f) * .4f
     var bend = 0f; val l = (b - a).getDistance(); for (p in path) { val d = ((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / l; if (abs(d) > abs(bend)) bend = d }
@@ -168,17 +190,21 @@ private fun kickFrom(c: FgScene, path: List<Offset>, h: Float, level: Int): Kick
 }
 
 private fun fgView(c: FgScene, size: Size): Triple<V3, V3, Float> {
-    val d = FieldGoal.posts(c.s); val hx = FieldGoal.hash(c.s); val tall = size.height > size.width
-    return if (tall) Triple(V3(hx * .8f, 2.6f, -7.5f), V3(hx * .3f, 3.4f + d * .02f, d), ((d + 7.5f) / 14f * .62f).coerceIn(1.3f, 4.5f))
-        else Triple(V3(hx * .8f, 3.6f, -10f), V3(hx * .3f, 1.9f + d * .02f, d), ((d + 10f) / 14f * .5f).coerceIn(1.3f, 4.5f))
+    // Keep the run-up, planted foot and posts in frame even on the far hash.
+    val d = FieldGoal.posts(c.s)
+    val x = FieldGoal.hash(c.s)
+    val narrow = size.width < size.height
+    val eye = V3(x - .65f, 2.35f, -11f)
+    val target = V3(x * .25f, 3.1f, d)
+    return Triple(eye, target, if (narrow) 1.04f else 1.17f)
 }
 
-private fun filmFieldGoal(c: FgScene, dt: Float) {
+private fun filmFieldGoal(c: FgScene, dt: Float, reduced: Boolean) {
     val (e, t, z) = fgView(c, Size(c.cam.w, c.cam.h)); val f = c.flight
-    if (f == null || c.t < .9f) { c.man.follow(e, t, z, dt, 3f); return }
+    if (f == null || c.t < .9f || reduced) { c.man.follow(e, t, z, dt, 3f); return }
     val b = c.ball(); val d = FieldGoal.posts(c.s); val k = glide(c.t, .9f, 1.6f) * ((d - 22f) / 12f).coerceIn(0f, 1f)
     val up = glide(c.t, .9f, 1.6f)
-    c.man.follow(e.to(V3(b.x * .5f, 2.8f, (b.z - 11f).coerceIn(-7.5f, d - 16f)), k * .85f), t.to(V3(b.x * .3f, max(3.5f, b.y * .8f), d), up), z * (1f - .3f * k), dt, 2.4f)
+    c.man.follow(e.to(V3(b.x * .5f, 2.8f, (b.z - 11f).coerceIn(-7.5f, d - 16f)), k * .85f), t.to(V3(b.x * .3f, max(3.5f, b.y * .8f), d), up), z * (1f + .22f * up), dt, 2.4f)
 }
 
 // ==================== DRAWING ====================
@@ -204,13 +230,32 @@ private fun DrawScope.drawStadium(c: FgScene, arena: Arena, ink: TextMeasurer) {
     val all = ArrayList<Thing>(); val t = c.t; val time = c.clock
     all += Thing(cam.far(V3(0f, 0f, d)) + .01f) { drawGoalPosts(cam, d, FieldGoal.wind(c.s).first, time) }
     for (sx in listOf(-3.6f, 3.6f)) { val p = V3(sx, 0f, d + 1.5f); val pose = when { c.done > 0 -> Pose(lh = V3(-.18f, 1.95f, .05f), rh = V3(.18f, 1.95f, .05f)); c.done < 0 -> Moves.idle(time).with(lh = V3(-.7f, 1.2f, .1f + .15f * sin(time * 8f)), rh = V3(.7f, 1.2f, .1f - .15f * sin(time * 8f))); else -> Moves.idle(time) }; all += Thing(cam.far(p)) { drawFigure(cam, p, FPI, pose, RefKit, ink = ink) } }
-    for (i in -3..3) { if (i == 0) continue; val p = V3(hx + i * .95f, 0f, 7.6f); val push = if (t in 0f..2f) glide(t, 0f, .5f) * .5f else 0f; all += Thing(cam.far(p)) { drawFigure(cam, p - V3(0f, 0f, push * .6f), FPI, if (t > 0f) Moves.ready(time * 3f).with(lh = V3(-.3f, 1.5f, .3f), rh = V3(.3f, 1.5f, .3f)) else Moves.ready(time), RushKit, ink = ink) } }
-    for (i in -3..3) { val p = V3(hx + i * .9f, 0f, 6.1f); all += Thing(cam.far(p)) { drawFigure(cam, p, 0f, if (i == 0 && t in 0f..(.3f)) Moves.ready(0f).with(lh = V3(-.1f, .5f, -.2f), rh = V3(.1f, .5f, -.2f)) else Moves.ready(time * 2f + i), LineKit.let { if (i == 0) Kit(Home, trousers = Color.White, hat = Hat.HELMET, hatColour = Home, number = 55, tall = 1.05f, shoes = Color(0xFF111111)) else it }, ink = ink) } }
+    // Stagger each rush from the snap. Feet drive before contact, then brace.
+    for (i in -3..3) {
+        val phase = time + i * .37f
+        val dt = t - abs(i) * .027f
+        val contact = glide(dt, 0f, .51f)
+        val edge = abs(i) == 3
+        val rise = if (edge) sin(glide(dt, .42f, 1.04f) * FPI) else 0f
+        if (i != 0) {
+            val p = V3(hx + i * (.95f + contact * .025f), .32f * rise, 7.6f - contact * .51f)
+            val rush = Moves.ready(phase).mix(Moves.run(phase, .5f), .63f * sin(contact * FPI))
+                .mix(Pose(lh = V3(-.30f, 1.32f + rise * .62f, .38f), rh = V3(.3f, 1.32f + rise * .62f, .38f)), contact)
+            all += Thing(cam.far(p)) { drawFigure(cam, p, FPI, rush, RushKit, ink = ink) }
+        }
+        val p = V3(hx + i * (.9f + .048f * contact), 0f, 6.1f + contact * .32f)
+        val pose = if (i == 0 && t in 0f..(.3f)) Moves.ready(0f).with(lh = V3(-.1f, .5f, -.2f), rh = V3(.1f, .5f, -.2f))
+            else Moves.ready(phase).mix(Pose(hip = V3(0f, .77f, -.13f), lean = V3(0f, .4f, .25f),
+                lh = V3(-.28f, 1.12f, .54f), rh = V3(.28f, 1.14f, .52f),
+                lf = V3(-.23f, .07f, .23f), rf = V3(.27f, .07f, -.25f)), contact)
+        val kit = if (i == 0) Kit(Home, trousers = Color.White, hat = Hat.HELMET, hatColour = Home, number = 55, tall = 1.05f, shoes = Color(0xFF111111)) else LineKit
+        all += Thing(cam.far(p)) { drawFigure(cam, p, 0f, pose, kit, ink = ink) }
+    }
     // The holder kneels at the spot, facing the line; the kicker runs in from the left and kicks.
     val holder = V3(hx + .55f, 0f, -.05f); val catchK = if (t < 0f) 0f else glide(t, .3f, .45f); val placeK = glide(t, .45f, .62f)
     val hp = Pose(hip = V3(0f, .48f, 0f), lean = V3(-.05f, .46f, .12f), lh = V3(-.30f + .1f * placeK, .78f - .55f * placeK, .40f - .25f * catchK), rh = V3(-.22f, .80f - .45f * placeK, .45f), lf = V3(-.14f, .07f, .32f), rf = V3(.14f, .10f, -.30f), nod = -.2f - .3f * placeK)
     all += Thing(cam.far(holder)) { drawFigure(cam, holder, -FPI / 2 + .25f, hp, Kit(Home, trousers = Color.White, hat = Hat.HELMET, hatColour = Home, number = 12, shoes = Color(0xFF111111)), ink = ink) }
-    val kStart = V3(hx - 1.7f, 0f, -2.6f); val kEnd = V3(hx - .28f, 0f, -.46f); val kt = t - .75f
+    val kStart = V3(hx - 1.7f, 0f, -2.6f); val kEnd = V3(hx - .15f, 0f, -.46f); val kt = t - .75f
     val kicker = when { t < .41f -> Thing(cam.far(kStart)) { drawFigure(cam, kStart, .55f, if (t < 0f) Moves.idle(time) else Moves.ready(time), KickerKit, ink = ink) }
         kt < .6f -> { val q = glide(t, .41f, .75f); val p = kStart.to(kEnd, q); Thing(cam.far(p)) { drawFigure(cam, p, .55f * (1f - q) + .1f * q, Moves.kick.at(kt), KickerKit, ink = ink) } }
         else -> { val p = kEnd + V3(0f, 0f, .6f); Thing(cam.far(p)) { drawFigure(cam, p, .1f, if (c.done > 0) Moves.cheer(time) else if (c.done < 0) Moves.sad else Moves.stand, KickerKit, ink = ink) } } }
@@ -266,7 +311,7 @@ private fun DrawScope.guideField(s: FieldGoalState, t: Float, kickAt: Float, k: 
 private object GuideArena { private var a: Arena? = null; fun get(ink: TextMeasurer) = a ?: Arena(ovalBays(62f, 40f), listOf(V3(-50f, 0f, 90f), V3(50f, 0f, 90f)), listOf(Home, Away), FgWords, ink, 38f).also { a = it } }
 
 internal val FieldGoalGuide = listOf(
-    GuidePage("Swipe up to kick", "Swipe from the ball towards the posts. A longer swipe kicks further.", 3.4f) { t, ink ->
+    GuidePage("Swipe up to kick", "Swipe up anywhere on the field. A longer swipe kicks further.", 3.4f) { t, ink ->
         guideField(FieldGoalState(1, 3), t, 1.1f, KickInput(0f, 1.02f, 0f), ink)
         val a = Offset(size.width * .5f, size.height * .88f); val q = glide(t, .2f, .9f); if (t < 1.2f) { val p = a - Offset(0f, size.height * .32f * q); drawLine(Color.White.copy(alpha = .7f), a, p, 6.dp.toPx(), StrokeCap.Round); drawFinger(p, size.height * .16f, 1f - glide(t, .9f, 1.2f), true) }
     },

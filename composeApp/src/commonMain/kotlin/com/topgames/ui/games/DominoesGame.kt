@@ -271,7 +271,7 @@ private fun DominoesTable(game: VaultGame, state: TopGamesUiState, store: TopGam
         below = { m, wide -> card(m, 0, wide) },
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.AutoMirrored.Rounded.Undo, "Undo", ready = Dominoes.canUndo(now) && !busy && !thinking && !over && !closed && person && !covered) { now = Dominoes.undo(now); chosen = null; hint = null; store.playClip("tile_lift.wav") } },
-            { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null || looking, ready = myTurn) { store.playTap(); looking = true } },
+            { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", active = hint != null || looking, ready = myTurn) { if (hint == null && !looking) { store.playTap(); looking = true } } },
             { if (!state.dailyModeActive) FriendsTool(it, store, game.id, mode) },
             { if (friends) ToolTile(it, Icons.Rounded.Replay, "New game", ready = now.moves.isNotEmpty() || now.round > 1) { store.playTap(); asking = true } else if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless) }) },
         ratio = { wide -> if (wide) 1.45f else .80f }

@@ -221,7 +221,7 @@ private fun DuelPitch(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                             if (moved) { c.aimX = (ax0 + d.x / per * 1.1f).coerceIn(-4.8f, 4.8f); c.aimY = (ay0 - d.y / per * 1.1f).coerceIn(.12f, 3.4f); trail.addLast(Triple(ch.uptimeMillis, c.aimX, c.aimY)); while (trail.size > 40) trail.removeFirst() } }
                         else {
                             // A lifting finger rolls a little: keep the target where it was a moment before.
-                            if (moved) { val lift = ch.uptimeMillis; val keep = trail.lastOrNull { lift - it.first >= 150 } ?: trail.firstOrNull(); if (keep != null) { c.aimX = keep.second; c.aimY = keep.third } }
+                            if (moved) { val lift = ch.uptimeMillis; val keep = trail.lastOrNull() ?: trail.firstOrNull(); if (keep != null) { c.aimX = keep.second; c.aimY = keep.third } }
                             else if (start != null) { c.aimX = start.x.coerceIn(-4.8f, 4.8f); c.aimY = start.y.coerceIn(.12f, 3.4f) }
                             store.playTap(); break
                         }

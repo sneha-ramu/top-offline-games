@@ -68,6 +68,17 @@ class DressUpTest {
         return GameScreen(name, game, dark, w, h, d, level = level, keep = true, endless = endless)
     }
 
+    @Test fun friendsDrawerIsValidWhenReturningToAnOutfit() {
+        val first = DressUp.start(12, false)
+        val friend = DressUp.friends(first).first { it != first.friend }
+        val changed = DressUp.friend(first, friend).copy(tab = DressUp.FRIENDS_TAB)
+        val json = GameSaveJson.encodeToString(DressState.serializer(), changed)
+        val restored = GameSaveJson.decodeFromString(DressState.serializer(), json)
+        assertTrue(restored.isUsable)
+        assertEquals(friend, restored.friend)
+        assertFalse(restored.copy(tab = DressUp.FRIENDS_TAB + 1).isUsable)
+    }
+
     @Test fun playOnScreen() {
         val tabY = .662f; val cardY = .7555f
         GameScreen("du", game, false).use { s -> s.wait(1500); s.shot("start"); s.wait(3200); s.shot("start2")

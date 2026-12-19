@@ -170,9 +170,21 @@ internal fun DrawScope.drawHillCar(kind: Int, at: Offset, m: Float, angle: Float
     body(Brush.horizontalGradient(listOf(lerp(suit, Color.White, .25f), suit, lerp(suit, Color.Black, .22f)), s.headX - .25f, s.headX + .28f)) { moveTo(s.headX - .24f, -.28f); quadraticTo(hx - .30f, hy + .20f, hx, hy + .20f); quadraticTo(hx + .26f, hy + .22f, s.headX + .24f, -.28f) }
     drawHillDriver(hx, hy, kind, pose, path)
     val up = pose.face == 1; val sx = hx + .03f; val sy = hy + .38f; val wx = s.headX + .52f; val wy = s.headY + .60f
-    if (!up) { path.rewind(); path.moveTo(sx, sy); path.quadraticTo(sx + .20f, sy + .24f, wx, wy); drawPath(path, lerp(suit, Color.Black, .10f), style = Stroke(.135f, cap = StrokeCap.Round)); drawCircle(c(0xFFD9B5), .075f, Offset(wx, wy)) }
+    // Anchor the hands to the wheel even as the helmet bobs over a crest.
+    line(wx + .02f, wy - .13f, wx + .10f, wy + .13f, .06f, c(0x24202E))
+    line(wx + .06f, wy, wx + .27f, wy + .14f, .055f, steel)
+    val topGrip = Offset(wx + .03f, wy - .09f)
+    line(sx - .04f, sy + .02f, topGrip.x, topGrip.y, .10f, lerp(suit, Color.Black, .32f))
+    drawCircle(c(0xECB784), .065f, topGrip)
+    if (!up) {
+        val elbow = Offset(sx + .13f, sy + .22f)
+        val grip = Offset(wx + .08f, wy + .07f)
+        val sleeve = lerp(suit, Color.Black, .10f)
+        drawLine(sleeve, Offset(sx, sy), elbow, .14f, StrokeCap.Round)
+        drawLine(sleeve, elbow, grip, .115f, StrokeCap.Round)
+        drawCircle(c(0xFFD9B5), .075f, grip)
+    }
     else { val w = sin(pose.time * 14f) * .05f; path.rewind(); path.moveTo(sx, sy); path.quadraticTo(sx + .28f, sy - .02f, sx + .40f + w, sy - .50f); drawPath(path, lerp(suit, Color.Black, .10f), style = Stroke(.135f, cap = StrokeCap.Round)); drawCircle(c(0xFFD9B5), .08f, Offset(sx + .40f + w, sy - .54f)) }
-    line(wx + .02f, wy - .11f, wx + .10f, wy + .13f, .05f, c(0x24202E))
     // ---- The car in front of him.
     when (kind) {
         0 -> {
@@ -240,7 +252,7 @@ private fun DrawScope.drawHillDriver(x: Float, y: Float, kind: Int, p: CarPose, 
     else { val shut = (p.time % 3.1f) < .10f; for (q in floatArrayOf(.04f, .18f)) { val e = Offset(x + q, y - .015f); if (shut) drawLine(ink, e - Offset(.04f, 0f), e + Offset(.04f, 0f), .024f, StrokeCap.Round) else { drawOval(Color.White, e - Offset(.052f, .062f), Size(.104f, .124f)); drawCircle(ink, .036f, e + Offset(.016f, .004f)); drawCircle(Color.White, .012f, e + Offset(.004f, -.012f)) } } }
     drawCircle(c(0xFF8F7A).copy(alpha = .45f), .045f, Offset(x + .02f, y + .10f))
     when (p.face) {
-        1 -> drawOval(c(0x8E2B3C), Offset(x + .07f, y + .06f), Size(.11f, .12f))
+        1, 4 -> drawOval(c(0x8E2B3C), Offset(x + .07f, y + .06f), Size(.11f, .12f))
         2 -> drawOval(c(0x8E2B3C), Offset(x + .08f, y + .09f), Size(.07f, .06f))
         3 -> drawLine(ink, Offset(x + .07f, y + .115f), Offset(x + .17f, y + .105f), .026f, StrokeCap.Round)
         else -> { path.rewind(); path.moveTo(x + .05f, y + .08f); path.quadraticTo(x + .12f, y + .17f, x + .19f, y + .075f); drawPath(path, ink, style = Stroke(.026f, cap = StrokeCap.Round)) }

@@ -150,7 +150,7 @@ private fun IslandBridgesIsleTable(game: VaultGame, state: TopGamesUiState, stor
         GameTable(
             ratio = { _ -> w / h.toFloat() }, side = if (low) 290.dp else 300.dp,
             top = { m, _ ->
-                PuzzleTop(m, (if (endless) "Endless" + (if (now.done > 0) "  ·  ${now.done} solved" else "") else if (state.dailyModeActive) "Today's islands" else "Level ${now.level}  ·  ${IslandBridges.Grades[now.grade]}") + "  ·  $total islands",
+                PuzzleTop(m, (if (endless) "Endless" + (if (now.done > 0) "  ·  ${now.done} solved" else "") else if (state.dailyModeActive) "Today's islands" else if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) "Level ${now.level}" else "Level ${now.level}  ·  ${IslandBridges.Grades[now.grade]}") + "  ·  $total islands",
                     if (finished) "Solved!" else if (full == total) "Not all joined up yet" else "$full of $total islands done", full / total.toFloat(), { options = true; store.playTap() })
             },
             tools = { m, wide ->

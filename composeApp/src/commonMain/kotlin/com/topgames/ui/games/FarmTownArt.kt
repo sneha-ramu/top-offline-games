@@ -192,7 +192,7 @@ internal fun DrawScope.drawFarmLife(i: Iso, kind: String, id: Int, t: Float, bus
     val u = i.u
     fun smoke(x: Float, y: Float, z: Float) { for (k in 0..3) { val a = (t * .28f + k * .25f + id * .13f) % 1f; val p = i.p(x, y, z) + Offset(u * (.35f * a + .06f * wave(a * 1.5f + k)), -u * a * 1.15f); drawCircle(Color.White, u * (.07f + a * .17f), p, (1f - a) * .75f * (a * 6f).coerceAtMost(1f)) } }
     /** Strolls about inside the plot, with rests. */
-    fun roam(k: Int, w: Float, m: Float, draw: (Offset, Float, Boolean, Float) -> Unit) { val s = t * .10f + k * 5.3f + id * 1.7f; val n = kotlin.math.floor(s).toInt(); val f = soft(s - n, 0f, .55f); fun at(q: Int): Offset { val r = kotlin.random.Random(q * 131 + k * 17 + id); return Offset(m + r.nextFloat() * (w - 2 * m), m + r.nextFloat() * (w - 2 * m)) }; val a = at(n); val b = at(n + 1); val p = a + (b - a) * f; val go = f > 0f && f < 1f; val rest = ((s - n) - .6f) / .4f; draw(i.p(p.x, p.y), if (go) t * 1.8f else 0f, (b.x - b.y) < (a.x - a.y), if (rest > 0f) soft(rest, 0f, .25f) * (1f - soft(rest, .8f, 1f)) else 0f) }
+    fun roam(k: Int, w: Float, m: Float, draw: (Offset, Float, Boolean, Float) -> Unit) { val s = t * .10f + k * 5.3f + id * 1.7f; val n = kotlin.math.floor(s).toInt(); val f = soft(s - n, 0f, .55f); fun at(q: Int): Offset { val r = kotlin.random.Random(q * 131 + k * 17 + id); return Offset(m + r.nextFloat() * (w - 2 * m), m + r.nextFloat() * (w - 2 * m)) }; val a = at(n); val b = at(n + 1); val p = a + (b - a) * f; val go = f > 0f && f < 1f; val rest = ((s - n) - .6f) / .4f; draw(i.p(p.x, p.y), if (go) (p - a).getDistance() * 2.6f else 0f, (b.x - b.y) < (a.x - a.y), if (rest > 0f) soft(rest, 0f, .25f) * (1f - soft(rest, .8f, 1f)) else 0f) }
     fun herd(n: Int, w: Float, m: Float, draw: (Int, Offset, Float, Boolean, Float) -> Unit) { val all = ArrayList<() -> Pair<Float, () -> Unit>>(); for (k in 0 until n) roam(k, w, m) { p, walk, left, g -> all += { p.y to { draw(k, p, walk, left, g) } } }; all.map { it() }.sortedBy { it.first }.forEach { it.second() } }
     fun front(w: Float) { for ((a, b) in listOf((.1f to w - .1f) to (w - .1f to w - .1f), (w - .1f to .1f) to (w - .1f to w - .1f))) { val n = ((w - .2f) * 2).toInt(); val c = Color(0xFFFFF6E6); for (z in floatArrayOf(.16f, .32f)) { drawLine(c.dim(.16f), i.p(a.first, a.second, z) + Offset(0f, u * .03f), i.p(b.first, b.second, z) + Offset(0f, u * .03f), u * .06f); drawLine(c, i.p(a.first, a.second, z), i.p(b.first, b.second, z), u * .05f) }; for (k in 0..n) { val x = a.first + (b.first - a.first) * k / n; val y = a.second + (b.second - a.second) * k / n; drawLine(c, i.p(x, y), i.p(x, y, .42f), u * .07f, StrokeCap.Round) } } }
     when (kind) {
@@ -203,7 +203,17 @@ internal fun DrawScope.drawFarmLife(i: Iso, kind: String, id: Int, t: Float, bus
         "sheep" -> { herd(4, 3f, .6f) { _, p, w, l, g -> drawSheep(p, u * .80f, w, l, g) }; front(3f) }
         "windmill" -> { val c = i.p(1f, 1f) + Offset(-u * .06f, -u * 2.12f); for (k in 0..3) rotate(t * 26f + k * 90f + id * 20f, c) { drawLine(Color(0xFF8B5A3A), c, c - Offset(0f, u * 1.16f), u * .06f, StrokeCap.Round); drawRect(Color(0xFFFFFAF0), c + Offset(u * .03f, -u * 1.14f), Size(u * .26f, u * .86f)); drawRect(Color(0xFFD9BC95), c + Offset(u * .03f, -u * 1.14f), Size(u * .26f, u * .86f), style = Stroke(u * .03f)); for (j in 1..4) drawLine(Color(0xFFD9BC95), c + Offset(u * .03f, -u * (1.14f - j * .17f)), c + Offset(u * .29f, -u * (1.14f - j * .17f)), u * .02f) }; ball(c, u * .10f, Color(0xFFC6553F)) }
         "fountain" -> { val c = i.p(1f, 1f) - Offset(0f, u * .9f); for (k in 0 until 14) { val a = (t * .9f + k / 14f) % 1f; val d = k * 2.4f; val p = c + Offset(cos(d) * u * .75f * a, sin(d) * u * .32f * a - u * (1.7f * a - 2.6f * a * a) * .75f); drawCircle(Color.White, u * .045f, p, .85f * (1f - a * .4f)) } }
-        "pond" -> for (k in 0..1) { val a = t * .22f + k * 3.1f + id; drawDuck(i.p(1f, 1f) + Offset(cos(a) * u * .8f, sin(a) * u * .30f), u * .50f, sin(a) > 0f, if (k == 0) Color(0xFFFFFDF4) else Color(0xFFD9B48A)) }
+        "pond" -> for (k in 0..1) {
+            val a = t * .22f + k * 3.1f + id
+            val pond = i.p(1f, 1f)
+            for (j in 0..2) {
+                val age = (t * .64f + j / 3f) % 1f
+                val radius = u * (.08f + .38f * age)
+                val point = pond + Offset(cos(a - .42f * age) * u * .8f, sin(a - .42f * age) * u * .30f)
+                drawOval(Color.White, point - Offset(radius, radius * .4f), Size(radius * 2, radius * .8f),
+                    alpha = .48f * (1f - age), style = Stroke(u * .014f))
+            }
+            drawDuck(pond + Offset(cos(a) * u * .8f, sin(a) * u * .30f + .024f * u * sin(t * 4f + k)), u * .50f, sin(a) > 0f, if (k == 0) Color(0xFFFFFDF4) else Color(0xFFD9B48A)) }
         "school" -> { val f = i.p(1.5f, 1.41f, 2.25f) - Offset(0f, u * .42f); val p = path { moveTo(f.x, f.y); for (k in 0..6) lineTo(f.x + u * .07f * k, f.y + u * .03f * sin(t * 5f + k) * (k / 6f)); for (k in 6 downTo 0) lineTo(f.x + u * .07f * k, f.y + u * .20f + u * .03f * sin(t * 5f + k) * (k / 6f)); close() }; drawPath(p, Color(0xFFFFC94A)) }
     }
 }

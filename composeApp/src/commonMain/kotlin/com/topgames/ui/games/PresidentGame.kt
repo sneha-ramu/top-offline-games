@@ -200,7 +200,7 @@ private fun PresidentTable(game: VaultGame, state: TopGamesUiState, store: TopGa
                 Modifier.fillMaxSize().semantics { contentDescription = presidentWords(now, viewer, ::nameOf) }.focusRequester(focus).onKeyEvent { e -> if (e.type != KeyEventType.KeyDown) false else when (e.key) {
                     Key.H -> { help(); true }; Key.P -> { pass(); true }
                     Key.Enter, Key.Spacebar -> { if (now.phase == PresidentPhase.SWAP) give() else playPicked(); true }; else -> false } }.focusable()
-                    .pointerInput(here) {
+                    .pointerInput(here, session, viewer, yours) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); val s = latest; if (s.hands.isEmpty() || !openLatest || !(s.phase == PresidentPhase.PLAY || s.phase == PresidentPhase.SWAP)) return@awaitEachGesture
                             val h = s.hands[viewerLatest]; val xs = here.hand(h.size)

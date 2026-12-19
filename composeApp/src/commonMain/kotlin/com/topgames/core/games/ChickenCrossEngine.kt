@@ -130,7 +130,7 @@ class ChickenCrossRun(s: ChickenCrossState) {
     var time = s.time; var started = s.started; var points = s.points; var over = false; var winner = -1
     val taken = HashSet(s.taken)
     val birds = s.birds.map { b -> ChickenCrossBird(b.x, b.row).also { it.best = b.best; it.coins = b.coins; it.check = b.check; it.cam = b.cam; it.falls = b.falls } }
-    fun state() = ChickenCrossState(level, endless, mode, seed, time, birds.map { ChickenCrossBirdSave(if (it.dead >= 0) 4.5f else it.x.coerceIn(0f, ChickenCrossRules.COLS.toFloat()), if (it.dead >= 0) it.check else it.row, it.best, it.coins, it.check, if (it.dead >= 0) it.check - 2f else it.cam, it.falls) }, taken.toList(), started, points)
+    fun state() = ChickenCrossState(level, endless, mode, seed, time, birds.map { ChickenCrossBirdSave(if (it.dead >= 0) clearCol(it.check, 4.5f) else it.x.coerceIn(0f, ChickenCrossRules.COLS.toFloat()), if (it.dead >= 0) it.check else it.row, it.best, it.coins, it.check, if (it.dead >= 0) it.check - 2f else it.cam, it.falls) }, taken.toList(), started, points)
 
     /** How fast the view creeps up the world for a bird, rows a second. */
     private fun creep(b: ChickenCrossBird) = if (!started) 0f else .26f + .36f * world.hard(b.row) + (if (endless) min(.35f, b.row / 900f) else 0f)
@@ -138,7 +138,8 @@ class ChickenCrossRun(s: ChickenCrossState) {
     /** Asks bird [who] to hop: 0 forward, 1 right, 2 back, 3 left. A hop asked for near the end of one is kept for after it. */
     fun hop(who: Int, dir: Int, out: MutableList<ChickenCrossHappening>) {
         val b = birds[who]; if (over || b.dead >= 0 || b.done >= 0) return
-        if (b.flying) { if (b.hop > .45f) b.queued = dir; return }
+        // Buffer one direction even when the next tap arrives just after takeoff.
+        if (b.flying) { b.queued = dir; return }
         started = true
         val dx = when (dir) { 1 -> 1; 3 -> -1; else -> 0 }; val dr = when (dir) { 0 -> 1; 2 -> -1; else -> 0 }
         val toRow = b.row + dr; if (toRow < 0 || toRow < b.cam - .3f) { b.bump = time; b.face = dir; out += ChickenCrossHappening(ChickenCrossEvent.BUMP, who, b.x, b.row); return }

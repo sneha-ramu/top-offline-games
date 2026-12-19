@@ -155,14 +155,17 @@ private fun ChessTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
     }
     if (looking) LaunchedEffect(Unit) { val place = now; try { val m = withContext(Dispatchers.Default) { Chess.hint(place) { !isActive } }; if (now == place && m != 0) { hint = m; now = now.copy(helps = now.helps + 1) } } finally { looking = false } }
 
-    val free by rememberUpdatedState(mine && end == null && asking == null && !thinking); val places by rememberUpdatedState(legal); val men by rememberUpdatedState(squares)
+    val free by rememberUpdatedState(mine && end == null && asking == null && !thinking && show == null); val places by rememberUpdatedState(legal); val men by rememberUpdatedState(squares)
     val strength = if (endless) now.strength else level; val rival = computerFace(strength)
     val bottomWhite = !turned
     val takenBy = remember(squares) { listOf(true, false).associateWith { white -> takenMen(squares, white) } }
     val words: (Boolean) -> String = { white -> when {
         end == ChessEnd.MATE -> if (whiteMoves == white) "Checkmate" else "Wins!"
         end != null -> "A draw"
-        whiteMoves == white -> if (check) "Check!" else if (!friends && white != now.white) "Thinking" else if (looking) "Looking for a hint" else "Your turn"
+        whiteMoves == white -> if (check) "Check!" else if (!friends && white != now.white) "Thinking" else if (looking) "Finding a move"
+            else if (hint != null) "Try the arrow"
+            else if (chosen != null) "Pick a square"
+            else if (now.moves.isEmpty()) "Tap or drag" else "Your turn"
         friends -> "Waiting"
         white == now.white -> if (now.moves.size < 2) "You play ${if (white) "white" else "black"}" else "Waiting"
         endless -> "Strength $strength"

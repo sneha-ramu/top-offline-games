@@ -865,10 +865,19 @@ data class TopGamesConfig(
     /** "own" gives every game its own world; otherwise one world for all. */
     val worldId: String = "own",
     val movingWorlds: Boolean = true,
+    val reduceMotion: Boolean = false,
+    val parentPinHash: String? = null,
+    val parentFailures: Int = 0,
+    val parentRetryAfter: Long = 0L,
     val proLifetimeUnlocked: Boolean = true,
     val kidsSafeModeEnabled: Boolean = false,
     /** Kids-safe games a parent turned off: they never show in kids mode. */
     val kidsOffGameIds: List<String> = emptyList(),
+    /** Optional local shelf filter. We never ask for a date of birth. */
+    val learnerBand: String = "ALL",
+    val learnerActivitiesEnabled: Boolean = true,
+    /** Count of completed questions per activity. No growing history of prompts or answers. */
+    val learnerSteps: Map<String, Long> = emptyMap(),
     val dailyStreak: Int = 1,
     val lastPlayedEpochDay: Long = 0L,
     val totalScorePoints: Int = 0,

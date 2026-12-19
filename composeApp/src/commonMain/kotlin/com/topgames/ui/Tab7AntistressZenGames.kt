@@ -27,6 +27,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -772,96 +775,129 @@ fun GlowMandalaZenGame(state: TopGamesUiState, store: TopGamesStore) {
 }
 
 // ==================== #70 POND RIPPLE & 4-7-8 BREATHING ZEN ====================
-private data class WaterRipple(val x: Float, val y: Float, val progress: Float, val color: Color)
+private data class WaterRipple(val position: Offset, val born: Long)
+private const val RippleDuration = 1_600_000_000L
+private const val BreathCycle = 19_000_000_000L
+
+internal fun pondScale(nanos: Long): Float {
+    val t = (nanos % BreathCycle) / 1_000_000_000f
+    val u = when {
+        t < 4f -> t / 4f
+        t < 11f -> 1f
+        else -> (19f - t) / 8f
+    }
+    return .55f + .45f * u * u * (3f - 2f * u)
+}
+
+internal fun pondCue(second: Int): String = when (val t = second % 19) {
+    in 0..3 -> "Breathe in · ${4 - t}"
+    in 4..10 -> "Hold · ${11 - t}"
+    else -> "Breathe out · ${19 - t}"
+}
 
 @Composable
 fun PebbleRippleZenGame(state: TopGamesUiState, store: TopGamesStore) {
-    var ripples by remember { mutableStateOf<List<WaterRipple>>(emptyList()) }
-    var breathSec by remember { mutableStateOf(0) }
-    var breathGuide by remember { mutableStateOf(true) }
+    val ripples = remember { mutableStateListOf<WaterRipple>() }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var start by remember { mutableLongStateOf(0L) }
+    var guided by remember { mutableStateOf(true) }
+    val reduced = state.config.reduceMotion
+    val cue by remember { derivedStateOf { pondCue(((elapsed - start) / 1_000_000_000L).toInt()) } }
+    val active by remember { derivedStateOf { guided || ripples.isNotEmpty() } }
 
-    LaunchedEffect(Unit) {
-        var ms = 0
-        while (true) {
-            delay(25L)
-            ms += 25
-            if (ms >= 1000) { ms = 0; breathSec = (breathSec + 1) % 19 }
-            ripples = ripples.map { it.copy(progress = it.progress + 0.018f) }.filter { it.progress < 1f }
+    // Read the high-frequency clock only when drawing. Idle free play needs no frames.
+    LaunchedEffect(active) {
+        if (!active) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (active) {
+            val now = withFrameNanos { it }
+            elapsed += now - last
+            last = now
+            while (ripples.isNotEmpty() && elapsed - ripples.first().born >= RippleDuration) {
+                ripples.removeAt(0)
+            }
         }
     }
-
-    val breathPhase = when {
-        breathSec < 4 -> "Inhale Calmly (${4 - breathSec}s)"
-        breathSec < 11 -> "Hold Gently (${11 - breathSec}s)"
-        else -> "Exhale Slowly (${19 - breathSec}s)"
-    }
-    val breathScale = when {
-        breathSec < 4 -> 0.55f + (breathSec / 4f) * 0.45f
-        breathSec < 11 -> 1.0f
-        else -> 1.0f - ((breathSec - 11) / 8f) * 0.45f
+    fun splash(point: Offset, sound: Boolean) {
+        if (ripples.size >= 14) ripples.removeAt(0)
+        ripples.add(WaterRipple(point, elapsed))
+        if (sound) store.playChime(392.0 + point.x * 260.0)
     }
 
     Column(
-        modifier = Modifier.widthIn(max = 520.dp).fillMaxSize().padding(14.dp),
+        Modifier.widthIn(max = 520.dp).fillMaxSize().padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        VaultStatBar(listOf("Breath" to if (breathGuide) "4-7-8 Zen" else "Free Pond", "Phase" to if (breathGuide) breathPhase.substringBefore(" ") else "Tap Water"))
-
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF061B29),
-                border = BorderStroke(2.dp, VaultPalette.Sky.copy(alpha = 0.55f))
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    Canvas(
-                        Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures { pt ->
-                                    ripples = (ripples + WaterRipple(pt.x / size.width, pt.y / size.height, 0f, VaultPalette.Sky)).takeLast(14)
-                                    store.playChime(392.0 + (pt.x / size.width) * 260.0)
-                                }
-                            }
-                    ) {
-                        drawRect(Brush.verticalGradient(listOf(Color(0xFF082F49), Color(0xFF04131E))))
-                        // Centered 4-7-8 Breathing Orb
-                        if (breathGuide) {
-                            val r = size.minDimension * 0.28f * breathScale
-                            val c = Offset(size.width / 2f, size.height / 2f)
-                            drawCircle(VaultPalette.Sky.copy(alpha = 0.14f), radius = r * 1.25f, center = c)
-                            drawCircle(VaultPalette.Emerald.copy(alpha = 0.25f), radius = r, center = c)
-                            drawCircle(Color.White.copy(alpha = 0.45f), radius = r, center = c, style = Stroke(2.5f))
+        VaultStatBar(listOf("Pond" to if (guided) "4-7-8" else "Free play", "Ripples" to "Tap or drag"))
+        Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().semantics {
+                contentDescription = "Lily pond"
+                onClick("Make a ripple") { splash(Offset(.5f, .32f), true); true }
+            }.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    var lastSound = 0L
+                    var lastDrop = Offset.Zero
+                    while (true) {
+                        val change = awaitPointerEvent().changes.first()
+                        if (!change.pressed) continue
+                        val p = change.position
+                        if (!change.previousPressed || (p - lastDrop).getDistance() >= 22.dp.toPx()) {
+                            val ring = !change.previousPressed || change.uptimeMillis - lastSound >= 240L
+                            splash(Offset((p.x / size.width).coerceIn(0f, 1f), (p.y / size.height).coerceIn(0f, 1f)), ring)
+                            if (ring) lastSound = change.uptimeMillis
+                            lastDrop = p
                         }
-                        // Expanding Concentric Pond Ripples
-                        ripples.forEach { rp ->
-                            val c = Offset(rp.x * size.width, rp.y * size.height)
-                            val maxR = size.minDimension * 0.42f
-                            val a = (1f - rp.progress).coerceIn(0f, 1f)
-                            drawCircle(rp.color.copy(alpha = a * 0.85f), radius = maxR * rp.progress, center = c, style = Stroke(4f * a + 1f))
-                            if (rp.progress > 0.18f) {
-                                drawCircle(Color.White.copy(alpha = a * 0.45f), radius = maxR * (rp.progress - 0.18f), center = c, style = Stroke(2f * a + 0.5f))
-                            }
-                        }
-                    }
-                    if (breathGuide) {
-                        Text(
-                            breathPhase,
-                            modifier = Modifier.align(Alignment.Center),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White
-                        )
+                        change.consume()
                     }
                 }
+            }) {
+                val d = size.minDimension
+                drawRect(Brush.verticalGradient(listOf(Color(0xFF22777C), Color(0xFF07374C), Color(0xFF061D37))))
+                repeat(34) { i ->
+                    drawCircle(Color.White.copy(alpha = .14f), d * (.003f + .001f * (i % 4)),
+                        Offset(size.width * (i * 37 % 97) / 97, size.height * (i * 71 % 101) / 101))
+                }
+                fun lily(x: Float, y: Float, r: Float, flower: Boolean) {
+                    val at = Offset(x * size.width, y * size.height)
+                    val radius = d * r
+                    drawCircle(Color(0x2B00142D), radius, at + Offset(0f, radius * .14f))
+                    drawArc(Color(0xFF369A83), 30f, 327f, true, at - Offset(radius, radius), Size(radius * 2, radius * 2))
+                    if (flower) {
+                        repeat(7) { i ->
+                            val a = i * 2 * PI / 7
+                            drawCircle(Color(0xFFFFD9DC), radius * .28f, at + Offset(cos(a).toFloat(), sin(a).toFloat()) * (radius * .42f))
+                        }
+                        drawCircle(Color(0xFFFFCA66), radius * .3f, at)
+                    }
+                }
+                lily(.08f, .19f, .065f, false)
+                lily(.21f, .1f, .105f, true)
+                lily(.92f, .81f, .075f, false)
+                lily(.76f, .91f, .12f, true)
+                if (guided) {
+                    val radius = d * .31f * if (reduced) 1f else pondScale(elapsed - start)
+                    drawCircle(Color(0x195FFFF1), radius * 1.22f)
+                    drawCircle(Color(0x503EC1B4), radius)
+                    drawCircle(Color(0xCCADFFEB), radius, style = Stroke(1.5.dp.toPx()))
+                }
+                for (drop in ripples) {
+                    val fraction = (elapsed - drop.born).toFloat() / RippleDuration
+                    val point = Offset(drop.position.x * size.width, drop.position.y * size.height)
+                    val alpha = 1f - fraction
+                    val radius = d * if (reduced) .08f else .02f + .4f * (1f - alpha * alpha)
+                    drawCircle(Color(0xFF88EDFF).copy(alpha = alpha * .85f), radius, point, style = Stroke(2.dp.toPx()))
+                    drawCircle(Color.White.copy(alpha = alpha * .52f), radius * .72f, point, style = Stroke(1.dp.toPx()))
+                }
+            }
+            if (guided) {
+                Text(cue, Modifier.background(Color(0xE606263D), CircleShape).padding(14.dp, 8.dp),
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
             }
         }
-
         QuietButton(
-            onClick = { breathGuide = !breathGuide; store.playTap() },
-            modifier = Modifier.fillMaxWidth().height(38.dp), shape = RoundedCornerShape(12.dp)
-        ) { Text(if (breathGuide) "Hide 4-7-8 Breath Orb" else "Show 4-7-8 Breath Orb", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            onClick = { guided = !guided; start = elapsed; store.playTap() },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text(if (guided) "Free pond" else "Start 4-7-8 guide", fontWeight = FontWeight.Bold) }
     }
 }

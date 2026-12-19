@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -59,6 +58,7 @@ import com.topgames.ui.Look
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -105,6 +105,10 @@ internal class GameClock(val hz: Int = 120) {
     suspend fun still(more: (Float) -> Boolean) { var last = withFrameNanos { it }; while (waiting) if (!withFrameNanos { now -> val dt = ((now - last) / 1e9f).coerceIn(0f, .05f); last = now; val on = more(dt); frame = now; on }) break }
 }
 
+/** Follow in world coordinates. Repainting a frame must not move the camera. */
+internal fun followArcadeCamera(current: Float, target: Float, seconds: Float, response: Float) =
+    current + (target - current) * (1f - exp(-response * seconds.coerceAtLeast(0f)))
+
 @Composable
 internal fun RunClock(clock: GameClock, alive: Boolean, onFrame: (dt: Float) -> Unit = {}, onPause: () -> Unit = {}, step: () -> Unit) {
     val doStep by rememberUpdatedState(step); val doFrame by rememberUpdatedState(onFrame); val doPause by rememberUpdatedState(onPause)
@@ -131,13 +135,29 @@ internal fun RunClock(clock: GameClock, alive: Boolean, onFrame: (dt: Float) -> 
 @Composable
 internal fun BoxScope.StartCard(clock: GameClock, title: String = "Tap to start", hint: String = "", show: Boolean = true, at: Alignment = Alignment.Center, modifier: Modifier = Modifier) {
     if (!clock.waiting || !show) return
-    val beat by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
-    Surface(modifier.align(at).padding(20.dp).widthIn(max = 320.dp), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 10.dp) {
-        Row(Modifier.padding(start = 12.dp, end = 22.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.size(48.dp).graphicsLayer { scaleX = 1f - .09f * beat; scaleY = scaleX }, shape = CircleShape, color = Look.Plum, contentColor = Color.White) { Box(contentAlignment = Alignment.Center) { Icon(if (clock.ran) Icons.Rounded.PlayArrow else Icons.Rounded.TouchApp, null, Modifier.size(28.dp)) } }
-            Column {
-                Text(if (clock.ran) "Tap to carry on" else title, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black)
-                if (hint.isNotEmpty()) Text(hint, color = Look.InkSoft, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+    BoxWithConstraints(modifier.align(at), contentAlignment = Alignment.Center) {
+        // A narrow tower or a large font can leave too little room beside the hand icon.
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        if (maxWidth < 245.dp || (maxWidth < 330.dp && scale >= 1.25f)) {
+            Surface(Modifier.padding(6.dp), shape = RoundedCornerShape(18.dp), color = Look.Cream,
+                contentColor = Look.Ink, shadowElevation = 6.dp) {
+                Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (clock.ran) "Tap to carry on" else title, fontSize = 15.sp,
+                        lineHeight = 18.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+                    if (hint.isNotEmpty()) Text(hint, color = Look.InkSoft, fontSize = 13.sp,
+                        lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                }
+            }
+        } else {
+            val beat by rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse))
+            Surface(Modifier.padding(20.dp).widthIn(max = 320.dp), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 10.dp) {
+                Row(Modifier.padding(start = 12.dp, end = 22.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(Modifier.size(48.dp).graphicsLayer { scaleX = 1f - .09f * beat; scaleY = scaleX }, shape = CircleShape, color = Look.Plum, contentColor = Color.White) { Box(contentAlignment = Alignment.Center) { Icon(if (clock.ran) Icons.Rounded.PlayArrow else Icons.Rounded.TouchApp, null, Modifier.size(28.dp)) } }
+                    Column {
+                        Text(if (clock.ran) "Tap to carry on" else title, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black)
+                        if (hint.isNotEmpty()) Text(hint, color = Look.InkSoft, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
@@ -211,11 +231,14 @@ private val CloudPuffs = listOf(Triple(-1.1f, .15f, .68f), Triple(-.1f, -.22f, .
 
 /** Words inside a drawing, sized in dp so a larger text setting cannot push them out of their place. */
 internal fun DrawScope.boardWords(ink: TextMeasurer, words: String, at: Offset, dp: Float, color: Color, weight: FontWeight = FontWeight.Black, shadow: Boolean = false, align: Float = .5f, alpha: Float = 1f, outline: Color? = null) {
-    // A dark rim drawn first keeps light words readable over any part of a busy scene.
-    if (outline != null) { val o = ink.measure(words, TextStyle(color = outline, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = dp * density * .2f, join = androidx.compose.ui.graphics.StrokeJoin.Round)), maxLines = 1, softWrap = false)
-        drawText(o, topLeft = at - Offset(o.size.width * align, o.size.height / 2f), alpha = alpha) }
-    val m = ink.measure(words, TextStyle(color = color, fontSize = (dp / fontScale).sp, fontWeight = weight, textAlign = TextAlign.Center, shadow = if (shadow) Shadow(Color.Black.copy(alpha = .45f), Offset(0f, 1.5f * density), 4f * density) else null), maxLines = 1, softWrap = false)
-    drawWords(m, at - Offset(m.size.width * align, m.size.height / 2f), alpha = alpha)
+    // Use one measured fill. Android can reuse a stroked text layout for the fill,
+    // which closes the counters in small letters and doubles the cost of measuring.
+    val m = ink.measure(words, TextStyle(color = color, fontSize = (dp / fontScale).sp, fontWeight = weight,
+        textAlign = TextAlign.Center, shadow = if (shadow) Shadow(Color.Black.copy(alpha = .45f),
+            Offset(0f, 1.5f * density), 4f * density) else null), maxLines = 1, softWrap = false)
+    val atLeft = at - Offset(m.size.width * align, m.size.height / 2f)
+    if (outline == null) drawWords(m, atLeft, alpha = alpha)
+    else drawReadable(m, atLeft, color.copy(alpha = 1f), alpha * color.alpha, rim = outline)
 }
 
 internal fun easeIn(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }

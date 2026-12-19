@@ -31,7 +31,7 @@ data class DressState(
     val tab: Int = 0,
     val shots: Int = 0
 ) {
-    val isUsable get() = weather in 0 until DressUp.WEATHERS && tab in 0 until DressUp.SLOTS && friend in 0..15 && level >= 1 &&
+    val isUsable get() = weather in 0 until DressUp.WEATHERS && tab in 0..DressUp.FRIENDS_TAB && friend in 0..15 && level >= 1 &&
         outfits.all { o -> o.worn.all { it.item in DressUp.Items.indices && DressUp.Items[it.item].slot == it.slot } && o.worn.map { it.slot }.toSet().size == o.worn.size }
 }
 
@@ -41,6 +41,7 @@ data class DressItem(val slot: Int, val name: String, val suits: Int)
 object DressUp {
     const val HEAD = 0; const val EYES = 1; const val NECK = 2; const val BODY = 3; const val FEET = 4; const val HAND = 5; const val BACK = 6
     const val SLOTS = 7
+    const val FRIENDS_TAB = SLOTS // One additional drawer, after all clothing slots.
     const val WEATHERS = 5
     const val SUN = 1; const val RAIN = 2; const val SNOW = 4; const val WIND = 8; const val NIGHT = 16
     const val BEAR = 11
@@ -70,7 +71,7 @@ object DressUp {
     /** Colours a piece can be, tapped through on the friend. More open after everything else. */
     const val COLOURS = 6
 
-    fun need(level: Int) = (10 + level * 4).coerceAtMost(36)
+    fun need(level: Int) = (10 + level.coerceIn(1, 7) * 4).coerceAtMost(36)
     private fun opened(s: DressState) = if (s.endless) Unlocks.size + COLOURS else (s.level - 1).coerceAtLeast(0)
     fun items(s: DressState): Set<Int> = Starters.toSet() + Unlocks.take(opened(s)).filter { it < 100 }
     fun friends(s: DressState): List<Int> = listOf(BEAR) + Unlocks.take(opened(s)).filter { it >= 100 }.map { it - 100 }

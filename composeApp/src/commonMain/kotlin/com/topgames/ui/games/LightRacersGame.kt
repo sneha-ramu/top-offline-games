@@ -85,6 +85,39 @@ private class LightLayout(val size: Size, top: Boolean = true) {
 }
 
 private class LightScene(n: Int, seed: Int) {
+    // Riders interpolate between grid steps. Share one scan across all riders
+    // and keep their paths until a cell changes, a race starts or the board resizes.
+    private val ribbons = Array(4) { Path() }
+    private val lastGrid = IntArray(Light.N * Light.N)
+    private var lastArena: LightArena? = null
+    private var lastBounds = Rect.Zero
+    fun trails(layout: LightLayout): Array<Path> {
+        val grid = arena.grid
+        if (lastArena === arena && lastBounds == layout.grid && grid.contentEquals(lastGrid)) return ribbons
+        lastArena = arena
+        lastBounds = layout.grid
+        grid.copyInto(lastGrid)
+        for (path in ribbons) path.reset()
+        val order = arena.order
+        for (i in grid.indices) {
+            val seat = grid[i]
+            if (seat < 0) continue
+            val x = i % Light.N
+            val y = i / Light.N
+            val p = layout.at(x.toFloat(), y.toFloat())
+            val path = ribbons[seat]
+            if (x + 1 < Light.N && grid[i + 1] == seat && abs(order[i + 1] - order[i]) == 1) {
+                path.moveTo(p.x, p.y)
+                path.lineTo(p.x + layout.cell, p.y)
+            }
+            if (y + 1 < Light.N && grid[i + Light.N] == seat && abs(order[i + Light.N] - order[i]) == 1) {
+                path.moveTo(p.x, p.y)
+                path.lineTo(p.x, p.y + layout.cell)
+            }
+        }
+        return ribbons
+    }
+
     var arena = LightArena(n, seed); var clock = 0f; var since = 0f; val motes = Motes(360); var shake = 0f
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var roundWinner = -1
     /** When each pad button was last pressed: seat x (left, boost, right). */
@@ -269,33 +302,39 @@ private fun LightCard(modifier: Modifier, s: LightState, two: Boolean, people: I
 private fun DrawScope.drawLightFloor(lay: LightLayout, dark: Boolean) {
     drawRect(if (dark) Color(0xFF05070F) else Color(0xFFDDE4EE))
     val g = lay.grid; val cs = lay.cell
-    // The bands where the pads sit: brushed metal.
-    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF141A2A), Color(0xFF0A0E18)) else listOf(Color(0xFFC6CFDC), Color(0xFFAFB9C8))))
-    drawRoundRect(Color.Black.copy(alpha = .4f), g.topLeft - Offset(cs * .6f, cs * .6f - 4f), Size(g.width + cs * 1.2f, g.height + cs * 1.2f), CornerRadius(cs))
-    drawRoundRect(if (dark) Color(0xFF2A3246) else Color(0xFF8D97A8), g.topLeft - Offset(cs * .6f, cs * .6f), Size(g.width + cs * 1.2f, g.height + cs * 1.2f), CornerRadius(cs))
-    drawRect(SafeBrush.radialGradient(if (dark) listOf(Color(0xFF101A33), Color(0xFF060912)) else listOf(Color(0xFFFFFFFF), Color(0xFFE6ECF4)), g.center, max(1f, g.width * .75f)), g.topLeft, g.size)
-    // By day the table glows from beneath: a cool wash with a soft light pooled in the middle and a sheen across it.
-    if (!dark) { drawRect(Brush.linearGradient(listOf(Color(0x33A8C8FF), Color(0x00FFFFFF), Color(0x2EC9B6FF)), g.topLeft, g.bottomRight), g.topLeft, g.size)
-        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .45f), Color.Transparent), Offset(g.left, g.top + g.height * .2f), Offset(g.left + g.width * .5f, g.top - g.height * .1f)), g.topLeft, g.size) }
-    for (i in 0..Light.N) { val major = i % 4 == 0; val col = if (dark) Color(0xFF3A6EA8).copy(alpha = if (major) .35f else .14f) else Color(0xFF7A8CA8).copy(alpha = if (major) .3f else .12f)
-        drawLine(col, Offset(g.left + i * cs, g.top), Offset(g.left + i * cs, g.bottom), if (major) 1.6f else 1f); drawLine(col, Offset(g.left, g.top + i * cs), Offset(g.right, g.top + i * cs), if (major) 1.6f else 1f) }
-    if (!dark) drawRect(Color(0xFF7FB2FF).copy(alpha = .35f), g.topLeft - Offset(cs * .25f, cs * .25f), Size(g.width + cs * .5f, g.height + cs * .5f), style = Stroke(cs * .5f))
-    drawRect(if (dark) Color(0xFF6FD6FF).copy(alpha = .6f) else Color(0xFF4A5A74), g.topLeft, g.size, style = Stroke(max(2f, cs * .18f)))
+    // A dark racing surface keeps all four trail colours legible in daylight mode.
+    val rim = if (dark) Color(0xFF4065AC) else Color(0xFF5379BF)
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF1D2D4B), Color(0xFF10172F))))
+    drawRect(SafeBrush.radialGradient(listOf(if (dark) Color(0xFF101D3C) else Color(0xFF1D3860), Color(0xFF080E24)),
+        g.center, max(1f, g.width * .76f)), g.topLeft, g.size)
+    for (i in 0..Light.N) {
+        val major = i % 4 == 0
+        val col = Color(0xFF67ACF4).copy(alpha = if (major) .29f else .11f)
+        val weight = if (major) cs * .11f else cs * .066f
+        drawLine(col, Offset(g.left + i * cs, g.top), Offset(g.left + i * cs, g.bottom), weight)
+        drawLine(col, Offset(g.left, g.top + i * cs), Offset(g.right, g.top + i * cs), weight)
+    }
+    drawRect(rim, g.topLeft, g.size, style = Stroke(cs * .32f))
+    drawRect(Color(0xFF8AE8FF), g.topLeft, g.size, style = Stroke(cs * .13f))
+    for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) {
+        val corner = g.center + Offset(x * (g.width / 2 - cs * .38f), y * (g.height / 2 - cs * .38f))
+        drawLine(Color.White, corner, corner - Offset(x * cs * 2.5f, 0f), cs * .23f)
+        drawLine(Color.White, corner, corner - Offset(0f, y * cs * 2.5f), cs * .23f)
+    }
 }
 
 /** One rider's trail as a ribbon through its corners, the head drawn smoothly between cells. */
 private fun DrawScope.drawLightPlay(lay: LightLayout, c: LightScene, people: Int, two: Boolean, stage: LightStage, dark: Boolean, ink: TextMeasurer, name: (Int) -> String) {
-    val a = c.arena; val cs = lay.cell; val t = c.clock; val N = Light.N
-    // Trails: every lit cell joined to its lit neighbours of the same colour.
-    for (seat in 0 until a.n) {
-        val col = LightColours[seat]; val r = a.racers[seat]; val fade = if (r.alive) 1f else (1f - (a.time - r.outAt) / .7f).coerceIn(0f, 1f); if (fade <= 0f) continue
-        val path = Path()
-        for (i in a.grid.indices) { if (a.grid[i] != seat) continue; val x = i % N; val y = i / N; val p = lay.at(x.toFloat(), y.toFloat())
-            if (x + 1 < N && a.grid[i + 1] == seat && abs(a.order[i + 1] - a.order[i]) == 1) { path.moveTo(p.x, p.y); path.lineTo(p.x + cs, p.y) }
-            if (y + 1 < N && a.grid[i + N] == seat && abs(a.order[i + N] - a.order[i]) == 1) { path.moveTo(p.x, p.y); path.lineTo(p.x, p.y + cs) } }
-        val flick = if (!r.alive) (.6f + .4f * sin(t * 50f)) else 1f
-        if (dark) { drawPath(path, col.copy(alpha = .18f * fade * flick), style = Stroke(cs * 1.1f, cap = StrokeCap.Round)); drawPath(path, col.copy(alpha = .9f * fade * flick), style = Stroke(cs * .42f, cap = StrokeCap.Round)); drawPath(path, Color.White.copy(alpha = .8f * fade * flick), style = Stroke(cs * .14f, cap = StrokeCap.Round)) }
-        else { drawPath(path, col.copy(alpha = .22f * fade * flick), style = Stroke(cs * 1.3f, cap = StrokeCap.Round)); drawPath(path, Color.Black.copy(alpha = .12f * fade), style = Stroke(cs * .62f, cap = StrokeCap.Round)); drawPath(path, col.lit(-.15f).copy(alpha = fade * flick), style = Stroke(cs * .5f, cap = StrokeCap.Round)); drawPath(path, col.lit(.45f).copy(alpha = fade * flick), style = Stroke(cs * .16f, cap = StrokeCap.Round)) }
+    val a = c.arena; val cs = lay.cell; val t = c.clock
+    val paths = c.trails(lay)
+    for (r in a.racers) {
+        val col = LightColours[r.seat]
+        val fade = if (r.alive) 1f else (1f - (a.time - r.outAt) / .7f).coerceIn(0f, 1f)
+        if (fade <= 0f) continue
+        val path = paths[r.seat]
+        drawPath(path, col.copy(alpha = .21f * fade), style = Stroke(cs * 1.25f, cap = StrokeCap.Round))
+        drawPath(path, col.copy(alpha = fade), style = Stroke(cs * .59f, cap = StrokeCap.Round))
+        drawPath(path, Color.White.copy(alpha = .8f * fade), style = Stroke(cs * .16f, cap = StrokeCap.Round))
     }
     // Riders.
     for (r in a.racers) { if (!r.alive) continue
@@ -303,8 +342,15 @@ private fun DrawScope.drawLightPlay(lay: LightLayout, c: LightScene, people: Int
         val head = lay.at(r.x + Light.DX[r.dir] * k, r.y + Light.DY[r.dir] * k)
         // The trail runs right up to the bike.
         val from = lay.at(r.x.toFloat(), r.y.toFloat()); val col = LightColours[r.seat]
-        if (dark) drawLine(col.copy(alpha = .9f), from, head, cs * .42f, StrokeCap.Round) else drawLine(col.lit(-.15f), from, head, cs * .5f, StrokeCap.Round)
+        drawLine(col, from, head, cs * .59f, StrokeCap.Round)
         drawLightBike(head, cs, r.dir, col, r.boost > 0f, t, dark)
+        if (stage == LightStage.READY || stage == LightStage.COUNT) {
+            // The chevron shows initial travel without obscuring junctions during play.
+            rotate(r.dir * 90f, head) {
+                val tip = head - Offset(0f, cs * 3.65f)
+                for (side in listOf(-1f, 1f)) drawLine(col, tip, tip + Offset(cs * side, cs), cs * .42f, StrokeCap.Round)
+            }
+        }
     }
     // Sparks and flashes.
     c.motes.each { m -> val p = lay.at(m.x, m.y)

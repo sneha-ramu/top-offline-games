@@ -47,12 +47,19 @@ object BugHunt {
         val cols = 4; val rows = (n + cols - 1) / cols
         val cells = (0 until cols * rows).shuffled(r).take(n)
         val spots = cells.map { c -> val cx = (c % cols + .5f) / cols; val cy = (c / cols + .5f) / rows
-            (.13f + .74f * (cx + (r.nextFloat() - .5f) * .5f / cols)).coerceIn(.13f, .87f) to (.1f + .8f * (cy + (r.nextFloat() - .5f) * .45f / rows)).coerceIn(.1f, .9f) }
+            (.06f + .88f * (cx + (r.nextFloat() - .5f) * .22f / cols)) to
+                (.055f + .89f * (cy + (r.nextFloat() - .5f) * .16f / rows)) }
         // Bugs: what the book wants, plus one or two friends who just say hello.
         val bugs = ArrayList<Int>(); for (k in 0 until BUGS) repeat(want[k]) { bugs += k }
         repeat(r.nextInt(1, 3)) { bugs += pool.getOrElse(kinds.size + it) { pool[0] } }
         val order = (0 until n).shuffled(r)
         val covers = spots.mapIndexed { i, (x, y) -> BugCover(r.nextInt(COVERS), x, y, .8f + r.nextFloat() * .35f, (r.nextFloat() - .5f) * 50f, bug = -1) }.toMutableList()
+        // At least one real stone belongs in every new garden. Keep the
+        // random stream and each bug’s cover index unchanged.
+        if (covers.none { it.kind == 1 }) {
+            val i = order.first()
+            covers[i] = covers[i].copy(kind = 1)
+        }
         for ((k, b) in bugs.withIndex()) if (k < n) covers[order[k]] = covers[order[k]].copy(bug = b)
         return BugHuntState(level, endless, covers, want.toList(), List(BUGS) { 0 }, gardens, 0, seed)
     }

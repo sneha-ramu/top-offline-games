@@ -11,7 +11,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -348,9 +350,14 @@ internal fun CardRoom(
     table: @Composable BoxScope.(wide: Boolean) -> Unit
 ) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     if (maxWidth > 600.dp && maxWidth > maxHeight * 1.05f) {
-        val column = minOf(side, maxWidth * .27f); val h = (maxHeight - 16.dp).coerceAtMost(900.dp)
+        val compact = maxHeight < 320.dp && LocalDensity.current.fontScale >= 1.25f
+        val column = if (compact) minOf(side + 40.dp, maxWidth * .40f) else minOf(side, maxWidth * .27f)
+        val h = (maxHeight - 16.dp).coerceAtMost(900.dp)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.width(column), verticalArrangement = Arrangement.spacedBy(10.dp)) { top(Modifier.fillMaxWidth(), true); tools(Modifier.fillMaxWidth(), true) }
+            Column(Modifier.width(column).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 10.dp)) {
+                top(Modifier.fillMaxWidth(), true)
+                tools(Modifier.fillMaxWidth(), true)
+            }
             Box(Modifier.height(h).weight(1f, fill = false).widthIn(max = h * most).fillMaxWidth(), contentAlignment = Alignment.Center) { table(true) }
         }
     } else Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -360,16 +367,33 @@ internal fun CardRoom(
     }
 }
 
-/** A low goal card: one line of words, a bar, and up to three small numbers with a word under each. */
+/** Keep the objective readable when larger text leaves little room beside the counters. */
 @Composable
 internal fun SlimGoal(modifier: Modifier, title: String, progress: Float?, figures: List<Pair<String, String>>, wide: Boolean, below: (@Composable () -> Unit)? = null) =
     Surface(modifier, shape = RoundedCornerShape(20.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 6.dp) {
         val numbers: @Composable (Modifier) -> Unit = { m -> for ((word, n) in figures) Column(m, horizontalAlignment = Alignment.CenterHorizontally) { Text(n, fontSize = 18.sp, lineHeight = 21.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false); Text(word, fontSize = 12.sp, lineHeight = 14.sp, color = Look.InkSoft, maxLines = 1, softWrap = false) } }
         Column {
-            if (wide) Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Black, maxLines = 2); if (progress != null) GoalBar(progress); if (figures.isNotEmpty()) Row { numbers(Modifier.weight(1f)) }
-            } else Row(Modifier.heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { Text(title, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis); if (progress != null) GoalBar(progress) }
+            val largeType = LocalDensity.current.fontScale >= 1.25f
+            if (wide || (largeType && figures.isNotEmpty())) {
+                Column(
+                    Modifier.padding(horizontal = 14.dp, vertical = if (wide) 14.dp else 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)
+                ) {
+                    Text(title, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (progress != null) GoalBar(progress)
+                    if (figures.isNotEmpty()) Row { numbers(Modifier.weight(1f)) }
+                }
+            } else Row(
+                Modifier.heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(title, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Black,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (progress != null) GoalBar(progress)
+                }
                 numbers(Modifier)
             }
             below?.invoke()

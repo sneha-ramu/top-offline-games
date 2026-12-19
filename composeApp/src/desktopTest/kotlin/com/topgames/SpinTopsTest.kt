@@ -76,7 +76,9 @@ class SpinTopsTest {
     /** Nothing launches by itself: the person's top waits for their pull, goes the way they pulled (not where the lifting finger slid), and moves when they push it. */
     @Test fun playerLaunchesAndPushes() {
         val g = game
-        SportScreen("spinplay", g, false, level = 1).use { v ->
+        // A random opponent can knock the player out before the push is tested.
+        val start = GameSaveJson.encodeToString(DuoSave.serializer(SpinState.serializer()), DuoSave(solo = SpinState(1, seed = 12)))
+        SportScreen("spinplay", g, false, level = 1, save = start).use { v ->
             v.wait(500); val f = Finger(v, 1080, 2340)
             // A tap on the bowl starts the round but launches nothing, however long the player waits.
             f.tap(.5f, .5f); v.wait(4000); v.shot("waiting")
@@ -85,7 +87,8 @@ class SpinTopsTest {
             f.drag(.52f, .70f, .42f, .86f, 24, 160, .9f to .9f) { v.shot("pulling") }
             val me = b.tops[0]; println("@ launched ${me.launched}, v ${me.vx}, ${me.vy}")
             assertTrue(me.launched && b.running, "the pull did not launch"); assertTrue(me.vy < 0f && me.vx > 0f, "launched the wrong way: ${me.vx}, ${me.vy}")
-            v.wait(1200); v.shot("spinning")
+            v.wait(208); v.shot("spinning")
+            assertTrue(!me.out && b.running, "the player must still be in the bowl for the push")
             // A drag to the left on the player's side pushes their top left.
             val vx0 = me.vx; f.drag(.6f, .75f, .35f, .75f, 10, 40) { v.shot("pushing") }
             println("@ push: vx $vx0 -> ${me.vx}, rest ${me.nudgeWait}")

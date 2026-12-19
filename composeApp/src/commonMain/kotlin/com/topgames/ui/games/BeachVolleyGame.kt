@@ -53,7 +53,7 @@ private class BeachVolleyScene(var rally: BeachVolleyRally) {
     val cam = SportCamera(); val man = CameraMan(V3(0f, 3.4f, -15f), V3(0f, 2.2f, 0f), .8f); var clock = 0f; var camT = 0f
     val motes = Motes(220); val say = Duel2pSay()
     var shout = ""; var shoutAt = -9f; var shoutColour = Color.White; var shake = 0f; var joy = 0f
-    val shown = Array(4) { Moves.stand }; var ballZ = 0f; var ballTurn = 0f
+    val shown = Array(4) { beachVolleyPose(rally.men[it], rally, 0f) }; var ballZ = beachVolleyZ(rally.serverMan); var ballTurn = 0f
     val trail = ArrayList<V3>(); val prints = ArrayList<V3>()
     val keys = HashSet<Key>(); var waveAt = 0f
     val ballPx = arrayOf(Offset.Zero); var wPx = 0f
@@ -70,10 +70,14 @@ internal fun BeachVolleyGame(game: VaultGame, state: TopGamesUiState, store: Top
 @Composable
 private fun BeachVolleyHall(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<DuoSave<BeachVolleyState>>(store, game.id, session) { d -> d.solo == null || d.solo.endless == endless && (endless || d.solo.level == level) }
-    var solo by remember(session) { mutableStateOf(saved?.solo ?: BeachVolleyState(level, endless, seed = Random.nextInt(1, 1_000_000))) }
-    var duo by remember(session) { mutableStateOf(saved?.duo ?: BeachVolleyState(1, true, true, seed = Random.nextInt(1, 1_000_000))) }
-    var two by remember(session) { mutableStateOf(saved?.two ?: false) }; var finished by remember(session) { mutableStateOf(false) }
+    val saved = rememberSavedGame<DuoSave<BeachVolleyState>>(store, game.id, session)
+    val soloSave = saved?.solo?.takeIf { !it.two && it.endless == endless && (endless || it.level == level) }
+    var solo by remember(session) { mutableStateOf(soloSave ?: BeachVolleyState(level, endless, seed = Random.nextInt(1, 1_000_000))) }
+    var duo by rememberLocalMatch(store, game.id, session, saved?.duo, BeachVolleyState.serializer(),
+        isLocal = { it.two }, hasScore = { it.mine + it.theirs + it.won + it.lost > 0 }
+    ) { BeachVolleyState(1, true, true, seed = Random.nextInt(1, 1_000_000)) }
+    var two by remember(session) { mutableStateOf(saved?.two ?: false) }
+    var finished by remember(session) { mutableStateOf(false) }
     AutoSaveGame(store, game.id, session, inProgress = !finished) { DuoSave(solo, duo, two) }
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     key(two) {
@@ -100,8 +104,8 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
 
     fun newRally() {
         val s = latest; scene.rally = BeachVolleyRally(s.server, if (s.server == 0) s.turn0 else s.turn1, Random.nextInt(), skill, human); scene.trail.clear(); stage = BeachVolleyStage.PLAY
-        scene.ballZ = scene.rally.serverMan.let { if (it.idx == 0) 1.1f else -1.0f }
-        if (human[s.server]) shout(if (two) "${name(s.server)} to serve" else "Your serve", Color.White)
+        scene.ballZ = beachVolleyZ(scene.rally.serverMan)
+        scene.shout = ""
     }
 
     fun rallyOver(r: BeachVolleyRally) {
@@ -122,7 +126,6 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
 
     SportLoop(clock, stage != BeachVolleyStage.READY && !finished) { dt ->
         val c = scene; val r = c.rally; c.clock += dt; c.motes.step(dt); c.say.step(dt); c.shake = max(0f, c.shake - dt * 3f); c.joy = max(0f, c.joy - dt * .4f)
-        val prevBy = r.by
         r.step(dt) { e, team, q ->
             val p = V3(r.bx, r.by, c.ballZ)
             when (e) {
@@ -142,7 +145,7 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
             }
         }
         // The ball drifts in depth to whoever plays it, and spins.
-        val goalZ = r.receiver?.let { beachVolleyZ(it) } ?: 0f; c.ballZ += (goalZ - c.ballZ) * min(1f, dt * 2.5f); c.ballTurn += r.spin * dt
+        val goalZ = if (!r.served) beachVolleyZ(r.serverMan) else r.receiver?.let { beachVolleyZ(it) } ?: 0f; c.ballZ += (goalZ - c.ballZ) * min(1f, dt * 2.5f); c.ballTurn += r.spin * dt
         if (r.lastKind == BeachVolleyEvent.SPIKE && r.winner < 0 && abs(r.bvx) > 8f) { c.trail += V3(r.bx, r.by, c.ballZ); if (c.trail.size > 14) c.trail.removeAt(0) } else if (c.trail.isNotEmpty()) c.trail.removeAt(0)
         // Feet leave prints in the sand.
         for (m in r.men) if (!m.air && abs(m.vx) > 2f && (c.clock * 6f).toInt() != ((c.clock - dt) * 6f).toInt()) { c.prints += V3(m.x, 0f, beachVolleyZ(m)); if (c.prints.size > 60) c.prints.removeAt(0); if (c.motes.rng.nextFloat() < .4f) beachVolleyPuff(c, m.x, beachVolleyZ(m), 2) }
@@ -150,11 +153,10 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
         if (c.clock > c.waveAt) { c.waveAt = c.clock + 5f + c.motes.rng.nextFloat() * 4f; store.playClip("beach_wave.wav", 0, .16f) }
         for (i in 0..3) c.shown[i] = c.shown[i].mix(beachVolleyPose(r.men[i], r, c.clock), min(1f, dt * 18f))
         if (stage == BeachVolleyStage.PLAY && r.winner >= 0 && r.time - r.endAt > .5f) rallyOver(r)
-        if (prevBy > 3f && r.by <= 3f) Unit
     }
 
     fun tapFor(team: Int, swipe: Boolean) {
-        if (stage == BeachVolleyStage.READY && !finished && latest.winner < 0) { newRally(); store.playTap(); return }
+        if (stage == BeachVolleyStage.READY && !finished && latest.winner < 0) { newRally(); store.playTap() }
         if (stage != BeachVolleyStage.PLAY || !human[team]) return
         if (swipe) scene.rally.swipe(team) else scene.rally.tap(team)
     }
@@ -169,7 +171,7 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
         tools = { m, wide -> DuoTools(m, wide, two, { if (stage != BeachVolleyStage.POINT) onTwo(it) }, if (daily || two) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && stage != BeachVolleyStage.POINT) }) }, slim = .56f, broad = 1.9f
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Canvas(Modifier.fillMaxSize().sportFrame().semantics { contentDescription = "Beach volleyball. ${now.mine} to ${now.theirs}. Tap as the ball drops to your player; tap to jump and tap again to spike" }
+            Canvas(Modifier.fillMaxSize().sportFrame().semantics { contentDescription = "Beach volleyball. ${now.mine} to ${now.theirs}. Tap to toss. Tap again near the top to serve. Tap to pass, set, jump and spike." }
                 .arcadeKeys { key, down ->
                     val map = mapOf(Key.Spacebar to (0 to false), Key.A to (0 to false), Key.S to (0 to true), Key.DirectionUp to (0 to true), Key.L to (1 to false), Key.K to (1 to true), Key.Enter to (0 to false))
                     val (team, swipe) = map[key] ?: return@arcadeKeys false
@@ -196,7 +198,13 @@ private fun BeachVolleyCourt(game: VaultGame, store: TopGamesStore, now: BeachVo
             }
             Duel2pSayLayer(scene.say, Modifier.fillMaxSize())
             Cheer(cheer)
-            if (stage == BeachVolleyStage.READY && !finished && cheer == null) NotePill(if (now.mine + now.theirs == 0 && now.games == 0) "Tap as the ball drops to your player. First to ${now.target}. Touch to start" else "Touch to go on", BiasAlignment(0f, .45f))
+            if (stage == BeachVolleyStage.READY && !finished && cheer == null) NotePill(
+                when {
+                    two -> (if (now.server == 0) "Blue left" else "Coral right") + " · Tap to toss, then tap to serve"
+                    now.server == 0 -> "Tap to toss, then tap at the top to serve"
+                    else -> "Tap to start · Tap as the ball drops to pass"
+                }, BiasAlignment(0f, .78f)
+            )
         }
     }
 }
@@ -234,30 +242,75 @@ private fun beachVolleyPose(m: BeachVolleyMan, r: BeachVolleyRally, t: Float): P
     BeachVolleyAct.PASS -> BeachVolleyPoses.pass
     BeachVolleyAct.SET -> BeachVolleyPoses.set
     BeachVolleyAct.JUMP -> if (m.vy > 1.5f) Moves.ready(0f).mix(BeachVolleyPoses.jump, glide(m.t, 0f, .2f)) else BeachVolleyPoses.jump
-    BeachVolleyAct.SPIKE, BeachVolleyAct.SHOT -> BeachVolleyPoses.spike
+    BeachVolleyAct.SPIKE, BeachVolleyAct.SHOT -> {
+        val impact = BeachVolleyPoses.jump.with(rh = V3(.17f, 2.01f, .22f), turn = .08f)
+        val follow = BeachVolleyPoses.spike.with(rh = V3(-.18f, 1.08f, .42f), turn = -.62f)
+        impact.mix(BeachVolleyPoses.spike, glide(m.t, 0f, .10f)).mix(follow, glide(m.t, .10f, .27f))
+    }
     BeachVolleyAct.BLOCK -> BeachVolleyPoses.block
     BeachVolleyAct.TOSS -> BeachVolleyPoses.toss
     BeachVolleyAct.SERVE -> if (r.served) BeachVolleyPoses.serve else Moves.idle(t).with(rh = V3(.10f, 1.05f, .32f), lh = V3(-.10f, 1.05f, .32f))
-    BeachVolleyAct.DIVE -> Moves.dive(1f, 0f)
+    BeachVolleyAct.DIVE -> Moves.dive(glide(m.t, 0f, .23f), 0f)
     BeachVolleyAct.JOY -> Moves.cheer(t, m.idx.toFloat())
     BeachVolleyAct.SAD -> Moves.sad
 }
 
 // ==================== DRAWING ====================
 
+/** Follow play gently in solo. Keep the net stationary for two players.
+ * Limit the actual projected extent as well as the target so a fast serve cannot outrun the camera. */
+internal fun fitBeachCourt(
+    cam: SportCamera, man: CameraMan, size: Size, r: BeachVolleyRally, ballZ: Float,
+    two: Boolean, dt: Float, firstFrame: Boolean
+) {
+    val aspect = size.width / size.height
+    val follow = if (two) 0f else (r.bx * .14f).coerceIn(-1.2f, 1.2f)
+    val eye = V3(2.2f + follow, 4.3f, -16f)
+    val target = V3(.42f + follow, 1.5f, 0f)
+    val zoom = min(1.4f, aspect * if (two) .85f else 1.20f)
+    if (firstFrame) man.jump(eye, target, zoom)
+    else if (dt > 0f) man.follow(eye, target, zoom, dt, 3.8f)
+    cam.mid = if (aspect > 1.1f) .56f else .58f
+    man.set(cam, size)
+    var scale = 1f
+    fun include(pos: V3, radius: Float) {
+        val p = cam.at(pos)
+        val width = abs(p.x - size.width * .5f) + cam.scale(pos) * radius
+        scale = min(scale, size.width * .48f / width)
+        if (p.y < size.height * cam.mid) {
+            scale = min(scale, size.height * (cam.mid - .07f) / (size.height * cam.mid - p.y + cam.scale(pos) * radius))
+        }
+    }
+    for (m in r.men) include(V3(m.x, m.y + 1.2f, beachVolleyZ(m)), .78f)
+    include(V3(r.bx, r.by, ballZ), .55f)
+    if (scale < 1f) {
+        man.zoom *= scale
+        man.set(cam, size)
+    }
+}
+
 private fun DrawScope.drawBeachVolleyScene(c: BeachVolleyScene, ink: TextMeasurer, two: Boolean) {
     val r = c.rally; val cam = c.cam; val dusk = Look.dark; c.wPx = size.width
-    val aspect = size.width / size.height; val wide = aspect > 1.1f
-    val dist = 9.5f; val wantW = if (wide) 14f else 8.2f; val zoom = (dist * aspect / wantW).coerceIn(.45f, 2.4f)
-    val follow = if (wide) (r.bx * .5f).coerceIn(-2.6f, 2.6f) else (r.bx * .8f).coerceIn(-5f, 5f)
-    val frameDt = (c.clock - c.camT).coerceIn(0f, .05f); c.camT = c.clock
-    val eye = V3(follow, 2.4f, -dist); val to = V3(follow, 1.2f, 0f)
-    if (frameDt <= 0f) c.man.jump(eye, to, zoom) else c.man.follow(eye, to, zoom, frameDt, 2.4f)
-    cam.mid = if (wide) .54f else .61f; c.man.set(cam, size)
+    // Frame the entire rally, including the back line on both ends of a portrait screen.
+    val frameDt = (c.clock - c.camT).coerceIn(0f, .05f)
+    c.camT = c.clock
+    fitBeachCourt(cam, c.man, size, r, c.ballZ, two, frameDt, c.camT <= frameDt)
     val sh = if (c.shake > 0f) Offset(sin(c.clock * 70f) * c.shake * size.minDimension * .006f, cos(c.clock * 53f) * c.shake * size.minDimension * .005f) else Offset.Zero
     translate(sh.x, sh.y) {
         drawBeachVolleyWorld(c, cam, dusk)
         drawBeachVolleyCourt(c, cam, dusk)
+        // Highlight the active teammate without drawing over their face or the ball.
+        val active = if (!r.served) r.serverMan else r.receiver
+        if (active != null && r.winner < 0 && (two || active.team == 0)) {
+            val foot = V3(active.x, .02f, beachVolleyZ(active))
+            val at = cam.at(foot)
+            val radius = max(10.dp.toPx(), cam.scale(foot) * .75f)
+            val team = if (active.team == 0) BeachVolleyBlue else BeachVolleyCoral
+            val start = at - Offset(radius, radius * .26f)
+            val span = Size(radius * 2f, radius * .52f)
+            drawOval(Color.White, start, span, style = Stroke(4f * density))
+            drawOval(team, start, span, style = Stroke(2f * density))
+        }
         // People and the net, the far ones first.
         val things = ArrayList<Pair<Float, () -> Unit>>()
         for ((i, m) in r.men.withIndex()) { val z = beachVolleyZ(m); things += z to { drawFigure(cam, V3(m.x, m.y, z), if (m.face > 0f) BeachVolleyPi / 2 else -BeachVolleyPi / 2, c.shown[i], BeachVolleyKits[i], ink = ink, dim = if (dusk) .08f else 0f) } }
@@ -269,6 +322,24 @@ private fun DrawScope.drawBeachVolleyScene(c: BeachVolleyScene, ink: TextMeasure
     }
     // Warm light at dusk, bright haze at noon.
     drawRect(Brush.verticalGradient(if (dusk) listOf(Color(0x22FF8A3D), Color(0x00000000), Color(0x33201040)) else listOf(Color(0x18FFFFFF), Color(0x00000000), Color(0x10F0C080))))
+    if (r.time > 0f && r.winner < 0) {
+        val side = if (!r.served) r.server else r.side
+        val cue = when {
+            !two && side == 1 -> if (r.touches == 2) "Tap to block" else "Watch the ball"
+            !r.tossed -> "Tap to toss"
+            !r.served -> "Tap at the top to serve"
+            r.touches == 0 -> "Tap as it drops to pass"
+            r.touches == 1 -> "Tap to set"
+            r.touches == 2 -> if (r.receiver?.air == true) "Tap to spike" else "Tap to jump"
+            else -> "Watch the ball"
+        }
+        val label = if (!two) cue else (if (side == 0) "Left · " else "Right · ") + cue
+        val half = min(size.width * .48f, 131.dp.toPx())
+        val centre = Offset(size.width * .5f, size.height - 25.dp.toPx())
+        val height = 34.dp.toPx()
+        drawRoundRect(Color(0xED172A4F), centre - Offset(half, height / 2), Size(half * 2, height), CornerRadius(height / 2))
+        boardWords(ink, label, centre, min(14f, half / density / 9f), Color.White)
+    }
     val since = c.clock - c.shoutAt; drawShout(ink, c.shout, since, Offset(size.width / 2, size.height * .24f), min(size.width * .12f, size.height * .075f), c.shoutColour, 1.4f)
 }
 
@@ -370,9 +441,9 @@ private fun DrawScope.drawBeachVolleyNet(cam: SportCamera, dusk: Boolean) {
         drawRoundRect(Color(0xFFFFC93C), Offset(b.x - s * .9f, cam.at(V3(0f, 1.6f, z)).y), Size(s * 1.8f, cam.at(V3(0f, .6f, z)).y - cam.at(V3(0f, 1.6f, z)).y), CornerRadius(s * .6f)) }
     post(far)
     // The mesh: cords along and across, a white band on top.
-    val n = 18
-    for (i in 0..n) { val z = -4f + 8f * i / n; drawLine(Color(0xFF1C1C24).copy(alpha = .55f), cam.at(V3(0f, bottom, z)), cam.at(V3(0f, top, z)), 1.1f * density) }
-    for (j in 0..8) { val y = bottom + j / 8f; drawLine(Color(0xFF1C1C24).copy(alpha = .55f), cam.at(V3(0f, y, -4f)), cam.at(V3(0f, y, 4f)), 1.1f * density) }
+    val n = 8
+    for (i in 0..n) { val z = -4f + 8f * i / n; drawLine(Color(0xFF1C1C24).copy(alpha = .36f), cam.at(V3(0f, bottom, z)), cam.at(V3(0f, top, z)), 1.1f * density) }
+    for (j in 0..4) { val y = bottom + j / 4f; drawLine(Color(0xFF1C1C24).copy(alpha = .36f), cam.at(V3(0f, y, -4f)), cam.at(V3(0f, y, 4f)), 1.1f * density) }
     val ta = cam.at(V3(0f, top, near + .6f)); val tb = cam.at(V3(0f, top, far - .6f)); val s = cam.scale(V3(0f, top, 0f))
     drawLine(Color.White, ta, tb, s * .07f, StrokeCap.Round); drawLine(Color(0xFF2B6FE0), cam.at(V3(0f, bottom, -4f)), cam.at(V3(0f, bottom, 4f)), s * .04f)
     // The antennas, striped.
@@ -383,13 +454,13 @@ private fun DrawScope.drawBeachVolleyNet(cam: SportCamera, dusk: Boolean) {
 private fun DrawScope.drawBeachVolleyBallIn(c: BeachVolleyScene, cam: SportCamera) {
     val r = c.rally; val p = V3(r.bx, r.by, c.ballZ); if (!cam.sees(p, .5f)) return
     for ((i, q) in c.trail.withIndex()) { val k = i / c.trail.size.toFloat(); drawCircle(Color.White.copy(alpha = .35f * k), cam.scale(q) * BeachVolley.R * 1.5f * k, cam.at(q)) }
-    val o = cam.at(p); c.ballPx[0] = o; drawBeachVolleyBall(o, cam.scale(p) * BeachVolley.R * 1.7f, c.ballTurn)
+    val o = cam.at(p); c.ballPx[0] = o; drawBeachVolleyBall(o, max(if (r.tossed) 6.dp.toPx() else 4.dp.toPx(), cam.scale(p) * BeachVolley.R * 1.7f), c.ballTurn)
 }
 
 /** A beach ball of curved panels in yellow, blue and white, lit from the upper left. */
 internal fun DrawScope.drawBeachVolleyBall(c: Offset, r: Float, turn: Float) {
     if (r < .5f) return
-    drawCircle(Color.Black.copy(alpha = .2f), r, c + Offset(r * .12f, r * .15f))
+    drawCircle(Color(0xFF173259), r * 1.15f, c)
     drawCircle(Color(0xFFFFFFFF), r, c)
     clipPath(Path().apply { addOval(Rect(c, r)) }) {
         rotate(turn * 57.3f, c) {

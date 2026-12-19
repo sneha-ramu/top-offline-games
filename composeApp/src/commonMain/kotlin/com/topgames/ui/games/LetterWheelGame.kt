@@ -177,12 +177,12 @@ private fun WheelTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
                                         val start = hitAt(down.position) ?: run { if (wheelShuffleHit(area, down.position)) shuffle(); return@awaitEachGesture }
                                         var chain = listOf(start); path = chain; finger = down.position; store.playClip("wheel_note_1.wav", gain = .55f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         while (true) {
-                                            val e = awaitPointerEvent(); val p = e.changes.firstOrNull() ?: break
-                                            if (!p.pressed) break
+                                            val e = awaitPointerEvent(); val p = e.changes.firstOrNull { it.id == down.id } ?: break
                                             finger = p.position; val at = hitAt(p.position)
                                             if (at != null && at !in chain) { chain = chain + at; path = chain; store.playClip("wheel_note_${(chain.size - 1) % 8 + 1}.wav", gain = .55f); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                                             else if (at != null && chain.size >= 2 && at == chain[chain.size - 2]) { chain = chain.dropLast(1); path = chain }
                                             p.consume()
+                                            if (!p.pressed) break
                                         }
                                         finger = null; val w = chain.map { now.letters[it] }.joinToString(""); path = emptyList(); submit(w)
                                     }

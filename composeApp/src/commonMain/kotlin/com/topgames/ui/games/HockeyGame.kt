@@ -58,6 +58,7 @@ private class HockeyLayout(size: Size) {
 
 private class Flash(val x: Float, val y: Float, val at: Float, val power: Float, val colour: Color)
 private class HockeyScene(s: HockeyState) {
+    val fingers = arrayOfNulls<Offset>(2)
     val table = HockeyTable().also { it.serve(s.serve) }; val flashes = ArrayList<Flash>(); val trail = ArrayList<Offset>(); var since = 0f; var idle = 0f; var heard = -1f; var scorer = -1; var asleep = 0f
 }
 
@@ -70,9 +71,14 @@ internal fun HockeyGame(game: VaultGame, state: TopGamesUiState, store: TopGames
 @Composable
 private fun HockeyRoom(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
-    val saved = rememberSavedGame<DuoSave<HockeyState>>(store, game.id, session) { d -> d.solo == null || d.solo.endless == endless && (endless || d.solo.level == level) }
-    var solo by remember(session) { mutableStateOf(saved?.solo ?: HockeyState(level, endless)) }; var duo by remember(session) { mutableStateOf(saved?.duo ?: HockeyState(1, true, true)) }
-    var two by remember(session) { mutableStateOf(saved?.two ?: false) }; var finished by remember(session) { mutableStateOf(false) }
+    val saved = rememberSavedGame<DuoSave<HockeyState>>(store, game.id, session)
+    val soloSave = saved?.solo?.takeIf { !it.two && it.endless == endless && (endless || it.level == level) }
+    var solo by remember(session) { mutableStateOf(soloSave ?: HockeyState(level, endless)) }
+    var duo by rememberLocalMatch(store, game.id, session, saved?.duo, HockeyState.serializer(),
+        isLocal = { it.two }, hasScore = { it.mine + it.theirs + it.won + it.lost > 0 }
+    ) { HockeyState(1, true, true) }
+    var two by remember(session) { mutableStateOf(saved?.two ?: false) }
+    var finished by remember(session) { mutableStateOf(false) }
     AutoSaveGame(store, game.id, session, inProgress = !finished) { DuoSave(solo, duo, two) }
     val header = BotSkillLevel.fromId(state.config.botSkillId).ordinal
     key(two) {
@@ -110,7 +116,8 @@ private fun HockeyRink(game: VaultGame, store: TopGamesStore, now: HockeyState, 
         }
         if (t.live) { val p = Offset(t.x, t.y); if (scene.trail.isEmpty() || (scene.trail.last() - p).getDistance() > .022f) { scene.trail += p; if (scene.trail.size > 16) scene.trail.removeAt(0) } else if (t.speed < .05f && scene.trail.size > 1 && clock.time % .05f < dt) scene.trail.removeAt(0) }
         if (rally == Rally.PLAY && t.inGoal >= 0) scored(1 - t.inGoal)
-        scene.idle += dt; if (rally == Rally.PLAY && scene.idle > 9f) rally = Rally.READY
+        if (scene.fingers.all { it == null }) scene.idle += dt
+        if (rally == Rally.PLAY && scene.idle > 9f && t.speed < .12f) rally = Rally.READY
     }
 
     SportTable(
@@ -121,19 +128,35 @@ private fun HockeyRink(game: VaultGame, store: TopGamesStore, now: HockeyState, 
         tools = { m, wide -> DuoTools(m, wide, two, { if (rally != Rally.GOAL) onTwo(it) }, if (daily || two) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && rally != Rally.GOAL) }) }, slim = .60f, broad = 1.6f
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = HockeyLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawRink(lay.o, lay.inner, lay.u, lay.edge, lay.lying) }; onDrawBehind { drawImage(pic) } })
+            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = HockeyLayout(size); val pic = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawRink(lay.o, lay.inner, lay.u, lay.edge, lay.lying, (now.level - 1) % 3) }; onDrawBehind { drawImage(pic) } })
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Air hockey table. ${now.mine} to ${now.theirs}" }.pointerInput(Unit) {
                 awaitPointerEventScope {
                     val owner = HashMap<PointerId, Int>()
-                    while (true) {
+                    try { while (true) {
                         val e = awaitPointerEvent(); val lay = HockeyLayout(Size(size.width.toFloat(), size.height.toFloat()))
                         for (c in e.changes) {
                             val q = lay.back(c.position); val mouse = c.type == PointerType.Mouse
-                            if (c.pressed && !c.previousPressed) { owner[c.id] = if (two && q.y < Hockey.L / 2) 1 else 0; if (rally == Rally.READY && !finished && latest.winner < 0) { rally = Rally.PLAY; scene.asleep = if (two) 0f else .7f; store.playTap() } }
+                            if (c.pressed && !c.previousPressed) {
+                                val side = if (two && q.y < Hockey.L / 2) 1 else 0
+                                // A second finger on the same half cannot steal or release the first mallet.
+                                if (side in owner.values) continue
+                                owner[c.id] = side
+                                if (rally == Rally.READY && !finished && latest.winner < 0) {
+                                    rally = Rally.PLAY
+                                    scene.asleep = if (two) 0f else .7f
+                                    store.playTap()
+                                }
+                            }
                             val who = owner[c.id] ?: if (mouse && !two) 0 else continue
-                            scene.table.mallets[who].let { it.tx = q.x; it.ty = q.y }; scene.idle = 0f; c.consume(); if (!c.pressed) owner.remove(c.id)
+                            // Keep each mallet just ahead of the fingertip in either orientation.
+                            val lead = if (mouse) 0f else Hockey.MALLET * (if (who == 0) -1.08f else 1.08f)
+                            scene.fingers[who] = if (c.pressed) c.position else null
+                            scene.table.mallets[who].let { it.tx = q.x; it.ty = q.y + lead }
+                            scene.idle = 0f
+                            c.consume()
+                            if (!c.pressed) owner.remove(c.id)
                         }
-                    }
+                    } } finally { scene.fingers.fill(null) }
                 }
             }) { clock.frame; drawHockey(HockeyLayout(size), scene, now, clock.time, clock.blend, rally, two, ink) }
             SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
@@ -151,12 +174,17 @@ private fun Wins(n: Int) = Canvas(Modifier.fillMaxWidth().height(8.dp)) { val r 
 private fun DrawScope.neon(col: Color, w: Float, draw: (Color, Float) -> Unit) { for ((k, a) in listOf(7f to .07f, 4.4f to .12f, 2.6f to .22f)) draw(col.copy(alpha = a), w * k); draw(col, w); draw(Color.White.copy(alpha = .75f), w * .38f) }
 
 /** The table: a dark cabinet, a shining blue top with air holes, lit rails in the colour of each side. */
-private fun DrawScope.drawRink(o: Offset, inner: Size, u: Float, e: Float, lying: Boolean) {
+private fun DrawScope.drawRink(o: Offset, inner: Size, u: Float, e: Float, lying: Boolean, arena: Int = 0) {
     val c = o - Offset(e, e); val all = Size(inner.width + 2 * e, inner.height + 2 * e); val rad = u * (Hockey.ROUND + .06f); val w = u * .010f
     for (i in 7 downTo 1) drawRoundRect(Color.Black.copy(alpha = .05f), c + Offset(-i * density, i * 1.1f * density), Size(all.width + 2f * i * density, all.height + i * .6f * density), CornerRadius(rad))
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFF3B4274), Color(0xFF1B1F42), Color(0xFF0C0E24)), c, c + Offset(all.width, all.height)), c, all, CornerRadius(rad)); drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha = .6f), Color.White.copy(alpha = .04f), Color.White.copy(alpha = .22f)), c, c + Offset(all.width, all.height)), c + Offset(density, density), Size(all.width - 2 * density, all.height - 2 * density), CornerRadius(rad), style = Stroke(1.5f * density))
     val bed = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(o, inner), CornerRadius(u * Hockey.ROUND))) }; val a = if (lying) o else o + Offset(0f, inner.height); val b = if (lying) o + Offset(inner.width, 0f) else o
-    drawPath(bed, Brush.linearGradient(0f to Color(0xFF0E5A86), .40f to Color(0xFF15296B), .60f to Color(0xFF2A1F66), 1f to Color(0xFF7A2160), start = a, end = b))
+    val colours = when (arena) {
+        1 -> listOf(Color(0xFF056B6A), Color(0xFF072D49), Color(0xFF342056), Color(0xFF701C75))
+        2 -> listOf(Color(0xFF24477F), Color(0xFF14122F), Color(0xFF321535), Color(0xFF922D37))
+        else -> listOf(Color(0xFF0E5A86), Color(0xFF15296B), Color(0xFF2A1F66), Color(0xFF7A2160))
+    }
+    drawPath(bed, Brush.linearGradient(0f to colours[0], .40f to colours[1], .60f to colours[2], 1f to colours[3], start = a, end = b))
     fun at(x: Float, y: Float) = if (lying) Offset(o.x + (Hockey.L - y) * u, o.y + x * u) else Offset(o.x + x * u, o.y + y * u)
     clipPath(bed) {
         drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .16f), Color.Transparent), at(.32f, Hockey.L * .36f), u * .8f), u * .8f, at(.32f, Hockey.L * .36f))
@@ -197,6 +225,24 @@ private fun DrawScope.drawHockey(lay: HockeyLayout, sc: HockeyScene, s: HockeySt
     // The score shines on the table, readable for its own player.
     for (who in 0..1) { val n = if (who == 0) s.mine else s.theirs; val c = lay.at(if (who == 0) .86f else .14f, Hockey.L / 2 + if (who == 0) .115f else -.115f); val hot = if (rally == Rally.GOAL && sc.scorer == who) 1f + .5f * glide(sc.since, 0f, .18f) * (1f - glide(sc.since, .5f, 1.1f)) else 1f; val l = ink.measure("$n", TextStyle(fontSize = (u * .15f * hot / density).sp / fontScale, fontWeight = FontWeight.Black)); rotate(if (two) lay.facing(who) else 0f, c) { drawText(l, (if (who == 0) Blue else Pink).copy(alpha = if (hot > 1f) 1f else .55f), c - Offset(l.size.width / 2f, l.size.height / 2f)) } }
     for (f in sc.flashes) { val k = (time - f.at) / .38f; if (k !in 0f..1f) continue; val c = lay.at(f.x, f.y); drawCircle(com.topgames.ui.SafeBrush.radialGradient(listOf(f.colour.copy(alpha = .50f * (1 - k) * (.35f + .65f * f.power)), Color.Transparent), c, u * (.06f + .13f * f.power)), u * (.06f + .13f * f.power), c); for (i in 0 until 6) { val a = i * PIf / 3 + f.at * 9f; val d = Offset(cos(a), sin(a)); drawLine(f.colour.lit(.4f).copy(alpha = (1 - k) * f.power), c + d * (u * .10f * k), c + d * (u * (.02f + .14f * k)), u * .006f, StrokeCap.Round) } }
+    // The leading hand gets a brief fan of sparks, with no particle objects retained between frames.
+    for (hit in sc.flashes) {
+        val age = (time - hit.at) / .23f
+        if (age !in 0f..1f || hit.power < .55f) continue
+        val p = lay.at(hit.x, hit.y)
+        for (i in 0..6) {
+            val a = i * 2.4f + hit.at
+            val ray = Offset(kotlin.math.cos(a), kotlin.math.sin(a)) * (u * .095f * hit.power)
+            drawLine(hit.colour.lit(.5f), p + ray * age, p + ray * (age + .18f), .005f * u, StrokeCap.Round, alpha = 1f - age)
+        }
+    }
+    for (i in 0..1) sc.fingers[i]?.let { finger ->
+        val a = t.mallets[i]
+        val mallet = lay.at(mix(a.px, a.x), mix(a.py, a.y))
+        val colour = if (i == 0) Blue else Pink
+        drawLine(colour.copy(alpha = .42f), finger, mallet, u * .026f, StrokeCap.Round)
+        drawCircle(colour.copy(alpha = .7f), u * Hockey.MALLET * 1.2f, mallet, style = Stroke(u * .009f))
+    }
     val pc = lay.at(mix(t.px, t.x), mix(t.py, t.y)); val r = u * Hockey.PUCK
     if (t.live) { val n = sc.trail.size; for (i in 1 until n) { val k = i / n.toFloat(); drawLine(Lime.copy(alpha = .38f * k * k), lay.at(sc.trail[i - 1].x, sc.trail[i - 1].y), if (i == n - 1) pc else lay.at(sc.trail[i].x, sc.trail[i].y), r * 1.7f * k, StrokeCap.Round) }; drawPuck(pc, r, t.turn) }
     for (i in 0..1) { val a = t.mallets[i]; val c = lay.at(mix(a.px, a.x), mix(a.py, a.y)); if (i == 0 && rally == Rally.READY) drawCircle(Color.White.copy(alpha = .8f), u * Hockey.MALLET * 1.25f, c, style = Stroke(2.dp.toPx())); drawMallet(c, u * Hockey.MALLET, if (i == 0) Blue.lit(-.10f) else Pink) }

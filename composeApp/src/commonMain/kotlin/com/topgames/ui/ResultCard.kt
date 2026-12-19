@@ -2,6 +2,11 @@ package com.topgames.ui
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,29 +46,62 @@ import kotlin.random.Random
 @Composable
 internal fun ResultCard(
     game: VaultGame, outcome: GameOutcomeBanner, best: Int,
-    onNext: () -> Unit, onAgain: () -> Unit, onShare: () -> Unit, onHome: () -> Unit, onStar: (Int) -> Unit
+    onNext: () -> Unit, onAgain: () -> Unit, onShare: (() -> Unit)?, onHome: () -> Unit, onStar: (Int) -> Unit,
+    reduceMotion: Boolean = false
 ) {
     val won = outcome.kind == OutcomeKind.WIN
-    val card = remember(outcome.id) { Animatable(0f) }
-    val stars = remember(outcome.id) { List(3) { Animatable(0f) } }
-    val confetti = remember(outcome.id) { Animatable(0f) }
-    LaunchedEffect(outcome.id) {
+    var leaving by remember(outcome.id) { mutableStateOf<(() -> Unit)?>(null) }
+    val action = leaving
+    if (action != null) {
+        // Drop the entire overlay before a potentially expensive game reset, keeping the board inert.
+        Box(Modifier.fillMaxSize().then(SwallowTaps))
+        LaunchedEffect(outcome.id) {
+            withFrameNanos { }
+            action()
+        }
+        return
+    }
+    fun leave(next: () -> Unit) { if (leaving == null) leaving = next }
+    var celebrate by remember(outcome.id) { mutableStateOf(won && !reduceMotion) }
+    if (celebrate && !reduceMotion) {
+        val burst = remember(outcome.id) { Animatable(0f) }
+        LaunchedEffect(outcome.id) {
+            onStar(0)
+            burst.animateTo(1f, tween(3000, easing = LinearEasing))
+            celebrate = false
+        }
+        LaunchedEffect(outcome.id) { delay(950); onStar(1) }
+        Box(Modifier.fillMaxSize().background(Color(0x8819072E)).clickable(onClickLabel = "Skip celebration") { celebrate = false },
+            contentAlignment = Alignment.Center) {
+            PartyPoppers(outcome.id) { burst.value }
+            Text(outcome.title, Modifier.padding(28.dp).graphicsLayer {
+                val t = (burst.value * 6f).coerceAtMost(1f)
+                scaleX = .68f + .32f * t + .19f * sin(t * PI.toFloat())
+                scaleY = scaleX
+                alpha = (t * 3).coerceAtMost(1f)
+            }.clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(Color(0xEE321A59)).padding(20.dp),
+                color = Color(0xFFFFE397), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+        }
+        return
+    }
+    val card = remember(outcome.id, reduceMotion) { Animatable(if (reduceMotion) 1f else 0f) }
+    val stars = remember(outcome.id, reduceMotion) { List(3) { Animatable(if (reduceMotion && it < outcome.stars) 1f else 0f) } }
+    LaunchedEffect(outcome.id, reduceMotion) {
+        if (reduceMotion) return@LaunchedEffect
         card.animateTo(1f, spring(dampingRatio = .68f, stiffness = 320f))
-        if (won) for (i in 0 until outcome.stars) {
+        if (won) for (i in 0 until outcome.stars.coerceIn(0, 3)) {
             onStar(i)
             stars[i].animateTo(1f, spring(dampingRatio = .45f, stiffness = 520f, visibilityThreshold = .05f))
             delay(40)
         }
     }
-    LaunchedEffect(outcome.id) { if (won) confetti.animateTo(1f, tween(3200, easing = LinearEasing)) }
 
     Box(
         Modifier.fillMaxSize().background(Color(0xFF1C0F26).copy(alpha = .58f * card.value.coerceIn(0f, 1f)))
             // Nothing underneath can be touched while the card is up.
-            .pointerInput(outcome.id) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+            .then(com.topgames.ui.SwallowTaps),
         contentAlignment = Alignment.Center
     ) {
-        if (won) ConfettiRain(outcome.id) { confetti.value }
         LookCard(
             Modifier.padding(20.dp).widthIn(max = 400.dp).fillMaxWidth().graphicsLayer {
                 val k = card.value; scaleX = .86f + .14f * k; scaleY = scaleX; alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * 60.dp.toPx()
@@ -92,10 +130,10 @@ internal fun ResultCard(
                     }
                 } else Text(outcome.subtitle, fontSize = 16.sp, lineHeight = 22.sp, color = Look.InkSoft, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
-                LookButton(if (won) "Next level" else "Try again", Modifier.fillMaxWidth(), if (won) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Replay) { if (won) onNext() else onAgain() }
+                LookButton(if (won) "Next level" else "Try again", Modifier.fillMaxWidth(), if (won) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Replay) { leave(if (won) onNext else onAgain) }
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    if (won) SmallAction(Icons.Rounded.Share, "Share", onShare)
-                    SmallAction(Icons.Rounded.Home, "All games", onHome)
+                    if (won && onShare != null) SmallAction(Icons.Rounded.Share, "Share", onShare)
+                    SmallAction(Icons.Rounded.Home, "All games") { leave(onHome) }
                 }
             }
         }
@@ -139,21 +177,57 @@ private inline fun DrawScope.translateBy(x: Float, y: Float, block: DrawScope.()
     drawContext.transform.translate(x, y); block(); drawContext.transform.translate(-x, -y)
 }
 
+// Consume the background down/up only. Consuming every movement cancels wobbly taps on child buttons.
+internal val SwallowTaps = Modifier.pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) for (change in awaitPointerEvent().changes) {
+            if (change.changedToDown() || change.changedToUp()) change.consume()
+        }
+    }
+}
+
+private class Ribbon(val delay: Float, val dx: Float, val dy: Float, val spin: Float, val color: Color)
+
 @Composable
-private fun ConfettiRain(seed: Long, progress: () -> Float) {
-    class Bit(val x: Float, val delay: Float, val speed: Float, val sway: Float, val spin: Float, val color: Color, val size: Float)
+private fun PartyPoppers(seed: Long, progress: () -> Float) {
     val bits = remember(seed) {
-        val r = Random(seed * 31 + 7)
+        val random = Random(seed)
         val colors = SweetTones.map { it.body } + Look.Honey + Color.White
-        List(70) { Bit(r.nextFloat(), r.nextFloat() * .45f, .9f + r.nextFloat() * .7f, r.nextFloat() * 6.28f, r.nextFloat() * 900f - 450f, colors[it % colors.size], 5f + r.nextFloat() * 5f) }
+        List(156) { i ->
+            Ribbon(if (i < 78) random.nextFloat() * .11f else .95f + random.nextFloat() * .1f,
+                random.nextFloat() * .65f + .02f, 1.32f + random.nextFloat() * .92f,
+                random.nextFloat() * 760f - 380f, colors[i % colors.size])
+        }
     }
     Canvas(Modifier.fillMaxSize()) {
-        val t = progress()
-        if (t <= 0f || t >= 1f) return@Canvas
-        for (b in bits) {
-            val k = ((t - b.delay) * b.speed / .55f); if (k <= 0f || k > 1.1f) continue
-            val p = Offset((b.x + .025f * sin(b.sway + t * 14f)) * size.width, (k * 1.12f - .06f) * size.height); val s = b.size.dp.toPx()
-            rotate(b.spin * t, p) { drawRect(b.color, Offset(p.x - s / 2, p.y - s / 4), Size(s, s * .55f), alpha = (1.2f - k).coerceIn(0f, 1f)) }
+        val time = progress() * 3f
+        val unit = size.minDimension * .106f
+        for (side in listOf(-1f, 1f)) {
+            val base = Offset(center.x - side * (center.x - unit), size.height - unit * 1.46f)
+            val kick = (1f - kotlin.math.abs(if (time < .8f) time else time - .95f) * 5).coerceIn(0f, 1f)
+            val mouth = base + Offset(-side, 1f) * (unit * .24f * kick)
+            withTransform({ translate(mouth.x, mouth.y); rotate(side * 31f, Offset.Zero) }) {
+                val cone = Path().apply { moveTo(-unit * .46f, 0f); lineTo(unit * .46f, 0f); lineTo(0f, unit * 1.45f); close() }
+                drawPath(cone, Brush.horizontalGradient(listOf(Color(0xFF862265), Color(0xFFFC5685), Color(0xFFA51260)), -unit * .45f, unit * .45f))
+                for (i in 0..2) {
+                    val w = unit * (.45f - i * .13f)
+                    drawLine(Color(0xFFFFD456), Offset(-w, unit * .43f * i), Offset(w, unit * .43f * i), unit * .12f, StrokeCap.Round)
+                }
+                drawOval(Color(0xFF551C61), Offset(-unit * .39f, -unit * .09f), Size(unit * .78f, unit * .18f))
+            }
+        }
+        bits.forEachIndexed { i, b ->
+            val age = time - b.delay
+            if (age <= 0f || age > 2f) return@forEachIndexed
+            val side = if (i % 2 == 0) 1f else -1f
+            val pos = Offset(center.x + side * (unit - center.x + size.width * b.dx * age + unit * .3f * sin(age * 9f + i)),
+                size.height * (1f - b.dy * age + 1.16f * age * age) - unit * 1.46f)
+            val length = unit * (if (i % 5 == 0) .57f else .23f)
+            val width = unit * (.064f + .075f * kotlin.math.abs(sin(age * 10f + i)))
+            rotate(b.spin * age, pos) {
+                drawRoundRect(b.color, pos, Size(length, width), androidx.compose.ui.geometry.CornerRadius(width * .25f),
+                    alpha = ((3f - time) * 3).coerceIn(0f, 1f))
+            }
         }
     }
 }

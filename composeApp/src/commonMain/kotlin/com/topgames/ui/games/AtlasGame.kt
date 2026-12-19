@@ -147,6 +147,7 @@ private fun AtlasTable(game: VaultGame, store: TopGamesStore, session: Long, end
             top = { m, _ ->
                 val s = now
                 val title = if (endless) "Endless  ·  ${if (s.topic < 0) "all topics" else Atlas.Topics[s.topic].lowercase()}  ·  best run ${maxOf(prefs.number("bestRun", 0), s.bestStreak)}"
+                    else if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f) "Question ${minOf(s.at + 1, s.items.size)} of ${s.items.size}"
                     else "Level ${s.level}  ·  ${Atlas.band(s.level)}  ·  question ${minOf(s.at + 1, s.items.size)} of ${s.items.size}"
                 PuzzleTop(m, title, if (endless) "Run ${s.streak}" else "${Atlas.right(s)} right", if (endless) null else s.marks.size / s.items.size.toFloat(), if (endless) ({ options = true }) else null)
             },
@@ -207,7 +208,8 @@ private fun AtlasContent(q: AtlasQuestion, s: AtlasState, flat: Boolean, low: Bo
 
 @Composable
 private fun AtlasAnswers(stack: Boolean, modifier: Modifier, q: AtlasQuestion, s: AtlasState, shake: Int, low: Boolean, enter: Float, choose: (Int) -> Unit) {
-    val looks = AtlasTone.looks; val tags = listOf("A", "B", "C", "D"); val long = stack || q.choices.any { it.length > 15 }
+    val looks = AtlasTone.looks; val tags = listOf("A", "B", "C", "D"); val long = stack || q.choices.any { it.length > 15 } ||
+        (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.25f && q.choices.any { it.length > 6 })
     val h = if (low) 44.dp else 54.dp; val fs = if (low) 15 else if (long) 16 else 18
     fun mark(i: Int) = when { s.picked < 0 -> BrainAnswerMark.None; i == q.answer -> BrainAnswerMark.Right; i == s.picked -> BrainAnswerMark.Wrong; else -> BrainAnswerMark.None }
     @Composable fun one(m: Modifier, i: Int, hh: androidx.compose.ui.unit.Dp) =

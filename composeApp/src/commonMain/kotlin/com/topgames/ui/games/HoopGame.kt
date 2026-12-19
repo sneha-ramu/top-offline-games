@@ -145,7 +145,7 @@ private fun HoopCourt(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                     val down = awaitFirstDown(); down.consume(); val c = scene; if (c.flight != null || finished) return@awaitEachGesture
                     val p = down.position; val path = ArrayList<Offset>(); path += p
                     while (true) {
-                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 2f) path += ch.position; c.finger = path.toList()
+                        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 2.dp.toPx()) path += ch.position; c.finger = path.toList()
                         if (helps) c.preview = hoopThrowFrom(c, p, ch.position, size.height.toFloat(), level)?.let { th -> Hoop.fly(now, th, c.time).samples.let { all -> all.take((all.size * .42f).toInt()).filterIndexed { i, _ -> i % 9 == 0 } } } ?: emptyList()
                         if (!ch.pressed) break
                     }

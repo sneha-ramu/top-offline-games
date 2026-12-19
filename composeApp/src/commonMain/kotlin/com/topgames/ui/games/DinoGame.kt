@@ -258,7 +258,7 @@ private fun DinoBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Dino.won(now)) { store.playTap(); hint = Dino.hint(now); if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = hint == null && !Dino.won(now)) { store.playTap(); hint = Dino.hint(now); if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },
                 { ToolTile(it, Icons.Rounded.Museum, "Shelf") { store.playTap(); showShelf = true } },
                 { TotLockTile(it) { grown = true } })
         }

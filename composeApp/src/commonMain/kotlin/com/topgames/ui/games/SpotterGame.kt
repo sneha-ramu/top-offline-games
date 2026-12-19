@@ -302,7 +302,7 @@ private fun SpotterBoard(game: VaultGame, state: TopGamesUiState, store: TopGame
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = !Spotter.won(now)) { store.playTap(); hint = Spotter.hint(now); hintAt = Spotter.hintDiff(now); if (hint != null) now = now.copy(hints = now.hints + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = hint == null && !Spotter.won(now)) { store.playTap(); hint = Spotter.hint(now); hintAt = Spotter.hintDiff(now); if (hint != null) now = now.copy(hints = now.hints + 1) } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { wide ->

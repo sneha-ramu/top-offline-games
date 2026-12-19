@@ -281,7 +281,7 @@ private fun CastleRoomPage(open: Boolean, room: CastleRoomState, store: TopGames
             CastleGems.restore(room)?.let { next -> scope.launch { fresh.snapTo(0f); onChange(next); store.playClip("castle_build.wav", next.done % 5); fresh.animateTo(1f, spring(dampingRatio = .75f, stiffness = 110f)) } }
         } else Text("Next: ${CastleRepairs[step]}, $price ${if (price == 1) "star" else "stars"}. Every level you clear brings up to three.", fontSize = 15.sp, lineHeight = 20.sp, color = Look.InkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
     } }
-    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }.background(Color(0xFF1A1030).copy(alpha = .62f * k.value.coerceIn(0f, 1f))).graphicsLayer { alpha = k.value.coerceIn(0f, 1f); scaleX = .92f + .08f * k.value; scaleY = scaleX }.padding(10.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(com.topgames.ui.SwallowTaps).background(Color(0xFF1A1030).copy(alpha = .62f * k.value.coerceIn(0f, 1f))).graphicsLayer { alpha = k.value.coerceIn(0f, 1f); scaleX = .92f + .08f * k.value; scaleY = scaleX }.padding(10.dp), contentAlignment = Alignment.Center) {
         val wide = maxWidth > 600.dp && maxWidth > maxHeight * 1.05f
         LookCard(if (wide) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), radius = 28.dp) {
             if (wide) Row(Modifier.fillMaxSize().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) { picture(Modifier.weight(1.5f).fillMaxHeight()); words(Modifier.weight(1f).widthIn(max = 420.dp)) }

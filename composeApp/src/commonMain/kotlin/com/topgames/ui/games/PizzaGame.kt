@@ -420,7 +420,7 @@ private fun PizzaBoard(game: VaultGame, state: TopGamesUiState, store: TopGamesS
         },
         tools = { m, wide ->
             ToolGrid(m, wide,
-                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = now.stage < 6) { store.playTap(); hint = Pizza.hint(now); if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },
+                { ToolTile(it, Icons.Rounded.Lightbulb, "Hint", ready = hint == null && now.stage < 6) { store.playTap(); hint = Pizza.hint(now); if (!endless && hint != null) now = now.copy(hints = now.hints + 1) } },
                 { TotLockTile(it) { grown = true } })
         }
     ) { wide ->

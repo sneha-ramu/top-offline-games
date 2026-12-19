@@ -143,8 +143,15 @@ private fun JetpackDashBoard(game: VaultGame, state: TopGamesUiState, store: Top
             .semantics { contentDescription = "Jetpack dash. Hold to fly up, let go to fall. Dodge the zappers and missiles, grab the coins. $metres metres, $coins coins." }
             .pointerInput(session) { awaitEachGesture {
                 val d = awaitFirstDown(); d.consume(); clock.go(); if (!finished) { run.holding = true; run.tap() }
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break; c.consume() }
-                run.holding = false
+                try {
+                    while (true) {
+                        val finger = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                        if (!finger.pressed || finger.isConsumed) break
+                        finger.consume()
+                    }
+                } finally {
+                    run.holding = false
+                }
             } }
         ) {
             Canvas(Modifier.fillMaxSize()) { clock.frame; drawJetScene(run, view, dark, ink, endless, level, if (clock.waiting && !finished) purse else null) }
@@ -281,7 +288,7 @@ private fun DrawScope.drawJetMissile(c: Offset, r: Float, t: Float) {
 
 /** The runner: a little pilot in an orange suit with a jetpack, or riding the gravity suit or the hop mech. */
 private fun DrawScope.drawJetRunner(c: Offset, u: Float, s: JetState, v: JetView, alpha: Float) {
-    val r = u * JetRules.ME * 1.25f; val onFloor = s.y >= JetRules.FLOOR - .05f; val run = if (onFloor && s.ride != JetRules.SUIT) sin(v.time * 18f) else 0f
+    val r = u * JetRules.ME * 1.25f; val onFloor = s.y >= JetRules.FLOOR - .05f
     if (s.ride == JetRules.MECH) {
         // Big friendly mech: legs, a cabin, the pilot's head in its glass.
         val hop = !onFloor
@@ -297,12 +304,42 @@ private fun DrawScope.drawJetRunner(c: Offset, u: Float, s: JetState, v: JetView
         // Jetpack, then flame.
         drawRoundRect(Color(0xFF8A94A8), c + Offset(-r * 1.05f, -r * .55f), Size(r * .55f, r * 1.1f), CornerRadius(r * .2f), alpha = alpha); drawRoundRect(Color(0xFFE53935), c + Offset(-r * 1.05f, -r * .55f), Size(r * .55f, r * .25f), CornerRadius(r * .1f), alpha = alpha)
         if (v.thrust > .05f) { val fl = r * (.6f + .5f * v.thrust + .15f * sin(v.time * 50f)); drawPath(Path().apply { moveTo(c.x - r * 1.0f, c.y + r * .55f); lineTo(c.x - r * .55f, c.y + r * .55f); lineTo(c.x - r * .78f, c.y + r * .55f + fl); close() }, Color(0xFFFFA63A), alpha = alpha * v.thrust); drawPath(Path().apply { moveTo(c.x - r * .92f, c.y + r * .55f); lineTo(c.x - r * .63f, c.y + r * .55f); lineTo(c.x - r * .78f, c.y + r * .55f + fl * .6f); close() }, Color(0xFFFFF0A0), alpha = alpha * v.thrust) }
-        // Legs.
-        for (k in listOf(-1f, 1f)) drawLine(lerp(suit, Color.Black, .3f), c + Offset(k * r * .2f, r * .5f), c + Offset(k * r * .2f + run * k * r * .35f, r * 1.0f), r * .26f, StrokeCap.Round, alpha = alpha)
-        drawRoundRect(suit, c - Offset(r * .55f, r * .55f), Size(r * 1.1f, r * 1.15f), CornerRadius(r * .4f), alpha = alpha)
-        drawCircle(Color(0xFFFFD3A8), r * .48f, c - Offset(0f, r * .85f), alpha = alpha); drawRoundRect(Color(0xFF3A3F4E), c - Offset(r * .5f, r * 1.4f), Size(r * 1.0f, r * .45f), CornerRadius(r * .2f), alpha = alpha)
-        drawRoundRect(Color(0xFF7FE3FF), c - Offset(-r * .05f, r * 1.0f), Size(r * .42f, r * .22f), CornerRadius(r * .1f), alpha = alpha)
-        drawLine(lerp(suit, Color.Black, .2f), c + Offset(r * .3f, -r * .2f), c + Offset(r * .75f, r * .1f + run * r * .2f), r * .22f, StrokeCap.Round, alpha = alpha)
+        // Draw the far limbs first. The planted boot rests exactly on the lab floor.
+        val phase = v.time * 18f
+        val grounded = onFloor || (up < 0f && s.y <= JetRules.CEIL + .05f)
+        val stride = if (grounded) sin(phase) else -0.45f
+        val boot = Color(0xFF27283E)
+        val trim = lerp(suit, Color.Black, .28f)
+        fun joint(x: Float, y: Float) = c + Offset(x * r, y * r)
+        fun segment(a: Offset, b: Offset, shade: Color, w: Float) =
+            drawLine(shade, a, b, r * w, StrokeCap.Round, alpha = alpha)
+        for (side in -1..1 step 2) {
+            val step = stride * side
+            val lift = if (grounded) max(0f, cos(phase) * side) * .32f else .12f + side * .095f
+            val hip = joint(side * .13f, .18f)
+            val knee = joint(.2f + .23f * step, .44f - lift * .6f)
+            val ankle = joint(.42f * step - if (grounded) 0f else .28f, .68f - lift)
+            val trouser = if (side < 0) trim else suit
+            segment(hip, knee, trouser, .28f)
+            segment(knee, ankle, trouser, .24f)
+            segment(ankle, ankle + Offset(.19f * r, 0f), boot, .24f)
+        }
+        val reach = if (grounded) .36f * stride else -.3f
+        segment(joint(.06f, -.34f), joint(.48f + reach, -.06f), trim, .26f)
+        drawRoundRect(suit, joint(-.5f, -.63f), Size(r, r * 1.05f), CornerRadius(r * .28f), alpha = alpha)
+        segment(joint(-.38f, .17f), joint(.39f, .17f), boot, .14f)
+        val tilt = if (grounded) -.02f * cos(2f * phase) else (s.vy * .011f).coerceIn(-.13f, .13f)
+        val helmet = joint(.12f, -.91f + tilt)
+        drawCircle(boot, .59f * r, helmet, alpha = alpha)
+        drawCircle(suit, .51f * r, helmet, alpha = alpha)
+        drawRoundRect(boot, helmet + Offset(-.13f * r, -.26f * r), Size(.78f * r, .55f * r), CornerRadius(.18f * r), alpha = alpha)
+        segment(helmet + Offset(.04f * r, -.09f * r), helmet + Offset(.45f * r, -.09f * r), Color(0xFF75E3FC), .18f)
+        drawCircle(Color.White, .085f * r, helmet + Offset(.35f * r, -.13f * r), alpha = alpha)
+        val elbow = joint(-.12f - reach, -.07f)
+        val hand = joint(.22f - reach, -.17f - .18f * v.thrust)
+        segment(joint(-.1f, -.41f), elbow, trim, .31f)
+        segment(elbow, hand, Color(0xFFFFD78C), .25f)
+        drawCircle(boot, .17f * r, hand, alpha = alpha)
     }
 }
 

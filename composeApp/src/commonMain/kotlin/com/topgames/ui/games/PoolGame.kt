@@ -101,7 +101,7 @@ private fun PoolRoom(game: VaultGame, state: TopGamesUiState, store: TopGamesSto
             onTwo = { if (it != two) { store.playTap(); two = it } },
             onEnd = { s ->
                 val won = s.winner == 0
-                if (!two && !endless) { finished = true; if (won) store.recordVaultWin(game, 100 + (3 - s.fouls.coerceAtMost(3)) * 50 + level * 10, "Frame won!", Pool.stars(s)) else store.recordVaultLoss(game, "The computer wins", if (s.why == 1) "The black goes last" else if (s.why == 2) "The black must not go down with a foul" else "A good frame. Play it again") }
+                if (!two && !endless) { finished = true; if (won) store.recordVaultWin(game, 100 + TableCup(level).bonus + (3 - s.fouls.coerceAtMost(3)) * 50 + level * 10, TableCup(level).win(), Pool.stars(s)) else store.recordVaultLoss(game, "The computer wins", if (s.why == 1) "The black goes last" else if (s.why == 2) "The black must not go down with a foul" else "A good frame. Play it again") }
                 else { val a = s.won + if (won) 1 else 0; val b = s.lost + if (won) 0 else 1; val next = Pool.new(if (two) 1 else level + a, seed(), true, two, first = s.winner, from = s.copy(won = a, lost = b)); if (!two) store.updateVaultBestScore(game, a * 100); if (two) duo = next else solo = next }
             })
     }
@@ -123,6 +123,13 @@ private fun PoolTable(game: VaultGame, store: TopGamesStore, now: PoolState, set
     LaunchedEffect(Unit) { show.animateTo(1f, tween(420)) }
     val latest by rememberUpdatedState(now)
 
+    suspend fun awaitRack() {
+        // onEnd replaces the state in the parent. Never reset to the finished rack.
+        while (latest.winner >= 0) delay(16)
+        shown = latest
+        scene.reset(latest)
+        angle = startAngle(latest)
+    }
     fun shoot(shot: PoolShot) {
         if (busy && shown.turn == 0 || rolling) return
         busy = true; val before = latest
@@ -141,11 +148,11 @@ private fun PoolTable(game: VaultGame, store: TopGamesStore, now: PoolState, set
             if (done.note == PoolNote.REBREAK) { show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(420)) }
             if (pots.size > 1 && done.note == PoolNote.POTTED) { cheer = if (pots.size == 2) "Two at once!" else "Three at once!"; scope.launch { delay(1100); cheer = null } }
             angle = startAngle(fresh)
-            if (fresh.winner >= 0) { val win = fresh.winner == 0 || two; if (win) { for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 500f), ballColour(1 + i), 70f, 12); store.playEffect(FoleyEffect.SUGAR_WIN) }; cheer = if (two) "Player ${fresh.winner + 1} wins!" else if (fresh.winner == 0) "You win!" else "The computer wins"; delay(if (endless || two) 1700 else 650); onEnd(fresh); if (endless || two) { cheer = null; delay(60); shown = latest; scene.reset(latest); angle = startAngle(latest); show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(420)) } else return@launch }
+            if (fresh.winner >= 0) { val win = fresh.winner == 0 || two; if (win && (endless || two)) { for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 500f), ballColour(1 + i), 70f, 12); store.playEffect(FoleyEffect.SUGAR_WIN) }; cheer = if (!endless && !two) null else if (two) "Player ${fresh.winner + 1} wins!" else if (fresh.winner == 0) "You win!" else "The computer wins"; delay(if (endless || two) 1700 else 180); onEnd(fresh); if (endless || two) { cheer = null; awaitRack(); show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(420)) } else return@launch }
             busy = false
         }
     }
-    LaunchedEffect(Unit) { if (now.winner >= 0) { busy = true; delay(400); onEnd(now); if (endless || two) { shown = latest; scene.reset(latest); busy = false } } }
+    LaunchedEffect(Unit) { if (now.winner >= 0) { busy = true; delay(400); onEnd(now); if (endless || two) { awaitRack(); busy = false } } }
 
     // The computer looks at the table, turns the cue and plays.
     LaunchedEffect(shown, busy, finished) {
@@ -181,20 +188,20 @@ private fun PoolTable(game: VaultGame, store: TopGamesStore, now: PoolState, set
         top = { m, _ ->
             val s = shown; val names = if (two) "Player 1" to "Player 2" else "You" to "Computer"
             fun tray(who: Int): @Composable () -> Unit = { BallTray(s, who, ink) }
-            DuoCard(m, if (two) "Two players  ·  ${s.won} to ${s.lost}" else if (endless) "Endless  ·  ${s.won} to ${s.lost}" else "Level ${s.level}  ·  Win the frame",
+            DuoCard(m, if (two) "Two players  ·  ${s.won} to ${s.lost}" else if (endless) "Endless  ·  ${s.won} to ${s.lost}" else TableCup(s.level).title,
                 Side(names.first, "${s.left(0)}", s.turn == 0 && s.winner < 0, You, tray(0)), Side(names.second, "${s.left(1)}", s.turn == 1 && s.winner < 0, Rival, tray(1)))
         },
         tools = { m, wide -> DuoTools(m, wide, two, { if (!rolling) onTwo(it) }, if (daily || two) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && !rolling) }) },
         slim = .46f, broad = 2.0f
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = PoolLayout(size, density); val pic = bakeTable(lay, size, density); onDrawBehind { drawImage(pic) } })
+            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = PoolLayout(size, density); val pic = bakeTable(lay, size, density, if (two || endless) 0 else TableCup(now.level).round); onDrawBehind { drawImage(pic) } })
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Pool table. ${if (shown.turn == 0) "Your turn" else "The other player's turn"}. ${shown.left(0)} of your balls left" }.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(); down.consume(); if (!free) return@awaitEachGesture
                     val lay = PoolLayout(Size(size.width.toFloat(), size.height.toFloat()), density); val p = down.position; val w = scene.table.discs[0]; val white = lay.at(w.x, w.y)
                     val mode = when { (p - lay.spinAt).getDistance() < lay.spinR * 1.35f -> 1; p.x > lay.barX - lay.bar * .62f && p.y > lay.pullTop - lay.bar * .2f -> 2; latest.inHand && (p - white).getDistance() < maxOf(lay.u * Pool.R * 3f, 26.dp.toPx()) -> 3; else -> 0 }
-                    val aimTrail = ArrayDeque<Pair<Long, Float>>(); var last = p; val start = angle; var turned = 0f; var moved = false; val s0 = side; val f0 = follow
+                    var last = p; val start = angle; var turned = 0f; var moved = false; val s0 = side; val f0 = follow
                     if (mode == 1) spinning = true; if (mode == 3) { moving = true; store.playClip("wood_piece_lift.wav", gain = .5f) }
                     while (true) {
                         val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); val q = ch.position; if ((q - p).getDistance() > 5.dp.toPx()) moved = true
@@ -202,9 +209,8 @@ private fun PoolTable(game: VaultGame, store: TopGamesStore, now: PoolState, set
                             1 -> { val r = min(size.width, size.height) * .30f; var a = s0 + (q.x - p.x) / r; var b = f0 - (q.y - p.y) / r; val l = hypot(a, b); if (l > 1f) { a /= l; b /= l }; side = a; follow = b }
                             2 -> power = ((q.y - p.y) / (lay.pullLong * .62f)).coerceIn(0f, 1f)
                             3 -> { val b = lay.back(q); val s = Pool.place(latest, b.x, b.y); if (s !== latest) { set(s); w.put(s.xs[0], s.ys[0]); note = ""; clock.frame++ } }
-                            else -> if (moved && ch.pressed) { val a = atan2(last.y - white.y, last.x - white.x); val b = atan2(q.y - white.y, q.x - white.x); var d = b - a; if (d > PIf) d -= 2 * PIf; if (d < -PIf) d += 2 * PIf; if ((q - white).getDistance() > lay.u * Pool.R * 2) turned += d; angle = start + turned }
+                            else -> if (moved) { val a = atan2(last.y - white.y, last.x - white.x); val b = atan2(q.y - white.y, q.x - white.x); var d = b - a; if (d > PIf) d -= 2 * PIf; if (d < -PIf) d += 2 * PIf; if ((q - white).getDistance() > lay.u * Pool.R * 2) turned += d; angle = start + turned }
                         }
-                        if (mode == 0) { if (ch.pressed) { aimTrail.addLast(ch.uptimeMillis to angle); if (aimTrail.size > 16) aimTrail.removeFirst() } else if (moved) aimTrail.lastOrNull { it.first <= ch.uptimeMillis - 150 }?.let { angle = it.second } }
                         last = q; if (!ch.pressed) break
                     }
                     if (mode == 0 && !moved) { val b = lay.back(p); val near = (1..15).filter { latest.up(it) }.minByOrNull { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) }?.takeIf { hypot(latest.xs[it] - b.x, latest.ys[it] - b.y) < Pool.R * 1.8f }; val tx = near?.let { latest.xs[it] } ?: b.x; val ty = near?.let { latest.ys[it] } ?: b.y; angle = atan2(ty - w.y, tx - w.x); store.playTap() }
@@ -244,26 +250,31 @@ private fun DrawScope.drawFlatBall(c: Offset, r: Float, n: Int) {
 private fun woodGrain(d: DrawScope, at: Offset, size: Size, along: Boolean, rng: Random) = with(d) { repeat(16) { val k = rng.nextFloat(); val c = if (it % 2 == 0) Color(0xFF2A1008) else Color(0xFFD08A4E); if (along) drawLine(c.copy(alpha = .10f), Offset(at.x, at.y + size.height * k), Offset(at.x + size.width, at.y + size.height * (k + .05f * (rng.nextFloat() - .5f))), 1.2f) else drawLine(c.copy(alpha = .10f), Offset(at.x + size.width * k, at.y), Offset(at.x + size.width * (k + .05f * (rng.nextFloat() - .5f)), at.y + size.height), 1.2f) } }
 
 /** The whole table, painted once: wood, brass corners, cushions, cloth under a lamp, pockets with leather. */
-private fun bakeTable(lay: PoolLayout, size: Size, density: Float): ImageBitmap = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) {
+private fun bakeTable(lay: PoolLayout, size: Size, density: Float, round: Int): ImageBitmap = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) {
     val u = lay.u; val c = lay.corner; val t = lay.table; val rad = CornerRadius(u * .085f); val rng = Random(6)
     for (i in 6 downTo 1) drawRoundRect(Color.Black.copy(alpha = .055f), c + Offset(-i * 1.2f * density, (i * 1.1f) * density), Size(t.width + i * 2.4f * density, t.height + i * .6f * density), CornerRadius(u * .085f + i * density))
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFF9A5A30), Color(0xFF6B3519), Color(0xFF4A210E)), c, c + Offset(t.width, t.height)), c, t, rad)
     val e = lay.edge
     woodGrain(this, c, Size(t.width, e), true, rng); woodGrain(this, c + Offset(0f, t.height - e), Size(t.width, e), true, rng); woodGrain(this, c + Offset(0f, e), Size(e, t.height - 2 * e), false, rng); woodGrain(this, c + Offset(t.width - e, e), Size(e, t.height - 2 * e), false, rng)
     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFE9B27C).copy(alpha = .75f), Color(0xFF3A170A).copy(alpha = .6f)), c.y, c.y + t.height), c + Offset(density, density), Size(t.width - 2 * density, t.height - 2 * density), rad, style = Stroke(1.6f * density))
+    val cloth = when (round) {
+        1 -> listOf(Color(0xFF2493BF), Color(0xFF12669B), Color(0xFF0A3C69))
+        2 -> listOf(Color(0xFF8960B9), Color(0xFF603F93), Color(0xFF382453))
+        else -> listOf(Color(0xFF22A06E), Color(0xFF168058), Color(0xFF0C553B))
+    }
     // Cloth reaches under the cushions.
     val d = Pool.DEEP * u; val a = lay.o - Offset(d, d); val bed = Size(t.width - 2 * e + 2 * d, t.height - 2 * e + 2 * d)
     drawRect(Color(0xFF2A1208), a - Offset(u * .008f, u * .008f), Size(bed.width + u * .016f, bed.height + u * .016f))
-    drawRect(com.topgames.ui.SafeBrush.radialGradient(0f to Color(0xFF22A06E), .55f to Color(0xFF168058), 1f to Color(0xFF0C553B), center = a + Offset(bed.width / 2, bed.height * .45f), radius = maxOf(bed.width, bed.height) * .62f), a, bed)
+    drawRect(com.topgames.ui.SafeBrush.radialGradient(0f to cloth[0], .55f to cloth[1], 1f to cloth[2], center = a + Offset(bed.width / 2, bed.height * .45f), radius = maxOf(bed.width, bed.height) * .62f), a, bed)
     repeat(2600) { val p = a + Offset(rng.nextFloat() * bed.width, rng.nextFloat() * bed.height); drawLine((if (it % 2 == 0) Color.White else Color.Black).copy(alpha = .035f), p, p + Offset(rng.nextFloat() * 3f * density, rng.nextFloat() * 1.2f * density), density * .8f) }
     val l0 = lay.at(0f, Pool.HeadY); val l1 = lay.at(Pool.W, Pool.HeadY); drawLine(Color.White.copy(alpha = .22f), l0, l1, 1.2f * density); drawCircle(Color.White.copy(alpha = .4f), u * .006f, lay.at(Pool.W / 2, Pool.HeadY)); drawCircle(Color.White.copy(alpha = .4f), u * .006f, lay.at(Pool.W / 2, Pool.L * .25f))
     // Cushions: a shadow on the cloth, the rubber, its lit top edge.
     for (q in Pool.Cushions) {
         fun path(dx: Float, dy: Float) = Path().apply { q.forEachIndexed { i, (x, y) -> val p = lay.at(x, y) + Offset(dx, dy); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
-        drawPath(path(u * .010f, u * .014f), Color.Black.copy(alpha = .22f)); drawPath(path(0f, 0f), Color(0xFF0E6444))
+        drawPath(path(u * .010f, u * .014f), Color.Black.copy(alpha = .22f)); drawPath(path(0f, 0f), cloth[2])
         val p0 = lay.at(q[0].first, q[0].second); val p1 = lay.at(q[1].first, q[1].second); val mid = lay.at((q[2].first + q[3].first) / 2, (q[2].second + q[3].second) / 2); val far = (p0 + p1) / 2f
         val run = p1 - p0; val along = run / run.getDistance().coerceAtLeast(1f); val v = mid - far; val straight = v - along * (v.x * along.x + v.y * along.y)
-        drawPath(path(0f, 0f), Brush.linearGradient(listOf(Color(0xFF1C9266), Color(0xFF0B5238)), far, far + straight)); drawLine(Color(0xFF5FD3A4).copy(alpha = .65f), p0, p1, 1.5f * density, StrokeCap.Round)
+        drawPath(path(0f, 0f), Brush.linearGradient(listOf(cloth[0], cloth[2]), far, far + straight)); drawLine(cloth[0].lit(.34f).copy(alpha = .65f), p0, p1, 1.5f * density, StrokeCap.Round)
     }
     // Pockets with a leather rim and brass.
     for ((i, p) in Pool.Pockets.withIndex()) {

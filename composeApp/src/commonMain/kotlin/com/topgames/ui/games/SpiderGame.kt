@@ -109,7 +109,13 @@ private fun SpiderTable(game: VaultGame, state: TopGamesUiState, store: TopGames
         if (busy || ready || thinking?.isActive == true) return
         quiet(); thinking = scope.launch {
             val h = line.firstOrNull()?.let { SpiderHelp(it, line) } ?: withContext(Dispatchers.Default) { SpiderHints.help(now) }
-            now = now.copy(hints = now.hints + 1); line = h.line; val m = h.move
+            line = h.line
+            val m = h.move
+            if (m == null && h.back <= 0) {
+                store.showToast("No suggestion yet. Try a different move.")
+                return@launch
+            }
+            now = now.copy(hints = now.hints + 1)
             if (m == null) { goBack = h.back; store.showToast("Nothing useful left here. Go back ${h.back} ${if (h.back == 1) "move" else "moves"}."); return@launch }
             hint = if (m == Spider.Deal) CardHint(now.stock.takeLast(10).toSet(), STOCK) else CardHint(now.columns[m.from].takeLast(m.count).toSet(), m.to)
             store.playTap(); delay(2800); hint = null
@@ -136,7 +142,8 @@ private fun SpiderTable(game: VaultGame, state: TopGamesUiState, store: TopGames
             move = { p, i, to -> play(SpiderMove(p.key, Spider.pick(now, p.key, i), to.key)); store.playCardSnap() },
             tap = { p, i ->
                 if (p.key == STOCK) stock()
-                else if (p.key < STOCK && i >= 0) { val m = Spider.best(now, p.key, i); if (m != null) { store.playCardSlide(); play(m) } else if (i >= now.hidden[p.key]) { motion.shake(p.cards.drop(i)); store.playTap() } }
+                else if (p.key < STOCK && i >= 0) { val m = Spider.best(now, p.key, i); if (m != null) { store.playCardSlide(); play(m) } else if (i >= now.hidden[p.key]) { motion.shake(p.cards.drop(i)); store.playTap()
+                    if (level <= 2) store.showToast("Move onto the next higher rank or an empty column.") } }
             },
             hint = hint, locked = busy || ready, touched = { quiet() }, missed = { store.playCardSlide() },
             keys = { k -> when (k) { Key.Z, Key.Backspace -> { undo(); true }; Key.H -> { help(); true }; Key.Spacebar -> { stock(); true }; else -> false } },

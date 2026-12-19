@@ -59,6 +59,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
+import kotlin.math.min
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sin
@@ -139,7 +140,8 @@ private class Walker(val x: Float, val y: Float, val dx: Float, val dy: Float)
 /** People stroll round the blocks on the pavement, each at their own pace. */
 private fun walker(k: Int, t: Float): Walker {
     val b = listOf(4, 7, 4, 3, 1, 5, 7, 8, 4, 6, 0, 2)[k % 12]; val x0 = b % 3 * 7f - .30f + k % 2 * .10f; val y0 = b / 3 * 7f - .30f + k % 2 * .10f; val side = 6.60f - k % 2 * .20f; val back = k % 3 == 1
-    val way = (t * (.30f + k % 4 * .05f) + k * 7.7f) % (side * 4); val a = if (back) side * 4 - way else way; val q = a / side; val f = (q % 1f) * side; val m = if (back) -1f else 1f
+    val lap = side * 4
+    val way = ((t * (.30f + k % 4 * .05f) + k * 7.7f) % lap + lap) % lap; val a = if (back) (lap - way) % lap else way; val q = a / side; val f = (q % 1f) * side; val m = if (back) -1f else 1f
     return when (q.toInt()) { 0 -> Walker(x0 + f, y0, m, 0f); 1 -> Walker(x0 + side, y0 + f, 0f, m); 2 -> Walker(x0 + side - f, y0 + side, -m, 0f); else -> Walker(x0, y0 + side - f, 0f, -m) }
 }
 
@@ -158,6 +160,7 @@ internal fun FarmTownGame(game: VaultGame, state: TopGamesUiState, store: TopGam
 @Composable
 private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesStore, endless: Boolean) {
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
+    val reduced = state.config.reduceMotion
     val saved = rememberSavedGame<FarmState>(store, game.id, session) { it.endless == endless }
     val kept = rememberKeepsake(store, "${game.id}__${if (state.dailyModeActive) "day" else if (endless) "free" else "town"}", session)
     var now by remember(session) { mutableStateOf((saved ?: kept.read()?.let { decodeSavedGame(it, FarmState.serializer()) }).let { s ->
@@ -170,7 +173,8 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
     var camX by remember(session) { mutableFloatStateOf(0f) }; var camY by remember(session) { mutableFloatStateOf(if (saved == null) 10.2f else 11.5f) }; var unit by remember(session) { mutableFloatStateOf(0f) }
     var glide by remember(session) { mutableStateOf<Job?>(null) }
     var panel by remember(session) { mutableStateOf<FarmPanel>(FarmPanel.None) }
-    var seed by remember(session) { mutableStateOf(0) }
+    fun nextSeed(s: FarmState) = s.goals.firstOrNull { it.kind == "grow" && it.have < it.count }?.what ?: 0
+    var seed by remember(session) { mutableStateOf(nextSeed(now)) }
     var ghost by remember(session) { mutableStateOf<FarmGhost?>(null) }
     var label by remember(session) { mutableStateOf<Pair<Int, Float>?>(null) }
     val pops = remember(session) { HashMap<Int, Float>() }; var truckAt by remember(session) { mutableFloatStateOf(-99f) }; var trainAt by remember(session) { mutableFloatStateOf(-99f) }
@@ -181,7 +185,7 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
     fun ms() = currentEpochMillis()
     fun iso() = Iso(unit, Offset(room.width / 2 - camX * unit, room.height / 2 - camY * unit))
     fun hold() { camX = camX.coerceIn(-21f, 22f); camY = camY.coerceIn(-1f, 22f) }
-    fun glideTo(x: Float, y: Float, up: Float = 0f) { glide?.cancel(); val p = Iso(1f).p(x, y); val fx = camX; val fy = camY; glide = scope.launch { animate(0f, 1f, animationSpec = tween(520, easing = FastOutSlowInEasing)) { k, _ -> camX = fx + (p.x - fx) * k; camY = fy + (p.y + up - fy) * k } } }
+    fun glideTo(x: Float, y: Float, up: Float = 0f) { glide?.cancel(); val p = Iso(1f).p(x, y); if (reduced) { camX = p.x; camY = p.y + up; return }; val fx = camX; val fy = camY; glide = scope.launch { animate(0f, 1f, animationSpec = tween(520, easing = FastOutSlowInEasing)) { k, _ -> camX = fx + (p.x - fx) * k; camY = fy + (p.y + up - fy) * k } } }
     fun over(t: FarmThing, z: Float = .4f): Offset = iso().p(t.x + t.w() / 2f, t.y + t.d() / 2f, z)
     fun barnDoor() = Offset(room.width * if (endless) .5f else .62f, room.height + unit * .5f)
     fun checkGoals() { if (!finished && FarmTown.done(now)) { finished = true; panel = FarmPanel.None; cheer = "All done!"; scope.launch {
@@ -192,7 +196,9 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
 
     // ---------- fields ----------
     fun reap(f: FarmThing): Boolean {
-        val next = FarmTown.reap(now, f.id, ms()) ?: return false; val crop = f.crop; now = next; streak = if (clock.time - lastPick < .8f) streak + 1 else 0; lastPick = clock.time
+        val next = FarmTown.reap(now, f.id, ms()) ?: return false; val crop = f.crop
+        if (now.level == 1 && !endless && panel == FarmPanel.None && seed == crop && nextSeed(now) == crop) seed = nextSeed(next)
+        now = next; streak = if (clock.time - lastPick < .8f) streak + 1 else 0; lastPick = clock.time
         store.playClip("farm_pick_${streak % 3 + 1}.wav", (streak % 8), .9f); val at = over(f, .3f); sparks.burst(at, if (crop == 0) Color(0xFFF4C542) else Color(0xFF6CC05A), unit * .9f, 5)
         for (k in 0..1) sparks.fly(at + Offset((k - .5f) * unit * .5f, 0f), barnDoor(), .60f, k * .07f, .18f) { p, t -> drawGood(crop, p, unit * (.40f - .12f * t)) }
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); checkGoals(); return true
@@ -226,6 +232,24 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
     /** Looks through the buildings from the front to the back. */
     fun thingAt(at: Offset): FarmThing? { val g = iso().ground(at); var z = 1.9f; while (z >= 0f) { val x = floor(g.x + z * Iso.RISE).toInt(); val y = floor(g.y + z * Iso.RISE).toInt(); FarmTown.at(now, x, y)?.let { if (farmHeight(it.kind) * .85f >= z) return it }; z -= .2f }; return null }
     fun fieldAt(at: Offset): FarmThing? { val g = iso().ground(at); return FarmTown.at(now, floor(g.x).toInt(), floor(g.y).toInt())?.takeIf { it.kind == "field" } }
+    // Badges are drawn above the ground plane. Route a tap on one before looking
+    // through the roof, plot or locked land behind it.
+    fun badgeAt(at: Offset, radius: Float): FarmPanel? {
+        val i = iso()
+        fun near(c: Offset) = (c - at).getDistance() <= maxOf(radius, unit * .52f)
+        if (!endless && clock.time - truckAt > 12f && now.orders.any { FarmTown.has(now, it.wants) } &&
+            near(i.p(13.4f, 10f, 1.35f))) return FarmPanel.Orders
+        if (!endless && now.level >= 3 && clock.time - trainAt > 5f && near(i.p(RAIL + .3f, 10f, 1.4f)) &&
+            now.wagons.any { !it.full && FarmTown.has(now, mapOf(it.good to it.count)) }) return FarmPanel.Train
+        return order.lastOrNull { b -> b.ready.isNotEmpty() && near(over(b, farmHeight(b.kind) * .92f + .25f)) }
+            ?.let { FarmPanel.Thing(it.id) }
+    }
+    fun openBadge(badge: FarmPanel) {
+        if (badge is FarmPanel.Thing) {
+            now.things.firstOrNull { it.id == badge.id }?.let { collect(it) }
+        } else store.playTap()
+        if (!finished) panel = badge
+    }
     fun tap(at: Offset) {
         val g = iso().ground(at)
         if (!endless && g.x in 12.6f..14.6f && g.y in 8.6f..12.0f) { store.playTap(); panel = FarmPanel.Orders; return }
@@ -254,9 +278,19 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
             .pointerInput(session) {
                 awaitEachGesture {
                     val down = awaitFirstDown(); if (finished) return@awaitEachGesture; glide?.cancel(); val slop = 9.dp.toPx(); var mode = ""; var last = down.position; var gone = 0f; val began = down.uptimeMillis; var vel = Offset.Zero
-                    val g = ghost; if (g != null) { val k = FarmTown.kind(g.kind); val a = iso().ground(down.position); if (a.x > g.x - 1.2f && a.y > g.y - 1.2f && a.x < g.x + k.w + 1.4f && a.y < g.y + k.d + 1.4f) mode = "ghost" }
-                    else fieldAt(down.position)?.let { f -> if (f.crop >= 0 && FarmTown.growth(f, ms()) >= 1f) { if (reap(f)) mode = "reap" } else if (f.crop < 0) { mode = "sow?" } }
-                    val gx = g?.let { iso().ground(down.position).x - it.x } ?: 0f; val gy = g?.let { iso().ground(down.position).y - it.y } ?: 0f; val first = fieldAt(down.position)
+                    val g = ghost
+                    val badge = if (g == null) badgeAt(down.position, 21.dp.toPx()) else null
+                    // A swipe through the visible crop heads should follow the same
+                    // plots as a swipe across their bases, even between sparse events.
+                    var cropOffset = Offset.Zero
+                    val field = if (g == null && badge == null) fieldAt(down.position) ?: run {
+                        val shift = Offset(0f, unit * .60f)
+                        fieldAt(down.position + shift)?.takeIf { it.crop >= 0 && FarmTown.growth(it, ms()) >= 1f }
+                            ?.also { cropOffset = shift }
+                    } else null
+                    if (g != null) { val k = FarmTown.kind(g.kind); val a = iso().ground(down.position); if (a.x > g.x - 1.2f && a.y > g.y - 1.2f && a.x < g.x + k.w + 1.4f && a.y < g.y + k.d + 1.4f) mode = "ghost" }
+                    else if (badge != null) mode = "badge" else field?.let { f -> if (f.crop >= 0 && FarmTown.growth(f, ms()) >= 1f) { if (reap(f)) mode = "reap" } else if (f.crop < 0) { mode = "sow?" } }
+                    val gx = g?.let { iso().ground(down.position).x - it.x } ?: 0f; val gy = g?.let { iso().ground(down.position).y - it.y } ?: 0f; val first = field
                     while (true) {
                         val e = withTimeoutOrNull(if (mode == "" && ghost == null) 430L else 60_000L) { awaitPointerEvent() }
                         if (e == null) { if (gone < slop) thingAt(down.position)?.let { t -> lift(t.kind, t.id, t.x, t.y); mode = "lifted" } else mode = "pan"; if (mode == "") mode = "pan"; continue }
@@ -267,26 +301,82 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
                         val step = c.position - last; last = c.position; gone = maxOf(gone, (c.position - down.position).getDistance()); c.consume()
                         when (mode) {
                             "ghost" -> { val p = iso().ground(c.position); val q = ghost; if (q != null) { val nx = floor(p.x - gx + .5f).toInt().coerceIn(0, 19); val ny = floor(p.y - gy + .5f).toInt().coerceIn(0, 19); if (nx != q.x || ny != q.y) { ghost = q.copy(x = nx, y = ny); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } } }
-                            "reap" -> fieldAt(c.position)?.let { f -> if (f.crop >= 0) reap(f) }
-                            "sow?" -> if (gone > slop) { first?.let { if (sow(it)) panel = FarmPanel.Seeds }; mode = "sow" }
-                            "sow" -> fieldAt(c.position)?.let { f -> if (f.crop < 0) sow(f) }
+                            "reap", "sow?", "sow" -> {
+                                if (mode == "sow?") {
+                                    if (gone <= slop) continue
+                                    if (first != null && sow(first)) panel = FarmPanel.Seeds
+                                    mode = "sow"
+                                }
+                                val count = kotlin.math.ceil(step.getDistance() / (unit * .32f)).toInt().coerceIn(1, 128)
+                                for (j in 1..count) {
+                                    val f = fieldAt(c.position + cropOffset - step * (1f - j.toFloat() / count)) ?: continue
+                                    if (mode == "reap" && f.crop >= 0) reap(f)
+                                    if (mode == "sow" && f.crop < 0) sow(f)
+                                }
+                            }
                             "lifted" -> { val p = iso().ground(c.position); val q = ghost; if (q != null && gone > slop) { val k = FarmTown.kind(q.kind); ghost = q.copy(x = floor(p.x - k.w / 2f + .5f).toInt().coerceIn(0, 19), y = floor(p.y - k.d / 2f + .5f).toInt().coerceIn(0, 19)) } }
                             "pinch" -> {}
                             else -> if (gone > slop) { mode = "pan"; val quick = (c.uptimeMillis - c.previousUptimeMillis).coerceAtLeast(1L); vel = vel * .6f + step / quick.toFloat() * .4f; camX -= step.x / unit; camY -= step.y / unit; hold() }
                         }
                     }
                     when (mode) {
+                        "badge" -> badge?.let { openBadge(it) }
                         "sow?" -> first?.let { if (sow(it)) panel = FarmPanel.Seeds }
                         "" -> if (ghost != null) { val p = iso().ground(down.position); val k = FarmTown.kind(ghost!!.kind); ghost = ghost!!.copy(x = floor(p.x - k.w / 2f + .5f).toInt().coerceIn(0, 19), y = floor(p.y - k.d / 2f + .5f).toInt().coerceIn(0, 19)); store.playEffect(FoleyEffect.SOFT_TICK) } else { val f = fieldAt(down.position); if (f != null && f.crop >= 0) water(f) else tap(down.position) }
-                        "pan" -> if (vel.getDistance() > .25f) glide = scope.launch { var v = vel; while (v.getDistance() > .02f) { withFrameNanos { }; camX -= v.x * 16f / unit; camY -= v.y * 16f / unit; v *= .93f; hold() } }
+                        "pan" -> if (!reduced && vel.getDistance() > .25f) glide = scope.launch { var v = vel * min(1f, unit * .024f / vel.getDistance())
+                            var last = withFrameNanos { it }
+                            while (v.getDistance() > .02f) {
+                                val time = withFrameNanos { it }
+                                val dt = ((time - last) / 1e6f).coerceIn(1f, 40f)
+                                last = time
+                                camX -= v.x * dt / unit
+                                camY -= v.y * dt / unit
+                                v *= kotlin.math.exp(-dt / 112f)
+                                hold()
+                            } }
                     }
                 }
             }
         ) {
             clock.frame; room = size; if (unit == 0f) unit = minOf(30.dp.toPx(), size.width / 10.5f)
-            drawTown(Iso(unit, Offset(size.width / 2 - camX * unit, size.height / 2 - camY * unit)), now, order, book, ink, clock.time, ms(), night, pops, ghost, label, truckAt, trainAt, leftLoad, panel is FarmPanel.Seeds)
+            drawTown(Iso(unit, Offset(size.width / 2 - camX * unit, size.height / 2 - camY * unit)), now, order, book, ink, clock.time, ms(), night, pops, ghost, label, truckAt, trainAt, leftLoad, panel is FarmPanel.Seeds, reduced)
         }
         SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
+        if (!finished && panel == FarmPanel.None && ghost == null && !endless && now.level == 1 &&
+            abs(camX) < 2.8f && abs(camY - 10.5f) < 2.4f) {
+            val grow = now.goals.firstOrNull { it.kind == "grow" && it.have < it.count }
+            val delivery = now.goals.firstOrNull { it.kind == "order" && it.have < it.count }
+            val action = when {
+                delivery != null && now.orders.any { FarmTown.has(now, it.wants) } -> "Send a truck" to delivery
+                grow != null -> {
+                    val crop = FarmTown.Goods[grow.what].many
+                    val planted = now.things.any { it.crop == grow.what }
+                    (if (planted) "Find $crop" else "Plant $crop") to grow
+                }
+                delivery != null -> "View orders" to delivery
+                else -> null
+            }
+            if (action != null) Surface(onClick = { store.playTap(); showGoal(action.second) },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                shape = CircleShape, color = Look.Cream, contentColor = Look.Ink, shadowElevation = 4.dp) {
+                Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (action.second.kind == "grow") GoodIcon(action.second.what, 28.dp)
+                    else Icon(Icons.Rounded.LocalShipping, null, tint = Look.Plum)
+                    Text(action.first, Modifier.padding(horizontal = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Look.Plum)
+                }
+            }
+        }
+        if (panel == FarmPanel.None && ghost == null && (abs(camX) > 3f || abs(camY - 10.5f) > 2.5f)) {
+            Surface(onClick = {
+                store.playTap()
+                val field = now.things.firstOrNull { it.kind == "field" }
+                if (field != null) glideTo(field.x + .5f, field.y + .5f) else glideTo(11f, 11f)
+            }, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(48.dp),
+                shape = CircleShape, color = Look.Cream, shadowElevation = 5.dp) {
+                Icon(Icons.Rounded.MyLocation, "Return to fields", Modifier.padding(12.dp), tint = Look.Plum)
+            }
+        }
         FarmPanels(Modifier.align(Alignment.BottomCenter).padding(8.dp).widthIn(max = 470.dp), panel, now, seed, ghost, wide, { panel = it }, { seed = it; store.playTap() }, ::make, ::send, { now = FarmTown.swapOrder(now, it.id) ?: now; store.playEffect(FoleyEffect.CARD_SLIDE) }, ::load,
             { k -> if (now.coins < FarmTown.priceOf(now, k)) { store.playEffect(FoleyEffect.SUGAR_NO); store.showToast("${FarmTown.priceOf(now, k) - now.coins} more coins needed. Send the truck!") } else { val c = iso().ground(Offset(room.width / 2, room.height * .4f)); lift(k.id, 0, c.x.toInt(), c.y.toInt()) } }, { t -> lift(t.kind, t.id, t.x, t.y) }, ::put, { ghost = null; panel = FarmPanel.None; store.playTap() }, ::clearAway, ::buyLand, ::showGoal)
     }
@@ -294,7 +384,7 @@ private fun FarmTownScreen(game: VaultGame, state: TopGamesUiState, store: TopGa
 
 // ==================== DRAWING THE TOWN ====================
 
-private fun DrawScope.drawTown(i: Iso, s: FarmState, order: List<FarmThing>, book: SpriteBook, ink: TextMeasurer, t: Float, ms: Long, night: Boolean, pops: Map<Int, Float>, ghost: FarmGhost?, label: Pair<Int, Float>?, truckAt: Float, trainAt: Float, leftLoad: List<Pair<Int, Boolean>>, sowing: Boolean) {
+private fun DrawScope.drawTown(i: Iso, s: FarmState, order: List<FarmThing>, book: SpriteBook, ink: TextMeasurer, t: Float, ms: Long, night: Boolean, pops: Map<Int, Float>, ghost: FarmGhost?, label: Pair<Int, Float>?, truckAt: Float, trainAt: Float, leftLoad: List<Pair<Int, Boolean>>, sowing: Boolean, reduced: Boolean) {
     val u = i.u; val dp = density; val glows = ArrayList<Triple<Offset, Float, Float>>()
     fun show(x: Float, y: Float, r: Float): Boolean { val p = i.p(x, y); return p.x > -r * 2 * u && p.x < size.width + r * 2 * u && p.y > -r * u && p.y < size.height + r * 3.2f * u }
     drawLand(i, s, t, ::show)
@@ -307,8 +397,8 @@ private fun DrawScope.drawTown(i: Iso, s: FarmState, order: List<FarmThing>, boo
     }
     class Mover(val x: Float, val y: Float, val draw: () -> Unit)
     val movers = ArrayList<Mover>(); val people = minOf(16, 4 + FarmTown.people(s) / 6)
-    for (n in 0 until people) { val w = walker(n, t); if (show(w.x, w.y, 1f)) movers += Mover(w.x, w.y) { drawPerson(i.p(w.x, w.y), u * .86f, Folk[n % Folk.size].let { if (n == 0) Person(it.skin, it.hair, it.top, it.legs, it.hairdo, 1) else it }, t * (1.5f + n % 4 * .1f), true, w.dx < 0f || w.dy < 0f, w.dy > 0f || w.dx < 0f) } }
-    walker(0, t - 1.6f).let { w -> movers += Mover(w.x + .1f, w.y) { drawDog(i.p(w.x + .1f, w.y), u * .62f, t * 2.6f, w.dy > 0f || w.dx < 0f, happy = t) } }
+    for (n in 0 until people) { val w = walker(n, if (reduced) 0f else t); if (show(w.x, w.y, 1f)) movers += Mover(w.x, w.y) { drawPerson(i.p(w.x, w.y), u * .99f, Folk[n % Folk.size].let { if (n == 0) Person(it.skin, it.hair, it.top, it.legs, it.hairdo, 1) else it }, t * (.86f + n % 4 * .14f), !reduced, w.dx < 0f || w.dy < 0f, w.dy > 0f || w.dx < 0f) } }
+    walker(0, (if (reduced) 0f else t) - 1.6f).let { w -> movers += Mover(w.x + .1f, w.y) { drawDog(i.p(w.x + .1f, w.y), u * .62f, if (reduced) 0f else t * 2.6f, w.dy > 0f || w.dx < 0f, happy = t) } }
     if (!s.endless) {
         val a = t - truckAt; val y = when { a < 6f -> 9.2f + 11.5f * soft(a / 6f).let { it * it }; a < 8f -> 99f; a < 12f -> -1.5f + 10.7f * (1f - (1f - (a - 8f) / 4f).let { it * it }); else -> 9.2f }; val fade = if (y > 18f) ((20.6f - y) / 2.6f).coerceIn(0f, 1f) else if (y < 0f) ((y + 1.5f) / 1.5f).coerceIn(0f, 1f) else 1f
         if (fade > .02f) movers += Mover(13.6f, y + 1.4f) { val bump = if (a < 12f) 0f else wave(t * 3f) * u * .008f; withTransform({ translate(0f, bump); if (fade < 1f) scale(fade, fade, i.p(13.4f, y + .7f)) }) { drawFarmTruck(i, 13.1f, y, a < 6f) } }
@@ -321,10 +411,10 @@ private fun DrawScope.drawTown(i: Iso, s: FarmState, order: List<FarmThing>, boo
         if (show(b.x + b.w() / 2f, b.y + b.d() / 2f, (b.w() + b.d()) / 2f + 1f) && b.id != ghost?.id) {
             if (b.kind == "field") {
                 val g = FarmTown.growth(b, ms); val stage = if (g >= 1f) 4 else if (g > .66f) 3 else if (g > .33f) 2 else if (g > .08f) 1 else 0; val c = i.p(b.x + .5f, b.y + .5f, .05f); val o = Offset(su * 1.1f, su * 1.5f)
-                val sway = if (stage > 1) wave(t * .22f + b.x * .17f + b.y * .11f) * 1.6f else 0f; withTransform({ rotate(sway, c + Offset(0f, u * .2f)) }) { book.draw(this, "crop${b.crop}$stage$su", c - o * k, su * 2.2f, su * 2.1f, k) { drawCrop(b.crop, stage, o, su) } }
+                val sway = if (!reduced && stage > 1) wave(t * .22f + b.x * .17f + b.y * .11f) * 1.6f else 0f; withTransform({ rotate(sway, c + Offset(0f, u * .2f)) }) { book.draw(this, "crop${b.crop}$stage$su", c - o * k, su * 2.2f, su * 2.1f, k) { drawCrop(b.crop, stage, o, su) } }
                 if (stage == 4) { val q = (t * .5f + (b.x * 37 + b.y * 17) % 10 * .1f) % 1f; if (q < .35f) { val r = u * .13f * sin(q / .35f * PI.toFloat()); val p = c + Offset(u * ((b.x * 13 + b.y * 7) % 7 - 3) * .12f, -u * .65f); drawLine(Color.White, p - Offset(r, 0f), p + Offset(r, 0f), u * .035f, StrokeCap.Round); drawLine(Color.White, p - Offset(0f, r), p + Offset(0f, r), u * .035f, StrokeCap.Round) } }
             } else {
-                val since = t - (pops[b.id] ?: -9f); val squash = if (since < .5f) 1f - .16f * kotlin.math.cos(since * 22f) * (1f - since * 2f) else 1f
+                val since = t - (pops[b.id] ?: -9f); val squash = if (!reduced && since < .5f) 1f - .16f * kotlin.math.cos(since * 22f) * (1f - since * 2f) else 1f
                 stamp(b.kind, if (b.kind in listOf("cottage", "townhouse", "flats", "flowers")) b.id % 4 else 0, b.x.toFloat(), b.y.toFloat(), b.w(), b.d(), squash = squash)
                 if (b.id > 0) drawFarmLife(Iso(u, i.p(b.x.toFloat(), b.y.toFloat())), b.kind, b.id, t, b.queue.isNotEmpty())
                 if (night && b.id > 0) { val c = i.p(b.x + b.w() / 2f, b.y + b.d() / 2f, .5f); if (b.kind == "lamp") glows += Triple(i.p(b.x + .5f, b.y + .5f, 1.2f), u * 1.9f, .62f) else if (FarmTown.kind(b.kind).group in listOf(1, 2, 4, 0) && b.kind !in listOf("pond", "fountain", "cows", "sheep")) glows += Triple(c + Offset(0f, u * .3f), u * (b.w() + b.d()) * .46f, .30f) }
@@ -353,13 +443,16 @@ private fun DrawScope.drawTown(i: Iso, s: FarmState, order: List<FarmThing>, boo
     fun pill(c: Offset, words: String, good: Int = -1, part: Float = -1f, fill: Color = Color(0xFFFFFCF5)) { val h = 26f * dp; val w = (if (good >= 0) 30f else 12f) * dp + words.length * 8.2f * dp + 8f * dp; drawRoundRect(Color(0xFF2A1650).copy(alpha = .25f), c - Offset(w / 2, h / 2 - 2f * dp), Size(w, h), CornerRadius(h / 2)); drawRoundRect(fill, c - Offset(w / 2, h / 2), Size(w, h), CornerRadius(h / 2)); if (part >= 0f) drawArc(Color(0xFF4CB86B), -90f, 360f * part, false, c + Offset(-w / 2 + 2f * dp, -h / 2 + 2f * dp), Size(h - 4f * dp, h - 4f * dp), style = Stroke(3f * dp, cap = StrokeCap.Round)); if (good >= 0) drawGood(good, c + Offset(-w / 2 + h / 2, 0f), 8f * dp); worldText(ink, words, c + Offset(if (good >= 0) h * .42f else 0f, 0f), 13f * dp, Color(0xFF3F1B45), null) }
     if (ghost == null) {
         if (!s.endless) { val price = FarmTown.landPrice(s); for (b in 0..8) if (b !in s.land) { val c = i.p(b % 3 * 7 + 3f, b / 3 * 7 + 3f); if (c.x < -u * 2 || c.x > size.width + u * 2 || c.y < 0f || c.y > size.height + u * 2) continue; val can = s.coins >= price; stick(c, c - Offset(0f, u * .9f), u * .09f, Color(0xFF8A5A3A)); val q = c - Offset(0f, maxOf(u * 1.1f, 16f * dp)); val w = 30f * dp + price.toString().length * 10f * dp; val h = 30f * dp; drawRoundRect(Color(0xFF6B4128), q - Offset(w / 2 + 3f * dp, h / 2 + 2f * dp), Size(w + 6f * dp, h + 6f * dp), CornerRadius(9f * dp)); drawRoundRect(if (can) Color(0xFFDDF6C6) else Color(0xFFFFF0D6), q - Offset(w / 2, h / 2), Size(w, h), CornerRadius(7f * dp)); drawCoin(q + Offset(-w / 2 + 14f * dp, 0f), 9f * dp); worldText(ink, "$price", q + Offset(10f * dp, 0f), 15f * dp, Color(0xFF3F1B45), null) } }
-        val bob = wave(t * .55f) * u * .05f
+        val bob = if (reduced) 0f else wave(t * .55f) * u * .05f
         for (b in order) if (b.id > 0 && b.kind != "field") { val c = i.p(b.x + b.w() / 2f, b.y + b.d() / 2f, farmHeight(b.kind) * .92f + .25f); val r = maxOf(u * .42f, 15f * dp); if (b.ready.isNotEmpty()) { bubble(c + Offset(0f, bob), r); drawGood(b.ready[0], c + Offset(0f, bob), r * .66f); if (b.ready.size > 1) { drawCircle(Color(0xFF7A3E8E), r * .42f, c + Offset(r * .8f, bob - r * .7f)); worldText(ink, "${b.ready.size}", c + Offset(r * .8f, bob - r * .7f), r * .52f, rim = null) } } else if (b.queue.isNotEmpty() && u > 16f * dp) pill(c, "${FarmTown.jobLeft(b, ms)} s", b.queue[0], FarmTown.jobPart(b, ms)) }
         if (!s.endless) { val r = maxOf(u * .42f, 15f * dp); val truck = t - truckAt > 12f; if (truck && s.orders.any { FarmTown.has(s, it.wants) }) { val c = i.p(13.4f, 10f, 1.35f) + Offset(0f, bob); bubble(c, r, Color(0xFFDDF6C6)); drawCoin(c, r * .62f) }
             if (s.level >= 3 && s.wagons.any { !it.full && FarmTown.has(s, mapOf(it.good to it.count)) } && t - trainAt > 5f) { val w = s.wagons.first { !it.full && FarmTown.has(s, mapOf(it.good to it.count)) }; val c = i.p(RAIL + .3f, 10f, 1.4f) + Offset(0f, bob); bubble(c, r, Color(0xFFDDF6C6)); drawGood(w.good, c, r * .62f) } }
         label?.let { (id, at) -> if (t - at < 2.6f) s.things.firstOrNull { it.id == id && it.crop >= 0 }?.let { f -> val left = FarmTown.left(f, ms); pill(i.p(f.x + .5f, f.y + .5f, 1.1f), if (left > 0) "$left s" else "Ripe!", f.crop, FarmTown.growth(f, ms)) } }
         // A pointing arrow over the very first things to do.
-        if (s.level == 1 && !s.endless) { val aim = s.things.firstOrNull { it.kind == "field" && it.crop >= 0 && FarmTown.growth(it, ms) >= 1f } ?: s.things.firstOrNull { it.kind == "field" && it.crop < 0 }; if (aim != null && s.goals.firstOrNull()?.let { it.have < it.count } == true) { val c = i.p(aim.x + .5f, aim.y + .5f, 1.0f) - Offset(0f, u * (.25f + .18f * abs(wave(t * .6f)))); for ((g, q) in listOf(1.22f to Color(0xFF7A3E8E), 1f to Color(0xFFFFD45E))) { drawRoundRect(q, c + Offset(-u * .13f * g, -u * .70f - u * .05f * (g - 1) * 5), Size(u * .26f * g, u * .52f), CornerRadius(u * .06f)); poly(q, c + Offset(-u * .34f * g, -u * .28f - u * .05f * (g - 1) * 3), c + Offset(u * .34f * g, -u * .28f - u * .05f * (g - 1) * 3), c + Offset(0f, u * .10f * g)) } } }
+        if (s.level == 1 && !s.endless) { val goal = s.goals.firstOrNull { it.kind == "grow" && it.have < it.count }
+            val aim = goal?.let { g -> s.things.firstOrNull { it.crop == g.what && FarmTown.growth(it, ms) >= 1f }
+                ?: s.things.firstOrNull { it.kind == "field" && it.crop < 0 && sowing } }
+            if (aim != null) { val c = i.p(aim.x + .5f, aim.y + .5f, 1.0f) - Offset(0f, u * (.25f + .18f * abs(wave(t * .6f)))); for ((g, q) in listOf(1.22f to Color(0xFF7A3E8E), 1f to Color(0xFFFFD45E))) { drawRoundRect(q, c + Offset(-u * .13f * g, -u * .70f - u * .05f * (g - 1) * 5), Size(u * .26f * g, u * .52f), CornerRadius(u * .06f)); poly(q, c + Offset(-u * .34f * g, -u * .28f - u * .05f * (g - 1) * 3), c + Offset(u * .34f * g, -u * .28f - u * .05f * (g - 1) * 3), c + Offset(0f, u * .10f * g)) } } }
     }
 }
 

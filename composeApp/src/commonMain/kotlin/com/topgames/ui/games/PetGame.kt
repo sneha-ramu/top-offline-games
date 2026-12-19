@@ -42,7 +42,6 @@ import com.topgames.core.VaultGame
 import com.topgames.core.currentEpochMillis
 import com.topgames.core.games.*
 import com.topgames.ui.*
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -65,7 +64,7 @@ private fun PetScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
     val session = state.gameSessionKey; val level = remember(session) { store.statsFor(game).currentLevel.coerceAtLeast(1) }
     val kept = rememberKeepsake(store, game.id, session)
     val s = remember(session) { val now = currentEpochMillis(); val p = kept.read()?.let { decodeSavedGame(it, PetState.serializer()) } ?: Pet.new(Random.nextInt(1, 1_000_000), now)
-        Pet.wake(p, now); if (p.endless != endless || (!endless && (p.level != level || Pet.done(p)))) Pet.plan(p, level, endless); if (!Pet.roomOpen(p, p.room)) p.room = Pet.KITCHEN; p }
+        Pet.wake(p, now); if (p.endless != endless || (!endless && p.level != level)) Pet.plan(p, level, endless); if (!Pet.roomOpen(p, p.room)) p.room = Pet.KITCHEN; p }
     var calm by remember(session) { mutableStateOf(Pet.copy(s)) }; var finished by remember(session) { mutableStateOf(false) }; var cheer by remember(session) { mutableStateOf<String?>(null) }
     var wardrobe by remember(session) { mutableStateOf(false) }; var sponge by remember(session) { mutableStateOf<Offset?>(null) }
     fun keep() { calm = Pet.copy(s); kept.put(GameSaveJson.encodeToString(PetState.serializer(), s)) }
@@ -101,10 +100,16 @@ private fun PetScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         val playing = s.play != null; Pet.step(s, dt, currentEpochMillis()); val ev = s.events.toList(); s.events.clear(); for (e in ev) tell(e)
         if (cheer != null && clock.time - feel.cheerAt > 1.8f && !finished) cheer = null
         if (s.asleep) rarely("snore", 3.2f) { store.playClip("pet_snore.wav", gain = .25f) }
-        if (ev.isNotEmpty() || playing) calm = Pet.copy(s); rarely("keep", 4f) { keep(); if (endless) store.updateVaultBestScore(game, s.love) }
-        if (!finished && Pet.done(s)) { finished = true; s.coins += 10; keep(); cheer = "All goals done!"; store.playEffect(FoleyEffect.SUGAR_WIN); haptic.performHapticFeedback(HapticFeedbackType.LongPress); val v = PetView(room); for (k in 0..5) sparks.burst(v.feet - Offset(v.s * (cos(k * 1.05f) * .7f), v.s * (.6f + sin(k * 1.05f) * .4f)), listOf(Color(0xFFFFD45E), Color(0xFFFF8FB3), Color(0xFF8FDCF7))[k % 3], v.s * .35f, 12) }
+        if (ev.isNotEmpty() || playing || (calm.hunger >= 96f && s.hunger < 96f)) calm = Pet.copy(s)
+        rarely("keep", 4f) { keep(); if (endless) store.updateVaultBestScore(game, s.love) }
+        if (!finished && Pet.done(s)) {
+            finished = true
+            s.coins += 10
+            keep()
+            cheer = null
+            store.recordVaultWin(game, 100 + s.love, "Happy pet!", Pet.stars(s))
+        }
     }
-    LaunchedEffect(finished) { if (finished) { delay(1300); store.recordVaultWin(game, 100 + s.love, "Happy pet!", Pet.stars(s)) } }
     DisposableEffect(session) { onDispose { kept.put(GameSaveJson.encodeToString(PetState.serializer(), s)) } }
 
     fun act(ok: Boolean) { if (ok) { store.playTap(); keep() } }
@@ -124,11 +129,11 @@ private fun PetScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                 if (play != null) { if (play.kind == Pet.BUBBLES) { Pet.pop(s, d.position.x / size.width, d.position.y / size.height) } else Pet.move(s, d.position.x / size.width) }
                 else if (s.room == Pet.GARDEN) { val i = s.flies.indices.minByOrNull { (petFlyAt(s.flies[it], it, clock.time, room) - d.position).getDistance() }; if (i != null && (petFlyAt(s.flies[i], i, clock.time, room) - d.position).getDistance() < v.s * .25f) { val at = petFlyAt(s.flies[i], i, clock.time, room); if (Pet.catchFly(s, i)) { sparks.burst(at, Color(0xFFFFE27A), v.s * .2f, 8); sparks.say("+1", at, Color(0xFFFFE27A)); keep() } } }
                 if (s.room == Pet.BATH && s.play == null) sponge = d.position
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); if (!c.pressed) break; val step = (c.position - last).getDistance(); far += step
+                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == d.id } ?: break; c.consume(); val step = (c.position - last).getDistance(); far += step
                     if (s.play?.kind == Pet.CATCH) Pet.move(s, c.position.x / size.width)
                     else if (s.room == Pet.BATH && s.play == null) { sponge = c.position; val near = (c.position - (v.feet - Offset(0f, v.s * .5f))).let { abs(it.x) < v.s * .5f && abs(it.y) < v.s * .6f }; if (near && Pet.scrub(s, step / v.s)) { rarely("scrub", .35f) { store.playClip("pet_scrub.wav", (0..4).random(), .32f) }; if (Random.nextFloat() < .3f) sparks.burst(c.position, Color.White, v.s * .08f, 2); calm = Pet.copy(s); for (ev in s.events.toList()) tell(ev); s.events.clear() } }
-                    last = c.position }
-                sponge = null; if (s.play == null && far < 30f * density && onPet && s.room != Pet.BATH) { Pet.tickle(s); for (ev in s.events.toList()) tell(ev); s.events.clear(); calm = Pet.copy(s) } } }
+                    last = c.position; if (!c.pressed) break }
+                sponge = null; if (s.play == null && far < 30f * density && onPet && s.room != Pet.BATH) { if (Pet.tickle(s)) keep(); for (ev in s.events.toList()) tell(ev); s.events.clear(); calm = Pet.copy(s) } } }
         ) { clock.frame; room = size; val v = PetView(size); val t = clock.time
             if (p != null) drawPetPlay(v, s, t, night) else drawPetHome(v, s, t, night, feel, sponge) }
         SparkLayer(sparks, Modifier.fillMaxSize()); Box(Modifier.align(Alignment.Center).padding(bottom = 120.dp)) { Cheer(cheer) }
@@ -141,9 +146,17 @@ private fun PetScreen(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         if (p == null) Surface(onClick = { store.playTap(); wardrobe = !wardrobe }, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(52.dp).semantics { contentDescription = "Hats" }, shape = CircleShape, color = if (wardrobe) Look.Plum else Look.Cream, shadowElevation = 6.dp) { Canvas(Modifier.fillMaxSize()) { drawPetHat(Offset(size.width / 2, size.height * .72f), size.width * .62f, 3) } }
         // What can be done in this room.
         if (p == null && !wardrobe) Box(Modifier.align(Alignment.BottomCenter).padding(10.dp)) { when (calm.room) {
-            Pet.KITCHEN -> Surface(shape = RoundedCornerShape(22.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) { Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (f in Pet.Foods.indices) Surface(onClick = { act(Pet.feed(s, f)) }, modifier = Modifier.width(60.dp).semantics { contentDescription = "${Pet.Foods[f]}, ${if (Pet.FoodCost[f] == 0) "free" else "${Pet.FoodCost[f]} coins"}" }, shape = RoundedCornerShape(16.dp), color = Look.CreamDeep) {
+            Pet.KITCHEN -> if (Pet.canFetch(calm)) {
+                PetButton(Icons.Rounded.SportsBaseball, "Full? Play fetch") {
+                    if (Pet.fetch(s)) {
+                        feel.fetch = clock.time
+                        feel.giggle = clock.time
+                        act(true)
+                    }
+                }
+            } else Surface(shape = RoundedCornerShape(22.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) { Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { for (f in Pet.Foods.indices) Surface(onClick = { act(Pet.feed(s, f)) }, modifier = Modifier.width(60.dp).semantics { contentDescription = "${Pet.Foods[f]}, ${if (Pet.FoodCost[f] == 0) "free" else "${Pet.FoodCost[f]} coins"}" }, shape = RoundedCornerShape(16.dp), color = Look.CreamDeep) {
                 Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Canvas(Modifier.size(44.dp)) { drawPetFood(center, size.width * .8f, f) }; Text(if (Pet.FoodCost[f] == 0) "Free" else "${Pet.FoodCost[f]}", fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, color = if (calm.coins >= Pet.FoodCost[f]) Look.Ink else Look.InkSoft) } } } }
-            Pet.BATH -> if (calm.soap >= 100f) PetButton(Icons.Rounded.Shower, "Rinse off") { act(Pet.rinse(s)) } else WorldHint(if (calm.clean > 96f) "Already clean and fluffy" else "Rub your pet with the sponge")
+            Pet.BATH -> if (calm.soap >= 100f) PetButton(Icons.Rounded.Shower, "Rinse off") { act(Pet.rinse(s)) } else WorldHint(if (calm.soap > 0f) "Keep rubbing · ${calm.soap.toInt()}%" else "Rub your pet with the sponge")
             Pet.PLAYROOM -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { PetButton(Icons.Rounded.Restaurant, "Catch") { act(Pet.start(s, Pet.CATCH)) }; PetButton(Icons.Rounded.BubbleChart, "Bubbles") { act(Pet.start(s, Pet.BUBBLES)) } }
             Pet.BEDROOM -> PetButton(if (calm.asleep) Icons.Rounded.WbSunny else Icons.Rounded.Bedtime, if (calm.asleep) "Wake up" else "Lights off") { act(Pet.bed(s)) }
             else -> WorldHint("Tap the butterflies for coins") } }
@@ -174,7 +187,7 @@ private fun DrawScope.petHeart(c: Offset, s: Float, a: Float) { val p = Path().a
 /** Where butterfly [i] (seed [k]) flutters. */
 internal fun petFlyAt(k: Float, i: Int, t: Float, size: Size) = Offset(size.width * (.15f + .7f * ((k + .5f * sin(t * .23f + i * 2f) + 1f) % 1f)), size.height * (.22f + .25f * k + .06f * sin(t * 1.3f + i)))
 
-internal class PetFeel { val last = HashMap<String, Float>(); var cheerAt = -9f; var giggle = -9f; var crumbs = -9f; var rinse = -9f }
+internal class PetFeel { val last = HashMap<String, Float>(); var cheerAt = -9f; var giggle = -9f; var crumbs = -9f; var fetch = -9f; var rinse = -9f }
 
 private fun DrawScope.drawPetHome(v: PetView, s: PetState, t: Float, night: Boolean, feel: PetFeel, sponge: Offset?) {
     drawPetRoom(s.room, v.floor, night, s.asleep && s.room == Pet.BEDROOM)
@@ -182,7 +195,16 @@ private fun DrawScope.drawPetHome(v: PetView, s: PetState, t: Float, night: Bool
     val look = sponge?.let { val d = it - (v.feet - Offset(0f, v.s * .8f)); d / (d.getDistance() + 1f) } ?: Offset(sin(t * .3f) * .4f, 0f)
     val l = PetLook(Pet.mood(s), s.clean, s.asleep, s.munch > 0f, t - feel.giggle < .9f, s.soap, s.hat, look, false, s.hunger < 40f, s.rest < 30f)
     val feet = if (s.room == Pet.BEDROOM && s.asleep) v.feet + Offset(-size.width * .16f, -v.s * .2f) else v.feet
-    drawPet(feet, if (s.room == Pet.BEDROOM && s.asleep) v.s * .8f else v.s, t, l)
+    val chase = if (s.room == Pet.KITCHEN) ((t - feel.fetch) / .9f).coerceIn(0f, 1f) else 1f
+    val arc = 4f * chase * (1f - chase)
+    val hop = Offset(v.s * .16f * arc, -v.s * .13f * arc)
+    drawPet(feet + hop, if (s.room == Pet.BEDROOM && s.asleep) v.s * .8f else v.s, t, l)
+    if (chase < 1f) {
+        val ball = feet + Offset(v.s * (.32f + .30f * arc), -v.s * (.26f + .68f * arc))
+        drawCircle(Color(0xFFC84430), v.s * .085f, ball)
+        drawCircle(Color(0xFFFFAF36), v.s * .073f, ball - Offset(0f, v.s * .008f))
+        drawCircle(Color.White, v.s * .021f, ball - Offset(v.s * .03f, v.s * .039f))
+    }
     // Shower water running after a rinse.
     val r = t - feel.rinse; if (r in 0f..1.2f) { val top = v.feet - Offset(0f, v.s * 1.5f); for (k in 0..24) { val x = top.x + ((k * 37) % 21 - 10) * v.s * .03f; val y = top.y + ((r * 3f + k * .13f) % 1f) * v.s * 1.4f; drawLine(Color(0xFF9AD8FF), Offset(x, y), Offset(x, y + v.s * .08f), v.s * .015f, StrokeCap.Round, alpha = 1f - r / 1.2f) } }
     if (sponge != null) { drawRoundRect(Color(0xFFFFE27A), sponge - Offset(v.s * .13f, v.s * .09f), Size(v.s * .26f, v.s * .18f), CornerRadius(v.s * .05f)); for (k in 0..4) drawCircle(Color(0xFFE8B84A), v.s * .015f, sponge + Offset(-v.s * .08f + k * v.s * .04f, (k % 2) * v.s * .04f - v.s * .02f)) }

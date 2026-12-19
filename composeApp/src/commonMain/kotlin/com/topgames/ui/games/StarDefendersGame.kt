@@ -137,10 +137,26 @@ private fun StarDefendersBoard(game: VaultGame, state: TopGamesUiState, store: T
             .arcadeKeys { k, d -> when (k) { in LeftKeys -> { if (d) clock.go(); view.keyX = if (d) -1 else if (view.keyX < 0) 0 else view.keyX; true }; in RightKeys -> { if (d) clock.go(); view.keyX = if (d) 1 else if (view.keyX > 0) 0 else view.keyX; true }
                 Key.Spacebar, Key.Enter, Key.DirectionUp, Key.W -> { if (d) clock.go(); view.keyFire = d; true }; else -> false } }
             .semantics { contentDescription = "Your cannon under a marching formation. Drag to slide it, hold to fire. $left invaders left" }
-            .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false); d.consume(); val u = size.width / Def.W; if (!finished) { clock.go(); view.touchFire = true }; var last = d.position
-                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break
-                    if (!finished) run.slide((c.position.x - last.x) / u * 1.15f); last = c.position; c.consume() }
-                view.touchFire = false } }
+            .pointerInput(session) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val unit = size.width / Def.W
+                    if (!finished) { clock.go(); view.touchFire = true }
+                    var last = down.position
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            if (!finished) run.slide((change.position.x - last.x) / unit * 1.15f)
+                            last = change.position
+                            change.consume()
+                        }
+                    } finally {
+                        view.touchFire = false
+                    }
+                }
+            }
         ) {
             Canvas(Modifier.fillMaxSize().graphicsLayer {}) { val u = size.width / Def.W; drawDefSky(u, dark) }
             Canvas(Modifier.fillMaxSize()) { clock.frame; val u = size.width / Def.W; drawDefScene(run, view, clock, u, ink, dark) }

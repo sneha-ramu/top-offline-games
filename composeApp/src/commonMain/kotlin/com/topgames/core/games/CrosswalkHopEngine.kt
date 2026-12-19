@@ -105,4 +105,4 @@ object CrosswalkHop {
     fun cost(animal: Int) = if (animal < 2) 0 else 5 + animal * 5
 }
 /** Coins and animals, kept from level to level. */
-@Serializable data class HopPurse(val coins: Int = 0, val animal: Int = 0, val owned: List<Int> = listOf(0, 1))
+@Serializable data class HopPurse(val coins: Int = 0, val animal: Int = 0, val owned: List<Int> = listOf(0, 1), val bestRows: Int = 0)

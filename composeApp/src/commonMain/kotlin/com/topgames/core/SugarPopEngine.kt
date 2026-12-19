@@ -425,8 +425,22 @@ object SugarPopEngine {
         )
     }
 
-    /** Strongest immediate move; used for hints, dead-board checks and the fairness bot. */
-    fun bestMove(b: List<SugarCandy>, value: (Set<Int>) -> Int = { it.size }): Pair<Int, Int>? {
+    /** Value progress against the remaining order after swapping, without predicting random refills. */
+    fun hint(s: SugarPopState): Pair<Int, Int>? {
+        if (isWon(s) || isLost(s)) return null
+        if (s.jelly.isEmpty() && s.ordersLeft.isEmpty()) return bestMove(s.board)
+        return rankedMove(s.board) { swapped, hits ->
+            val collected = s.ordersLeft.entries.sumOf { (type, left) ->
+                minOf(left.coerceAtLeast(0), hits.count { swapped[it].type == type })
+            }
+            hits.size + 12 * (collected + hits.count { it in s.jelly })
+        }
+    }
+
+    fun bestMove(b: List<SugarCandy>, value: (Set<Int>) -> Int = { it.size }): Pair<Int, Int>? =
+        rankedMove(b) { _, hits -> value(hits) }
+
+    private fun rankedMove(b: List<SugarCandy>, value: (List<SugarCandy>, Set<Int>) -> Int): Pair<Int, Int>? {
         var best: Pair<Int, Int>? = null
         var bestV = -1
         for (i in 0 until CELLS) for (j in intArrayOf(i + 1, i + COLS)) {
@@ -435,7 +449,7 @@ object SugarPopEngine {
             val combo = comboBlast(sw, i, j)
             val m = if (combo == null) findMatches(sw) else null
             val hits = combo?.hits ?: blastFrom(sw, m!!.hits).hits
-            val v = value(hits) + (m?.spawns?.values?.sumOf { it * 2 } ?: 0)
+            val v = value(sw, hits) + (m?.spawns?.values?.sumOf { it * 2 } ?: 0)
             if (v > bestV) { bestV = v; best = i to j }
         }
         return best

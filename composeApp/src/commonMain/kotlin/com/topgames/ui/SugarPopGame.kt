@@ -240,17 +240,18 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
         if (SugarPopEngine.isWon(game)) {
             val stars = SugarPopEngine.stars(game)
             var total = game.score
-            delay(260)
+            if (!state.config.reduceMotion) delay(260)
             SugarPopEngine.finale(game)?.let { bonus ->
                 banner = "Level clear!  ${game.movesLeft} moves to spare"
                 store.playEffect(FoleyEffect.SUGAR_SPECIAL)
-                delay(620)
-                play(bonus)
+                if (!state.config.reduceMotion) {
+                    delay(620)
+                    play(bonus)
+                } else board = bonus.end.board
                 total = bonus.end.score
             }
-            delay(380)
+            if (!state.config.reduceMotion) delay(380)
             finished = true
-            store.playEffect(FoleyEffect.SUGAR_WIN)
             store.recordWin(GameId.GEM_CRUSH, total, "Level $level clear!", stars)
         } else if (SugarPopEngine.isLost(game)) {
             delay(420)
@@ -313,7 +314,7 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
     }
 
     LaunchedEffect(sessionKey) {
-        if (saved == null) entrance.animateTo(1f, tween(760, easing = LinearEasing))
+        if (saved == null && !state.config.reduceMotion) entrance.animateTo(1f, tween(760, easing = LinearEasing)) else entrance.snapTo(1f)
         if (saved == null && endless) { banner = "Play as long as you like"; delay(1900); banner = null }
         if (SugarPopEngine.isWon(game) || SugarPopEngine.isLost(game)) { busy = true; settle(); busy = false }
     }
@@ -322,7 +323,7 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
     LaunchedEffect(sessionKey, game, busy, selected, hammerArmed, guideSeen) {
         if (busy || finished || !guideSeen) return@LaunchedEffect
         delay(8000)
-        hint = SugarPopEngine.bestMove(game.board)
+        hint = SugarPopEngine.hint(game)
     }
 
     val tapNow by rememberUpdatedState(::tap)
@@ -348,7 +349,7 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
         }
         val second: @Composable (Modifier) -> Unit = { each ->
             ToolTile(each, Icons.Rounded.Lightbulb, "Hint", null, hint != null, !busy && !finished) {
-                hint = SugarPopEngine.bestMove(game.board); store.playTap()
+                hint = SugarPopEngine.hint(game); store.playTap()
             }
             // Named after the place it takes you to. Both games wait for you, so switching never loses anything.
             if (!state.dailyModeActive) ToolTile(each, if (endless) Icons.Rounded.Flag else Icons.Rounded.AllInclusive, if (endless) "Levels" else "Endless", null, false, !busy && !finished) {
@@ -369,7 +370,8 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
                 Modifier
                     .padding(8.dp)
                     .size(cellDp * COLS, cellDp * ROWS)
-                    .semantics { contentDescription = if (endless) "Sugar Pop board, no move limit" else "Sugar Pop board, ${game.movesLeft} moves left" }
+                    .semantics { contentDescription = (if (endless) "Sugar Pop board, no move limit" else "Sugar Pop board, ${game.movesLeft} moves left") +
+                        (if (busy || finished) ". Resolving." else ". Slide one sweet or tap two neighbours to swap.") }
                     .pointerInput(sessionKey) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
@@ -382,8 +384,9 @@ private fun SugarPopBoard(state: TopGamesUiState, store: TopGamesStore, endless:
                             while (true) {
                                 val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 val d = (ch.position - down.position) / cell
-                                if (ch.changedToUp()) {
-                                    if (abs(d.x) < .25f && abs(d.y) < .25f) tapNow(from)
+                                // A quick swipe can arrive as just a press and a release.
+                                if (!ch.pressed && maxOf(abs(d.x), abs(d.y)) < .34f) {
+                                    if (ch.changedToUp()) tapNow(from)
                                     break
                                 }
                                 ch.consume()

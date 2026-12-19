@@ -4,6 +4,8 @@ package com.topgames.ui
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -49,7 +51,9 @@ internal expect fun <T> locked(lock: Any, block: () -> T): T
  * A cover is kept per game, size and light/dark, up to [Budget] bytes; the least recently used go first.
  * The painter fills it from a background thread and the lists read it on the main thread, so every touch is locked.
  */
+internal val LocalCoverScrolling = staticCompositionLocalOf<() -> Boolean> { { false } }
 internal object CoverCache {
+    val completed = mutableIntStateOf(0)
     /** About 90 phone-sized covers (435 x 308 pixels): the first six of every row on Home, with room to spare. */
     const val Budget = 48L * 1024 * 1024
     /** Off only to measure the old way (each cover drawn as shapes) against this one. */
@@ -138,7 +142,10 @@ internal object CoverPainter {
                 else runCatching { paintCover(order.game, order.w, order.h, density, ink, order.dark) }.getOrNull()
             }
             if (stopped) return
-            if (picture != null) CoverCache[order.key] = picture
+            if (picture != null) {
+                CoverCache[order.key] = picture
+                CoverCache.completed.intValue++
+            }
             if (!onMain) yield() else if (slice.elapsedNow() >= 4.milliseconds) { withFrameNanos { }; slice = TimeSource.Monotonic.markNow() }
         }
     }
@@ -195,6 +202,7 @@ internal val CoverWordFiles = listOf("common", "answers5", "wheel", "swipe", "th
 @Composable
 internal fun KeptCover(game: VaultGame, modifier: Modifier = Modifier) {
     if (!CoverCache.enabled || !canKeepCover(game)) { GameCover(game, modifier); return }
+    val scrolling = LocalCoverScrolling.current
     val ink = rememberTextMeasurer(cacheSize = 0)
     val dark = Look.dark
     Spacer(modifier.drawWithCache {
@@ -204,6 +212,19 @@ internal fun KeptCover(game: VaultGame, modifier: Modifier = Modifier) {
             ?: if (CoverPainter.active) { CoverPainter.want(listOf(CoverOrder(game, w, h, dark, soon = true))); null }
             else paintCover(game, w, h, this, ink, dark)?.also { CoverCache[key] = it }
         val scene = Scene.forGame(game.id, "own", dark)
-        onDrawBehind { val kept = picture ?: CoverCache[key]; if (kept != null) drawImage(kept) else { drawWorldPicture(scene); drawCoverArtSafely(game, ink) } }
+        onDrawBehind {
+            val kept = picture ?: CoverCache[key]
+            if (kept != null) drawImage(kept)
+            else if (scrolling() && CoverPainter.active) {
+                // Do not wait on the paint lock during a fling. Only incomplete covers
+                // watch for a background raster to become available.
+                CoverCache.completed.intValue
+                drawRect(Color(game.accentHex).copy(alpha = .20f))
+                drawCircle(Color(game.accentHex).copy(alpha = .42f), size.minDimension * .23f, center)
+            } else {
+                drawWorldPicture(scene)
+                drawCoverArtSafely(game, ink)
+            }
+        }
     })
 }

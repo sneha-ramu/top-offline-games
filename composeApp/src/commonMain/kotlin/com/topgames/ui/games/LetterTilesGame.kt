@@ -90,7 +90,7 @@ private fun LetterTilesTable(game: VaultGame, state: TopGamesUiState, store: Top
     val saved = rememberSavedGame<LetterTilesState>(store, slot, session) { it.mode == mode && it.board.length == LetterTiles.N * LetterTiles.N && it.racks.size == 2 && (mode != LetterTiles.LEVELS || it.level == level) && !it.over }
     fun strength(t: Tally) = if (mode == LetterTiles.ENDLESS) (3 + t.you * 2 - t.they).coerceIn(1, 40) else level
     fun fresh(t: Tally = Tally(), starter: Int = 0) = LetterTiles.new(strength(t), mode, Random.nextInt(1, Int.MAX_VALUE), t, starter)
-    var now by remember(session) { mutableStateOf(saved ?: fresh()) }
+    var now by remember(session) { mutableStateOf(saved?.let(LetterTiles::resumeTurn) ?: fresh()) }
     var kept by remember(session) { mutableStateOf(true) }
     AutoSaveGame(store, slot, session, inProgress = kept) { now }
     var finishing by remember(session) { mutableStateOf(false) }; var roundUp by remember(session) { mutableStateOf(false) }
@@ -159,8 +159,17 @@ private fun LetterTilesTable(game: VaultGame, state: TopGamesUiState, store: Top
     fun pass() { if (finishing || computerTurn || cover || now.over) return; val before = now; now = LetterTiles.pass(now); picked = -1; store.playTap(); say("${nameOf(before.turn)} passed"); afterTurn(before) }
     fun hint() {
         if (finishing || computerTurn || cover || now.over) return
+        if (thinking) return
+        val request = now
+        thinking = true
         scope.launch {
-            thinking = true; val h = withContext(Dispatchers.Default) { LetterTiles.hint(now) }; thinking = false
+            val h = withContext(Dispatchers.Default) { LetterTiles.hint(request) }
+            // A drag, pass or swap during the search invalidates the proposed tiles.
+            if (now !== request) {
+                if (now.turn == request.turn) thinking = false
+                return@launch
+            }
+            thinking = false
             if (h == null) say("No word here. Try Swap") else { now = h; picked = -1; store.playClip("marimba_win_note.wav", -5, .45f) }
         }
     }
@@ -179,11 +188,11 @@ private fun LetterTilesTable(game: VaultGame, state: TopGamesUiState, store: Top
         val before = now
         if (mv == null) { now = if (LetterTiles.canSwap(now)) LetterTiles.swap(now, r.nextInt()) else LetterTiles.pass(now); say(if (now.lastBy == 1 && before.bag.length >= LetterTiles.Rack) "The computer swapped tiles" else "The computer passed"); afterTurn(before); return@LaunchedEffect }
         for (p in mv.places) { val i = now.racks[1].indexOf(p.ch); if (i >= 0) now = LetterTiles.put(now, i, p.cell); store.playClip("tile_set.wav", Random.nextInt(-2, 3), .35f); delay(170) }
-        delay(250); now = LetterTiles.play(now); if (now === before) now = LetterTiles.pass(LetterTiles.recall(now))
+        delay(250); now = LetterTiles.finishComputerMove(now)
         showMove(now); afterTurn(before)
     }
 
-    PuzzleRoom({ k, _ -> when (k) { Key.Enter, Key.NumPadEnter -> { play(); true }; Key.Backspace -> { now = LetterTiles.recall(now); true }; else -> false } }) { low -> BoxWithConstraints(Modifier.fillMaxSize()) { val short = !low && maxHeight < 700.dp
+    PuzzleRoom({ k, _ -> when (k) { Key.Enter, Key.NumPadEnter -> { play(); true }; Key.Backspace -> { if (!computerTurn && !cover && !finishing) now = LetterTiles.recall(now); true }; else -> false } }) { low -> BoxWithConstraints(Modifier.fillMaxSize()) { val short = !low && maxHeight < 700.dp
         val narrow = maxWidth < 520.dp; val shortNames = mode != LetterTiles.FRIENDS && (maxWidth < 400.dp || maxWidth > maxHeight && maxHeight < 520.dp)
         val myTurn = !computerTurn && !now.over && !finishing && !cover
         val check = LetterTiles.check(now)

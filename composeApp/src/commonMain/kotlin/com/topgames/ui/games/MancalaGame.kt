@@ -206,6 +206,8 @@ private fun MancalaTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                 over -> if (winner == null) "A draw, ${board.a[6]} each" else if (winner == first) "Wins ${board.a[if (first) 6 else 13]} to ${board.a[if (first) 13 else 6]}" else "Good game"
                 freeTurn && board.turn == side -> if (!friends && side == 1) "Free turn" else "Free turn! Go again"
                 took > 0 && lastMover == side -> "Captured $took"
+                free && board.turn == side && press != null -> "Release to sow"
+                free && board.turn == side && !looking && hint == null && now.moves.isEmpty() -> "Tap a pit"
                 else -> null }
             duelLine(special, mode, first, first == southMoves, looking, if (now.moves.isEmpty() && !friends) (if (now.first) "You start" else "The computer starts") else null, level, strength) },
         mood = { first -> if (winner == null) Mood.CALM else if (winner == first) Mood.HAPPY else Mood.SAD }, thinking = thinking, started = now.moves.isNotEmpty(),

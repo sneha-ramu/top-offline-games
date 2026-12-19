@@ -100,8 +100,18 @@ private fun CrowdGateScreen(game: VaultGame, state: TopGamesUiState, store: TopG
     ) { _ ->
         Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hold to send runners, slide to aim. The castle has ${calm.castle.toInt()} left, our home ${calm.base.toInt()}" }
             .worldKeys(keys) { x, y -> if (x == 0 && y == 0) champion() }
-            .pointerInput(session) { awaitEachGesture { val down = awaitFirstDown(); fun aim(x: Float) { hold[1] = ((x - room.width / 2) / CrowdView(room).u).coerceIn(-4.2f, 4.2f) }; aim(down.position.x); hold[0] = 1f
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break; if (!c.pressed) break; c.consume(); aim(c.position.x) }; hold[0] = 0f } }
+            .pointerInput(session) { awaitEachGesture { val down = awaitFirstDown(); fun aim(x: Float) { hold[1] = ((x - room.width / 2) / CrowdView(room).u).coerceIn(-4.2f, 4.2f) }; aim(down.position.x)
+                hold[0] = 1f
+                try {
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed || c.isConsumed) break
+                        c.consume()
+                        aim(c.position.x)
+                    }
+                } finally {
+                    hold[0] = 0f
+                } } }
         ) { clock.frame; room = size; drawCrowd(CrowdView(size), s, feel, book, ink, clock.time, night, hold[0] > 0f) }
         SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)
         if (!begun) WorldHint("Hold to send them, slide to aim", Modifier.align(Alignment.BottomCenter).padding(bottom = 116.dp))

@@ -60,6 +60,30 @@ class WordSearchTest {
         assertEquals(WordSearch.themes.size, (1..WordSearch.themes.size).map { WordSearch.themeFor(it) }.toSet().size, "the first levels go through every theme once")
     }
 
+    @Test fun swipeCanEndOnTheReleaseEvent() {
+        val game = assertNotNull(GameCatalog500.byId("word_search"))
+        val board = WordSearch.new(1)
+        val path = WordSearch.cells(board.size, board.words.first())
+        StepScreen("wordFastLift", game, w = 360, h = 760, density = 1f, save = json(board)).use { screen ->
+            screen.wait(960)
+            val area = screen.boardSpot("Word Search,", 360, 760)
+            val width = minOf(area.width * 360, area.height * 760 * .9f)
+            val step = width * .86f * .94f / board.size
+            val centreY = area.center.y + (width / .9f - width) * .5f / 760
+            fun x(i: Int) = area.center.x + (i % board.size + .5f - board.size * .5f) * step / 360
+            fun y(i: Int) = centreY + (i / board.size + .5f - board.size * .5f) * step / 760
+            screen.press(x(path.first()), y(path.first()))
+            screen.wait(32)
+            // No intervening Move. The lift carries the last letter.
+            screen.release(x(path.last()), y(path.last()))
+            screen.wait(720)
+            val store = screen.store
+            store.onAppBackgrounded()
+            val save = assertNotNull(store.loadGameJson(store.saveSlotFor(game.id)))
+            assertEquals(listOf(0), GameSaveJson.decodeFromString(WordSearchState.serializer(), save).found)
+        }
+    }
+
     @Test fun searchOnScreen() {
         val g = GameCatalog500.byId("word_search")!!
         val st = WordSearch.new(30)

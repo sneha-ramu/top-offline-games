@@ -114,7 +114,7 @@ private fun CrownTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
         if (mark) { now = Crowns.set(now, mapOf(i to if (v == CrownState.MARK) CrownState.OPEN else CrownState.MARK)); hint = null; store.playClip(if (v == CrownState.MARK) "eraser_swish.wav" else "paper_pencil_tap.wav", 4, .5f) } else put(i)
     }
     fun brush(cells: Set<Int>, off: Boolean) { val c = cells.filter { now.cells[it] == (if (off) CrownState.MARK else CrownState.OPEN) && it !in ruled }; if (c.isNotEmpty()) { now = Crowns.set(now, c.associateWith { if (off) CrownState.OPEN else CrownState.MARK }); hint = null } }
-    fun askHint() { if (finished) return; val h = Crowns.hint(now) ?: return; hint = h; now = now.copy(hints = now.hints + 1); store.playClip("marimba_win_note.wav", -5, .5f) }
+    fun askHint() { if (finished || hint != null) return; val h = Crowns.hint(now) ?: return; hint = h; now = now.copy(hints = now.hints + 1); store.playClip("marimba_win_note.wav", -5, .5f) }
     fun follow() { val h = hint ?: return; hint = null; if (h.put == CrownState.CROWN) put(h.at.first()) else { now = Crowns.follow(now, h); store.playClip(if (h.wrong) "eraser_swish.wav" else "paper_pencil_tap.wav", 4, .6f) } }
     fun change(to: CrownState) { if (finished || to == now) return; now = to; fresh = -1; hint = null; store.playClip("eraser_swish.wav", gain = .5f) }
 

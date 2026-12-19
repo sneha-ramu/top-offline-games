@@ -129,7 +129,7 @@ private fun FlowTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             ratio = { _ -> 1f }, side = if (low) 290.dp else 300.dp,
             top = { m, _ ->
                 PuzzleTop(m, (if (endless) "Endless" + (if (now.done > 0) "  ·  ${now.done} done" else "") else if (state.dailyModeActive) "Today's board" else "Level ${now.level}") + "  ·  ${now.n} by ${now.n}",
-                    if (finished) "All joined!" else if (done == now.colours) "Fill the empty squares" else "$done of ${now.colours} joined", full / (now.n * now.n).toFloat(), { options = true; store.playTap() })
+                    if (finished) "All joined!" else if (now.strokes == 0 && held == null && done == 0) "Drag to match" else if (done == now.colours) "Fill the empty squares" else "$done of ${now.colours} joined", full / (now.n * now.n).toFloat(), { options = true; store.playTap() })
             },
             tools = { m, wide ->
                 HintOver(hint?.words, if (hint?.wrong == true) "Take it back" else "Draw it", ::follow, { hint = null }, m) {
@@ -150,7 +150,10 @@ private fun FlowTable(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
                     fun cell(p: Offset) = (p.y / (size.height / now.n)).toInt().coerceIn(0, now.n - 1) * now.n + (p.x / (size.width / now.n)).toInt().coerceIn(0, now.n - 1)
                     awaitEachGesture {
                         val down = awaitFirstDown(); down.consume(); pickNow(cell(down.position)); if (held == null) return@awaitEachGesture; finger = down.position
-                        while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break; c.consume(); if (!c.pressed) break; finger = c.position; moveNow(cell(c.position)) }
+                        while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break; c.consume()
+                            finger = c.position
+                            moveNow(cell(c.position))
+                            if (!c.pressed) break }
                         liftNow()
                     }
                 })

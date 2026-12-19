@@ -80,7 +80,7 @@ private fun CarromRoom(game: VaultGame, state: TopGamesUiState, store: TopGamesS
             onTwo = { if (it != two) { store.playTap(); two = it } },
             onEnd = { s ->
                 val won = s.winner == 0
-                if (!two && !endless) { finished = true; if (won) store.recordVaultWin(game, 100 + Carrom.points(s) * 25 + level * 10, "Board won!", Carrom.stars(s)) else store.recordVaultLoss(game, "The computer wins", if (s.left(0) <= 2) "So close. Only ${s.left(0)} of yours left" else "Take the easy pieces near the pockets first") }
+                if (!two && !endless) { finished = true; if (won) store.recordVaultWin(game, 100 + TableCup(level).bonus + Carrom.points(s) * 25 + level * 10, TableCup(level).win(), Carrom.stars(s)) else store.recordVaultLoss(game, "The computer wins", if (s.left(0) <= 2) "So close. Only ${s.left(0)} of yours left" else "Take the easy pieces near the pockets first") }
                 else { val a = s.won + if (won) 1 else 0; val b = s.lost + if (won) 0 else 1; val next = Carrom.new(if (two) 1 else level + a, seed(), true, two, first = 1 - s.winner, from = s.copy(won = a, lost = b)); if (!two) store.updateVaultBestScore(game, a * 100); if (two) duo = next else solo = next }
             })
     }
@@ -116,8 +116,8 @@ private fun CarromTable(game: VaultGame, store: TopGamesStore, now: CarromState,
             if (done.note == CarromNote.COVERED && (two || before.turn == 0)) { cheer = "Queen covered!"; store.playEffect(FoleyEffect.SUGAR_WIN) } else if (done.note == CarromNote.POTTED && done.potted.size > 1 && (two || before.turn == 0)) cheer = if (done.potted.size == 2) "Two at once!" else "${done.potted.size} at once!"
             if (cheer != null) scope.launch { delay(1100); cheer = null }
             if (fresh.winner >= 0) {
-                val win = fresh.winner == 0 || two; if (win) { for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 500f), listOf(LightWood, QueenRed, One)[i % 3], 70f, 12); store.playEffect(FoleyEffect.SUGAR_WIN) }
-                cheer = if (two) "Player ${fresh.winner + 1} wins!" else if (fresh.winner == 0) "You win!" else "The computer wins"; delay(if (endless || two) 1700 else 650); onEnd(fresh)
+                val win = fresh.winner == 0 || two; if (win && (endless || two)) { for (i in 0..5) sparks.burst(Offset(200f + i * 90f, 500f), listOf(LightWood, QueenRed, One)[i % 3], 70f, 12); store.playEffect(FoleyEffect.SUGAR_WIN) }
+                cheer = if (!endless && !two) null else if (two) "Player ${fresh.winner + 1} wins!" else if (fresh.winner == 0) "You win!" else "The computer wins"; delay(if (endless || two) 1700 else 180); onEnd(fresh)
                 if (endless || two) { cheer = null; delay(60); var wait = 0; while (latest.winner >= 0 && wait++ < 60) delay(16); shown = latest; scene.reset(latest); show.snapTo(0f); store.playClip("pool_rack.wav"); show.animateTo(1f, tween(450)) } else return@launch
             }
             launch { drop.animateTo(1f, tween(220)) }; busy = false
@@ -156,15 +156,18 @@ private fun CarromTable(game: VaultGame, store: TopGamesStore, now: CarromState,
         top = { m, _ ->
             val s = shown; val names = if (two) "Player 1" to "Player 2" else "You" to "Computer"
             fun tray(who: Int): @Composable () -> Unit = { CoinTray(s, who) }
-            DuoCard(m, if (two) "Two players  ·  ${s.won} to ${s.lost}" else if (endless) "Endless  ·  ${s.won} to ${s.lost}" else "Level ${s.level}  ·  Clear your pieces first",
+            DuoCard(m, if (two) "Two players  ·  ${s.won} to ${s.lost}" else if (endless) "Endless  ·  ${s.won} to ${s.lost}" else TableCup(s.level).title,
                 Side(names.first, "${s.left(0)}", s.turn == 0 && s.winner < 0, One, tray(0)), Side(names.second, "${s.left(1)}", s.turn == 1 && s.winner < 0, Other, tray(1)))
         },
         tools = { m, wide -> DuoTools(m, wide, two, { if (!rolling) onTwo(it) }, if (daily || two) null else { mm -> EndlessTool(mm, store, game.id, endless, !finished && !rolling) }) },
         slim = if (two) .78f else .79f, broad = 1.2f
     ) { _ ->
         Box(Modifier.fillMaxSize()) {
-            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = CarromLayout(size, density, two); val pic = bakeBoard(lay, size, density); onDrawBehind { drawImage(pic) } })
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Carrom board. ${if (shown.turn == 0) "Your turn" else "The other player's turn"}. You have ${shown.left(0)} pieces left" }.pointerInput(Unit) {
+            Spacer(Modifier.fillMaxSize().drawWithCache { val lay = CarromLayout(size, density, two); val pic = bakeBoard(lay, size, density, if (two || endless) 0 else TableCup(now.level).round); onDrawBehind { drawImage(pic) } })
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = if (two) {
+                    val direction = if (shown.turn == 0) "down" else "up"
+                    "Player ${shown.turn + 1}. Pull $direction and release. ${shown.left(shown.turn)} pieces left."
+                } else "Carrom board. ${if (shown.turn == 0) "Your turn" else "The other player's turn"}. You have ${shown.left(0)} pieces left" }.pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(); down.consume(); if (!free) return@awaitEachGesture
                     val lay = CarromLayout(Size(size.width.toFloat(), size.height.toFloat()), density, two); val p = down.position; val who = latest.turn; val slide = abs(p.y - lay.railY(who)) < 30.dp.toPx() && p.x in lay.left - 40.dp.toPx()..lay.right + 40.dp.toPx()
@@ -190,7 +193,13 @@ private fun CarromTable(game: VaultGame, store: TopGamesStore, now: CarromState,
                 drawPieces(lay, scene, s, clock.blend, show.value, rolling, drop.value, ready)
                 if (ready && free && !aiming) { val c = lay.at(s.place, Carrom.baseY(s.turn)); drawCircle(Color.White.copy(alpha = .85f), lay.u * Carrom.STRIKER * 1.35f, c, style = Stroke(2.dp.toPx())) }
             }
-            SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer); if (cheer == null) NotePill(note, androidx.compose.ui.Alignment.TopCenter)
+            SparkLayer(sparks, Modifier.fillMaxSize())
+            Cheer(cheer)
+            if (two && free && !aiming && shown.shots == 0) {
+                val direction = if (shown.turn == 0) "down ↓" else "up ↑"
+                NotePill("Player ${shown.turn + 1} · Pull $direction",
+                    if (shown.turn == 0) androidx.compose.ui.Alignment.TopCenter else androidx.compose.ui.Alignment.BottomCenter)
+            } else if (cheer == null) NotePill(note, androidx.compose.ui.Alignment.TopCenter)
         }
     }
 }
@@ -220,18 +229,26 @@ internal fun DrawScope.drawStriker(c: Offset, r: Float, col: Color, turn: Float 
 }
 
 /** Frame, birch board, nets, base lines, arrows and the flower in the middle. Painted once. */
-private fun bakeBoard(lay: CarromLayout, size: Size, density: Float): ImageBitmap = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawBoard(lay.corner, lay.side, lay.o, lay.u, density) }
+private fun bakeBoard(lay: CarromLayout, size: Size, density: Float, round: Int): ImageBitmap = bake(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)) { drawBoard(lay.corner, lay.side, lay.o, lay.u, density, round) }
 
-private fun DrawScope.drawBoard(c: Offset, side: Float, o: Offset, u: Float, density: Float) {
+private fun DrawScope.drawBoard(c: Offset, side: Float, o: Offset, u: Float, density: Float, round: Int = 0) {
     fun at(x: Float, y: Float) = Offset(o.x + x * u, o.y + y * u)
     val rng = Random(11); val rad = CornerRadius(u * .05f); val line = Color(0xFF3A2320); val red = Color(0xFFC8303A); val w = (u * .0034f).coerceAtLeast(1f)
     for (i in 7 downTo 1) drawRoundRect(Color.Black.copy(alpha = .05f), c + Offset(-i * density, i * 1.1f * density), Size(side + i * 2f * density, side + i * .7f * density), CornerRadius(u * .05f + i * density))
-    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF8A4A2C), Color(0xFF5B2A18), Color(0xFF3C190E)), c, c + Offset(side, side)), c, Size(side, side), rad)
+    drawRoundRect(Brush.linearGradient(when (round) {
+        1 -> listOf(Color(0xFF784832), Color(0xFF492B24), Color(0xFF281417))
+        2 -> listOf(Color(0xFF533C46), Color(0xFF372435), Color(0xFF221426))
+        else -> listOf(Color(0xFF8A4A2C), Color(0xFF5B2A18), Color(0xFF3C190E))
+    }, c, c + Offset(side, side)), c, Size(side, side), rad)
     repeat(70) { val k = rng.nextFloat(); val top = rng.nextBoolean(); val col = (if (it % 2 == 0) Color(0xFF240D06) else Color(0xFFC07C4C)).copy(alpha = .13f); val e = o.x - c.x; val q = rng.nextFloat() * e; if (top) { val y = if (it % 4 < 2) c.y + q else c.y + side - q; drawLine(col, Offset(c.x + side * k * .7f, y), Offset(c.x + side * (k * .7f + .3f), y + density), density) } else { val x = if (it % 4 < 2) c.x + q else c.x + side - q; drawLine(col, Offset(x, c.y + side * k * .7f), Offset(x + density, c.y + side * (k * .7f + .3f)), density) } }
     drawRoundRect(Brush.linearGradient(listOf(Color(0xFFE0A878).copy(alpha = .8f), Color(0xFF2A0F07).copy(alpha = .7f)), c, c + Offset(side, side)), c + Offset(density, density), Size(side - 2 * density, side - 2 * density), rad, style = Stroke(1.6f * density))
     for ((x, y) in listOf(0f to 0f, 1f to 0f, 0f to 1f, 1f to 1f)) { val m = at(x * 1.085f - .0425f, y * 1.085f - .0425f); val r = u * .011f; drawCircle(Brush.linearGradient(listOf(Color(0xFFFFE9AE), Color(0xFFA97824)), m - Offset(r, r), m + Offset(r, r)), r, m); drawLine(Color(0xFF6D4B12), m - Offset(r * .6f, r * .6f), m + Offset(r * .6f, r * .6f), r * .25f) }
     // The board itself, lower than the frame: grain, varnish, light from the upper left.
-    val b = Size(u, u); drawRect(Color(0xFF23100A), o - Offset(u * .006f, u * .006f), Size(u * 1.012f, u * 1.012f)); drawRect(Brush.linearGradient(listOf(Color(0xFFF6DDAE), Color(0xFFEBC88C), Color(0xFFDDB270)), o, o + Offset(u, u)), o, b)
+    val b = Size(u, u); drawRect(Color(0xFF23100A), o - Offset(u * .006f, u * .006f), Size(u * 1.012f, u * 1.012f)); drawRect(Brush.linearGradient(when (round) {
+        1 -> listOf(Color(0xFFFFEBD2), Color(0xFFF6D3AC), Color(0xFFE9BE97))
+        2 -> listOf(Color(0xFFFFE9BC), Color(0xFFF1C877), Color(0xFFC89554))
+        else -> listOf(Color(0xFFF6DDAE), Color(0xFFEBC88C), Color(0xFFDDB270))
+    }, o, o + Offset(u, u)), o, b)
     repeat(150) { val y = rng.nextFloat() * u; val bend = (rng.nextFloat() - .5f) * u * .03f; val a = .03f + .07f * rng.nextFloat(); val p = Path().apply { moveTo(o.x, o.y + y); cubicTo(o.x + u * .3f, (o.y + y + bend).coerceIn(o.y, o.y + u), o.x + u * .6f, (o.y + y - bend).coerceIn(o.y, o.y + u), o.x + u, (o.y + y + bend * .4f).coerceIn(o.y, o.y + u)) }; drawPath(p, (if (it % 3 == 0) Color(0xFFFFF4D6) else Color(0xFFA06A2C)).copy(alpha = a), style = Stroke(density * (.6f + rng.nextFloat()))) }
     drawRect(com.topgames.ui.SafeBrush.radialGradient(listOf(Color.White.copy(alpha = .30f), Color.Transparent), at(.30f, .26f), u * .55f), o, b)
     // Base lines with their red ends.

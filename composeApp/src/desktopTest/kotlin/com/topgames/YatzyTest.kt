@@ -85,6 +85,23 @@ class YatzyScreenTest {
         s = Yatzy.roll(s); return Yatzy.hold(Yatzy.hold(s, 1), 3)
     }
 
+    @Test fun firstTrayTapRollsAndNextTapOnlyHolds() = GameScreen("yatzy", g, level = 1).use { s ->
+        fun saved() = GameSaveJson.decodeFromString(
+            YatzyState.serializer(), assertNotNull(s.store.loadGameJson(s.store.saveSlotFor(g.id)))
+        )
+        s.wait(1200)
+        val tray = s.duelBoard("Dice tray")
+        s.duelTap(tray.center)
+        s.wait(1800)
+        val rolled = saved()
+        assertEquals(1, rolled.rolls)
+        assertTrue(rolled.dice.all { it in 1..6 })
+        s.duelTap(tray.center)
+        s.wait(500)
+        assertEquals(1, saved().rolls)
+        assertEquals(rolled.dice, saved().dice)
+    }
+
     @Test fun start() = GameScreen("yatzy", g, level = 1).use { s ->
         s.wait(1200); s.shot("start"); s.duelTapText("Roll"); s.wait(420); s.shot("tumbling"); s.wait(1200); s.shot("thrown")
         val t = s.duelBoard("Dice tray"); s.duelTap(t.center); s.wait(500); s.shot("held")

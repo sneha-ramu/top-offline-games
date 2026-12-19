@@ -289,7 +289,7 @@ private fun CribbageTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                     Key.H -> { help(); true }
                     Key.DirectionLeft, Key.DirectionRight -> { val cs = latest.hands[viewerLatest]; if (cs.isNotEmpty() && openLatest) { val i = cs.indexOf(sel); sel = cs[((if (i < 0) 0 else i + if (e.key == Key.DirectionLeft) -1 else 1) + cs.size) % cs.size]; store.playCardSlide() }; true }
                     Key.Enter, Key.Spacebar -> { sel?.let { tapCard(it) }; true }; else -> false } }.focusable()
-                    .pointerInput(here) {
+                    .pointerInput(here, session, viewer, discarding, pegging) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); val s = latest
                             if (s.phase == CribbagePhase.CUT && Rect(here.deckAt, Size(here.cw * 2.2f, here.ch)).inflate(8.dp.toPx()).contains(down.position)) { down.consume(); cut(); return@awaitEachGesture }
@@ -484,7 +484,13 @@ private fun CribbageSetup(mode: BoardMode, level: Int, auto: Boolean, setAuto: (
         BoardMode.ENDLESS -> "Game after game against the computer, for as long as you like."
         else -> "Peg your way round the board. Reach 121 first to win level $level."
     }) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { LookChip("I count", !auto, Modifier.weight(1f)) { setAuto(false) }; LookChip("Count for me", auto, Modifier.weight(1f)) { setAuto(true) } }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 290.dp || LocalDensity.current.fontScale > 1.1f
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LookChip("I count", !auto, Modifier.weight(1f)) { setAuto(false) }
+                LookChip(if (compact) "Auto" else "Count for me", auto, Modifier.weight(1f)) { setAuto(true) }
+            }
+        }
         LookButton("Deal", Modifier.fillMaxWidth(), height = 50.dp) { go() }
     }
 }

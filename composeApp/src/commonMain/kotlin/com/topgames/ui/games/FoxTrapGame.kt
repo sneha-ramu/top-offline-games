@@ -144,7 +144,7 @@ private fun FoxTrapTable(game: VaultGame, state: TopGamesUiState, store: TopGame
         }
     }
     fun put(i: Int) {
-        if (finished || thinking) return
+        if (finished || thinking || hint != null) return
         if (FoxTrap.status(now) != FoxTrap.PLAYING) return
         if (!FoxTrap.free(now, i)) { scope.launch { bump.snapTo(1f); bump.animateTo(0f, tween(320)) }; store.playClip("wood_capture_thock.wav", -4, .22f); return }
         val before = now; now = FoxTrap.place(now, i); hint = null; aim = -1
@@ -156,7 +156,7 @@ private fun FoxTrapTable(game: VaultGame, state: TopGamesUiState, store: TopGame
         if (FoxTrap.status(now) == FoxTrap.TRAPPED) finish()
     }
     fun askHint() {
-        if (finished || thinking) return
+        if (finished || thinking || hint != null) return
         thinking = true
         scope.launch {
             val at = now; val h = withContext(Dispatchers.Default) { FoxTrap.hint(at) }; thinking = false
@@ -196,7 +196,7 @@ private fun FoxTrapTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                         FoxTrapMeter(FoxTrap.fences(now), now.par, if (low) 46.dp else 54.dp)
                         PuzzleTools(Modifier.fillMaxWidth(), wide, low, if (now.log.canUndo && !finished) ({ change(FoxTrap.undo(now)) }) else null, if (now.log.canRedo && !finished) ({ change(FoxTrap.redo(now)) }) else null, buildList {
                             add(PuzzleTool(Icons.Rounded.RestartAlt, "Restart", ready = !finished && now.cells != now.start) { change(FoxTrap.restart(now)) })
-                            add(PuzzleTool(Icons.Rounded.Lightbulb, "Hint", ready = !finished && !thinking && !away) { askHint() }); if (!state.dailyModeActive) add(endlessTool(store, game.id, endless, !finished))
+                            add(PuzzleTool(Icons.Rounded.Lightbulb, "Hint", ready = !finished && !thinking && hint == null && !away) { askHint() }); if (!state.dailyModeActive) add(endlessTool(store, game.id, endless, !finished))
                         })
                     }
                 }
@@ -210,8 +210,18 @@ private fun FoxTrapTable(game: VaultGame, state: TopGamesUiState, store: TopGame
                         val down = awaitFirstDown(); down.consume(); val s = nowState; val g = FoxTrapGeo(size.width.toFloat(), s.w, s.h)
                         val i = g.cellAt(down.position) ?: return@awaitEachGesture
                         aim = i
-                        while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break; c.consume(); g.cellAt(c.position)?.let { aim = it } }
-                        val at = aim; aim = -1; if (at >= 0) putNow(at)
+                        val at = try {
+                            while (true) {
+                                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                c.consume()
+                                aim = g.cellAt(c.position) ?: -1
+                                if (!c.pressed) break
+                            }
+                            aim
+                        } finally {
+                            aim = -1
+                        }
+                        if (at >= 0) putNow(at)
                     }
                 })
             SparkLayer(sparks, Modifier.fillMaxSize()); Cheer(cheer)

@@ -158,12 +158,12 @@ private fun PenaltyGround(game: VaultGame, state: TopGamesUiState, store: TopGam
                     if (act == Act.RUN || act == Act.FLY) { planeAt(c.cam, p, Penalty.SPOT)?.let { if (!c.mine && c.result == null) { c.touched = p; c.touchAt = c.clock; dive(it.x, it.y) } }; return@awaitEachGesture }
                     if (act != Act.AIM) return@awaitEachGesture
                     val path = ArrayList<Offset>(); path += p; var last = down.uptimeMillis; val first = down.uptimeMillis
-                    while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 2f) { path += ch.position; last = ch.uptimeMillis }; c.finger = path.toList(); if (!ch.pressed) break }
+                    while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); if ((ch.position - path.last()).getDistance() > 2.dp.toPx()) { path += ch.position; last = ch.uptimeMillis }; c.finger = path.toList(); if (!ch.pressed) break }
                     c.finger = emptyList(); val way = path.last() - p
                     if (way.y < -40.dp.toPx()) {
                         val goal = planeAt(c.cam, path.last(), Penalty.SPOT) ?: return@awaitEachGesture; val long = way.getDistance(); var bulge = 0f; for (q in path) { val o = ((q.x - p.x) * -way.y + (q.y - p.y) * way.x) / long; if (abs(o) > abs(bulge)) bulge = o }
                         val m = c.cam.scale(V3(0f, 1f, Penalty.SPOT)); val b = bulge / m; val time = (last - first) / 1000f; shoot(near(goal.x, 3.35f), near(goal.y, 2.15f), 1f - ((time - .12f) / .50f).coerceIn(0f, 1f), if (abs(b) < .18f) 0f else b * 1.15f)
-                    } else if (way.getDistance() > 10.dp.toPx() || path.size == 1) note = aimNote
+                    } else note = aimNote
                 }
             }) {
                 clock.frame; val c = scene; c.shape = size.width / size.height; if (c.home) { c.home = false; val (e, t, z) = kickView(c); c.man.jump(e, t, z) }; c.man.set(c.cam, size); drawPenalty(c, arena, ink, act)
@@ -211,7 +211,7 @@ private fun planeAt(cam: SportCamera, p: Offset, z: Float): V3? {
     return V3(cam.eye.x + dx * k, (cam.eye.y + up * k).coerceAtLeast(0f), z)
 }
 
-private fun kickView(c: PenaltyScene) = if (c.mine) Triple(V3(.55f, 2.05f, -6.6f), V3(0f, 1.02f, 11f), (c.shape * 17.6f / 9.4f).coerceIn(.9f, 1.42f)) else Triple(V3(0f, 3.0f, 25.5f), V3(0f, 1.55f + 2.4f * ((1.15f - c.shape) / .35f).coerceIn(0f, 1f), 6f), (c.shape * 14.5f / 8.7f).coerceIn(.8f, 1.9f))
+private fun kickView(c: PenaltyScene) = if (c.mine) Triple(V3(.02f, 2.05f, -7.9f), V3(0f, 1.02f, 11f), (c.shape * 18.9f / 9.8f).coerceIn(.82f, 1.42f)) else Triple(V3(0f, 3.0f, 25.5f), V3(0f, 1.55f + 2.4f * ((1.15f - c.shape) / .35f).coerceIn(0f, 1f), 6f), (c.shape * 14.5f / 8.7f).coerceIn(.8f, 1.9f))
 
 private fun filmKick(c: PenaltyScene, act: Act, dt: Float) {
     val (e, t, z) = kickView(c); val k = c.kick

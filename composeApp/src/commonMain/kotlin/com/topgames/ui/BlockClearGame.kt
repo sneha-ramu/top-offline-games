@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -171,7 +172,7 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
         top = { m, _ ->
             if (endless) GoalCard(m, "Endless  ·  Gift in ${grouped(BlockClear.GIFT_EVERY - now.score % BlockClear.GIFT_EVERY)}", grouped(now.score), now.score % BlockClear.GIFT_EVERY / BlockClear.GIFT_EVERY.toFloat(), grouped(maxOf(store.statsFor(game).bestScore, now.score)), "best")
             else if (now.target > 0) GoalCard(m, "Level $level  ·  Score ${grouped(now.target)} points", grouped(now.score), now.score / now.target.toFloat(), if (now.combo > 1) "×${now.combo}" else "${now.helps}", if (now.combo > 1) "combo" else "helps")
-            else GoalCard(m, "Level $level  ·  Collect", badge = if (now.combo > 1) "×${now.combo}" else grouped(now.score), badgeLabel = if (now.combo > 1) "combo" else "points") {
+            else GoalCard(m, if (level == 1 && now.score == 0) "Clear lines for stars" else "Level $level  ·  Collect", badge = if (now.combo > 1) "×${now.combo}" else grouped(now.score), badgeLabel = if (now.combo > 1) "combo" else "points") {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     now.goal.forEach { (k, left) -> Row(Modifier.semantics { contentDescription = "$left ${GemNames[k - 1]} to collect" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Canvas(Modifier.size(34.dp)) { drawJewelBlock(Offset.Zero, size.width, Color(0xFF8B6BD9)); drawGem(k, center, size.width * .34f) }
@@ -262,6 +263,15 @@ private fun BlockClearBoard(state: TopGamesUiState, store: TopGamesStore, endles
                     if (t > .05f) for ((y, x) in BlockClear.Shapes[p.shape]) drawRoundRect(Color.Black.copy(alpha = .22f * t), c + (Offset(x.toFloat(), y.toFloat()) - mid) * (u * k) + Offset(0f, u * .28f * t), Size(u * k, u * k), CornerRadius(u * .2f))
                     drawPiece(p, c, u * k, if (fit || finished) 1f else .42f)
                 }
+            }
+        }
+        if (level <= 2 && !endless && held == null && now.score == 0 && now.board.all { it == 0 }) {
+            Box(Modifier.fillMaxSize(), contentAlignment = if (wide) Alignment.CenterStart else Alignment.TopCenter) {
+                Text("Tap to turn · Drag to place",
+                    Modifier.padding(top = if (wide) 0.dp else 40.dp, start = if (wide) 12.dp else 0.dp)
+                        .background(Color(0xEB231D3C), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
         SparkLayer(sparks, Modifier.fillMaxSize())

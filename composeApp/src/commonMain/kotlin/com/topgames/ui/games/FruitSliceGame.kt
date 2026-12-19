@@ -103,9 +103,11 @@ private fun FruitSliceBoard(game: VaultGame, state: TopGamesUiState, store: TopG
             .semantics { contentDescription = "Fruit flies up from below. Swipe across it to slice it, and leave the bombs alone" }
             .pointerInput(session) { awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false); d.consume(); val u = min(size.width, size.height) / 10f
                 if (!finished) clock.go(); run.beginStroke(); var last = d.position; view.trail += floatArrayOf(last.x / u, last.y / u, 0f)
-                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed) break
+                while (true) { val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; if (!c.pressed && c.position == last) break
                     val p = c.position; run.swipe(last.x / u, last.y / u, p.x / u, p.y / u); val moved = (p - last).getDistance() / u; if (moved > .02f) { view.trail += floatArrayOf(p.x / u, p.y / u, 0f); if (view.trail.size > 40) view.trail.removeAt(0) }
-                    if (moved > .9f && view.swish > .28f) { view.swish = 0f; store.playClip("fruit_swish.wav", 0, .35f) }; last = p; react(); c.consume() }
+                    if (moved > .9f && view.swish > .28f) { view.swish = 0f; store.playClip("fruit_swish.wav", 0, .35f) }; last = p; react(); c.consume()
+                    if (!c.pressed) break
+                }
                 run.endStroke() } }
         ) {
             Canvas(Modifier.fillMaxSize()) { val u = min(size.width, size.height) / 10f; run.w = size.width / u; run.h = size.height / u; clock.frame; drawSliceField(run, view, clock, dark, u) }

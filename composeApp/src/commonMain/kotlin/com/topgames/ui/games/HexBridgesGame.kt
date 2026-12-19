@@ -214,7 +214,15 @@ private fun HexBridgesTable(game: VaultGame, state: TopGamesUiState, store: TopG
             val swapNow = canSwap && free
             if (showRule || swapNow) Box(Modifier.align(Alignment.BottomStart).padding(6.dp)) /* the empty corner beside the slanted board */ {
                 if (swapNow) LookButton(if (hint == HexBridges.SWAP) "Swap (good idea)" else "Swap", Modifier.width(if (sp.tall) 200.dp else 160.dp), height = 44.dp) { store.playTap(); go(HexBridges.SWAP) }
-                else LookButton(if (now.swapRule) "Swap rule: on" else "Swap rule: off", Modifier.width(if (sp.tall) 200.dp else 160.dp), quiet = !now.swapRule, height = 40.dp) { store.playTap(); now = now.copy(swapRule = !now.swapRule) }
+                else {
+                    val large = LocalDensity.current.fontScale > 1.15f
+                    val action = if (now.swapRule) "Swap rule: on" else "Swap rule: off"
+                    val short = if (now.swapRule) "Swap on" else "Swap off"
+                    LookButton(if (large) short else action,
+                        Modifier.width(if (sp.tall) 200.dp else 160.dp).semantics { contentDescription = action },
+                        quiet = !now.swapRule, height = 40.dp
+                    ) { store.playTap(); now = now.copy(swapRule = !now.swapRule) }
+                }
             }
             DuelRound(ready && over && !closed, mode, strength, HexBridgesNames, youRed, winner, if (win >= 0) "${if (win == 0) "Red" else "Blue"} joined in ${HexBridges.movers(now).count { it == win }} stones" else "", now.tally) {
                 store.playTap(); val up = if (win == me) 1 else -1

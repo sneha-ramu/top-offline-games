@@ -342,7 +342,7 @@ private fun FlagAtlasVerdict(modifier: Modifier, s: FlagAtlasState, onNext: () -
 @Composable
 private fun FlagAtlasMap(known: Set<String>, clock: State<Float>, onClose: () -> Unit) {
     var chosen by remember { mutableStateOf<Int?>(null) }
-    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .6f)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }, contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF140A1E).copy(alpha = .6f)).then(com.topgames.ui.SwallowTaps), contentAlignment = Alignment.Center) {
         Surface(Modifier.safeDrawingPadding().padding(14.dp).widthIn(max = 760.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 12.dp, border = BorderStroke(1.dp, Look.Edge)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

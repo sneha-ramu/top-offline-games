@@ -169,7 +169,7 @@ private fun RiddleTable(game: VaultGame, store: TopGamesStore, session: Long, en
             val riddleClock = rememberBrainClock()
             Box(Modifier.fillMaxSize().onSizeChanged { boardSize = Size(it.width.toFloat(), it.height.toFloat()) }.drawBehind { drawRiddleSlate(); drawBrainMotes(riddleClock.value, 7, 16, Color(0xFFFFE6A0).copy(alpha = .55f), 1.6.dp.toPx(), .6f) }
                 .semantics { contentDescription = "Riddle: ${item.question}" }) {
-                RiddleContent(item, now, flat, low, shakes, pose, hop, reveal, enter, ::choose, ::next)
+                RiddleContent(item, now, flat, low || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f, shakes, pose, hop, reveal, enter, ::choose, ::next)
                 SparkLayer(sparks, Modifier.fillMaxSize())
                 Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) { WordNote(note) }
             }
@@ -199,7 +199,7 @@ private fun RiddleContent(item: RiddleItem, s: RiddleState, flat: Boolean, low: 
         answers(Modifier.weight(1f).fillMaxHeight())
     } else Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 10.dp)) {
         head()
-        if (item.art != null) picture(Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(.25f))
+        if (item.art != null) picture(Modifier.weight(1f).fillMaxWidth()) else if (!low) Spacer(Modifier.weight(.25f))
         answers(Modifier.fillMaxWidth().then(if (item.art == null) Modifier.weight(1f) else Modifier.heightIn(min = if (item.tapArt) 54.dp else 120.dp)))
     }
 }
@@ -212,7 +212,7 @@ private fun RiddleBubble(modifier: Modifier, text: String, big: Boolean, low: Bo
         drawRoundRect(Color.Black.copy(alpha = .22f), Offset(8.dp.toPx(), 4.dp.toPx()), Size(size.width - 8.dp.toPx(), size.height), CornerRadius(20.dp.toPx()))
         drawPath(tail, cream); drawRoundRect(cream, Offset(10.dp.toPx(), 0f), Size(size.width - 10.dp.toPx(), size.height), CornerRadius(20.dp.toPx()))
     }.padding(start = 22.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
-        var fs by remember(text) { mutableStateOf(if (big) (if (low) 19 else 22) else (if (low) 16 else 18)) }
+        var fs by remember(text, low, big) { mutableStateOf(if (big) (if (low) 19 else 22) else (if (low) 16 else 18)) }
         Text(text, color = ink, fontSize = fs.sp, lineHeight = (fs * 1.28f).sp, fontWeight = FontWeight.Bold, maxLines = if (low) 4 else 6, onTextLayout = { if (it.hasVisualOverflow && fs > 13) fs-- })
     }
 }
@@ -241,7 +241,8 @@ private fun RiddleAnswers(stack: Boolean, modifier: Modifier, item: RiddleItem, 
     val looks = RiddleTone.answerLooks; val long = stack || item.choices.any { it.length > 17 }; val tags = listOf("A", "B", "C", "D")
     val h = if (low) 46.dp else 56.dp; val fs = if (low) 15 else if (long) 16 else 18
     fun mark(i: Int) = if (s.solved && i == item.answer) BrainAnswerMark.Right else if (i in s.wrong) BrainAnswerMark.Wrong else BrainAnswerMark.None
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 9.dp, Alignment.Bottom)) {
+    val scroll = key(item.question) { rememberScrollState() }
+    Column(modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(if (low) 6.dp else 9.dp, Alignment.Bottom)) {
         if (long) item.choices.forEachIndexed { i, c ->
             BrainAnswer(Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - enter) * (40 + i * 22).dp.toPx(); alpha = enter.coerceIn(0f, 1f) }, c, tags[i], looks[i % 4], mark(i), s.solved && i != item.answer, shakes[i] ?: 0, h, fs) { choose(i) }
         } else item.choices.indices.chunked(2).forEach { row ->

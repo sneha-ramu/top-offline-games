@@ -131,7 +131,9 @@ internal fun GameTable(
     val wide = maxWidth > 600.dp && maxWidth > maxHeight * 1.05f
     val r = ratio(wide)
     if (wide) {
-        val column = minOf(side, maxWidth * .36f); val h = minOf(maxHeight - 24.dp, (maxWidth - column - 70.dp) / r, most)
+        val compact = maxHeight < 320.dp && LocalDensity.current.fontScale >= 1.25f
+        val column = if (compact) minOf(side + 54.dp, maxWidth * .45f) else minOf(side, maxWidth * .36f)
+        val h = minOf(maxHeight - 24.dp, (maxWidth - column - 70.dp) / r, most)
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(column), verticalArrangement = Arrangement.spacedBy(14.dp)) { top(Modifier.fillMaxWidth(), true); tools(Modifier.fillMaxWidth(), true) }
             Box(Modifier.size(h * r, h), contentAlignment = Alignment.Center) { board(true) }
@@ -146,8 +148,32 @@ internal fun GameTable(
 /** Tools in one row, or two by two in the side column. */
 @Composable
 internal fun ToolGrid(modifier: Modifier, wide: Boolean, vararg tools: @Composable (Modifier) -> Unit) {
-    if (!wide) Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) { tools.forEach { it(Modifier.weight(1f)) } }
-    else Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) { tools.toList().chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEach { it(Modifier.weight(1f)) } } } }
+    if (!wide) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            tools.forEach { it(Modifier.weight(1f)) }
+        }
+        return
+    }
+    BoxWithConstraints(modifier) {
+        // With large text the goal can use most of a short landscape column.
+        // Reflow the tools before the last row loses its touch area.
+        val rows = (tools.size + 1) / 2
+        val short = maxHeight < (rows * 64 + (rows - 1) * 10).dp
+        val oneRow = short && maxWidth >= (tools.size * 48 + (tools.size - 1) * 4).dp
+        if (oneRow) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                tools.forEach { it(Modifier.weight(1f)) }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                tools.toList().chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { it(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // ==================== CARDS AND TOOLS ====================
@@ -160,11 +186,14 @@ internal fun GoalCard(
 ) = Surface(modifier, shape = RoundedCornerShape(24.dp), color = Look.Cream, contentColor = Look.Ink, shadowElevation = 8.dp) {
     Row(Modifier.padding(start = 18.dp, end = if (badge != null || badgeIcon != null) 10.dp else 18.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(title, color = Look.InkSoft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val largeText = LocalDensity.current.fontScale >= 1.25f
+            Text(title, color = Look.InkSoft, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold,
+                maxLines = if (largeText) 2 else 1, overflow = TextOverflow.Ellipsis)
             if (value != null) {
-                // A long line shrinks (down to 17) before it is ever cut short.
-                var size by remember(value) { mutableStateOf(25f) }
-                Text(value, fontSize = size.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                // At large text sizes, let the goal wrap before shrinking it.
+                var size by remember(value, largeText) { mutableStateOf(if (largeText) 19f else 25f) }
+                Text(value, fontSize = size.sp, lineHeight = (size + 3).sp, fontWeight = FontWeight.Black,
+                    maxLines = if (largeText) 2 else 1, softWrap = largeText, overflow = TextOverflow.Ellipsis,
                     onTextLayout = { if (it.hasVisualOverflow && size > 17f) size -= 1f })
             }
             middle?.invoke()
@@ -215,6 +244,39 @@ internal fun GoalBar(value: Float, modifier: Modifier = Modifier) {
     }
 }
 
+/** Keep the complete action name on narrow boards, including with accessibility text enabled. */
+@Composable
+internal fun ToolLabel(label: String, tint: Color, size: Int = 13) {
+    val ink = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = LocalTextStyle.current
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+        val width = constraints.maxWidth
+        val fitted = remember(label, width, base, density, size) {
+            // Hinting rounds glyph widths independently. A scaled estimate can still
+            // lose the final letters, so verify it at the size we actually draw.
+            val scale = density.fontScale.coerceAtLeast(1f)
+            val floor = minOf(size.toFloat(), 9.5f / scale)
+            val ceiling = minOf(size.toFloat(), 20f / scale)
+            fun measured(sp: Float) = ink.measure(
+                label, base.merge(TextStyle(fontSize = sp.sp, fontWeight = FontWeight.Black)),
+                softWrap = false, maxLines = 1, density = density
+            ).size.width.coerceAtLeast(1)
+            val available = (width - 2).coerceAtLeast(1)
+            val natural = measured(ceiling)
+            if (natural <= available) ceiling else {
+                var candidate = (ceiling * available / natural).coerceIn(floor, ceiling)
+                while (candidate > floor && measured(candidate) > available) {
+                    candidate = (candidate - .5f / scale).coerceAtLeast(floor)
+                }
+                candidate
+            }
+        }
+        Text(label, color = tint, fontSize = fitted.sp, lineHeight = (fitted * 1.25f).sp,
+            fontWeight = FontWeight.Black, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** A tall tool with its picture on top. [left] counts how often it can still be used. */
 @Composable
 internal fun ToolTile(modifier: Modifier, icon: ImageVector, label: String, left: Int? = null, active: Boolean = false, ready: Boolean = true, onClick: () -> Unit) {
@@ -228,7 +290,7 @@ internal fun ToolTile(modifier: Modifier, icon: ImageVector, label: String, left
                 Icon(icon, null, tint = if (active) Color(0xFF7A3E8E) else if (usable) Look.Accent else Look.InkSoft, modifier = Modifier.size(25.dp))
                 if (left != null) Text("$left", color = Color.White, fontSize = 13.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, maxLines = 1, modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).background(Look.Plum).padding(horizontal = 6.dp, vertical = 1.dp))
             }
-            Text(label, color = if (active) Color(0xFF3F1B45) else Look.Ink, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
+            ToolLabel(label, if (active) Color(0xFF3F1B45) else Look.Ink)
         }
     }
 }

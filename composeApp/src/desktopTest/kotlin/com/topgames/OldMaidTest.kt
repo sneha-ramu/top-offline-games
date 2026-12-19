@@ -9,6 +9,22 @@ import kotlin.test.*
 val OldMaidEntry: VaultGame get() = GameCatalog500.byId("gin_rummy_classic")!!.copy(id = "old_maid_match", title = "Old Maid", subtitle = "Match the pairs, dodge the lonely queen")
 
 class OldMaidTest {
+    @Test fun firstDrawWorksAfterDeal() {
+        val game = assertNotNull(GameCatalog500.byId("old_maid_match"))
+        val setup = GameSaveJson.encodeToString(OldMaidState.serializer(), OldMaid.new(1, luck = 37L))
+        SportScreen("firstDraw", game, w = 360, h = 760, density = 1f, save = setup).use { screen ->
+            val deal = assertNotNull(screen.textCentre("Deal"))
+            screen.tap(deal.x / 360f, deal.y / 760f)
+            screen.wait(3600)
+            // The pointer handler was created while the deal panel still covered the fan.
+            screen.tap(.5f, .49f)
+            screen.wait(400)
+            screen.store.onAppBackgrounded()
+            val json = assertNotNull(screen.store.loadGameJson(screen.store.saveSlotFor(game.id)))
+            assertEquals(1, GameSaveJson.decodeFromString(OldMaidState.serializer(), json).draws)
+        }
+    }
+
     @Test fun dealAndPairs() {
         for (n in 2..4) {
             val s = OldMaid.deal(OldMaid.new(1, luck = n * 3L), n); assertEquals(n, s.hands.size); assertEquals(51, s.hands.sumOf { it.size } + s.down.size)

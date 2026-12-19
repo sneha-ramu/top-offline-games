@@ -224,7 +224,12 @@ internal val CasinoRivals = listOf(
  */
 internal fun DrawScope.drawRival(who: Int, c: Offset, r: Float, mood: Float = 0f, think: Float = 0f, shut: Boolean = false) {
     val p = CasinoRivals[who % CasinoRivals.size]; val line = Color(0xFF2B1D24); val m = mood.coerceIn(-1f, 1f)
-    val bob = -m.coerceAtLeast(0f) * r * .05f; val head = c + Offset(0f, bob)
+    // Use the existing turn animation, so idle players need no extra frame clock.
+    val focus = think.coerceIn(0f, 1f)
+    val nod = 4f * focus * (1f - focus)
+    val glance = if (who % 2 == 0) 1f else -1f
+    val bob = (nod * .065f - m.coerceAtLeast(0f) * .05f) * r
+    val head = c + Offset(glance * focus * .055f * r, bob)
     // Shoulders.
     val body = Path().apply { moveTo(c.x - r * 1.25f, c.y + r * 1.75f); cubicTo(c.x - r * 1.2f, c.y + r * .95f, c.x - r * .7f, c.y + r * .78f, c.x, c.y + r * .78f); cubicTo(c.x + r * .7f, c.y + r * .78f, c.x + r * 1.2f, c.y + r * .95f, c.x + r * 1.25f, c.y + r * 1.75f); close() }
     drawPath(body, Brush.verticalGradient(listOf(lerp(p.shirt, Color.White, .18f), p.shirt, lerp(p.shirt, Color.Black, .25f)), c.y + r * .8f, c.y + r * 1.75f))
@@ -249,11 +254,16 @@ internal fun DrawScope.drawRival(who: Int, c: Offset, r: Float, mood: Float = 0f
         else -> { drawArc(p.hair, 180f, 180f, true, head - Offset(r * 1.0f, r * 1.0f), Size(r * 2f, r * 1.35f)); drawRoundRect(Color(0xFF3B3150), head + Offset(-r * 1.15f, -r * .78f), Size(r * 2.3f, r * .2f), CornerRadius(r * .1f)); drawRoundRect(Color(0xFF3B3150), head + Offset(-r * .7f, -r * 1.35f), Size(r * 1.4f, r * .65f), CornerRadius(r * .25f)); drawRect(Color(0xFFD94A4A), head + Offset(-r * .7f, -r * .92f), Size(r * 1.4f, r * .14f)) }
     }
     // Eyes look aside and up while thinking.
-    val look = Offset(r * .10f * think, -r * .10f * think)
+    val look = Offset(r * .065f * focus * glance, -r * .055f * focus)
     for (s in listOf(-1f, 1f)) {
         val e = head + Offset(s * r * .36f, -r * .02f)
-        if (shut) drawArc(line, 20f, 140f, false, e - Offset(r * .14f, r * .14f), Size(r * .28f, r * .2f), style = Stroke(r * .07f, cap = StrokeCap.Round))
-        else { drawOval(Color.White, e - Offset(r * .15f, r * .17f), Size(r * .30f, r * .34f)); drawCircle(line, r * .10f, e + look + Offset(0f, r * .02f)); drawCircle(Color.White, r * .035f, e + look + Offset(-r * .03f, -r * .03f)) }
+        if (shut || focus in 0.70f..0.78f) drawArc(line, 20f, 140f, false, e - Offset(r * .14f, r * .14f), Size(r * .28f, r * .2f), style = Stroke(r * .07f, cap = StrokeCap.Round))
+        else {
+            val pupil = e + look + Offset(0f, r * .02f)
+            drawOval(Color.White, e - Offset(r * .17f, r * .19f), Size(r * .34f, r * .38f))
+            drawCircle(line, r * .105f, pupil)
+            drawCircle(Color.White, r * .038f, pupil - Offset(r * .035f, r * .045f))
+        }
         // Brows: raised when glad, slanting when sad.
         val lift = r * (.30f + .06f * m); drawLine(lerp(p.hair, line, .5f), e + Offset(-s * r * .14f, -lift - s * 0f + if (m < 0) -r * .06f * -m else 0f), e + Offset(s * r * .16f, -lift + if (m < 0) r * .05f * -m else 0f), r * .07f, StrokeCap.Round)
     }
@@ -261,7 +271,7 @@ internal fun DrawScope.drawRival(who: Int, c: Offset, r: Float, mood: Float = 0f
     if (p.look == 0) for (s in listOf(-1f, 1f)) drawCircle(Color(0xFF6A5A70), r * .21f, head + Offset(s * r * .36f, -r * .02f), style = Stroke(r * .05f))
     // Nose and mouth: the smile bends with the mood.
     drawArc(lerp(p.skin, Color(0xFF7A3020), .45f), 20f, 140f, false, head + Offset(-r * .09f, r * .08f), Size(r * .18f, r * .12f), style = Stroke(r * .05f, cap = StrokeCap.Round))
-    val mouthY = head.y + r * .48f; val wide = r * (.30f + .08f * m.coerceAtLeast(0f)); val bend = r * .22f * m
+    val mouthY = head.y + r * .48f; val wide = r * (.30f + .08f * m.coerceAtLeast(0f)); val bend = r * (.075f * (1f - focus) * (1f - kotlin.math.abs(m)) + .22f * m)
     val mouth = Path().apply { moveTo(head.x - wide, mouthY - bend * .3f); quadraticTo(head.x, mouthY + bend, head.x + wide, mouthY - bend * .3f) }
     if (m > .5f) { val open = Path().apply { addPath(mouth); quadraticTo(head.x, mouthY + bend * .25f, head.x - wide, mouthY - bend * .3f); close() }; drawPath(open, Color(0xFF8E2A32)); drawPath(mouth, line, style = Stroke(r * .06f, cap = StrokeCap.Round)) }
     else drawPath(mouth, line, style = Stroke(r * .07f, cap = StrokeCap.Round))

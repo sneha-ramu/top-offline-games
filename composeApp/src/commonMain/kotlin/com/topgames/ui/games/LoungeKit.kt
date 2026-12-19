@@ -185,10 +185,10 @@ internal fun loungeTenths(t: Int): String { val a = kotlin.math.abs(t); val s = 
 internal fun LoungeTableTool(modifier: Modifier, store: TopGamesStore, gameId: String, mode: BoardMode, daily: Boolean, ready: Boolean = true, newGame: (() -> Unit)? = null) {
     var asking by remember { mutableStateOf(false) }
     ToolTile(modifier, Icons.Rounded.Groups, when (mode) { BoardMode.FRIENDS -> "Friends"; BoardMode.ENDLESS -> "Endless"; else -> "Players" }, ready = ready && !daily) { store.playTap(); asking = true }
-    if (asking) AskCard("How would you like to play?", "Each way keeps its own game, so nothing is lost.", buildList {
+    if (asking) AskCard("Play mode", "Separate saves", buildList {
         if (newGame != null) add("New game" to { asking = false; newGame() })
-        if (mode != BoardMode.LEVELS) add("Levels against the computer" to { asking = false; store.playTap(); store.setFriends(gameId, false); store.setEndless(gameId, false) })
-        if (mode != BoardMode.ENDLESS) add("Endless against the computer" to { asking = false; store.playTap(); store.setFriends(gameId, false); store.setEndless(gameId, true) })
+        if (mode != BoardMode.LEVELS) add("Levels vs computer" to { asking = false; store.playTap(); store.setFriends(gameId, false); store.setEndless(gameId, false) })
+        if (mode != BoardMode.ENDLESS) add("Endless vs computer" to { asking = false; store.playTap(); store.setFriends(gameId, false); store.setEndless(gameId, true) })
         if (mode != BoardMode.FRIENDS) add("Friends on this phone" to { asking = false; store.playTap(); store.setFriends(gameId, true) })
         add("Keep playing" to { asking = false })
     }) { asking = false }

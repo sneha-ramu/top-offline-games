@@ -129,7 +129,7 @@ private fun UnblockTable(game: VaultGame, state: TopGamesUiState, store: TopGame
     }
     fun change(to: UnblockState) { if (finished || to == now) return; now = to; hint = null; store.playClip("board_slide.wav", gain = .4f); if (Unblock.solved(now)) finish() }
     fun askHint() {
-        if (finished || thinking) return
+        if (finished || thinking || hint != null) return
         thinking = true
         scope.launch {
             val at = now; val h = withContext(Dispatchers.Default) { Unblock.hint(at) }; thinking = false

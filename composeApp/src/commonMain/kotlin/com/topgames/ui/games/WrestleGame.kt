@@ -88,9 +88,10 @@ private fun WrestleMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
     val goalLine = when {
         two -> "Two players · First to ${Wrestle.TO_WIN} pins"
         endless -> "Endless · Bout ${now.bout + 1} · Best run ${now.best}"
-        else -> "Level ${now.level} · Beat $rival · First to ${Wrestle.TO_WIN} pins"
+        else -> "First to ${Wrestle.TO_WIN} pins"
     }
-    val intro = if (two) "Blue taps the bottom, Red the top · Tap as your ring closes" else "Tap fast to push · Tap as the ring closes for power"
+    val intro = if (two) "Red taps above · Blue taps below" else "Tap as the ring closes"
+    val reduced = state.config.reduceMotion
 
     fun newBout() { scene.bout = WrestleBout(3f, Random.nextInt()); scene.bot = if (two) null else WrestleBot(1, k(), Random.nextInt()); scene.told = false; scene.count = -1; scene.started = scene.clock }
     LaunchedEffect(session) { if (latest.winner >= 0) now = Wrestle.next(latest, Random.nextInt(1, 1_000_000)); newBout() }
@@ -163,12 +164,15 @@ private fun WrestleMatch(game: VaultGame, state: TopGamesUiState, store: TopGame
                     }
                 }) {
                 clock.frame
-                val sh = scene.shake; val sx = if (sh > 0f) sin(scene.clock * 70f) * sh * 6f * density else 0f
-                translate(sx, 0f) { drawWrestle(scene, now, two, ink) }
+                val sh = if (reduced) 0f else scene.shake; val sx = if (sh > 0f) sin(scene.clock * 70f) * sh * 6f * density else 0f
+                translate(sx, 0f) { drawWrestle(scene, now, two, ink, reduced) }
                 val ct = scene.clock - scene.shoutAt
-                drawShout(ink, scene.shout, ct, Offset(size.width / 2, size.height * .2f), min(size.width * .14f, size.height * .09f), scene.shoutColour, if (scene.shout.length <= 3) .9f else 1.8f)
-                if (ct in .25f..2.1f && scene.call.isNotEmpty()) readableText(ink, scene.call, Offset(size.width / 2, size.height * .2f + min(size.width * .11f, size.height * .075f)), min(size.width * .05f, 19.dp.toPx()), Color.White, alpha = glide(ct, .25f, .45f) * (1f - glide(ct, 1.8f, 2.1f)))
-                sport5Intro(ink, intro, scene.clock - scene.started + (if (now.rounds.sum() > 0) 9f else 0f), .08f, 2.8f)
+                // Count down beside the face so the opponent stays visible through the start.
+                val shoutAt = if (scene.call.isEmpty()) Offset(size.width * .78f, size.height * .24f)
+                    else Offset(size.width * .5f, size.height * .12f)
+                drawShout(ink, scene.shout, ct, shoutAt, min(size.width * .14f, size.height * .09f), scene.shoutColour, if (scene.shout.length <= 3) .9f else 1.8f)
+                if (ct in .25f..2.1f && scene.call.isNotEmpty()) readableText(ink, scene.call, Offset(size.width / 2, size.height * .055f), min(size.width * .05f, 19.dp.toPx()), Color.White, alpha = glide(ct, .25f, .45f) * (1f - glide(ct, 1.8f, 2.1f)))
+                sport5Intro(ink, intro, scene.clock - scene.started + (if (now.rounds.sum() > 0) 9f else 0f), .052f, 2.8f)
             }
             SparkLayer(sparks, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.Center)) { Cheer(cheer) }
@@ -183,14 +187,14 @@ private fun WrDots(n: Int, col: Color) = Row(horizontalArrangement = Arrangement
 
 // ==================== DRAWING ====================
 
-private fun DrawScope.drawWrestle(c: WrScene, s: WrestleState, two: Boolean, ink: TextMeasurer) {
+private fun DrawScope.drawWrestle(c: WrScene, s: WrestleState, two: Boolean, ink: TextMeasurer, reduced: Boolean = false) {
     val w = size.width; val h = size.height; val b = c.bout; val u = min(w, h * .7f); val cx = w / 2; val night = Look.dark
     val look = (s.seed + Wrestle.strength(s)).mod(5); val shirt = if (two) WrRed else WrShirts[(Wrestle.strength(s) + s.seed).mod(WrShirts.size)]
     val skinFar = WrSkins[look]; val hairFar = WrHair[(look + 2) % 5]; val skinNear = WrSkins[0]
     // The hall: warm lights over a dark crowd.
     drawRect(Brush.verticalGradient(listOf(Color(0xFF1A1230), Color(0xFF3A2348), Color(0xFF5A3040)), 0f, h * .55f))
     for (i in 0 until 3) { val x = w * (.2f + .3f * i); drawPath(Path().apply { moveTo(x - w * .03f, 0f); lineTo(x + w * .03f, 0f); lineTo(x + w * .22f, h * .55f); lineTo(x - w * .22f, h * .55f); close() }, Brush.verticalGradient(listOf(Color(0xFFFFE6B0).copy(alpha = .22f), Color.Transparent), 0f, h * .55f)) }
-    val r = Random(5); for (row in 0 until 3) for (i in 0 until 16) { val x = (i + .5f + (row % 2) * .5f) * w / 16f; val y = h * (.30f + row * .06f); val bob = if (b.going || b.winner >= 0) sin(c.clock * (3f + r.nextFloat() * 3f) + i) * h * .004f * (1 + row) else 0f
+    val r = Random(5); for (row in 0 until 3) for (i in 0 until 16) { val x = (i + .5f + (row % 2) * .5f) * w / 16f; val y = h * (.30f + row * .06f); val bob = if (!reduced && (b.going || b.winner >= 0)) sin(c.clock * (3f + r.nextFloat() * 3f) + i) * h * .004f * (1 + row) else 0f
         drawCircle(Color(0xFF120B1E).copy(alpha = .75f), w * .028f, Offset(x, y + bob)); drawRoundRect(Color(0xFF120B1E).copy(alpha = .75f), Offset(x - w * .035f, y + w * .02f + bob), Size(w * .07f, h * .1f), CornerRadius(w * .02f)) }
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF2A1A30)), h * .3f, h * .5f), Offset(0f, h * .3f), Size(w, h * .2f))
     // The far wrestler's body behind the table.
@@ -200,7 +204,9 @@ private fun DrawScope.drawWrestle(c: WrScene, s: WrestleState, two: Boolean, ink
     drawPath(Path().apply { moveTo(shL.x, shL.y); quadraticTo(cx + lean, h * .33f, shR.x, shR.y); lineTo(cx + u * .36f, tableTop + 4f); lineTo(cx - u * .36f, tableTop + 4f); close() }, Brush.verticalGradient(listOf(shirt.lit(.08f), shirt.lit(-.25f)), h * .33f, tableTop))
     drawPath(Path().apply { moveTo(cx - u * .08f + lean, h * .345f); lineTo(cx + lean, h * .39f); lineTo(cx + u * .08f + lean, h * .345f) }, shirt.lit(-.35f), style = Stroke(u * .012f))
     // Neck and head with a face that shows the effort.
-    val head = Offset(cx + lean * 1.4f, h * .25f - strain * h * .005f); val hr = u * .11f
+    val effort = if (b.going) (b.push[0] + b.push[1]).coerceIn(0f, 4f) * .25f else 0f
+    val tremor = if (reduced) 0f else sin(c.clock * 32f) * effort
+    val head = Offset(cx + lean * 1.4f - u * b.angle * .045f, h * .25f + sin(c.clock * 3f) * u * .006f + effort * u * .027f - strain * h * .005f); val hr = u * .11f
     drawRoundRect(skinFar.lit(-.12f), Offset(head.x - hr * .38f, head.y + hr * .6f), Size(hr * .76f, hr * .8f), CornerRadius(hr * .2f))
     drawWrFace(head, hr, skinFar, hairFar, shirt, strain, b, c.clock, s.two)
     // Table: top, edge and pads.
@@ -212,20 +218,38 @@ private fun DrawScope.drawWrestle(c: WrScene, s: WrestleState, two: Boolean, ink
     val pivot = Offset(cx, h * .63f)
     for ((side, col) in listOf(-1f to WrRed, 1f to WrBlue)) { val pc = Offset(cx + side * u * .42f, h * .63f); drawOval(Color.Black.copy(alpha = .25f), Offset(pc.x - u * .08f, pc.y - u * .02f), Size(u * .16f, u * .06f)); drawOval(col.lit(-.1f), Offset(pc.x - u * .08f, pc.y - u * .035f), Size(u * .16f, u * .06f)); drawOval(col.lit(.15f), Offset(pc.x - u * .065f, pc.y - u * .035f), Size(u * .13f, u * .035f)) }
     // Elbow pads.
-    val eFar = Offset(cx - u * .015f, h * .585f); val eNear = Offset(cx + u * .02f, h * .68f)
+    val eFar = Offset(cx - u * .135f, h * .585f)
+    val eNear = Offset(cx + u * .12f, h * .68f)
     drawOval(Color(0xFF2B2B33), Offset(eFar.x - u * .09f, eFar.y - u * .03f), Size(u * .18f, u * .06f)); drawOval(Color(0xFF2B2B33), Offset(eNear.x - u * .11f, eNear.y - u * .035f), Size(u * .22f, u * .07f))
     // The far wrestler's other arm rests on the table, hand gripping the peg.
-    drawWrLimb(Offset(cx + u * .3f + lean, h * .43f), Offset(cx + u * .26f, h * .56f), u * .07f, u * .06f, skinFar)
-    drawCircle(skinFar.lit(-.08f), u * .045f, Offset(cx + u * .25f, h * .57f))
+    val spareElbow = Offset(cx + u * .36f, h * .54f)
+    val peg = Offset(cx + u * .30f, h * .58f)
+    drawWrLimb(shR, spareElbow, u * .077f, u * .056f, skinFar)
+    drawWrLimb(spareElbow, peg, u * .055f, u * .042f, skinFar.lit(.06f))
+    drawLine(Color(0xFF37344A), peg + Offset(0f, u * .055f), peg - Offset(0f, u * .08f), u * .044f, StrokeCap.Round)
+    for (finger in 0..3) {
+        val at = peg + Offset(0f, (finger - 1.5f) * u * .021f)
+        drawLine(skinFar.lit(-.35f), at - Offset(u * .025f, 0f), at + Offset(u * .03f, 0f), u * .024f, StrokeCap.Round)
+        drawLine(skinFar, at - Offset(u * .025f, 0f), at + Offset(u * .03f, 0f), u * .018f, StrokeCap.Round)
+    }
     // Locked arms: the grip moves round the middle; at the ends a hand is pinned.
-    val phi = b.angle * 1.38f; val R = h * .19f
+    val phi = b.angle * 1.38f + tremor * .014f; val R = min(h * .19f, u * .33f)
     val grip = pivot + Offset(-sin(phi) * R * 1.1f, -cos(phi) * R)
-    drawWrLimb(Offset(cx - u * .3f + lean, h * .40f), eFar, u * .085f, u * .07f, skinFar)
+    drawWrLimb(shL, eFar, u * .085f, u * .07f, skinFar)
     drawWrLimb(eFar, grip, u * .07f, u * .058f, skinFar.lit(.04f))
     drawWrLimb(eNear, grip, u * .085f, u * .062f, skinNear.lit(.04f))
+    // Two different cuffs make the linked wrists legible even when the arms overlap.
+    for ((elbow, tint) in listOf(eFar to WrRed, eNear to WrBlue)) {
+        val dir = (elbow - grip) / (elbow - grip).getDistance().coerceAtLeast(1f)
+        val normal = Offset(-dir.y, dir.x) * (u * .057f)
+        val band = grip + dir * (u * if (tint == WrRed) .101f else .153f)
+        drawLine(tint.lit(-.28f), band - normal, band + normal, .061f * u, StrokeCap.Round)
+        drawLine(tint, band - normal, band + normal, .044f * u, StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = .8f), band - normal, band, .01f * u, StrokeCap.Round)
+    }
     // Fists.
-    drawWrFists(grip, u * .065f, skinNear, skinFar, phi)
-    if (b.going && b.push[0] + b.push[1] > 2f) { val k = (b.push[0] + b.push[1]) / 6f; for (i in 0 until 6) { val a = c.clock * 3f + i * 1.05f; val o = grip + Offset(cos(a) * u * .14f, sin(a) * u * .1f); drawLine(Color.White.copy(alpha = (.25f * k).coerceAtMost(.5f)), o, o + Offset(cos(a) * u * .04f, sin(a) * u * .03f), 2f * density, StrokeCap.Round) } }
+    drawWrFists(grip, u * .076f, skinNear, skinFar, phi)
+    if (!reduced && b.going && b.push[0] + b.push[1] > 2f) { val k = (b.push[0] + b.push[1]) / 6f; for (i in 0 until 6) { val a = c.clock * 3f + i * 1.05f; val o = grip + Offset(cos(a) * u * .14f, sin(a) * u * .1f); drawLine(Color.White.copy(alpha = (.25f * k).coerceAtMost(.5f)), o, o + Offset(cos(a) * u * .04f, sin(a) * u * .03f), 2f * density, StrokeCap.Round) } }
     // Over my shoulder: back of head and shoulder at the bottom.
     val nearShirt = WrBlue
     drawWrLimb(Offset(cx + u * .38f, h * 1.02f), eNear, u * .13f, u * .09f, skinNear)
@@ -239,8 +263,11 @@ private fun DrawScope.drawWrestle(c: WrScene, s: WrestleState, two: Boolean, ink
     drawRoundRect(WrBlue, Offset(cx - mw / 2, my - 5f * density), Size(mw / 2 * (1f + b.angle).coerceIn(0f, 2f), 10f * density), CornerRadius(5f * density))
     drawCircle(Color.White, 9f * density, Offset(cx - mw / 2 + mw * (1f + b.angle) / 2f, my)); drawCircle(Color(0xFFFFD45E), 5f * density, Offset(cx - mw / 2 + mw * (1f + b.angle) / 2f, my))
     // Tap pads with their closing rings, and strength left.
-    drawWrPad(c, b, 0, Offset(cx, h - 70f * density), 44f * density, ink, if (two) "Blue" else "Tap")
-    if (two) drawWrPad(c, b, 1, Offset(cx, 150f * density), 44f * density, ink, "Red", flip = true)
+    // Offset opposing pads from the face and grip. The full half-screen remains active.
+    val pad = min(40f * density, min(w * .115f, h * .09f))
+    val x = if (two) w - pad * 1.82f else cx
+    drawWrPad(c, b, 0, Offset(x, h - pad * 1.85f), pad, ink, if (two) "Blue" else "Tap")
+    if (two) drawWrPad(c, b, 1, Offset(pad * 1.82f, h * .3f), pad, ink, "Red", flip = true)
     else drawWrStamina(Offset(cx, my + 14f * density), b.stamina[1], WrRed, mw * .5f)
 }
 
@@ -255,13 +282,16 @@ private fun DrawScope.drawWrPad(c: WrScene, b: WrestleBout, who: Int, o: Offset,
     drawCircle(if (lit) col.lit(.3f) else col, r * (if (lit) .93f else 1f), o)
     drawCircle(Color.White.copy(alpha = .85f), r, o, style = Stroke(2.2f * density))
     // The ring closes on the beat: tap as it touches the pad.
-    val ring = b.beat[who]; val rr = r * (1f + 1.1f * (1f - ring))
-    drawCircle((if (power) Color(0xFFFFD45E) else Color.White).copy(alpha = .35f + .5f * ring), rr, o, style = Stroke((2f + 3f * ring) * density))
+    val ring = b.beat[who]
+    val rr = r * (1f + .8f * (1f - ring))
+    val window = b.going && b.onBeat(who)
+    val cue = if (power) "Power!" else label
+    drawCircle((if (power || window) Color(0xFFFFD45E) else Color.White).copy(alpha = .35f + .5f * ring), rr, o, style = Stroke((2f + 3f * ring) * density))
     if (power) drawCircle(Color(0xFFFFD45E).copy(alpha = .6f * (1f - (b.t - b.powerAt[who]) / .25f)), r * 1.5f, o)
     // Strength left, as an arc.
     drawArc(Color.Black.copy(alpha = .35f), 140f, 260f, false, o - Offset(r * 1.35f, r * 1.35f), Size(r * 2.7f, r * 2.7f), style = Stroke(5f * density, cap = StrokeCap.Round))
     drawArc(lerp(Color(0xFFFF6B4A), Color(0xFF7BE07B), b.stamina[who]), 140f, 260f * b.stamina[who], false, o - Offset(r * 1.35f, r * 1.35f), Size(r * 2.7f, r * 2.7f), style = Stroke(5f * density, cap = StrokeCap.Round))
-    if (flip) rotate(180f, o) { readableText(ink, label, o, r * .42f, Color.White) } else readableText(ink, label, o, r * .42f, Color.White)
+    if (flip) rotate(180f, o) { readableText(ink, cue, o, r * if (power) .36f else .42f, Color.White) } else readableText(ink, cue, o, r * if (power) .36f else .42f, Color.White)
     if (b.stamina[who] < .25f && b.going) { if (flip) rotate(180f, o) { readableText(ink, "Rest a moment", o + Offset(0f, r * 1.75f), 13f * density, Color(0xFFFFB0A0)) } else readableText(ink, "Rest a moment", o - Offset(0f, r * 1.75f), 13f * density, Color(0xFFFFB0A0)) }
 }
 
@@ -276,10 +306,22 @@ private fun DrawScope.drawWrLimb(a: Offset, b: Offset, ra: Float, rb: Float, ski
 
 private fun DrawScope.drawWrFists(g: Offset, r: Float, near: Color, far: Color, phi: Float) {
     rotate(-phi * 180f / WrPi, g) {
-        drawRoundRect(far.lit(-.05f), Offset(g.x - r * 1.05f, g.y - r * .95f), Size(r * 1.5f, r * 1.7f), CornerRadius(r * .5f))
-        drawRoundRect(near, Offset(g.x - r * .45f, g.y - r * .75f), Size(r * 1.5f, r * 1.6f), CornerRadius(r * .5f))
-        for (i in 0 until 4) drawLine(near.lit(-.25f), Offset(g.x - r * .2f, g.y - r * .5f + i * r * .38f), Offset(g.x + r * .75f, g.y - r * .5f + i * r * .38f), r * .07f, StrokeCap.Round)
-        drawRoundRect(far.lit(.05f), Offset(g.x - r * .9f, g.y - r * 1.05f), Size(r * .6f, r * .45f), CornerRadius(r * .2f))
+        drawOval(Color.Black.copy(alpha = .23f), g - Offset(r * 1.13f, r * .9f), Size(2.3f * r, 2.15f * r))
+        drawRoundRect(far.lit(-.12f), g - Offset(1.07f * r, r), Size(1.62f * r, 1.95f * r), CornerRadius(.58f * r))
+        drawRoundRect(near, g - Offset(.38f * r, .83f * r), Size(1.38f * r, 1.84f * r), CornerRadius(.52f * r))
+        for (i in 0..3) {
+            val base = g + Offset(-r * (.68f - .03f * i), r * (-.56f + .39f * i))
+            val tip = base + Offset(r * (1.12f - i * .055f), r * .09f)
+            drawLine(far.lit(-.35f), base, tip, .45f * r, StrokeCap.Round)
+            drawLine(far.lit(.09f), base, tip, .35f * r, StrokeCap.Round)
+            drawLine(far.lit(.28f), base - Offset(0f, .08f * r), tip - Offset(0f, .08f * r), .065f * r, StrokeCap.Round)
+        }
+        val base = g + Offset(.7f * r, -.12f * r)
+        val tip = g - Offset(.07f * r, .84f * r)
+        drawLine(near.lit(-.35f), base, tip, .6f * r, StrokeCap.Round)
+        drawLine(near.lit(.08f), base, tip, .5f * r, StrokeCap.Round)
+        drawOval(near.lit(.32f), tip - Offset(.13f * r, .14f * r), Size(.28f * r, .25f * r))
+
     }
 }
 

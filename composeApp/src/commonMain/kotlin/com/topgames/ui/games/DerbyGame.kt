@@ -68,6 +68,9 @@ private class DerbyRibbon(var x: Float, var y: Float, val vx: Float, val vy: Flo
 private class DerbyScene(var s: DerbyState) {
     val cam = SportCamera(); val man = CameraMan(V3(.5f, 2.3f, -5.6f), V3(-.1f, 1.2f, 18f), 1.2f); var home = true
     var clock = 0f; var stage = DerbyStage.WAIT; var wait = 1.3f
+    val coaching get() = s.level <= 2 && !s.endless && stage == DerbyStage.PITCH && swungAt == null && t >= 0f
+    val lead get() = ball.timeAt(Derby.MEET) - Derby.SWING - t
+    var ready by mutableStateOf(false)
     var ball = Derby.pitch(s); var t = -9f
     /** When the swing began, in seconds of the pitch; and whether it is the big swing. */
     var swungAt: Float? = null; var power = false; var met = false
@@ -118,7 +121,7 @@ private fun DerbyPark(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             delay(pause); val c = scene; shown = now
             if (!endless && now.over) {
                 finished = true; c.stage = DerbyStage.DONE; delay(350)
-                if (Derby.won(now)) { cheer = "${now.homers} home runs!"; store.playEffect(FoleyEffect.SUGAR_WIN); haptic.performHapticFeedback(HapticFeedbackType.LongPress); delay(600); store.recordVaultWin(game, 100 + now.homers * 20 + now.longest / 5 + level * 10, "Derby won!", Derby.stars(now)) }
+                if (Derby.won(now)) { cheer = null; store.recordVaultWin(game, 100 + now.homers * 20 + now.longest / 5 + level * 10, "Derby won!", Derby.stars(now)) }
                 else store.recordVaultLoss(game, "${now.homers} of ${Derby.need(level)} home runs", "Wait for the ball to come close, then tap. Let wild ones go by")
                 return@launch
             }
@@ -181,6 +184,7 @@ private fun DerbyPark(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
             }
             DerbyStage.DONE -> c.t += dt
         }
+        c.ready = c.coaching && c.ball.inZone && abs(c.lead) <= .045f
         derbyFilm(c, dt)
     }
 
@@ -193,7 +197,7 @@ private fun DerbyPark(game: VaultGame, state: TopGamesUiState, store: TopGamesSt
         tools = { m, wide -> ToolGrid(m, wide, { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }, slim = .52f, broad = 1.6f
     ) { _ ->
         Box(Modifier.fillMaxSize().sportFrame().clipToBounds()) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Home run derby. ${shown.homers} home runs, ${Derby.OUTS - shown.outs} outs left. Tap to swing, swipe up for a big swing" }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = (if (scene.ready) "Swing now. " else "") + "Home run derby. ${shown.homers} home runs, ${Derby.OUTS - shown.outs} outs left. Tap to swing, swipe up for a big swing" }
                 .arcadeKeys { key, down -> if (down && (key == Key.Spacebar || key == Key.Enter)) { swing(false); true } else if (down && (key == Key.DirectionUp || key == Key.W)) { swing(true); true } else false }
                 .pointerInput(session) {
                     awaitEachGesture {
@@ -312,7 +316,7 @@ private fun DrawScope.drawDerbyPark(c: DerbyScene, arena: Arena, ink: TextMeasur
         val land = h.path.last().copy(y = 0f); val goal = if (h.homer) V3(land.x, 0f, land.z).let { val w = Derby.fence(h.spray.coerceIn(-.78f, .78f)) - 1.2f; val d = it.flat.coerceAtLeast(1f); V3(it.x / d * w, 0f, it.z / d * w) } else land
         val way = goal - home; val far = way.length; val go = ((c.ht - .25f) * 7.2f).coerceIn(0f, far); val at = if (far > .01f) home + way * (go / far) else home
         val moving = go > 0f && go < far
-        val pose = when { h.result == DerbyResult.FLY_OUT && c.ht > h.seconds - .35f -> Moves.catchIt.at(c.ht - h.seconds); h.homer && c.revealed -> Moves.sad; moving -> Moves.run(c.ht * 2.3f, .9f); else -> Moves.ready(time) }
+        val pose = when { h.result == DerbyResult.FLY_OUT && c.ht > h.seconds - .35f -> Moves.catchIt.at(c.ht - h.seconds); h.homer && c.revealed -> Moves.sad; moving -> Moves.run(go / 2.4f, .9f); else -> Moves.ready(time) }
         person(at, if (moving) towards(home, goal) else towards(at, b ?: DerbyBatterAt), pose, kit, if (h.result == DerbyResult.FLY_OUT && c.revealed) leather else null)
     }
     // The pitcher.
@@ -330,7 +334,21 @@ private fun DrawScope.drawDerbyPark(c: DerbyScene, arena: Arena, ink: TextMeasur
     }
     // The batter and his bat.
     run {
-        val sw = c.swungAt; val pose = if (sw != null) DerbySwing.at(((if (c.stage == DerbyStage.PITCH || c.stage == DerbyStage.DONE) c.t else c.contactT + c.ht) - sw).coerceAtLeast(0f)) else derbyStance(time)
+        val sw = c.swungAt
+        val timeInSwing = if (sw != null) ((if (c.stage == DerbyStage.PITCH || c.stage == DerbyStage.DONE) c.t else c.contactT + c.ht) - sw).coerceAtLeast(0f) else 0f
+        val load = if (c.stage == DerbyStage.PITCH || sw != null) glide(c.t, -.48f, .04f) * (1f - glide(timeInSwing, 0f, .095f)) else 0f
+        val base = if (sw != null) DerbySwing.at(timeInSwing) else derbyStance(time)
+        // Coil towards the catcher while the pitch is in flight. The stride
+        // finishes before the original impact frame, preserving the timing window.
+        // Keep both grips on the same shaft throughout the interpolated swing.
+        val centre = base.v(8).to(base.v(11), .5f)
+        val grip = base.v(22).unit() * .044f
+        val pose = base.with(
+            lh = centre - grip, rh = centre + grip,
+            hip = base.v(0) + V3(.075f * load, -.042f * load, 0f),
+            lf = base.v(14) + V3(.085f * load, .14f * load, .04f * load),
+            turn = base.f[7] + .21f * load, hipTurn = base.f[6] + .12f * load,
+            head = base.f[20] - .10f * load, nod = base.f[21] - .08f * load)
         val face = DerbyPi / 2
         all += DerbyThing(cam.far(DerbyBatterAt)) { drawFigure(cam, DerbyBatterAt, face, pose, DerbyBatter, ink = ink); drawDerbyBat(cam, DerbyBatterAt, face, pose) }
     }
@@ -387,7 +405,7 @@ private fun DrawScope.drawDerbyBat(cam: SportCamera, place: V3, facing: Float, p
     val c = cos(facing); val sn = sin(facing)
     fun world(p: V3) = place + V3(p.x * c + p.z * sn, p.y, -p.x * sn + p.z * c)
     val hands = pose.v(8).to(pose.v(11), .5f); val d = pose.v(22).unit()
-    val knob = world(hands - d * .07f); val tip = world(hands + d * .82f); if (!cam.sees(knob, .4f) || !cam.sees(tip, .4f)) return
+    val knob = world(hands - d * .116f); val tip = world(hands + d * .82f); if (!cam.sees(knob, .4f) || !cam.sees(tip, .4f)) return
     val a = cam.at(knob); val b = cam.at(tip); val way = b - a; val len = way.getDistance(); if (len < 1f) return
     val n = Offset(-way.y / len, way.x / len); val s0 = cam.scale(knob); val s1 = cam.scale(tip)
     val r = listOf(.016f * s0, .015f * s0, .022f * (s0 + s1) / 2, .034f * s1, .033f * s1); val at = listOf(0f, .30f, .55f, .90f, 1f)
@@ -395,6 +413,18 @@ private fun DrawScope.drawDerbyBat(cam: SportCamera, place: V3, facing: Float, p
     drawPath(p, Brush.linearGradient(listOf(Color(0xFF2A1F1A), Color(0xFF2A1F1A), Color(0xFFD9B27A), Color(0xFFE9C893)), a, b))
     drawLine(Color.White.copy(alpha = .45f), a + way * .4f + n * r[2] * .4f, a + way * .96f + n * r[4] * .45f, max(1f, r[3] * .35f), StrokeCap.Round)
     drawCircle(Color(0xFF2A1F1A), r[0] * 1.5f, a)
+    val axis = way / len
+    for (joint in 8..11 step 3) {
+        val point = world(pose.v(joint))
+        val hand = cam.at(point)
+        val radius = cam.scale(point) * .044f
+        drawCircle(Color(0xFF354664), radius, hand)
+        for (finger in -1..1) {
+            val mid = hand + axis * (finger * radius * .51f)
+            val edge = n * radius * (if (finger == 0) .75f else .56f)
+            drawLine(Color(0xFFF4F7FF), mid - edge, mid + edge, radius * .43f, StrokeCap.Round)
+        }
+    }
 }
 
 private fun DrawScope.drawDerbyOverlay(c: DerbyScene, ink: TextMeasurer) {
@@ -410,6 +440,23 @@ private fun DrawScope.drawDerbyOverlay(c: DerbyScene, ink: TextMeasurer) {
         derbyPill(ink, "${(h.exit * 2.237f).toInt()} mph  ·  ${h.launch.toInt()}°", Offset(pad, pad + 34.dp.toPx()), DerbyGold)
         val b = c.ballNow()
         if (b != null && !c.revealed && c.ht > .3f && c.cam.sees(b, .3f)) { val o = c.cam.at(b); val ft = (hypot(b.x, b.z) * 3.281f).toInt(); derbyPill(ink, "$ft ft", Offset((o.x + 14.dp.toPx()).coerceIn(pad, w - 90.dp.toPx()), (o.y - 30.dp.toPx()).coerceIn(pad + 70.dp.toPx(), hgt - 60.dp.toPx())), Color.White, small = true) }
+    }
+    if (c.coaching && c.lead >= -.045f) {
+        val cue = Offset(w * .5f, hgt - 85.dp.toPx())
+        val label = when {
+            !c.ball.inZone -> "Let it go"
+            c.ready -> "Swing now"
+            else -> "Get ready"
+        }
+        drawRoundRect(Color(0xEE101B36), cue - Offset(66.dp.toPx(), 20.dp.toPx()),
+            Size(132.dp.toPx(), 40.dp.toPx()), CornerRadius(18.dp.toPx()))
+        boardWords(ink, label, cue - Offset(0f, 4.dp.toPx()), 14f, Color.White)
+        if (c.ball.inZone) {
+            val span = 46.dp.toPx() * (1f - c.lead.coerceIn(0f, .55f) / .55f)
+            val line = cue + Offset(0f, 10.dp.toPx())
+            drawLine(if (c.ready) Color(0xFF65F995) else DerbyGold,
+                line - Offset(span, 0f), line + Offset(span, 0f), 4.dp.toPx(), StrokeCap.Round)
+        }
     }
     // Early, just right or late: a bar under the batter.
     val tm = c.timing; val since = c.clock - c.timingAt

@@ -103,7 +103,7 @@ object TraceBook {
     /** How far ahead along the path one finger move may jump. */
     const val AHEAD = 16f
 
-    fun glyphFor(level: Int) = (level - 1).mod(Glyphs.size)
+    fun glyphFor(level: Int) = practiceIndex(level, Glyphs.size, 71)
 
     fun new(level: Int, endless: Boolean = false, seed: Int = 1, pace: Int = 1, done: Int = 0, recent: List<Int> = emptyList()): TraceState {
         val g = if (endless) pick(Random(seed), recent) else glyphFor(level)

@@ -104,7 +104,12 @@ private fun DoggyGuardBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                 val u = min(size.width / Doggy.W, size.height / Doggy.H); val ox = (size.width - u * Doggy.W) / 2; val oy = (size.height - u * Doggy.H) / 2
                 fun put(p: Offset) { if (run.draw((p.x - ox) / u, (p.y - oy) / u)) { ink = run.inkLeft / Doggy.INK; if (Random.nextInt(4) == 0) store.playClip("doggy_pen.wav", Random.nextInt(4), .2f) } }
                 clock.go(); put(d.position); d.consume()
-                while (true) { val e = awaitPointerEvent(); val c = e.changes.firstOrNull() ?: break; if (!c.pressed) break; put(c.position); c.consume() }
+                while (true) {
+                    val c = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
+                    if (c.position != c.previousPosition) put(c.position)
+                    c.consume()
+                    if (!c.pressed) break
+                }
                 if (!run.finish()) { run.ink.clear() } else react()
             } }
         ) {

@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,7 +74,8 @@ private class ThreeMote(val tile: ThreeTile) {
         shade += (shadeTo - shade) * (dt * 9f).coerceAtMost(1f); press += ((if (pressed) 1f else 0f) - press) * (dt * 24f).coerceAtMost(1f)
         if (shake > 0f) shake = (shake - dt * 2.8f).coerceAtLeast(0f)
         if (turn > 0f) { val was = turn; turn = (turn - dt * 3.4f).coerceAtLeast(0f); if (was > .5f && turn <= .5f) kind = nextKind }
-        val still = (to - p).getDistance() < .4f && v.getDistance() < 8f && abs(ts - s) < .3f && abs(shadeTo - shade) < .01f && shake == 0f && turn == 0f && abs(press - (if (pressed) 1f else 0f)) < .01f
+        // A relayout may settle the spring before the entrance fade has finished.
+        val still = seen >= 1f && (to - p).getDistance() < .4f && v.getDistance() < 8f && abs(ts - s) < .3f && abs(shadeTo - shade) < .01f && shake == 0f && turn == 0f && abs(press - (if (pressed) 1f else 0f)) < .01f
         if (still) { p = to; s = ts; v = Offset.Zero; vs = 0f; shade = shadeTo; top = false }
         return !still
     }
@@ -129,7 +129,7 @@ private fun ThreeTilesBoard(game: VaultGame, state: TopGamesUiState, store: TopG
         for (t in now.board) motes.getOrPut(t.id) { ThreeMote(t) }.let { m -> m.to = lay.tile(t); m.ts = lay.s; m.shadeTo = if (t.id in open) 0f else 1f }
         shelf.forEachIndexed { i, id -> motes[id]?.let { m -> m.to = lay.place(i, shelf.size); m.ts = lay.small; m.shadeTo = 0f } }
         val here = now.board.map { it.id }.toSet() + shelf; motes.keys.retainAll(here)
-        if (jump) motes.values.forEach { it.p = it.to; it.s = it.ts; it.v = Offset.Zero; it.vs = 0f; it.shade = it.shadeTo; it.wait = 0f }
+        if (jump) motes.values.forEach { it.p = it.to; it.s = it.ts; it.v = Offset.Zero; it.vs = 0f; it.shade = it.shadeTo; it.wait = 0f; it.seen = 1f }
         moving = true; tick++
     }
     /** Puts the whole pile on screen; a new one rains down layer by layer. */
@@ -221,8 +221,17 @@ private fun ThreeTilesBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                         val t = direct?.takeIf { ThreeTiles.isFree(board, it) } ?: ThreeTiles.free(board).filter { miss(it) < if (direct == null) .85f else .58f }.minByOrNull(::miss) ?: direct ?: return@awaitEachGesture
                         motes[t.id]?.pressed = true; moving = true
                         var inside = true
-                        while (true) { val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; ch.consume(); inside = miss(t).let { _ -> (ch.position - down.position).getDistance() < lay.s * .9f }; if (ch.changedToUp() || !ch.pressed) break }
-                        motes[t.id]?.pressed = false; moving = true
+                        try {
+                            while (true) {
+                                val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                ch.consume()
+                                if ((ch.position - down.position).getDistance() >= lay.s * .9f) inside = false
+                                if (!ch.pressed) break
+                            }
+                        } finally {
+                            motes[t.id]?.pressed = false
+                            moving = true
+                        }
                         if (inside) tap(t)
                     }
                 }

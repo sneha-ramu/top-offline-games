@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.*
@@ -98,6 +99,7 @@ private class DriftArt(t: DriftTrack) {
 }
 
 private class DriftView {
+    var tilt = 0
     val motes = Motes(300); var time = 0f; var shake = 0f; var go = 0f; var keyL = false; var keyR = false; var touch = 0; var hum = 0f; var squeal = 0f
     val marks = FloatArray(4 * 1400); var markAt = 0; var markCount = 0
     var art: DriftArt? = null; var artFor = -1
@@ -136,7 +138,7 @@ private fun DriftRacerBoard(game: VaultGame, state: TopGamesUiState, store: TopG
             DriftEvent.DRIFT_START -> {}
             DriftEvent.DRIFT_END -> { store.playClip("drift_bank.wav", min(7, e.count / 600), .45f); view.pops += Triple(Offset(e.x, e.y), "+${grouped(e.count)}", 0f); if (e.count > 3000) shout(if (e.count > 8000) "Monster drift!" else "Great drift!", 900) }
             DriftEvent.DRIFT_LOST -> { shout("Drift lost", 800) }
-            DriftEvent.WALL -> { view.shake = min(1f, e.count / 12f); store.playClip("drift_thud.wav", 0, min(.6f, .2f + e.count * .03f)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+            DriftEvent.WALL -> { view.shake = if (state.config.reduceMotion) 0f else min(1f, e.count / 12f); store.playClip("drift_thud.wav", 0, min(.6f, .2f + e.count * .03f)); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
             DriftEvent.BUMP -> store.playClip("drift_thud.wav", 4, .35f)
             DriftEvent.PASS -> { place = e.count; store.playClip("nitro_whoosh.wav", 2, .35f); shout(driftPlace(e.count), 700) }
             DriftEvent.LAP -> { lap = e.count; store.playClip("rock_wave.wav", 0, .4f); if (!s.endless) shout(if (e.count == s.laps - 1) "Last lap!" else "Lap ${e.count + 1}", 1000) }
@@ -161,8 +163,11 @@ private fun DriftRacerBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                 val r = view.motes.rng; val grassy = abs(run.track.side(c.idx, c.x, c.y)) > Drift.HALF
                 if (r.nextFloat() < .55f) for (sd in listOf(-.75f, .75f)) view.motes.add(bx - sin(c.heading) * sd + (r.nextFloat() - .5f) * .6f, by + cos(c.heading) * sd + (r.nextFloat() - .5f) * .6f, c.vx * .06f + (r.nextFloat() - .5f) * 1.6f, c.vy * .06f + (r.nextFloat() - .5f) * 1.6f, .45f + r.nextFloat() * .3f, 2.4f + 1.2f * r.nextFloat(), if (grassy) Color(0xFFB89A6A) else Color.White, 0f, grow = 2.4f, kind = 2) } }
     }
-    fun sync() { run.steer = if (finished) 0 else ((if (view.keyR || view.touch == 1) 1 else 0) - (if (view.keyL || view.touch == -1) 1 else 0)) }
+    val canTilt = LocalSteeringSensor.current != null
+    var tilt by remember(session) { mutableStateOf(false) }
+    fun sync() { run.steer = if (finished) 0 else if (view.touch == 0 && !view.keyL && !view.keyR) view.tilt else ((if (view.keyR || view.touch == 1) 1 else 0) - (if (view.keyL || view.touch == -1) 1 else 0)) }
     clock.pace = if (own.slow) .8f else 1f
+    TiltSteering(tilt && !finished && !clock.waiting) { view.tilt = it; sync() }
     RunClock(clock, alive = state.activeOutcome == null, onFrame = { dt -> react(); frame(dt) }, onPause = { view.keyL = false; view.keyR = false; view.touch = 0; sync() }) { sync(); run.step(1f / clock.hz) }
     LaunchedEffect(run, clock.waiting) { if (clock.waiting) clock.still { dt -> view.time += dt; true } }
 
@@ -172,6 +177,11 @@ private fun DriftRacerBoard(game: VaultGame, state: TopGamesUiState, store: TopG
         tools = { m, wide -> ToolGrid(m, wide,
             { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); load(Drift.new(level, endless, Random.nextInt(1, 1_000_000))) } },
             { ToolTile(it, Icons.Rounded.Speed, "Slower", active = own.slow, ready = !finished) { store.playTap(); keep(own.copy(slow = !own.slow)) } },
+            { if (canTilt) ToolTile(it, Icons.Rounded.ScreenRotation, "Tilt", active = tilt, ready = !finished) {
+                tilt = !tilt
+                store.playTap()
+                store.showToast(if (tilt) "Tilt left or right to steer" else "Touch steering")
+            } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->
         val shape = RoundedCornerShape(24.dp)
@@ -182,8 +192,8 @@ private fun DriftRacerBoard(game: VaultGame, state: TopGamesUiState, store: TopG
                 for (c in e.changes) { if (c.pressed) { if (c.position.x < size.width / 2) l = true else r = true }; if (c.changedToDown() && !finished) clock.go(); c.consume() }
                 view.touch = if (l && !r) -1 else if (r && !l) 1 else 0; sync() } } }
         ) {
-            Canvas(Modifier.fillMaxSize()) { clock.frame; drawDriftScene(run, view, clock, ink, dark) }
-            StartCard(clock, "Hold left or right", "Hold a turn to drift", show = !finished, at = BiasAlignment(0f, .35f))
+            Canvas(Modifier.fillMaxSize()) { clock.frame; drawDriftScene(run, view, clock, ink, dark, state.config.reduceMotion) }
+            StartCard(clock, if (tilt) "Tap, then tilt" else "Hold left or right", "Hold a turn to drift", show = !finished, at = BiasAlignment(0f, .35f))
         }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 40.dp)) { Cheer(cheer) }
     }
@@ -197,6 +207,10 @@ private fun driftShort(p: Int) = if (p >= 10_000) "${p / 1000}k" else if (p >= 1
 
 /** A GT race car from above, nose along [heading]: wide tyres (the front ones turned by [steer]), a shaped body in its livery, glass, mirrors, a rear wing and lights. */
 private fun DrawScope.drawDriftCar(c: Offset, heading: Float, u: Float, tint: Color, steer: Int, number: Int, braking: Boolean = false, night: Boolean = false) {
+    if (number == 1) {
+        drawOpenWheel(c, heading, u, tint, steer, night)
+        return
+    }
     val deg = heading * 180f / PI.toFloat() + 90f; val w = 1.9f * u; val l = 3.9f * u; val top = c.y - l / 2; val bot = c.y + l / 2
     val body = Path(); body.moveTo(c.x - w * .34f, top + u * .3f); body.quadraticTo(c.x, top - u * .08f, c.x + w * .34f, top + u * .3f); body.lineTo(c.x + w * .47f, top + l * .26f); body.lineTo(c.x + w * .5f, bot - u * .45f)
     body.quadraticTo(c.x + w * .5f, bot, c.x + w * .32f, bot); body.lineTo(c.x - w * .32f, bot); body.quadraticTo(c.x - w * .5f, bot, c.x - w * .5f, bot - u * .45f); body.lineTo(c.x - w * .47f, top + l * .26f); body.close()
@@ -237,7 +251,7 @@ private fun DrawScope.drawDriftCar(c: Offset, heading: Float, u: Float, tint: Co
     }
 }
 
-private fun DrawScope.drawDriftScene(r: DriftRun, v: DriftView, clock: GameClock, ink: TextMeasurer, dark: Boolean) {
+private fun DrawScope.drawDriftScene(r: DriftRun, v: DriftView, clock: GameClock, ink: TextMeasurer, dark: Boolean, reduced: Boolean) {
     val s = r.state; val b = r.before; val k = if (clock.waiting) 1f else clock.blend; val t = v.time; val tr = r.track
     if (v.artFor != s.track) { v.art = DriftArt(tr); v.artFor = s.track }
     val art = v.art!!
@@ -245,7 +259,10 @@ private fun DrawScope.drawDriftScene(r: DriftRun, v: DriftView, clock: GameClock
     val me = s.me; val pm = b.me; val same = b.track == s.track
     val mx = if (same) pm.x + (me.x - pm.x) * k else me.x; val my = if (same) pm.y + (me.y - pm.y) * k else me.y
     // The camera leads the car a little in the way it is going.
-    val cx = mx + me.vx * .6f; val cy = my + me.vy * .6f
+    // Bound camera lead on fast straights. Keep the cockpit inside the middle half.
+    val lead = if (reduced) .18f else .52f
+    val cx = mx + (me.vx * lead).coerceIn(-DV_W * .25f, DV_W * .25f)
+    val cy = my + (me.vy * lead).coerceIn(-DV_W * .37f, DV_W * .37f)
     val sh = if (v.shake > 0f) Offset(sin(t * 70f), cos(t * 61f)) * (v.shake * u * .3f) else Offset.Zero
     val grass = if (dark) Color(0xFF16352A) else Color(0xFF7BC86A)
     drawRect(grass)
@@ -325,24 +342,52 @@ private fun DrawScope.drawDriftScene(r: DriftRun, v: DriftView, clock: GameClock
     } }
     // Words over the world: the drift building up and scores banked.
     fun scr(x: Float, y: Float) = Offset(size.width / 2 + (x - cx) * u, size.height * .5f + (y - cy) * u)
-    if (s.drifting && s.pending > 10f) { val p = scr(mx, my) - Offset(0f, u * 4.2f); val combo = 1 + min(3, (s.driftFor * .6f).toInt())
-        boardWords(ink, "Drift ${grouped(s.pending.toInt())}" + if (combo > 1) "  ×$combo" else "", p, 17f, Color.White, shadow = true, outline = Color(0xD0160C26)) }
+    // Show which car to drive while the pack is bunched on the grid.
+    if (s.count > 0f || s.time < 4.4f) {
+        val point = scr(mx, my) - Offset(0f, 3.2f * u)
+        val marker = Path().apply {
+            moveTo(point.x, point.y)
+            lineTo(point.x - u, point.y - u * 1.35f)
+            lineTo(point.x + u, point.y - u * 1.35f)
+            close()
+        }
+        drawPath(marker, Color(0xFFFFD75C))
+        drawPath(marker, Color(0xFF2A1C36), style = Stroke(u * .19f, join = StrokeJoin.Round))
+    }
+    if (s.drifting && s.pending > 10f) {
+        val combo = 1 + min(3, (s.driftFor * .6f).toInt())
+        val text = "Drift ${grouped(s.pending.toInt())}" + if (combo > 1) "  ×$combo" else ""
+        boardWords(ink, text, Offset(size.width * .5f, size.height * .78f), min(17f, size.width / density / 13f),
+            Color.White, shadow = true, outline = Color(0xD0160C26))
+    }
     for ((p, w, age) in v.pops) { val grow = if (age < .15f) .5f + age / .15f * .65f else 1.15f - kotlin.math.min(.15f, age - .15f); val rise = 1f - (1f - kotlin.math.min(1f, age / 1.3f)).let { it * it }
         boardWords(ink, w, scr(p.x, p.y) - Offset(0f, u * (3f + rise * 3.5f)), 18f * grow, Color(0xFFFFE07A), shadow = true, outline = Color(0xD0160C26), alpha = ((1f - age / 1.3f) * 1.6f).coerceIn(0f, 1f)) }
     if (s.count > 0f) { val n = kotlin.math.ceil(s.count / .8f).toInt(); boardWords(ink, "$n", Offset(size.width / 2, size.height * .3f), 56f, Color.White, shadow = true, outline = Color(0xD0160C26)) }
-    if (s.switching > 0f) drawRect(Color.White, alpha = (s.switching / 1.4f).coerceIn(0f, 1f) * .8f)
-    drawDriftMap(r, u)
-    // Two faint pads show where to hold.
-    for (sd in listOf(-1, 1)) { val on = r.steer == sd; val c = Offset(if (sd < 0) size.width * .12f else size.width * .88f, size.height * .9f)
-        drawCircle(Color.White, u * 2.6f, c, alpha = if (on) .35f else .14f); val p = Path(); p.moveTo(c.x + sd * u * .8f, c.y); p.lineTo(c.x - sd * u * .6f, c.y - u * 1.1f); p.lineTo(c.x - sd * u * .6f, c.y + u * 1.1f); p.close(); drawPath(p, Color.White, alpha = if (on) .9f else .5f) }
+    if (!reduced && s.switching > 0f) drawRect(Color.White, alpha = (s.switching / 1.4f).coerceIn(0f, 1f) * .8f)
+    drawDriftMap(r, u, art.centre)
+    for (side in listOf(-1, 1)) {
+        val active = r.steer == side
+        val at = Offset(if (side < 0) size.width * .12f else size.width * .88f, size.height * .90f)
+        val radius = u * 2.65f
+        drawCircle(if (active) Color(0xFFFFCE55) else Color(0xBD1D2040), radius, at)
+        drawCircle(Color.White.copy(alpha = .8f), radius, at, style = Stroke(.16f * u))
+        val tip = at + Offset(.56f * side * u, 0f)
+        val colour = if (active) Color(0xFF23213A) else Color.White
+        for (dy in listOf(-1f, 1f)) drawLine(colour, tip, tip + Offset(-1.15f * side * u, dy * 1.1f * u),
+            u * .48f, StrokeCap.Round)
+    }
 }
 
 /** A little map of the whole loop with every car on it, in the top corner. */
-private fun DrawScope.drawDriftMap(r: DriftRun, u: Float) {
+private fun DrawScope.drawDriftMap(r: DriftRun, u: Float, circuit: Path) {
     val tr = r.track; val box = size.width * .3f; val w = tr.maxX - tr.minX; val h = tr.maxY - tr.minY; val sc = box / max(w, h); val o = Offset(size.width - box - u * 1.2f, u * 1.2f)
     drawRoundRect(Color.Black, o - Offset(u * .6f, u * .6f), Size(w * sc + u * 1.2f, h * sc + u * 1.2f), CornerRadius(u), alpha = .3f)
-    val p = Path(); for (i in 0..tr.n) { val j = i % tr.n; val q = o + Offset((tr.xs[j] - tr.minX) * sc, (tr.ys[j] - tr.minY) * sc); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }
-    drawPath(p, Color.White, style = Stroke(u * .35f, join = StrokeJoin.Round), alpha = .8f)
+    // The overview follows the same cached centre path as the track.
+    translate(o.x - tr.minX * sc, o.y - tr.minY * sc) {
+        scale(sc, sc, Offset.Zero) {
+            drawPath(circuit, Color.White, style = Stroke(u * .35f / sc, join = StrokeJoin.Round), alpha = .8f)
+        }
+    }
     for (c in r.state.others) drawCircle(DriftTints[c.tint], u * .55f, o + Offset((c.x - tr.minX) * sc, (c.y - tr.minY) * sc))
     val me = r.state.me; drawCircle(Color.White, u * .8f, o + Offset((me.x - tr.minX) * sc, (me.y - tr.minY) * sc)); drawCircle(DriftTints[0], u * .55f, o + Offset((me.x - tr.minX) * sc, (me.y - tr.minY) * sc))
 }
@@ -389,3 +434,51 @@ internal val DriftRacerGuide = arcadeGuide(
 
 /** Waits on the screen's own frames rather than a timer thread, so it keeps pace with the game. */
 private suspend fun driftWait(ms: Long) { val t0 = withFrameMillis { it }; while (withFrameMillis { it } - t0 < ms) Unit }
+
+/** The player's single-seater. Tyres and wings stay inside the same footprint as the touring cars. */
+private fun DrawScope.drawOpenWheel(c: Offset, heading: Float, u: Float, paint: Color, steer: Int, night: Boolean) {
+    val carbon = Color(0xFF101827)
+    val edge = Color(0xFF647086)
+    val bright = paint.lit(.4f)
+    val dark = paint.lit(-.46f)
+    fun at(x: Float, y: Float) = c + Offset(x, y) * u
+    fun rect(x: Float, y: Float, w: Float, h: Float, col: Color, rad: Float = .055f) {
+        drawRoundRect(col, at(x, y), Size(w * u, h * u), CornerRadius(rad * u))
+    }
+    rotate(heading * 180f / PI.toFloat() + 90f, c) {
+        rect(-.78f, -1.47f, 1.85f, 3.48f, Color(0x57030A16), .43f)
+        rect(-.92f, -1.93f, 1.84f, .32f, carbon)
+        rect(-.78f, -1.87f, 1.56f, .095f, bright)
+        for (side in listOf(-1f, 1f)) {
+            for (axle in listOf(-1.16f, 1.22f)) {
+                val x = .76f * side
+                for (offset in listOf(-.28f, .28f))
+                    drawLine(carbon, at(0f, axle + offset), at(x, axle), .1f * u)
+                rotate(if (axle < 0) steer * 19f else 0f, at(x, axle)) {
+                    rect(x - .19f, axle - .39f, .38f, .78f, carbon, .11f)
+                    rect(x - .115f, axle - .33f, .05f, .57f, edge)
+                    rect(x + .16f * side - .022f, axle - .23f, .045f, .46f, Color(0xFFFFCE43))
+                }
+            }
+            rect(side * .84f - .07f, -1.94f, .14f, .42f, paint)
+            rect(side * .42f - .22f, -.6f, .44f, 1.32f, dark, .18f)
+            rect(side * .42f - .16f, -.52f, .32f, 1.02f, paint, .13f)
+            rect(side * .42f - .115f, -.47f, .23f, .21f, carbon)
+        }
+        val body = Path().apply {
+            moveTo(at(-.12f, -1.9f).x, at(0f, -1.9f).y)
+            for ((x, y) in listOf(.12f to -1.9f, .34f to -.4f, .37f to .76f, .17f to 1.62f,
+                -.17f to 1.62f, -.37f to .76f, -.34f to -.4f)) lineTo(at(x, y).x, at(x, y).y)
+            close()
+        }
+        drawPath(body, Brush.horizontalGradient(listOf(dark, bright, paint, dark), c.x - u * .36f, c.x + u * .36f))
+        rect(-.05f, -1.86f, .10f, 1.36f, Color.White)
+        rect(-.23f, -.32f, .46f, .79f, carbon, .22f)
+        drawCircle(Color(0xFFFFCE2A), .17f * u, at(0f, .13f))
+        rect(-.14f, -.02f, .28f, .10f, Color(0xFF173458))
+        rect(-.87f, 1.53f, 1.74f, .36f, carbon)
+        rect(-.77f, 1.55f, 1.54f, .10f, bright)
+        rect(-.16f, 1.8f, .32f, .1f, Color(0xFFFF4528))
+        if (night) drawCircle(Color(0x55FF4528), .34f * u, at(0f, 1.85f))
+    }
+}

@@ -178,11 +178,24 @@ internal class CameraMan(var eye: V3, var to: V3, var zoom: Float) {
 
 /** Outline round a few circles, as if a skin were pulled over them. The base of all limbs and clothes here. */
 internal class Skin {
+    // Identical ring samples are reused for every joint and every athlete.
+    private val rings = Array(17) { count -> FloatArray(count * 2) { i ->
+        val angle = (i / 2) * 2f * PI.toFloat() / count
+        if (i % 2 == 0) cos(angle) else sin(angle)
+    } }
     private val xs = FloatArray(220); private val ys = FloatArray(220); private var n = 0
     private val order = ArrayList<Int>(220); private val hull = IntArray(440)
     val path = Path()
     fun clear() { n = 0 }
-    fun add(p: Offset, r: Float, samples: Int = 10) { for (i in 0 until samples) { if (n >= xs.size) return; val a = i * 2 * PI.toFloat() / samples; xs[n] = p.x + cos(a) * r; ys[n] = p.y + sin(a) * r; n++ } }
+    fun add(p: Offset, r: Float, samples: Int = 10) {
+        val circle = rings.getOrNull(samples)
+        for (i in 0 until samples) {
+            if (n >= xs.size) return
+            xs[n] = p.x + (circle?.get(2 * i) ?: cos(i * 2f * PI.toFloat() / samples)) * r
+            ys[n] = p.y + (circle?.get(2 * i + 1) ?: sin(i * 2f * PI.toFloat() / samples)) * r
+            n++
+        }
+    }
     fun add(p: Offset) { if (n < xs.size) { xs[n] = p.x; ys[n] = p.y; n++ } }
     fun close(): Path {
         path.rewind(); if (n < 3) return path
@@ -253,11 +266,34 @@ internal object Moves {
     fun ready(t: Float) = Pose(hip = v(0f, .70f + .02f * sin(t * 3f), -.14f), lean = v(0f, .40f, .30f), lh = v(-.22f, .62f, .38f), rh = v(.22f, .62f, .38f), lf = v(-.26f, .07f, .02f), rf = v(.26f, .07f, .02f), nod = -.25f)
     /** [phase] turns once for two steps; [power] 0 is a walk, 1 a sprint. */
     fun run(phase: Float, power: Float = 1f): Pose {
-        val a = phase * 2 * PI.toFloat(); val s = .20f + .26f * power
-        fun foot(q: Float, x: Float): V3 { val c = cos(q); val up = max(0f, sin(q)); return v(x, .08f + up * (.10f + .30f * power) + max(0f, -c) * .10f * power, c * s - .05f * power) }
-        fun arm(q: Float, x: Float): V3 { val c = cos(q); return v(x * (1f - .15f * max(0f, c)), .92f + .20f * power + c * (.08f + .16f * power), .10f + c * (.16f + .20f * power)) }
-        return Pose(hip = v(0f, .88f + .035f * power * abs(sin(a)), 0f), lean = v(0f, .49f, .04f + .12f * power), hipTurn = .16f * power * cos(a), turn = -.26f * power * cos(a),
-            lh = arm(a, -.25f), rh = arm(a + PI.toFloat(), .25f), lf = foot(a + PI.toFloat(), -.10f), rf = foot(a, .10f), lt = -.5f * max(0f, -sin(a) * -1f) * power, rt = -.5f * max(0f, sin(a)) * power)
+        // Each foot travels back along the ground under load, then lifts and recovers.
+        // Use a separate pitch for each ankle so one toe pushes off while the other lands.
+        val drive = power.coerceIn(0f, 1f)
+        val a = phase * 2f * PI.toFloat()
+        val reach = .20f + .22f * drive
+        fun foot(q: Float, side: Float): V3 {
+            val cycle = q - kotlin.math.floor(q)
+            val contact = .54f - drive * .22f
+            val push = (cycle / contact).coerceAtMost(1f)
+            val recovery = ((cycle - contact) / (1f - contact)).coerceAtLeast(0f)
+            val lift = sin(recovery * PI.toFloat())
+            val swing = recovery * recovery * (3f - 2f * recovery)
+            return v(side * (.11f - .038f * drive + lift * .032f),
+                .078f + lift * (.10f + drive * (.38f - .21f * recovery)),
+                reach * (1f - 2f * push + 2f * swing) - lift * .10f * drive)
+        }
+        val swing = cos(a + .38f * drive)
+        fun arm(side: Float): V3 {
+            val k = -side * swing
+            return v(side * (.255f - .085f * max(0f, k)), .95f + .19f * drive + k * (.10f + .16f * drive),
+                .11f + k * (.22f + .22f * drive))
+        }
+        val bounce = .5f - .5f * cos(2f * a - 1.82f)
+        return Pose(hip = v(.022f * sin(a), .861f - .046f * drive + (.032f + .07f * drive) * bounce, 0f),
+            lean = v(-.023f * swing, .494f - .027f * drive, .04f + .14f * drive),
+            hipTurn = -.16f * swing, turn = .24f * swing, head = -.07f * swing, nod = -.06f * drive,
+            lh = arm(-1f), rh = arm(1f), lf = foot(phase + .5f, -1f), rf = foot(phase, 1f),
+            lt = -.55f * max(0f, sin(a)) * drive, rt = -.55f * max(0f, -sin(a)) * drive)
     }
     fun cheer(t: Float, k: Float = 0f): Pose { val j = abs(sin(t * 5f + k)); return Pose(hip = v(0f, .86f + .20f * j, 0f), lean = v(0f, .50f, -.02f), lh = v(-.36f, 1.78f + .14f * j, .08f), rh = v(.36f, 1.78f + .12f * j, .08f), lf = v(-.14f, .07f + .18f * j, 0f), rf = v(.14f, .07f + .18f * j, 0f), nod = .25f) }
     val sad = Pose(hip = v(0f, .88f, 0f), lean = v(0f, .46f, .13f), lh = v(-.20f, .88f, .02f), rh = v(.20f, .88f, .02f), nod = -.55f)
@@ -283,7 +319,7 @@ internal object Moves {
     private val lf0 = V3(-.20f, .07f, .02f); private val rf0 = V3(.20f, .07f, 0f)
     /** Bat tapping the ground. */
     fun guard(t: Float) = bat(v(.10f, .76f + .02f * max(0f, sin(t * 4f)), .34f), v(.18f, -.95f, -.06f - .10f * max(0f, sin(t * 4f))), v(0f, .80f, -.08f), v(-.02f, .40f, .28f), lf0, rf0)
-    val lifted = bat(v(.30f, 1.06f, .22f), v(.60f, .74f, -.16f), v(.04f, .80f, -.08f), v(.0f, .43f, .24f), lf0, rf0, turn = .25f)
+    val lifted = bat(v(.21f, 1.06f, .48f), v(.45f, .87f, .26f), v(.04f, .80f, -.08f), v(.0f, .43f, .24f), lf0, rf0, turn = .25f)
     private fun stroke(vararg k: Pair<Float, Pose>) = Track(*k)
     /** Strokes start at 0 with the bat lifted; the ball is met at [HIT]. */
     const val HIT = .16f
@@ -293,22 +329,22 @@ internal object Moves {
         .08f to bat(v(.16f, .98f, .34f), v(.70f, -.62f, .05f), v(-.06f, .80f, -.04f), v(-.06f, .42f, .24f), v(-.40f, .16f, .08f), rf0, turn = .15f),
         HIT to bat(v(-.20f, .84f, .40f), v(.06f, -.99f, .16f), v(-.16f, .78f, 0f), v(-.10f, .41f, .24f), stepL, rf0, turn = -.10f),
         .26f to bat(v(-.46f, 1.10f, .44f), v(-.82f, -.10f, .40f), v(-.20f, .80f, .02f), v(-.08f, .45f, .18f), stepL, v(.18f, .12f, 0f), turn = -.45f, hipTurn = -.2f, rt = -.5f),
-        .42f to bat(v(-.38f, 1.50f, .18f), v(-.25f, .90f, -.34f), v(-.20f, .82f, .02f), v(-.04f, .49f, .08f), stepL, v(.14f, .16f, .02f), turn = -.80f, hipTurn = -.4f, head = -.9f, nod = .05f, rt = -.7f),
-        .90f to bat(v(-.36f, 1.48f, .14f), v(-.10f, .88f, -.46f), v(-.18f, .84f, .02f), v(-.02f, .50f, .04f), stepL, v(.14f, .14f, .02f), turn = -.80f, hipTurn = -.4f, head = -.8f, nod = .1f, rt = -.7f))
+        .42f to bat(v(-.33f, 1.67f, .43f), v(-.28f, .56f, .79f), v(-.20f, .82f, .02f), v(-.04f, .49f, .08f), stepL, v(.14f, .16f, .02f), turn = -.80f, hipTurn = -.4f, head = -.9f, nod = .05f, rt = -.7f),
+        .90f to bat(v(-.24f, 1.76f, .32f), v(.10f, .20f, .93f), v(-.18f, .84f, .02f), v(-.02f, .50f, .04f), stepL, v(.14f, .14f, .02f), turn = -.80f, hipTurn = -.4f, head = -.8f, nod = .1f, rt = -.7f))
     /** The same, leaning back and swinging up and over: for the big ones. */
     val loft = stroke(0f to lifted,
         .08f to bat(v(.14f, .94f, .36f), v(.72f, -.64f, .10f), v(-.02f, .80f, -.04f), v(.02f, .43f, .20f), v(-.36f, .12f, .10f), rf0, turn = .2f),
         HIT to bat(v(-.22f, .88f, .46f), v(-.20f, -.94f, .24f), v(-.08f, .82f, .0f), v(.06f, .46f, .14f), stepL, rf0, turn = -.15f),
         .27f to bat(v(-.42f, 1.40f, .40f), v(-.72f, .60f, .34f), v(-.10f, .86f, .02f), v(.08f, .49f, .02f), stepL, v(.18f, .12f, 0f), turn = -.7f, hipTurn = -.35f, rt = -.5f),
-        .44f to bat(v(-.22f, 1.62f, .06f), v(.30f, .50f, -.80f), v(-.10f, .88f, .02f), v(.08f, .50f, -.04f), stepL, v(.12f, .18f, .04f), turn = -1.1f, hipTurn = -.6f, head = -.7f, nod = .35f, rt = -.8f),
-        .95f to bat(v(-.20f, 1.58f, .04f), v(.42f, .30f, -.84f), v(-.10f, .88f, .02f), v(.06f, .50f, -.04f), stepL, v(.12f, .16f, .04f), turn = -1.1f, hipTurn = -.6f, head = -.7f, nod = .45f, rt = -.8f))
+        .44f to bat(v(-.24f, 1.78f, .31f), v(.19f, .34f, .94f), v(-.10f, .88f, .02f), v(.08f, .50f, -.04f), stepL, v(.12f, .18f, .04f), turn = -1.1f, hipTurn = -.6f, head = -.7f, nod = .35f, rt = -.8f),
+        .95f to bat(v(-.17f, 1.79f, .25f), v(.42f, .12f, .86f), v(-.10f, .88f, .02f), v(.06f, .50f, -.04f), stepL, v(.12f, .16f, .04f), turn = -1.1f, hipTurn = -.6f, head = -.7f, nod = .45f, rt = -.8f))
     /** Flat bat to the off side, away from the body. */
     val cut = stroke(0f to lifted,
         .08f to bat(v(.22f, 1.14f, .40f), v(.78f, .10f, .50f), v(.06f, .80f, -.10f), v(.02f, .40f, .28f), lf0, v(.30f, .08f, .10f), turn = .3f),
         HIT to bat(v(-.02f, .98f, .60f), v(-.12f, -.22f, .96f), v(.08f, .78f, -.04f), v(.0f, .38f, .32f), lf0, v(.34f, .07f, .16f), turn = 0f),
         .27f to bat(v(-.40f, 1.06f, .46f), v(-.92f, .10f, .30f), v(.04f, .80f, -.02f), v(-.04f, .42f, .24f), lf0, v(.34f, .07f, .16f), turn = -.5f),
-        .45f to bat(v(-.44f, 1.34f, .10f), v(-.50f, .60f, -.62f), v(.02f, .82f, -.02f), v(-.02f, .46f, .14f), lf0, v(.32f, .07f, .14f), turn = -.9f, head = -.4f),
-        .90f to bat(v(-.42f, 1.32f, .08f), v(-.40f, .64f, -.64f), v(.02f, .83f, -.02f), v(-.02f, .46f, .14f), lf0, v(.32f, .07f, .14f), turn = -.9f, head = -.3f))
+        .45f to bat(v(-.44f, 1.34f, .43f), v(-.75f, .60f, .28f), v(.02f, .82f, -.02f), v(-.02f, .46f, .14f), lf0, v(.32f, .07f, .14f), turn = -.9f, head = -.4f),
+        .90f to bat(v(-.42f, 1.32f, .40f), v(-.72f, .63f, .35f), v(.02f, .83f, -.02f), v(-.02f, .46f, .14f), lf0, v(.32f, .07f, .14f), turn = -.9f, head = -.3f))
     /** Swivel and swing across to the leg side. */
     val pull = stroke(0f to lifted,
         .08f to bat(v(.24f, 1.10f, .36f), v(.80f, .10f, .40f), v(.04f, .82f, -.06f), v(.02f, .46f, .16f), v(-.20f, .10f, -.06f), rf0, turn = .2f),
@@ -321,8 +357,8 @@ internal object Moves {
         .08f to bat(v(.16f, .98f, .36f), v(.66f, -.66f, .20f), v(-.06f, .80f, -.02f), v(-.06f, .42f, .24f), v(-.38f, .16f, .16f), rf0, turn = .15f),
         HIT to bat(v(-.16f, .84f, .50f), v(.02f, -.96f, .34f), v(-.14f, .78f, .04f), v(-.10f, .41f, .26f), v(-.42f, .07f, .24f), rf0, turn = -.05f),
         .26f to bat(v(-.36f, 1.10f, .66f), v(-.62f, -.06f, .72f), v(-.18f, .80f, .06f), v(-.08f, .45f, .22f), v(-.42f, .07f, .24f), v(.18f, .12f, 0f), turn = -.35f, hipTurn = -.15f, rt = -.5f),
-        .42f to bat(v(-.30f, 1.52f, .30f), v(-.30f, .86f, -.30f), v(-.18f, .82f, .06f), v(-.04f, .49f, .10f), v(-.42f, .07f, .24f), v(.14f, .16f, .02f), turn = -.75f, hipTurn = -.35f, head = -.9f, nod = .05f, rt = -.7f),
-        .90f to bat(v(-.28f, 1.50f, .26f), v(-.20f, .86f, -.40f), v(-.16f, .84f, .06f), v(-.02f, .50f, .08f), v(-.42f, .07f, .24f), v(.14f, .14f, .02f), turn = -.75f, hipTurn = -.35f, head = -.8f, nod = .1f, rt = -.7f))
+        .42f to bat(v(-.31f, 1.66f, .49f), v(-.27f, .58f, .75f), v(-.18f, .82f, .06f), v(-.04f, .49f, .10f), v(-.42f, .07f, .24f), v(.14f, .16f, .02f), turn = -.75f, hipTurn = -.35f, head = -.9f, nod = .05f, rt = -.7f),
+        .90f to bat(v(-.25f, 1.71f, .40f), v(-.08f, .32f, .91f), v(-.16f, .84f, .06f), v(-.02f, .50f, .08f), v(-.42f, .07f, .24f), v(.14f, .14f, .02f), turn = -.75f, hipTurn = -.35f, head = -.8f, nod = .1f, rt = -.7f))
     /** Wrists rolled over at the last moment to send it to the leg side, off the pads. */
     val flick = stroke(0f to lifted,
         .08f to bat(v(.14f, .96f, .32f), v(.66f, -.70f, 0f), v(-.06f, .80f, -.04f), v(-.06f, .42f, .22f), v(-.40f, .14f, 0f), rf0, turn = .12f),
@@ -341,7 +377,11 @@ internal object Moves {
     val hook = stroke(0f to lifted,
         .08f to bat(v(.24f, 1.30f, .30f), v(.80f, .30f, .40f), v(.04f, .84f, -.08f), v(.02f, .48f, .12f), v(-.16f, .10f, -.08f), rf0, turn = .2f),
         HIT to bat(v(-.30f, 1.36f, .44f), v(-.42f, .18f, .88f), v(.02f, .84f, -.04f), v(0f, .48f, .10f), v(-.16f, .12f, -.20f), v(.18f, .07f, .06f), turn = -.5f, hipTurn = -.4f, nod = .15f),
-        .27f to bat(v(-.50f, 1.56f, 0f), v(-.80f, .40f, -.44f), v(0f, .85f, 0f), v(-.02f, .50f, .02f), v(-.08f, .14f, -.30f), v(.16f, .07f, .06f), turn = -1.4f, hipTurn = -1.0f, head = -.4f, nod = .25f, lt = -.3f),
+        // Lift the wrists on the far side of the helmet before wrapping over
+        // the shoulder. Keep the contact key and the bat direction at impact.
+        .22f to bat(v(-.34f, 1.66f, .29f), v(-.91f, .38f, .16f), v(0f, .85f, 0f), v(-.02f, .50f, .04f), v(-.12f, .14f, -.26f), v(.17f, .07f, .06f), turn = -1.05f, hipTurn = -.74f, head = -.7f, nod = .21f, lt = -.2f),
+        .27f to bat(v(-.30f, 1.88f, .08f), v(-.80f, .40f, -.44f), v(0f, .85f, 0f), v(-.02f, .50f, .02f), v(-.08f, .14f, -.30f), v(.16f, .07f, .06f), turn = -1.4f, hipTurn = -1.0f, head = -.4f, nod = .25f, lt = -.3f),
+        .35f to bat(v(-.20f, 1.90f, -.15f), v(-.22f, .54f, -.81f), v(0f, .86f, 0f), v(-.02f, .50f, 0f), v(-.07f, .13f, -.32f), v(.15f, .08f, .06f), turn = -1.72f, hipTurn = -1.25f, head = -.25f, nod = .31f),
         .45f to bat(v(-.20f, 1.78f, -.24f), v(.42f, .56f, -.72f), v(0f, .86f, 0f), v(-.02f, .50f, 0f), v(-.06f, .10f, -.34f), v(.14f, .08f, .06f), turn = -1.9f, hipTurn = -1.35f, head = -.2f, nod = .35f),
         .90f to bat(v(-.18f, 1.76f, -.26f), v(.46f, .52f, -.72f), v(0f, .86f, 0f), v(-.02f, .50f, 0f), v(-.06f, .07f, -.34f), v(.14f, .07f, .06f), turn = -1.9f, hipTurn = -1.35f, head = -.2f, nod = .4f))
     /** A soft turn of the wrists to send it fine. */
@@ -396,6 +436,39 @@ private fun elbow(a: V3, b: V3, l1: Float, l2: Float, pole: V3): Pair<V3, V3> {
     return a + u * x + side * hgt to end
 }
 
+/** Two gloves share one rigid handle. Intersect the two arm reach constraints
+ * before posing the elbows so neither hand can be shortened away from the bat.
+ * A runner carries the same bat in the right hand only. */
+internal class BatGrip(val centre: V3, val axis: V3, val both: Boolean) {
+    fun hand(side: Float) = centre + axis * (if (both) side * .061f else 0f)
+}
+
+// The shot solver and renderer need the same reachable contact point.
+internal fun Pose.battingGrip(): BatGrip {
+    val spine = v(3).unit()
+    val centre = v(0) + v(3) - spine * .05f
+    val flat = V3(cos(f[7]) * .185f, 0f, -sin(f[7]) * .185f)
+    val across = flat - spine * ((flat dot spine) * f[27].coerceIn(0f, 1f))
+    return battingGrip(this, centre - across, centre + across)
+}
+
+internal fun battingGrip(pose: Pose, left: V3, right: V3): BatGrip {
+    val l = pose.v(8)
+    val r = pose.v(11)
+    val axis = pose.v(22).unit()
+    val both = (l - r).length < .24f
+    var centre = if (both) l.to(r, .5f) else r
+    fun constrain(shoulder: V3, offset: Float) {
+        val delta = centre + axis * offset - shoulder
+        if (delta.length > .635f) centre = shoulder + delta.unit() * .635f - axis * offset
+    }
+    if (both) repeat(5) {
+        constrain(left, -.061f)
+        constrain(right, .061f)
+    } else constrain(right, 0f)
+    return BatGrip(centre, axis, both)
+}
+
 /** Draws one person. [left] makes a mirror image (a left-hander). [ball] is drawn in the right hand when given. */
 internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, pose: Pose, kit: Kit, withBat: Boolean = false, left: Boolean = false, shadow: Boolean = true, ball: Color? = null, ink: TextMeasurer? = null, dim: Float = 0f) {
     val s = cam.scale(place + V3(0f, 1f, 0f)); if (!cam.sees(place, .9f)) return
@@ -409,14 +482,46 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
     fun across(x: Float, a: Float): V3 { val flat = twist(V3(x, 0f, 0f), a); return flat - spine * (flat dot spine * roll.coerceIn(0f, 1f)) }
     val shL = neck + across(-.185f, f[7]) - spine * .05f; val shR = neck + across(.185f, f[7]) - spine * .05f
     val hpL = hip + across(-.095f, f[6]); val hpR = hip + across(.095f, f[6])
+    val grip = if (withBat) battingGrip(pose, shL, shR) else null
     val fine = s > 60f; val n = if (s > 220f) 16 else if (fine) 11 else 7
     fun tone(col: Color) = if (dim > 0f) lerp(col, Color(0xFF0B1230), dim) else col
 
     if (shadow) {
-        val g = cam.at(V3(place.x + dir(hip).x, 0f, place.z + dir(hip).z)); val lift = (hip.y - .9f).coerceAtLeast(0f); val k = s / (1f + lift); val long = 1f + .8f * roll
-        val flat = ((cam.eye.y) / cam.far(place).coerceAtLeast(1f)).coerceIn(.12f, .8f)
-        drawOval(Color.Black.copy(alpha = .34f / (1f + lift * 1.5f)), g - Offset(k * .42f * long, k * .42f * flat), Size(k * .84f * long, k * .84f * flat))
-        if (fine) for (d in listOf(-1f, 1f)) { val tip = g + Offset(d * k * 1.3f, -k * .34f * flat); drawLine(Color.Black.copy(alpha = .10f), g, tip, k * .30f * flat.coerceAtLeast(.25f), StrokeCap.Round) }
+        val g = cam.at(V3(place.x + dir(hip).x, 0f, place.z + dir(hip).z))
+        val lift = (place.y + min(f[15], f[18]) - .08f).coerceAtLeast(0f)
+        if (fine) for (joint in intArrayOf(14, 17)) {
+            val shoe = body(pose.v(joint))
+            val contact = (1f - (shoe.y - .08f) / .22f).coerceIn(0f, 1f)
+            if (contact > 0f) {
+                val point = cam.at(shoe.copy(y = 0f))
+                drawOval(Color.Black.copy(alpha = .32f * contact), point - Offset(.115f * s, .035f * s), Size(.23f * s, .07f * s))
+            }
+        }
+        // Place the cast shadow on the ground. A wide screen-space oval makes
+        // even a stationary athlete look like they are on a moving platform.
+        val strength = .16f / (1f + lift * 2f)
+        if (fine) {
+            fun onGround(joint: V3): Offset {
+                val p = body(joint)
+                return cam.at(V3(p.x - .26f * p.y, 0f, p.z + .18f * p.y))
+            }
+            val pelvis = onGround(hip)
+            val chest = onGround(neck)
+            val shade = Color(0xFF1B2A44).copy(alpha = strength)
+            for (j in intArrayOf(14, 17)) drawLine(shade, onGround(pose.v(j)), pelvis, .097f*s, StrokeCap.Round)
+            drawLine(shade, pelvis, chest, .26f*s, StrokeCap.Round)
+            drawCircle(shade, .089f*s, onGround(neck + spine * .20f))
+            if (grip != null) {
+                val hands = onGround(grip.centre)
+                drawLine(shade, onGround(shR), hands, .074f*s, StrokeCap.Round)
+                if (grip.both) drawLine(shade, onGround(shL), hands, .068f*s, StrokeCap.Round)
+                val splice = onGround(grip.centre + grip.axis * .17f)
+                drawLine(shade, hands, splice, .033f*s)
+                drawLine(shade, splice, onGround(grip.centre + grip.axis * .74f), .085f*s, StrokeCap.Round)
+            }
+        } else {
+            drawOval(Color.Black.copy(alpha = strength), g - Offset(.25f*s,.05f*s), Size(.5f*s,.10f*s))
+        }
     }
 
     val parts = ArrayList<Part>(18)
@@ -447,7 +552,23 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
         if (kit.pads) {
             val fwd = twist(V3(0f, 0f, 1f), f[6]); val up = kn + (kn - an).unit() * .13f + fwd * .05f
             piece(Color(0xFFF2F1EC), up to .075f, kn + fwd * .055f to .088f, an + fwd * .045f to .078f, bias = -.06f) {
-                if (fine) for (t in listOf(.12f, .40f, .62f, .84f)) { val m = kn.to(an, t) + fwd * .05f; val q = body(m); val r = .085f * cam.scale(q); val o = cam.at(q); drawLine(Color(0xFFB9B7B0).copy(alpha = .8f), o - Offset(r, -r * .10f), o + Offset(r, r * .02f), r * .14f, StrokeCap.Round) }
+                if (fine) {
+                    val top = cam.at(body(kn + fwd * .055f))
+                    val base = cam.at(body(an + fwd * .045f))
+                    val shinAxis = base - top
+                    val acrossPad = Offset(-shinAxis.y, shinAxis.x) / shinAxis.getDistance().coerceAtLeast(1f)
+                    val radius = .08f * tall * cam.scale(body(kn))
+                    for (rib in -1..1) {
+                        val offset = acrossPad * (rib * radius * .42f)
+                        drawLine(tone(Color(0xFFBCBBC1)), top + offset, base + offset, radius * .09f)
+                    }
+                    for (t in listOf(-.08f, .18f, .68f, .88f)) {
+                        val o = top + shinAxis * t
+                        val strap = if (t == .18f || t == .68f) kit.shirt else Color(0xFFB9B7B0)
+                        val span = acrossPad * (radius * .91f)
+                        drawLine(tone(strap), o - span, o + span, radius * .18f, StrokeCap.Round)
+                    }
+                }
             }
         } else piece(shin, kn to .066f, an to .046f)
         val turnedOut = twist(V3(side * .22f, 0f, 1f).unit(), f[6]); val low = -sin(-pitch); val toe = an + V3(turnedOut.x * cos(pitch), low, turnedOut.z * cos(pitch)).unit() * .17f
@@ -465,6 +586,15 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
             val r = cam.scale(back)
             // A stripe of the second colour down each side and round the collar.
             for (sd in listOf(-1f, 1f)) { val a = cam.at(body((if (sd < 0) shL else shR) - spine * .09f + twist(V3(sd * .045f, 0f, 0f), f[7]))); val b = cam.at(body(hip + spine * .02f + twist(V3(sd * .125f, 0f, 0f), f[6]))); drawLine(tone(kit.trim).copy(alpha = .85f), a, b, r * .022f, StrokeCap.Round) }
+            if (grip != null) {
+                val collar = body(neck - spine * .024f)
+                val seam = twist(V3(.091f, 0f, 0f), f[7])
+                val mid = cam.at(collar)
+                for (sign in listOf(-1f, 1f)) {
+                    val edge = cam.at(body(neck + seam * sign))
+                    drawLine(tone(kit.trim), mid, edge, r * .024f, StrokeCap.Round)
+                }
+            }
             if (number != null && ink != null && seeBack) {
                 val face = (-fwdChest.let { dir(it) } dot cam.toEye(back)); if (face > .35f) {
                     val m = ink.measure("$number", TextStyle(tone(kit.trim), fontSize = (r * .20f * tall / density).sp / fontScale, fontWeight = FontWeight.Black)); val o = cam.at(back)
@@ -476,22 +606,55 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
     }
 
     // Arms
-    val bat = pose.v(22).unit()
-    for ((side, sh, at) in listOf(Triple(-1f, shL, pose.v(8)), Triple(1f, shR, pose.v(11)))) {
-        val (el, hd) = elbow(sh, at, .285f, .265f, twist(V3(side * .75f, -.75f, -.55f), f[7]))
+    for ((side, sh, target) in listOf(Triple(-1f, shL, pose.v(8)), Triple(1f, shR, pose.v(11)))) {
+        val gripping = grip != null && (grip.both || side > 0f)
+        val at = if (gripping) grip!!.hand(side) else target
+        val pole = if (gripping) V3(side * .83f, -.62f, .12f) else twist(V3(side * .75f, -.75f, -.55f), f[7])
+        val (el, hd) = if (gripping) elbow(sh, at, .33f, .31f, pole) else elbow(sh, at, .285f, .265f, pole)
         piece(kit.shirt, sh to .076f, (if (kit.sleeves) el else sh.to(el, .62f)) to .060f, bias = -.01f)
         if (kit.sleeves) piece(kit.shirt, el to .058f, hd to .040f) else piece(kit.skin, sh.to(el, .55f) to .046f, el to .045f, bias = .0f).also { piece(kit.skin, el to .046f, hd to .034f) }
         val g = kit.gloves; val w = (hd - el).unit()
-        if (g != null) piece(g, hd - w * .03f to .056f, hd + w * .05f to .062f, bias = -.03f) else piece(kit.skin, hd to .046f, hd + w * .035f to .044f, bias = -.02f)
+        if (gripping && g != null) {
+            val axis = grip!!.axis
+            piece(kit.trim, hd - w * .085f to .045f, hd - w * .038f to .048f, bias = -.045f)
+            piece(kit.shirt, hd - w * .071f to .049f, hd - w * .055f to .050f, bias = -.050f)
+            if (!fine) {
+                piece(g, hd - axis * .028f to .052f, hd + axis * .028f to .052f, bias = -.07f)
+            } else {
+                // Build both sides of a closed glove around the shaft. Mirror the
+                // thumbs and rotate the pads with the forearm through the stroke.
+                val normal = w - axis * (w dot axis)
+                val palm = if (normal.length > .01f) normal.unit() else
+                    (axis cross if (abs(axis.y) < .9f) V3(0f, 1f, 0f) else V3(1f, 0f, 0f)).unit()
+                val wrap = (axis cross palm) * side
+                val back = hd - palm * .026f
+                piece(g, back - axis * .027f to .036f, back + axis * .027f to .036f, bias = -.074f)
+                piece(g.lit(-.24f), hd - axis * .018f to .043f, hd + axis * .018f to .043f, bias = -.062f)
+                for (finger in 0..3) {
+                    val root = hd + axis * ((finger - 1.5f) * .027f)
+                    val joint = root + palm * .031f + wrap * .032f
+                    val tip = root + palm * .038f - wrap * .014f
+                    piece(g, root - palm * .028f + wrap * .034f to .014f, joint to .014f, bias = -.08f)
+                    piece(g, joint to .013f, tip to .012f, bias = -.081f)
+                }
+                piece(g, back - wrap * .029f to .023f,
+                    hd + palm * .015f - wrap * .037f - axis * (side * .029f) to .019f, bias = -.084f)
+            }
+        } else if (g != null) piece(g, hd - w * .03f to .056f, hd + w * .05f to .062f, bias = -.03f) else piece(kit.skin, hd to .046f, hd + w * .035f to .044f, bias = -.02f)
         if (side > 0 && ball != null) parts += Part(cam.far(body(hd)) - .08f) { val q = body(hd + w * .08f); drawSportBall(cam.at(q), .052f * cam.scale(q), ball) }
     }
 
-    if (withBat) {
-        val hands = pose.v(8).to(pose.v(11), .5f); val side = V3(-1f, 0f, 0f).let { (it - bat * (it dot bat)).unit() }; val wid = bat cross side
-        val top = hands - bat * .13f; val shoulder = hands + bat * .17f; val toe = hands + bat * .74f
-        parts += Part(min(cam.far(body(hands)), cam.far(body(toe))) - .03f) {
-            val r = cam.scale(body(hands)); drawLine(tone(Color(0xFF1E2A4A)), cam.at(body(top)), cam.at(body(shoulder)), r * .036f, StrokeCap.Round); drawLine(tone(Color(0xFF6E86C9)), cam.at(body(top)), cam.at(body(shoulder)), r * .012f, StrokeCap.Round)
-            val hw = .056f; val hd = .024f
+    if (grip != null) {
+        val bat = grip.axis
+        val hands = grip.centre
+        val side = V3(-1f, 0f, 0f).let { (it - bat * (it dot bat)).unit() }; val wid = bat cross side
+        val top = hands - bat * .148f; val shoulder = hands + bat * .17f; val toe = hands + bat * .74f
+        parts += Part(cam.far(body(hands)) - .005f) {
+            val r = tall * cam.scale(body(hands)); drawLine(tone(Color(0xFF1E2A4A)), cam.at(body(top)), cam.at(body(shoulder)), r * .036f, StrokeCap.Round); drawLine(tone(Color(0xFF6E86C9)), cam.at(body(top)), cam.at(body(shoulder)), r * .012f, StrokeCap.Round)
+        }
+        parts += Part(cam.far(body(shoulder.to(toe, .5f))) - .03f) {
+            val r = cam.scale(body(hands))
+            val hw = .058f; val hd = .024f
             fun corners(p: V3, d: Float, narrow: Float) = listOf(body(p + wid * (hw * narrow) + side * d), body(p - wid * (hw * narrow) + side * d))
             skin.clear(); for (q in corners(shoulder, hd * .5f, .7f) + corners(shoulder, -hd, .7f) + corners(toe, hd, 1f) + corners(toe, -hd * 1.1f, 1f) + corners(shoulder + bat * .06f, hd, 1f)) skin.add(cam.at(q), r * .012f, 6)
             drawPath(skin.close(), tone(Color(0xFFB98A4E)))
@@ -527,9 +690,26 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
             }
             for (sd in listOf(-1f, 1f)) { val ear = hr * sd; if ((dir(ear) dot eye) > -.15f) drawCircle(sk.lit(-.08f), r * .17f, on(sd * .99f, -.10f, -.05f)) }
             if (front > .15f) {
-                for (sd in listOf(-1f, 1f)) { val p = hr * (sd * .34f) + hf * .9f; if ((dir(p) dot eye) > .1f) { val e = on(sd * .34f, .0f, .93f); drawCircle(Color.White, r * .17f, e); drawCircle(Color(0xFF2A1A16), r * .11f, e + Offset(r * .01f, r * .015f)); drawCircle(Color.White, r * .035f, e - Offset(r * .035f, r * .045f)) } }
-                val ml = on(-.22f, -.46f, .87f); val mr = on(.22f, -.46f, .87f); val mb = on(0f, -.56f, .86f)
-                drawPath(Path().apply { moveTo(ml.x, ml.y); quadraticTo(mb.x, mb.y, mr.x, mr.y) }, Color(0xFF7A2E2A).copy(alpha = .8f), style = Stroke(r * .075f, cap = StrokeCap.Round))
+                val joy = ((min(f[9], f[12]) - 1.53f) * 3f).coerceIn(0f, 1f)
+                val down = ((-nod - .18f) * 3f).coerceIn(0f, 1f)
+                val brow = tone(kit.hair.lit(-.15f))
+                for (sd in listOf(-1f, 1f)) {
+                    if ((dir(hr * (sd * .36f) + hf * .90f) dot eye) < .1f) continue
+                    val e = on(sd * .345f, -.016f, .93f)
+                    val half = r * .141f
+                    drawOval(Color(0xFFF7EADD), e - Offset(half, half * .55f), Size(2 * half, half * 1.1f))
+                    drawCircle(brow, r * .081f, e)
+                    drawCircle(Color.White, r * .023f, e - Offset(.02f * r, .03f * r))
+                    drawLine(brow, on(sd * .18f, .116f + down * .10f, .97f), on(sd * .51f, .163f + joy * .05f, .84f), .061f * r, StrokeCap.Round)
+                }
+                val nose = on(0f, -.26f, 1.06f)
+                drawLine(sk.lit(-.18f), on(-.09f, -.27f, .93f), nose, .053f * r, StrokeCap.Round)
+                drawLine(sk.lit(.18f), on(.025f, -.12f, 1f), nose, .048f * r, StrokeCap.Round)
+                val corner = -.48f + .09f * joy - .06f * down
+                val ml = on(-.215f, corner, .84f); val mr = on(.215f, corner, .84f)
+                val mb = on(0f, -.52f - .12f * joy + .08f * down, .87f)
+                drawPath(Path().apply { moveTo(ml.x, ml.y); quadraticTo(mb.x, mb.y, mr.x, mr.y) },
+                    sk.lit(-.54f), style = Stroke(r * .064f, cap = StrokeCap.Round))
             }
         }
         val hc = tone(kit.hatColour)
@@ -544,6 +724,15 @@ internal fun DrawScope.drawFigure(cam: SportCamera, place: V3, facing: Float, po
                 skin.clear(); ring(.12f, 1.14f, m); ring(.66f, .95f, m); ring(1.06f, .50f, m)
                 for (a in 0 until 7) { val t = PI.toFloat() * (.08f + a / 6f * .84f) + PI.toFloat(); skin.add(on(cos(t) * 1.14f, -.52f, sin(t) * 1.10f)) }
                 drawPath(skin.close(), shade())
+                if (fine && front < -.35f && grip != null) {
+                    val rim = on(0f, -.42f, -1.08f)
+                    drawLine(hc.lit(-.32f), on(-.78f, -.39f, -.80f), rim, r * .15f, StrokeCap.Round)
+                    drawLine(hc.lit(-.32f), rim, on(.78f, -.39f, -.80f), r * .15f, StrokeCap.Round)
+                    for (side in listOf(-1f, 1f)) {
+                        drawCircle(hc.lit(-.5f), r * .087f, on(.45f * side, .22f, -.98f))
+                        drawCircle(hc.lit(-.5f), r * .070f, on(.65f * side, .32f, -.85f))
+                    }
+                }
                 if (fine) { // A stripe over the top, and the grille in front of the face.
                     for (k in listOf(-.16f, .16f)) { var last: Offset? = null; for (a in 0..8) { val t = PI.toFloat() * (.10f + a / 8f * .86f); val p = V3(k, sin(t) * 1.06f + .02f, cos(t) * 1.12f); val w = hr * p.x + hu * p.y + hf * p.z; if ((dir(w) dot eye) > -.05f) { val pt = on(p.x, p.y, p.z); last?.let { drawLine(tone(kit.trim).copy(alpha = .55f), it, pt, r * .07f, StrokeCap.Round) }; last = pt } else last = null } }
                     if (front > -.35f) for (y in listOf(-.12f, -.36f, -.60f)) { var last: Offset? = null; for (a in -5..5) { val t = a / 5f * 1.35f; val w = hr * sin(t) + hf * cos(t); if ((dir(w) dot eye) > -.15f) { val pt = on(sin(t) * 1.16f, y, cos(t) * 1.28f); last?.let { drawLine(Color(0xFF2E3542), it, pt, r * .075f, StrokeCap.Round) }; last = pt } else last = null } }
@@ -702,7 +891,9 @@ internal fun DuoCard(modifier: Modifier, title: String, left: Side, right: Side)
             Box(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).drawBehindSide(s.colour, { k }, Look.CreamDeep).padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Text(s.name, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Box(Modifier.weight(1f).padding(end = 4.dp)) {
+                            com.topgames.ui.ToolLabel(s.name, Look.Ink, 14)
+                        }
                         androidx.compose.material3.Text(s.score, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false)
                     }
                     s.extra?.invoke()

@@ -24,6 +24,7 @@ class HillBuggyTest {
             while (!d.done && t < 600f) { d.bot(); t += Hill.STEP; lowest = minOf(lowest, d.fuel) }
             println("level $level ${Hill.Lands[s.land].name} ${d.spec.name} goal ${d.goal}: done ${d.done} in ${t.toInt()} s, falls ${d.falls}, coins ${d.coins}, lowest fuel ${(lowest * 100).toInt()}, x ${d.x.toInt()}")
             assertTrue(d.done, "level $level")
+            assertEquals(Hill.goal(level), d.metres, "Finish and odometer must agree for level $level")
         }
     }
 

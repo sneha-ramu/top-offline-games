@@ -218,7 +218,11 @@ private fun TripeaksTable(game: VaultGame, state: TopGamesUiState, store: TopGam
                             val down = awaitFirstDown(); if (off) return@awaitEachGesture; down.consume(); val at = down.position
                             val i = listOf(0f, 7.dp.toPx()).firstNotNullOfOrNull { grow -> (27 downTo 0).firstOrNull { now.gone shr it and 1 == 0 && Rect(here.peak(it), Size(here.cw.toFloat(), here.ch)).inflate(grow).contains(at) } }
                             when {
-                                i != null -> { quiet(); if (Tripeaks.allowed(now, i)) play(i) else { if (Tripeaks.open(now, i)) motion.shake(listOf(now.peaks[i])); store.playTap() } }
+                                i != null -> { quiet(); if (Tripeaks.allowed(now, i)) play(i) else { if (Tripeaks.open(now, i)) {
+                                    motion.shake(listOf(now.peaks[i]))
+                                    if (level <= 2) store.showToast("Pick a card one higher or lower, or turn the pack.")
+                                } else if (level <= 2) store.showToast("Clear the cards covering this one first.")
+                                store.playTap() } }
                                 here.box(here.stock).inflate(10.dp.toPx()).contains(at) -> { quiet(); if (now.stock.isNotEmpty()) play(Tripeaks.TURN) else store.playTap() }
                                 here.box(here.wild).inflate(10.dp.toPx()).contains(at) -> { quiet(); wantsWild() }
                             }

@@ -89,6 +89,14 @@ private fun PaperPlaneBoard(game: VaultGame, state: TopGamesUiState, store: TopG
     }
 
     RunClock(clock, alive = state.activeOutcome == null && !finished, onFrame = { dt -> view.step(dt); val s = run.state
+        // Keep the trail and follow point in metres. A redraw or window resize is not a physics tick.
+        view.camX = if (view.camX < -900f || abs(s.x - view.camX) > 25f) s.x
+            else followArcadeCamera(view.camX, s.x, dt, 9f)
+        val point = Offset(s.x, s.y)
+        if (view.trail.isEmpty() || (view.trail.last() - point).getDistance() > .3f) {
+            view.trail += point
+            if (view.trail.size > 26) view.trail.removeAt(0)
+        }
         if (s.x.toInt() != metres) metres = s.x.toInt(); if (s.stars != stars) stars = s.stars; if (s.sheets != sheets) sheets = s.sheets
         if (run.wasWarm && view.motes.rng.nextFloat() < .4f) view.motes.add(s.x + (view.motes.rng.nextFloat() - .5f) * 2f, s.y - 1f, 0f, 2.5f, .06f, .6f, Color(0xFFFFC27A), kind = 3)
     }) { run.step(1f / clock.hz); if (run.events.isNotEmpty()) react() }
@@ -98,7 +106,7 @@ private fun PaperPlaneBoard(game: VaultGame, state: TopGamesUiState, store: TopG
         top = { m, _ -> if (endless) GoalCard(m, "Endless  ·  Best ${max(best, metres)} m", "$metres m", if (best > 0) min(1f, metres / best.toFloat()) else null, "$sheets", if (sheets == 1) "sheet left" else "sheets left", low = sheets == 1)
             else GoalCard(m, "Level $level  ·  Glide $goal m", "$metres m", min(1f, metres / goal.toFloat()), "$stars", "stars") },
         tools = { m, wide -> ToolGrid(m, wide,
-            { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); run = PlaneRun(PlaneRules.new(level, endless, Random.nextInt(1, 1_000_000))); metres = 0; stars = 0; sheets = PlaneRules.SHEETS; round++; view.camX = -999f; view.motes.clear(); clock.pause() } },
+            { ToolTile(it, Icons.Rounded.Replay, "Start again", ready = !finished) { store.playTap(); run = PlaneRun(PlaneRules.new(level, endless, Random.nextInt(1, 1_000_000))); metres = 0; stars = 0; sheets = PlaneRules.SHEETS; round++; view.camX = -999f; view.trail.clear(); view.bumpAt = -9f; view.foldAt = -9f; view.motes.clear(); clock.pause() } },
             { if (!state.dailyModeActive) EndlessTool(it, store, game.id, endless, !finished) }) }
     ) { _ ->
         val shape = RoundedCornerShape(28.dp)
@@ -131,8 +139,7 @@ private fun planeRoom(room: Int, dark: Boolean): PlaneRoom = when (room) {
 
 private fun DrawScope.drawPlaneScene(r: PlaneRun, v: PlaneView, dark: Boolean, ink: TextMeasurer, endless: Boolean, goal: Float, best: Float) {
     val s = r.state; val u = size.height / 13.4f; val wideM = size.width / u
-    val want = s.x - wideM * .3f; v.camX = if (v.camX < -900f || abs(want - v.camX) > 25f) want else v.camX + (want - v.camX) * .14f
-    val cam = v.camX
+    val cam = (if (v.camX < -900f) s.x else v.camX) - wideM * .3f
     fun at(x: Float, y: Float) = Offset((x - cam) * u, size.height - (y + .9f) * u)
     val floorY = at(0f, 0f).y; val ceilY = at(0f, PlaneRules.CEIL).y
     // Rooms: each stretch of wall drawn in its room's colours, with a door frame where one room meets the next.
@@ -169,9 +176,9 @@ private fun DrawScope.drawPlaneScene(r: PlaneRun, v: PlaneView, dark: Boolean, i
         else -> drawCircle(mo.color, mo.r * u, p, alpha = (1f - mo.k) * .6f) } }
     // Air trail and the plane.
     val p = at(s.x, s.y)
-    val pw = p + Offset(cam * u, 0f)
-    if (v.trail.isEmpty() || (v.trail.last() - pw).getDistance() > u * .3f) { v.trail += pw; if (v.trail.size > 26) v.trail.removeAt(0) }
-    for ((i, q) in v.trail.withIndex()) { val qq = q - Offset(cam * u, 0f); if (i % 2 == 0) drawCircle(Color.White, u * .05f, qq, alpha = .45f * i / v.trail.size) }
+    for ((i, q) in v.trail.withIndex()) {
+        if (i % 2 == 0) drawCircle(Color.White, u * .05f, at(q.x, q.y), alpha = .45f * i / v.trail.size)
+    }
     val fold = ((v.time - v.foldAt) / .45f).coerceIn(0f, 1f)
     val blink = s.safe > 0f && sin(v.time * 28f) < 0f
     drawPaperPlane(p, u * v.planeSize * (.4f + .6f * fold), s.pitch, if (blink) .45f else 1f, r.lift, v.time)

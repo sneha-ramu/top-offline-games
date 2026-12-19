@@ -101,7 +101,16 @@ private fun SlingshotFortBoard(game: VaultGame, state: TopGamesUiState, store: T
     }
     RunClock(clock, alive = state.activeOutcome == null, onFrame = { dt -> react(); view.step(run, dt) }) { if (run.busy) run.step() }
 
-    fun throwIt(p: Offset) { if (run.fire(p.x, p.y)) { shots = run.shots; aimBy = p; keys = false; react() } }
+    fun throwIt(p: Offset) {
+        if (run.fire(p.x, p.y)) {
+            shots = run.shots
+            aimBy = p
+            keys = false
+            react()
+        } else if (run.ready && !over) {
+            shout(if (p.x > -.1f) "Drag left, then release" else "Pull a little further")
+        }
+    }
     val goalStars = Fort.par(run.state)
     ArcadeTable(tall = .56f..1.35f, wide = 1.2f..1.9f,
         top = { m, wide -> val n = if (imps == 1) "1 imp left" else "$imps imps left"; if (endless) GoalCard(m, "Fort ${fort + 1}  ·  $n", grouped(run.state.bank + points), if (best > 0) (run.state.bank + points) / best.toFloat() else null, "$shots", "thrown") else GoalCard(m, if (wide) "Level $level" else "Level $level  ·  Three stars with $goalStars", n, 1f - imps / max(1, run.state.imps).toFloat(), "$shots", "thrown") },
@@ -116,7 +125,7 @@ private fun SlingshotFortBoard(game: VaultGame, state: TopGamesUiState, store: T
                 in UpKeys, in DownKeys, in LeftKeys, in RightKeys -> { if (d) { clock.go(); keys = true; val a = atan2(aimBy.y, -aimBy.x) + (if (k in UpKeys) .05f else if (k in DownKeys) -.05f else 0f); val l = (hypot(aimBy.x, aimBy.y) + (if (k in LeftKeys) .08f else if (k in RightKeys) -.08f else 0f)).coerceIn(.5f, Fort.PULL); val b = a.coerceIn(-.35f, 1.35f); aimBy = Offset(-cos(b) * l, sin(b) * l) }; true }
                 Key.Spacebar, Key.Enter -> { if (d) { clock.go(); if (run.ready) throwIt(aimBy) else run.power() }; true }
                 else -> false } }
-            .semantics { contentDescription = "A sling on the left and a fort with $imps imps on the right. Pull back and let go to throw" }
+            .semantics { contentDescription = "A sling on the left and a fort with $imps imps on the right. Drag left anywhere and release to throw" }
             .pointerInput(session, wide) { awaitEachGesture {
                 val first = awaitFirstDown(); first.consume(); clock.go(); if (over) return@awaitEachGesture
                 if (!run.ready) { if (run.power()) react(); return@awaitEachGesture }
@@ -185,7 +194,7 @@ private fun DrawScope.fortDemo(t: Float): FortDemo { val m = size.width / 9f; va
 private fun DrawScope.demoPiece(d: FortDemo, k: Int, x: Float, up: Float, w: Float, h: Float, i: Int, deg: Float = 0f, form: Int = 0) = drawFortPiece(Fort.piece(k, 0f, 0f, w, h, form), d.at(x, up + if (form == 1) h / 3 else h / 2), d.m, deg, 0f, i, d.path)
 
 internal val SlingshotFortGuide = arcadeGuide(
-    GuidePage("Pull back and let go", "Drag anywhere to stretch the sling. The dots show where your critter will fly.", 3.6f) { t, _ ->
+    GuidePage("Pull back and let go", "Drag left anywhere to stretch the sling. The dots show where your critter will fly.", 3.6f) { t, _ ->
         val d = fortDemo(t); val foot = d.at(2f, 0f); val k = easeIn(t, .3f, 1.5f); val gone = t > 1.9f; val px = -1.5f * k; val py = .7f * k
         demoPiece(d, Fort.WOOD, 6.5f, 0f, .34f, 1.3f, 1, if (t > 2.5f) 60f * easeIn(t, 2.5f, 2.9f) else 0f); demoPiece(d, Fort.WOOD, 7.9f, 0f, .34f, 1.3f, 2); if (t < 2.5f) { demoPiece(d, Fort.WOOD, 7.2f, 1.3f, 2f, .28f, 3); drawFortImp(d.at(7.2f, .4f), d.m * .40f, 0f, if (gone) 1 else 0, t, Offset(-1f, -.4f), 0, d.path) } else { demoPiece(d, Fort.WOOD, 7.4f, .4f * (1f - easeIn(t, 2.5f, 2.9f)), 2f, .28f, 3, 14f); for (i in 0..6) { val a = i * .9f; val q = easeIn(t, 2.5f, 3.2f); drawFortShard(9, d.at(7.2f + cos(a) * 1.4f * q, .6f + sin(a) * 1.2f * q), d.m * .13f, t * 200, 1f - q, d.path) } }
         drawFortSling(foot, d.m, false, d.path); val c = foot + Offset(px * d.m, (py - 1.95f) * d.m)

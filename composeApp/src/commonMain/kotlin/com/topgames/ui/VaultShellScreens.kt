@@ -43,19 +43,26 @@ fun TopOfflineGamesApp(
         if (state.toastMessage != null) { delay(2000L); store.clearToast() }
     }
 
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback
+    val hardware = haptics.current
+    val silent = remember { object : androidx.compose.ui.hapticfeedback.HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: androidx.compose.ui.hapticfeedback.HapticFeedbackType) = Unit
+    } }
     MaterialTheme(colorScheme = Look.scheme) {
         Surface(Modifier.fillMaxSize(), color = sky.top, contentColor = Look.Ink) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = state.currentScreen,
-                    transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = .97f)) togetherWith fadeOut(tween(140)) },
+                    transitionSpec = { if (state.config.reduceMotion) EnterTransition.None togetherWith ExitTransition.None else (fadeIn(tween(220)) + scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = .97f)) togetherWith fadeOut(tween(140)) },
                     label = "screen"
                 ) { screen ->
                     when (screen) {
                         VaultScreen.SPLASH -> SplashScreen(sky, autoAdvanceSplash, store::finishSplash)
                         VaultScreen.ONBOARDING -> WelcomeScreen(initialOnboardingPage, store::completeOnboarding)
                         VaultScreen.HOME -> HomeScreen(state, store, place)
-                        VaultScreen.GAME -> TopOfflineGamesTheme { GameHost(state, store) }
+                        VaultScreen.GAME -> CompositionLocalProvider(haptics provides if (state.config.hapticsEnabled) hardware else silent) {
+                            TopOfflineGamesTheme { GameHost(state, store) }
+                        }
                         VaultScreen.SETTINGS -> SettingsScreen(state, store)
                         VaultScreen.PAYWALL -> OwnItScreen(state, store)
                         VaultScreen.TROPHY_VAULT -> TrophyScreen(state, store)
@@ -116,14 +123,14 @@ private fun GameHost(state: TopGamesUiState, store: TopGamesStore) {
             }
         }
         CompositionLocalProvider(LocalGameFeelDNA provides state.activeGameFeelDNA) {
-            WorldStage(scene, state.config.movingWorlds, content = stage)
+            WorldStage(scene, state.config.movingWorlds && !state.config.reduceMotion, content = stage)
         }
 
         state.activeOutcome?.let { outcome ->
             ResultCard(
-                game, outcome, stats.bestScore,
+                game, outcome, stats.bestScore, reduceMotion = state.config.reduceMotion,
                 onNext = { store.advanceToNextLevel(game) }, onAgain = { store.replayActiveGame(game) },
-                onShare = { store.challengeFriendSeed(game) }, onHome = store::openHome,
+                onShare = if (state.config.kidsSafeModeEnabled) null else ({ store.challengeFriendSeed(game) }), onHome = store::openHome,
                 onStar = { i -> store.playEffect(FoleyEffect.SUGAR_POP, i * 2 + 1) }
             )
         }

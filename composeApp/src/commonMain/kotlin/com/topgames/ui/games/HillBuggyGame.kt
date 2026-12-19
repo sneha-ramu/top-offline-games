@@ -63,10 +63,12 @@ private class HillView {
     val dust = Motes(); val path = Path(); val ground = Path(); val edge = Path()
     var since = 0f; var flagUp = HashMap<Int, Float>(); var needle = 1f; var puff = 0f
 
-    fun step(d: HillDrive, dt: Float, dark: Boolean) {
+    fun step(d: HillDrive, dt: Float, dark: Boolean, reduced: Boolean = false) {
         if (dt <= 0f) return
-        val want = d.x + .6f + (d.speed * .22f).coerceIn(-.6f, 3.2f); val ground = d.road.height(d.x + 1.5f)
-        val wantY = ground * .62f + (d.car.y + .9f) * .38f; val wantZoom = 1f - (d.speed / 60f).coerceIn(0f, .20f) - (d.inAir * .05f).coerceAtMost(.08f)
+        val want = d.x + .6f + (d.speed * .22f).coerceIn(-.6f, 3.2f); // Preview the landing slope at speed, without letting short bumps shake the horizon.
+        val preview = (d.speed * .20f).coerceIn(0f, 3.6f)
+        val ground = d.road.height(d.x + 1.5f) * .58f + d.road.height(d.x + 1.5f + preview) * .42f
+        val wantY = ground * .62f + (d.car.y + .9f) * .38f; val wantZoom = if (reduced) 1f else 1f - (d.speed / 60f).coerceIn(0f, .20f) - (d.inAir * .05f).coerceAtMost(.08f)
         if (fresh) { camX = want; camY = wantY; fresh = false; lastVX = d.car.vx; lastVY = d.car.vy } else { camX += (want - camX) * (1 - kotlin.math.exp(-5.5f * dt)); camY += (wantY - camY) * (1 - kotlin.math.exp(-5f * dt)); zoom += (wantZoom - zoom) * (1 - kotlin.math.exp(-1.6f * dt)) }
         // The head hangs on a soft spring and lags behind every push.
         val ax = (d.car.vx - lastVX) / dt; val ay = (d.car.vy - lastVY) / dt; lastVX = d.car.vx; lastVY = d.car.vy
@@ -97,7 +99,7 @@ private fun HillBuggyBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     val saved = rememberSavedGame<HillState>(store, game.id, session) { it.endless == endless && (endless || it.level == level) && it.car in Hill.Cars.indices && it.land in Hill.Lands.indices }
     fun fresh() = Hill.new(level, endless, garage.car.takeIf { it in Hill.openCars(level) } ?: 0, garage.land.takeIf { it in Hill.openLands(level) } ?: 0, Random.nextInt(1, 1_000_000))
     var drive by remember(session) { mutableStateOf(HillDrive(saved ?: fresh(), garage)) }
-    val clock = remember(session) { GameClock() }; val view = remember(session) { HillView() }; val sparks = remember(session) { Sparks() }
+    val clock = remember(session) { GameClock() }; val view = remember(session) { HillView().also { it.needle = drive.fuel } }; val sparks = remember(session) { Sparks() }
     val scope = rememberCoroutineScope(); val haptic = LocalHapticFeedback.current; val ink = rememberTextMeasurer(); val dark = Look.dark
 
     var finished by remember(session) { mutableStateOf(false) }
@@ -112,7 +114,7 @@ private fun HillBuggyBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
     fun settle() { garage = garage.copy(coins = purse); keepGarage(); tick++ }
     DisposableEffect(session) { onDispose { garage = garage.copy(coins = purse); keepGarage() } }
     fun shout(s: String) { scope.launch { cheer = s; delay(1100); if (cheer == s) cheer = null } }
-    fun restart(s: HillState) { drive = HillDrive(s, garage); view.fresh = true; view.flagUp.clear(); view.dust.clear(); metres = drive.metres; gas = false; brake = false; clock.pause(); tick++ }
+    fun restart(s: HillState) { drive = HillDrive(s, garage); view.fresh = true; view.needle = drive.fuel; view.flagUp.clear(); view.dust.clear(); metres = drive.metres; gas = false; brake = false; clock.pause(); tick++ }
 
     var sinceSave by remember(session) { mutableFloatStateOf(0f) }
     var streak by remember(session) { mutableIntStateOf(0) }; var streakAt by remember(session) { mutableFloatStateOf(0f) }
@@ -129,7 +131,7 @@ private fun HillBuggyBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
                 if (drive.thud > .95f && drive.downFor < 0f) shout("Big jump!"); for (w in listOf(drive.rear, drive.nose)) repeat(5) { val r = view.dust.rng; view.dust.add(w.x, w.y + w.r, drive.speed * .4f + (r.nextFloat() - .5f) * 4f, -r.nextFloat() * 1.8f, .09f + r.nextFloat() * .10f, .6f, lerp(hillInk(drive.start.land, dark).band, Color.White, .4f), 1.6f, .3f) } }
             HillEvent.BUMP -> { store.playClip("arcade_bump.wav", 3); store.playEffect(FoleyEffect.WOOD_THUD); haptic.performHapticFeedback(HapticFeedbackType.LongPress); shout("Oops, head first!"); if (endless) { finished = true; settle() } }
             HillEvent.EMPTY -> { store.playEffect(FoleyEffect.SUGAR_NO); shout(if (endless) "Out of fuel" else "A friend brings fuel"); if (endless) { finished = true; settle() } }
-            HillEvent.BACK -> { view.fresh = true; view.dust.clear(); gas = false; brake = false; tick++; scope.launch { delay(30); clock.pause() } }
+            HillEvent.BACK -> { view.fresh = true; view.needle = drive.fuel; view.dust.clear(); gas = false; brake = false; metres = drive.metres; tick++; clock.pause() }
             HillEvent.GOAL -> { finished = true; settle(); shout("You made it!"); store.playEffect(FoleyEffect.SUGAR_SPECIAL); haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 scope.launch { delay(1500); store.recordVaultWin(game, drive.metres + drive.coins * 2, "Level $level done!", Hill.stars(drive.toState())) } }
             HillEvent.OVER -> { val best = garage.best[drive.start.land] ?: 0; val m = drive.metres; store.updateVaultBestScore(game, m)
@@ -139,7 +141,7 @@ private fun HillBuggyBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
         drive.events.clear()
     }
     RunClock(clock, alive = state.activeOutcome == null && !open, onFrame = { dt ->
-        react(); view.step(drive, dt, dark); if (drive.metres != metres) metres = drive.metres
+        react(); view.step(drive, dt, dark, state.config.reduceMotion); if (drive.metres != metres) metres = drive.metres
         sinceSave += dt; if (sinceSave > 1.5f && !finished) { sinceSave = 0f; settle() }
     }, onPause = { gas = false; brake = false; if (!finished) settle() }) { drive.step(gas, brake) }
 
@@ -166,17 +168,35 @@ private fun HillBuggyBoard(game: VaultGame, state: TopGamesUiState, store: TopGa
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Hills with your ${drive.spec.name}. $metres metres driven. Hold the right side for gas, the left side to brake" }) {
                 clock.frame; drawHills(drive, view, clock, dark, wide, gas, brake, ink, garage)
             }
-            // Each half of the picture is a pedal, so nobody has to look where to press.
-            Row(Modifier.fillMaxSize()) { for (right in listOf(false, true)) Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = if (right) "Gas" else "Brake" }.pointerInput(session, right) {
-                awaitEachGesture { val d = awaitFirstDown(); d.consume(); press(right, true); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break }
-                    press(right, false) }
-            }) }
+            // Track each finger at its current position. One thumb can move between pedals.
+            Row(Modifier.fillMaxSize().pointerInput(session) {
+                try {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val left = event.changes.any { it.pressed && it.position.x < size.width * .5f }
+                            val right = event.changes.any { it.pressed && it.position.x >= size.width * .5f }
+                            if ((left && !brake) || (right && !gas)) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            if (left != brake) press(false, left)
+                            if (right != gas) press(true, right)
+                            event.changes.forEach { it.consume() }
+                        }
+                    }
+                } finally {
+                    brake = false
+                    gas = false
+                }
+            }) {
+                Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Brake" })
+                Box(Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Gas" })
+            }
             val gasDown by animateFloatAsState(if (gas) 1f else 0f, spring(stiffness = 1400f)); val brakeDown by animateFloatAsState(if (brake) 1f else 0f, spring(stiffness = 1400f))
             val ph = minOf(108.dp, maxHeight * .22f); val pw = ph * .78f
             Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) { Canvas(Modifier.size(pw, ph)) { drawHillPedal(false, brakeDown) }; PedalName("Brake") }
             Column(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) { Canvas(Modifier.size(pw, ph)) { drawHillPedal(true, gasDown) }; PedalName("Gas") }
-            StartCard(clock, "Hold to drive", "Right is gas, left is brake", show = !open && !finished, at = Alignment.TopCenter, modifier = Modifier.padding(top = 34.dp))
+            StartCard(clock, "Hold to drive", "Gas on right · Slide left to brake", show = !open && !finished, at = Alignment.TopCenter, modifier = Modifier.padding(top = 34.dp))
         }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 84.dp)) { Cheer(cheer) }
     }
@@ -230,7 +250,7 @@ private fun DrawScope.drawHills(d: HillDrive, v: HillView, clock: GameClock, dar
     val so = Offset(px(cx), py(road.height(cx)) + m * .06f); drawContext.transform.let { tr -> drawContext.canvas.save(); tr.rotate(sl, so); drawOval(Color.Black.copy(alpha = .30f / (1f + gap)), so + Offset(-m * 1.35f, -m * .10f), Size(m * 2.7f, m * .24f)); drawContext.canvas.restore() }
     val s = d.spec; val co = kotlin.math.cos(d.car.angle); val si = sin(d.car.angle)
     fun hang(wheel: Body) = (-(wheel.x - d.car.x) * si + (wheel.y - d.car.y) * co) - s.hang
-    val face = if (d.downFor >= 0f) 2 else if (d.inAir > .45f || d.done) 1 else if (gas && d.speed < 2.5f && d.road.slope(d.x) < -.35f) 3 else 0
+    val face = if (d.downFor >= 0f) 2 else if (d.done) 1 else if (d.inAir > .45f) 4 else if (gas && d.speed < 2.5f && d.road.slope(d.x) < -.35f) 3 else 0
     drawHillCar(d.start.car, Offset(px(cx), py(cy)), m, hillWheelDegrees(ang), CarPose(hang(d.rear).coerceIn(-.3f, .3f), hang(d.nose).coerceIn(-.3f, .3f), hillWheelDegrees(d.rear.drawAngle(b)), hillWheelDegrees(d.nose.drawAngle(b)), v.bobX, v.bobY, face, t, d.speed / 12f, dark || d.start.land == 4), path)
     if (d.start.land == 3) for (i in 0 until 34) { val sp = .5f + scatter(i, 71); val sx = (scatter(i, 72) * w - v.camX * m * .3f * sp + sin(t + i) * m * .3f).mod(w); val sy = (scatter(i, 73) * h + t * h * .07f * sp).mod(h * .95f); drawCircle(Color.White, m * .045f * sp, Offset(sx, sy), alpha = .8f) }
     if (d.start.land == 2) for (i in 0 until 12) { val sp = .5f + scatter(i, 71); val o = Offset((scatter(i, 72) * w - v.camX * m * .35f * sp + sin(t * 1.3f + i) * m * .5f).mod(w), (scatter(i, 73) * h + t * h * .06f * sp).mod(h * .8f)); drawContext.canvas.save(); drawContext.transform.rotate(t * 60f * sp + i * 40f, o); drawOval(lerp(k.leaf, Color(0xFFF2B53A), scatter(i, 74)), o - Offset(m * .12f, m * .06f), Size(m * .24f, m * .12f)); drawContext.canvas.restore() }
@@ -240,6 +260,17 @@ private fun DrawScope.drawHills(d: HillDrive, v: HillView, clock: GameClock, dar
     drawRoundRect(Color(0xFF2A1844).copy(alpha = .72f), go, Size(gw, gh), CornerRadius(gh / 2)); drawHillCan(go + Offset(gh * .62f, gh * .86f), gh * .70f, path)
     val bx = go.x + gh * 1.12f; val bw = gw - gh * 1.12f - gh * .34f; drawRoundRect(Color.White.copy(alpha = .20f), Offset(bx, go.y + gh * .32f), Size(bw, gh * .36f), CornerRadius(gh * .18f))
     val col = if (low) lerp(Color(0xFFFF5D5D), Color(0xFFFFC0A8), .5f + .5f * sin(t * 8f)) else lerp(Color(0xFFFFC23D), Color(0xFF6EDB6A), ((v.needle - .25f) / .5f).coerceIn(0f, 1f)); if (v.needle > .02f) drawRoundRect(Brush.verticalGradient(listOf(lerp(col, Color.White, .4f), col), go.y + gh * .3f, go.y + gh * .7f), Offset(bx, go.y + gh * .32f), Size(max(gh * .36f, bw * v.needle), gh * .36f), CornerRadius(gh * .18f))
+    if (d.downFor < 0f && w > gw + 140f * dp) {
+        val speed = (kotlin.math.abs(d.speed) * 3.6f).toInt()
+        val badge = Offset(w - 65f * dp, go.y + gh / 2)
+        drawRoundRect(Color(0xCB211E36), badge - Offset(51f * dp, gh / 2), Size(102f * dp, gh), CornerRadius(gh / 2))
+        val label = when {
+            d.inAir > .32f -> "Air  ${(d.inAir * 10).toInt() / 10f}s"
+            d.speed < -.4f -> "R · $speed km/h"
+            else -> "$speed km/h"
+        }
+        boardWords(ink, label, badge, 14f, if (d.inAir > .32f) Color(0xFFFFE288) else Color.White)
+    }
     // Where the next can stands, when the tank runs low.
     if (d.fuel < .45f && d.downFor < 0f) road.cansIn(d.x, d.x + 160f).firstOrNull { -1 - it !in d.taken }?.let { val far = (road.can(it) - d.x).toInt(); if (far > 6) { val words = "$far m"; val q = Offset(go.x + gw + 10f * dp, go.y); drawRoundRect(Color(0xFF2A1844).copy(alpha = .72f), q, Size(78f * dp, gh), CornerRadius(gh / 2)); boardWords(ink, words, q + Offset(32f * dp, gh / 2), 15f, Color.White); drawLine(Color.White, q + Offset(58f * dp, gh * .34f), q + Offset(64f * dp, gh * .5f), 2.5f * dp, StrokeCap.Round); drawLine(Color.White, q + Offset(58f * dp, gh * .66f), q + Offset(64f * dp, gh * .5f), 2.5f * dp, StrokeCap.Round) } }
 }

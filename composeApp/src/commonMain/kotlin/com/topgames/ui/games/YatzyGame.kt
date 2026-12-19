@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -158,16 +159,30 @@ private fun YatzyTable(game: VaultGame, state: TopGamesUiState, store: TopGamesS
             val w = constraints.maxWidth; val h = constraints.maxHeight; val density = LocalDensity.current
             val sp = remember(w, h) { TrayDiceSpace(w.toFloat(), h.toFloat(), 5) }; SideEffect { traySpace = sp }
             val art = remember(w, h) { boardPicture(w, h, density) { drawTrayDiceArt(sp, YatzyFelt) } }
-            val ink = rememberTextMeasurer(); val live by rememberUpdatedState(now); val canTap by rememberUpdatedState(person && Yatzy.canHold(now) && !busy); val tapHold by rememberUpdatedState({ i: Int -> hold(i) })
+            val ink = rememberTextMeasurer(); val live by rememberUpdatedState(now); val canTap by rememberUpdatedState(person && Yatzy.canHold(now) && !busy && !asking && !closed)
+            val trayRoll by rememberUpdatedState(canRoll && now.rolls == 0)
+            val rollNow by rememberUpdatedState({ if (canRoll && now.rolls == 0) roll() })
+            val tapHold by rememberUpdatedState({ i: Int -> hold(i) })
             val dimNow = now.rolls == 0 && !now.over
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Dice tray. " + if (now.rolls == 0) "Not thrown yet." else "Dice show ${now.dice.joinToString(", ")}. Held: ${(0..4).filter { now.held[it] }.joinToString(", ") { "${now.dice[it]}" }.ifEmpty { "none" }}." }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Dice tray. " + if (trayRoll) "Tap to roll all five dice." else if (now.rolls == 0) "Not thrown yet." else "Dice show ${now.dice.joinToString(", ")}. Held: ${(0..4).filter { now.held[it] }.joinToString(", ") { "${now.dice[it]}" }.ifEmpty { "none" }}." }
                 .pointerInput(sp) { awaitEachGesture {
-                    val down = awaitFirstDown(); if (!canTap) return@awaitEachGesture; down.consume()
+                    val down = awaitFirstDown()
+                    if (trayRoll) {
+                        down.consume()
+                        val up = waitForUpOrCancellation()
+                        if (up != null && trayRoll) {
+                            up.consume()
+                            rollNow()
+                        }
+                        return@awaitEachGesture
+                    }
+                    if (!canTap) return@awaitEachGesture
+                    down.consume()
                     val i = sp.dieAt(show, live.dice.map { if (it == 0) 1 else it }, down.position); if (i != null) tapHold(i) else store.playClip("board_slide.wav", 0, .25f)
                 } }) {
                 drawBoardShadow(Rect(0f, 0f, size.width, size.height), sp.rim, sp.rim * .9f); drawImage(art)
                 if (dimNow) {
-                    val t = if (person) "Roll the dice" else "${name(now.turn)} to roll"
+                    val t = if (person) "Tap to roll" else "${name(now.turn)} to roll"
                     drawTrayLabel(ink, t, sp.free.center, sp.s * .36f, .78f, true)
                     if (mode == BoardMode.LEVELS) drawTrayLabel(ink, "Level $level · finish on top", sp.free.center + Offset(0f, sp.s * .44f), sp.s * .22f, .7f, false)
                 } else if (now.rolls in 1..2 && person && (0..4).none { now.held[it] }) {
